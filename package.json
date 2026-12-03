@@ -118,6 +118,7 @@
     "!scripts/admin-visual-baseline.test.mjs",
     "!scripts/http-contract.mjs",
     "!scripts/http-contract.test.mjs",
+    "!scripts/lib",
     "bermooda.config.example.js",
     "prisma.config.js",
     "react-router.config.js",

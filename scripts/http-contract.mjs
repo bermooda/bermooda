@@ -20,9 +20,13 @@
  * The snapshot lives in test/contract/http-contract.snapshot.json.
  */
 import { createHash, randomBytes } from 'node:crypto';
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
+
+import { openLocalSqlite } from './lib/local-db.mjs';
+import { loadRoutePatterns } from './lib/route-patterns.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SNAPSHOT = path.join(ROOT, 'test/contract/http-contract.snapshot.json');
@@ -107,25 +111,10 @@ export function diffContract(expected, actual) {
  * @returns {Promise<string[]>}
  */
 async function discoverGetPatterns() {
-  const { default: config } = await import(path.join(ROOT, 'app/routes.js'));
-  /** @type {string[]} */
-  const out = [];
-  const walk = (entries, parent) => {
-    for (const entry of entries) {
-      const full = [parent, entry.index ? '' : (entry.path ?? '')]
-        .filter(Boolean)
-        .join('/');
-      if (
-        entry.path != null &&
-        /^(api\/(v1|admin\/v1)\/|sitemap\.xml$|robots\.txt$)/.test(full)
-      ) {
-        out.push(`/${full}`);
-      }
-      if (entry.children) walk(entry.children, full);
-    }
-  };
-  walk(config, '');
-  return [...new Set(out)]
+  return (await loadRoutePatterns(ROOT))
+    .filter((p) =>
+      /^\/(api\/(v1|admin\/v1)\/|sitemap\.xml$|robots\.txt$)/.test(p)
+    )
     .filter((p) => !/\/setup/.test(p)) // setup endpoints are covered explicitly
     .filter((p) => !/\/(documents|invoice|packing-slip|export)/.test(p)) // binary downloads
     .sort(
@@ -270,18 +259,7 @@ const CURATED = [
  * @returns {Promise<{ key: string, cleanup: () => Promise<void> }>}
  */
 export async function provisionApiKey() {
-  const url = process.env.DATABASE_URL ?? 'file:./prisma/dev.db';
-  if (!url.startsWith('file:')) {
-    throw new Error(
-      'http-contract only provisions keys in a local SQLite database (DATABASE_URL=file:…)'
-    );
-  }
-  const { default: Database } = await import('better-sqlite3');
-  const file = path.resolve(
-    ROOT,
-    url.slice('file:'.length).replace(/^\.\//, '')
-  );
-  const db = new Database(file);
+  const db = await openLocalSqlite(ROOT);
   const key = `berm_${randomBytes(32).toString('hex')}`;
   const id = `httpcontract${randomBytes(8).toString('hex')}`;
   const now = new Date().toISOString().replace('Z', '+00:00'); // Prisma's SQLite DateTime text format
@@ -306,7 +284,8 @@ export async function provisionApiKey() {
 
 /**
  * @param {Response} res
- * @returns {Promise<Record<string, unknown>>}
+ * @param {string} base - origin of the server under test, stripped from redirects
+ * @returns {Promise<{ contract: Record<string, unknown>, json: unknown }>}
  */
 async function contractOf(res, base) {
   const mediaType =
@@ -343,7 +322,7 @@ async function contractOf(res, base) {
   };
 }
 
-/** @param {Record<string, string>} flags */
+/** @param {Record<string, string | undefined>} flags */
 async function runAll(flags) {
   const base = (
     flags.base ??
@@ -362,15 +341,19 @@ async function runAll(flags) {
   /** @type {Record<string, Record<string, unknown>>} */
   const results = {};
 
+  /**
+   * Fills `{name}` placeholders from captured variables.
+   *
+   * @param {string} template
+   * @param {(value: string) => string} [encode]
+   */
+  const fill = (template, encode = (v) => v) =>
+    template.replace(/\{(\w+)\}/g, (_, name) => encode(vars[name] ?? ''));
+
   const send = async ({ method, path: p, auth, headers = {}, body, form }) => {
-    const url =
-      base +
-      p.replace(/\{(\w+)\}/g, (_, v) => encodeURIComponent(vars[v] ?? ''));
+    const url = base + fill(p, encodeURIComponent);
     const h = Object.fromEntries(
-      Object.entries(headers).map(([k, v]) => [
-        k,
-        v.replace(/\{(\w+)\}/g, (_, n) => vars[n] ?? ''),
-      ])
+      Object.entries(headers).map(([k, v]) => [k, fill(v)])
     );
     if (auth === 'admin') h.authorization = `Bearer ${key}`;
     if (auth === 'bad') h.authorization = 'Bearer berm_not_a_real_key';
@@ -436,18 +419,14 @@ async function runAll(flags) {
 // CLI
 // ---------------------------------------------------------------------------
 
-/** @param {string[]} argv */
-function parseFlags(argv) {
-  /** @type {Record<string, string>} */
-  const flags = {};
-  for (let i = 0; i < argv.length; i += 2)
-    flags[argv[i].replace(/^--/, '')] = argv[i + 1];
-  return flags;
-}
-
 async function main() {
-  const [command, ...rest] = process.argv.slice(2);
-  const flags = parseFlags(rest);
+  const {
+    values: flags,
+    positionals: [command],
+  } = parseArgs({
+    allowPositionals: true,
+    options: { base: { type: 'string' }, origin: { type: 'string' } },
+  });
   if (command === 'record') {
     const results = await runAll(flags);
     await mkdir(path.dirname(SNAPSHOT), { recursive: true });
@@ -460,29 +439,28 @@ async function main() {
     const expected = JSON.parse(await readFile(SNAPSHOT, 'utf8'));
     const actual = await runAll(flags);
     let failures = 0;
-    for (const name of new Set([
-      ...Object.keys(expected),
-      ...Object.keys(actual),
-    ])) {
+    const names = new Set([...Object.keys(expected), ...Object.keys(actual)]);
+    for (const name of names) {
       const diffs = diffContract(expected[name] ?? {}, actual[name] ?? {});
       if (diffs.length) {
         failures++;
         console.log(`FAIL ${name}\n  ${diffs.join('\n  ')}`);
       }
     }
-    console.log(
-      `${Object.keys(expected).length - failures}/${Object.keys(expected).length} contracts unchanged`
-    );
+    console.log(`${names.size - failures}/${names.size} contracts unchanged`);
     if (failures) process.exitCode = 1;
   } else {
     console.error(
-      'Usage: http-contract.mjs record|verify [--base URL]  (see file header)'
+      'Usage: http-contract.mjs record|verify [--base URL] [--origin URL]  (see file header)'
     );
     process.exitCode = 2;
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(process.argv[1]).href
+) {
   main().catch((err) => {
     console.error(err);
     process.exit(1);

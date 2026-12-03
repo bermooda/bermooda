@@ -26,13 +26,16 @@
  * Playwright is not a project dependency. Use a globally installed copy
  * (resolved through NODE_PATH) or `npx playwright install chromium`.
  */
-import { execSync } from 'node:child_process';
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { access, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
 
 import sharp from 'sharp';
+
+import { openLocalSqlite } from './lib/local-db.mjs';
+import { loadRoutePatterns } from './lib/route-patterns.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -61,27 +64,6 @@ const SKIP = [
 const MASKS = ['time', '[data-relative-time]'];
 
 // ---------------------------------------------------------------------------
-// CLI
-// ---------------------------------------------------------------------------
-
-/** @param {string[]} argv */
-function parseArgs(argv) {
-  const [command, ...rest] = argv;
-  /** @type {Record<string, string>} */
-  const flags = {};
-  const positional = [];
-  for (let i = 0; i < rest.length; i++) {
-    if (rest[i].startsWith('--')) {
-      flags[rest[i].slice(2)] = rest[i + 1];
-      i++;
-    } else {
-      positional.push(rest[i]);
-    }
-  }
-  return { command, flags, positional };
-}
-
-// ---------------------------------------------------------------------------
 // Route discovery
 // ---------------------------------------------------------------------------
 
@@ -91,25 +73,11 @@ function parseArgs(argv) {
  * @returns {Promise<string[]>}
  */
 export async function adminRoutePatterns() {
-  const { default: config } = await import(path.join(ROOT, 'app/routes.js'));
-  /** @type {string[]} */
-  const out = [];
-  /**
-   * @param {any[]} entries
-   * @param {string} parent
-   */
-  const walk = (entries, parent) => {
-    for (const entry of entries) {
-      const own = entry.index ? '' : (entry.path ?? '');
-      const full = [parent, own].filter(Boolean).join('/');
-      if ((entry.path != null || entry.index) && full.startsWith('admin')) {
-        out.push(`/${full}`.replace(/\/$/, ''));
-      }
-      if (entry.children) walk(entry.children, full);
-    }
-  };
-  walk(config, '');
-  return [...new Set(out)].filter((p) => !SKIP.some((re) => re.test(p)));
+  return (await loadRoutePatterns(ROOT)).filter(
+    (p) =>
+      (p === '/admin' || p.startsWith('/admin/')) &&
+      !SKIP.some((re) => re.test(p))
+  );
 }
 
 /** @param {string} pattern */
@@ -149,12 +117,15 @@ async function login(page, base) {
   await page.locator('button[type="submit"]').click();
   await page.waitForURL(/\/admin\/(dashboard|verify-2fa)/, { timeout: 30000 });
   if (page.url().includes('/admin/verify-2fa')) {
-    const otp = execSync(
-      `sqlite3 prisma/dev.db "SELECT value FROM Verification WHERE identifier LIKE '2fa-otp-%' ORDER BY createdAt DESC LIMIT 1;"`,
-      { cwd: ROOT, encoding: 'utf8' }
-    )
-      .trim()
-      .split(':')[0];
+    // The OTP email isn't delivered locally; read the code better-auth stored.
+    const db = await openLocalSqlite(ROOT, { readonly: true });
+    const row = db
+      .prepare(
+        "SELECT value FROM Verification WHERE identifier LIKE '2fa-otp-%' ORDER BY createdAt DESC LIMIT 1"
+      )
+      .get();
+    db.close();
+    const otp = String(row?.value ?? '').split(':')[0];
     await page.locator('#otp-0').fill(otp);
     await page.locator('button[type="submit"]').first().click();
     await page.waitForURL(/\/admin\/dashboard/, { timeout: 15000 });
@@ -175,8 +146,8 @@ async function resolveUrls(page, base, patterns) {
   /** @type {Set<string>} */
   const seen = new Set();
   for (const p of statics) {
-    const res = await page.goto(base + p, { waitUntil: 'networkidle' });
-    if (!res?.headers()['content-type']?.includes('text/html')) continue;
+    const res = await gotoHtml(page, base + p);
+    if (!res) continue;
     const hrefs = await page.$$eval('a[href^="/admin"]', (as) =>
       as.map((a) => a.getAttribute('href').split(/[?#]/)[0])
     );
@@ -239,7 +210,25 @@ async function resolveByRowClick(page, base, pattern, clicked) {
   return candidate.includes(':') ? null : candidate;
 }
 
-/** @param {Record<string, string>} flags */
+/**
+ * Navigates and returns the response only for HTML pages. Downloads and
+ * navigation errors are logged and skipped instead of aborting the run.
+ *
+ * @param {import('playwright').Page} page
+ * @param {string} url
+ * @returns {Promise<import('playwright').Response | null>}
+ */
+async function gotoHtml(page, url) {
+  try {
+    const res = await page.goto(url, { waitUntil: 'networkidle' });
+    return res?.headers()['content-type']?.includes('text/html') ? res : null;
+  } catch (err) {
+    console.warn(`  ${url}: ${String(err.message).split('\n')[0]} (skipped)`);
+    return null;
+  }
+}
+
+/** @param {Record<string, string | undefined>} flags */
 async function capture(flags) {
   const { chromium } = require('playwright');
   const base = (
@@ -285,13 +274,8 @@ async function capture(flags) {
       );
       const page = await context.newPage();
       for (const url of urls) {
-        const res = await page
-          .goto(base + url, { waitUntil: 'networkidle' })
-          .catch((err) => {
-            console.warn(`  ${url}: ${err.message.split('\n')[0]} (skipped)`);
-            return null;
-          });
-        if (!res?.headers()['content-type']?.includes('text/html')) continue;
+        const res = await gotoHtml(page, base + url);
+        if (!res) continue;
         await page.evaluate(() => document.fonts.ready);
         const file = path.join(`${vp}-${mode}`, `${slugFor(url)}.png`);
         await page.screenshot({
@@ -302,7 +286,7 @@ async function capture(flags) {
           mask: MASKS.map((s) => page.locator(s)),
           maskColor: '#ff00ff',
         });
-        manifest.push({ url, file, status: res?.status() ?? 0 });
+        manifest.push({ url, file, status: res.status() });
       }
       await context.close();
       console.log(`  ${vp}-${mode}: done`);
@@ -384,7 +368,7 @@ export async function diffPng(a, b, diffPath) {
 
 /**
  * @param {string[]} positional
- * @param {Record<string, string>} flags
+ * @param {Record<string, string | undefined>} flags
  */
 async function compare(positional, flags) {
   const [baseDir, candDir] = positional.map((p) => path.resolve(ROOT, p));
@@ -402,12 +386,16 @@ async function compare(positional, flags) {
   for (const { url, file } of baseManifest.manifest) {
     const candidate = path.join(candDir, file);
     const diffPath = path.join(diffDir, file.replace(/\//g, '--'));
-    try {
-      const r = await diffPng(path.join(baseDir, file), candidate, diffPath);
-      results.push({ url, file, ...r, pass: r.ratio <= threshold });
-    } catch {
+    const exists = await access(candidate).then(
+      () => true,
+      () => false
+    );
+    if (!exists) {
       results.push({ url, file, missing: true, pass: false });
+      continue;
     }
+    const r = await diffPng(path.join(baseDir, file), candidate, diffPath);
+    results.push({ url, file, ...r, pass: r.ratio <= threshold });
   }
   const candFiles = new Set(
     (await readdir(candDir, { recursive: true })).filter(
@@ -437,8 +425,22 @@ async function compare(positional, flags) {
 
 // ---------------------------------------------------------------------------
 
-if (import.meta.url === `file://${process.argv[1]}`) {
-  const { command, flags, positional } = parseArgs(process.argv.slice(2));
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(process.argv[1]).href
+) {
+  const { values: flags, positionals } = parseArgs({
+    allowPositionals: true,
+    options: {
+      base: { type: 'string' },
+      out: { type: 'string' },
+      only: { type: 'string' },
+      viewports: { type: 'string' },
+      modes: { type: 'string' },
+      threshold: { type: 'string' },
+    },
+  });
+  const [command, ...positional] = positionals;
   const run =
     command === 'capture'
       ? capture(flags)
