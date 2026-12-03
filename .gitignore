@@ -34,3 +34,4 @@ bermooda.config.js
 
 # Prisma client (created by `npm run prisma:generate`)
 /app/generated/prisma/
+/artifacts/

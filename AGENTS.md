@@ -7,12 +7,20 @@ Publishing is automated by
 [Conventional Commits](https://www.conventionalcommits.org/)** so the correct
 semver bump (or no release) is chosen.
 
-| Type                                                        | Release |
-| ----------------------------------------------------------- | ------- |
-| `feat`                                                      | minor   |
-| `fix`, `perf`, `revert`                                     | patch   |
-| `feat!` / `fix!` / `BREAKING CHANGE:`                       | major   |
-| `docs`, `style`, `chore`, `refactor`, `test`, `build`, `ci` | none    |
+| Type                                                        | Release (while < 1.0)       |
+| ----------------------------------------------------------- | --------------------------- |
+| `feat`                                                      | minor                       |
+| `fix`, `perf`, `revert`                                     | patch                       |
+| `feat!` / `fix!` / `BREAKING CHANGE:`                       | **not allowed** (see below) |
+| `docs`, `style`, `chore`, `refactor`, `test`, `build`, `ci` | none                        |
+
+**Pre-1.0 rule.** bermooda is not at v1 yet. Do **not** mark commits or PR
+titles as breaking (`!` or a `BREAKING CHANGE:` footer), even for breaking
+changes such as the Remix v3 migration. Use `feat`/`fix`/`refactor`, and
+describe the break in the PR body and the upgrade notes in `docs/`.
+`release-please-config.json` sets `bump-minor-pre-major: true` as a safety net,
+so a stray breaking marker bumps the minor version, never to 1.0.0. Version
+1.0.0 is a deliberate decision, made with a `Release-As: 1.0.0` footer.
 
 Flow: releasable commits on `master` open/update a Release Please PR (version
 bump + `CHANGELOG.md`). Merging that PR creates the GitHub release/tag and

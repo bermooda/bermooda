@@ -16,7 +16,8 @@ Commits or the wrong version (or no release) will be published.
 ```
 
 - Imperative, concise, no trailing period
-- Breaking change: `feat!: …` / `fix!: …` and/or a `BREAKING CHANGE:` footer
+- Breaking markers (`feat!: …`, `fix!: …`, `BREAKING CHANGE:` footer) are
+  **not used before v1.0** — see “Pre-1.0” below
 
 ## Type → release (must match `release-please-config.json`)
 
@@ -24,8 +25,17 @@ Commits or the wrong version (or no release) will be published.
 | ---- | ------- |
 | `feat` | **minor** |
 | `fix`, `perf`, `revert` | **patch** |
-| `feat!` / `fix!` / `BREAKING CHANGE:` | **major** |
+| `feat!` / `fix!` / `BREAKING CHANGE:` | **not allowed before v1.0** (would be minor via `bump-minor-pre-major`) |
 | `docs`, `style`, `chore`, `refactor`, `test`, `build`, `ci` | **none** |
+
+## Pre-1.0
+
+The package is below 1.0.0. Do not mark commits or PR titles as breaking, even
+for breaking changes (e.g. the Remix v3 migration). Describe the break in the
+PR body and the upgrade notes in `docs/` instead. `release-please-config.json`
+sets `bump-minor-pre-major: true` as a safety net, so a stray marker bumps the
+minor version, never to 1.0.0. 1.0.0 is released deliberately with a
+`Release-As: 1.0.0` commit footer.
 
 ## Examples
 
