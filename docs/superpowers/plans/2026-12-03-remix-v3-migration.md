@@ -1,6 +1,6 @@
 # Remix v3 Migration Plan
 
-> **Status (2026-12-03):** Proposal. Nothing is implemented. The phases are ordered so each one can ship to `master` on its own.
+> **Status (2026-12-03):** Approved direction: a full switch to Remix v3, with React removed (see the decision in §0). Nothing is implemented yet. The phases are ordered so each one can ship to `master` on its own.
 
 **Goal:** Replace React Router 8 (framework mode + Vite) with Remix v3 as bermooda's application framework. Lean on Remix's built-in packages (router, middleware, cookies, assets, static files, compression, component runtime, headless UI) and remove as many third-party runtime and dev dependencies as possible.
 
@@ -28,7 +28,7 @@ So "switch to Remix v3" means:
 | Theme (`@bermooda/theme-default`)                           | 32 components                                       | High. The contract stays, the implementation is rewritten.  |
 | Email templates (`@react-email/*`)                          | 25 files                                            | Medium. Static markup, ported to `renderToString`.          |
 
-**Decision required before Phase 3.** If keeping React is non-negotiable, Remix v3 is the wrong target. The React path forward is React Router 8, which is where Remix v2 went, and the dependency trimming in §6 can be done there. Everything below assumes the team accepts that the UI is rewritten off React.
+**Decision (2026-12-03): full switch to Remix v3, React removed.** The team knows Remix v3 does not use React and accepts that the whole UI layer is rewritten on `remix/component`: admin, theme, plugin UI, and emails. Staying on React Router 8 (the React continuation of Remix v2) and a hybrid that keeps React for rendering were both considered and rejected. The end state has no `react`, `react-dom`, or `react-router` dependency anywhere in the platform or in first-party extensions. Do not reopen this in later phases. Plan work so React is gone at the end of Phase 6.
 
 ---
 
@@ -164,7 +164,7 @@ Each phase ends with `npm run lint`, the relevant `npm run test` projects, a pro
 - [ ] Add `server.js`. Move bootstrap out of `entry.server.jsx`. Add static, compression, logger, and error middleware. Add a catch-all that forwards to React Router's `createRequestHandler(build)` (`build` from `vite build`).
 - [ ] Update the `dev` and `start` scripts and the `Dockerfile`. Drop `@react-router/serve` and `isbot` (bots get the same fully rendered HTML). Replace `dotenv` with `--env-file`.
 - [ ] CLI (`bermooda/cli`): update `commands/dev.js`, the help text, the `update-merge.js` managed-file list (`server.js`, `app/router.js`, later removal of `react-router.config.js`/`vite.config.js`/`entry.server.jsx`/`root.jsx`), and the ignore list in `download.js`.
-- [ ] Update CLAUDE.md, AGENTS.md, and `.cursor/rules` **now**: new routes are written for Remix v3, and React Router code is legacy. Without this, agents keep adding React Router modules.
+- [ ] Update CLAUDE.md, AGENTS.md, and `.cursor/rules` **now**. Record that the project is moving fully to Remix v3 and dropping React (link this plan). New routes and components are written for Remix v3 and `remix/component`. React and React Router code is legacy and must not be extended. Without this, agents keep adding React Router modules.
 
 ### Phase 2: Non-UI routes
 
