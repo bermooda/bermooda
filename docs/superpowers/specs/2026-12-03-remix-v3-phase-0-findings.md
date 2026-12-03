@@ -116,6 +116,8 @@ This is a mechanical class codemod, with no visual change. **→ plan §2.4 repl
 
 ## Other findings
 
+- **release-please would have shipped 1.0.0.** Neither `bermooda` (default) nor `theme-default`/`plugin-resend` (explicit `false`) nor `mcp` set `bump-minor-pre-major`, so one `feat!` or `BREAKING CHANGE:` commit on a 0.x version releases 1.0.0. Now set to `true` in all four, and the pre-1.0 no-marker rule is in each repository's `AGENTS.md` and `.cursor/rules`. `@bermooda/cli` is already 1.4.2: its migration changes stay backward compatible. **→ plan §1.1.**
+- **Staying on 0.x breaks the engine-based React-theme skip.** Existing themes declare `bermooda.engine: ">=0.1.0"`, which every 0.x release satisfies. The plan now uses an explicit `bermooda.contract` field (missing = 1 = React, Remix = 2). **→ plan §3/§4.**
 - `remix` requires **Node ≥ 24.3** (`engines`). bermooda says `>=24`. **→ plan, Phase 1.**
 - Remix's own conventions are `app/routes.ts` (URL map, matches our `app/routes.js`), `app/router.ts`, `app/actions/<name>/controller.tsx` and browser code in `public/` folders. `remix routes` and `remix doctor` check the `app/actions` layout. Decide in Phase 2 whether to adopt `app/actions/` (and get the tooling) or keep `app/routes/**` as handler modules. **→ plan, Phase 2 decision.**
 - The built-in `render()` middleware (`remix/middleware/render`) provides `context.render(<Page />)` with client-entry resolution through the asset server. The plan's own `render.server.jsx` shrinks to a `Document` + layout wrapper. **→ plan §2.2.**

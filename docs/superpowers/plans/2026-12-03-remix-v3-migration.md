@@ -49,7 +49,28 @@ Rules that apply in every phase:
 - A URL is served by exactly one side. When a group moves, its entries leave `app/routes.js` (React Router) and enter the Remix route map in the same PR.
 - **Themes are all-or-nothing.** A theme is either React or Remix components. The storefront therefore moves as one block (Phase 4), together with the `theme-default` release.
 - Admin sections move one nav group at a time, each behind the visual gate.
-- Conventional Commits. Phase 4 is `feat!` and starts the next major. release-please owns the version.
+- Conventional Commits, and **no breaking-change markers** (see §1.1). release-please owns the version.
+- Leave every touched file cleaner than you found it (see §1.2).
+
+### 1.1 Releases: stay below 1.0
+
+bermooda is pre-v1 (0.13.0 at the start of this plan). **No commit or PR title in this migration may trigger a breaking-change release** through release-please. This applies to every repository it touches.
+
+- **Never use `feat!`, `fix!` or a `BREAKING CHANGE:` footer**, not even for the steps that are breaking (theme contract v2 in Phase 4, removal of React in Phase 6). Use `feat`, `fix`, `refactor`, and so on.
+- Describe what breaks in the PR body and in the upgrade notes, `docs/upgrading/remix-v3.md` (created in Phase 1, extended by every phase that changes a contract). The changelog entry links there.
+- **Safety net:** each 0.x repository's `release-please-config.json` sets `"bump-minor-pre-major": true` (and `"bump-patch-for-minor-pre-major": false`). A stray breaking marker then bumps the minor version (0.13 → 0.14), never to 1.0.0. Done in Phase 0 for `bermooda`, `theme-default`, `plugin-resend`, and `mcp`.
+- `@bermooda/cli` is already 1.x, so a breaking marker there would release 2.0.0. Its migration changes stay backward compatible instead: it supports both the React Router and the Remix project layout until Phase 6 has shipped, so there is no reason for a marker.
+- 1.0.0 is a deliberate product decision, not a side effect of this migration. When the team decides, release it with a `Release-As: 1.0.0` commit footer.
+- `AGENTS.md` and `.cursor/rules/conventional-commits.mdc` carry the same rule for agents.
+
+### 1.2 Clean up and improve along the way
+
+The migration rewrites most of the UI and touches every route, which makes it the cheapest moment to pay down debt. Rules:
+
+- **Every PR leaves the code it touches cleaner.** Delete dead code, merge duplicates, simplify, add JSDoc to changed exports, and add tests for the behavior you touched. Don't port a mess 1:1 when a simpler version is obvious.
+- **Keep moves and changes apart.** A _move_ commit (React Router → Remix) keeps behavior, so the HTTP contract and visual gates stay meaningful. Bug fixes and improvements go in their own `fix:`/`refactor:`/`perf:` commits, in the same PR or a follow-up. Re-record the contract snapshot or visual baseline in the same commit that intentionally changes them, and say why.
+- **The admin design freeze still applies to cleanups.** No visual change except fixes of visual bugs, each with reviewer sign-off on its diff (e.g. the drawer stacking bug found in Phase 0).
+- **Record it.** Each phase below lists its known cleanup items. Add the ones you find while working, check them off, and note anything larger than a PR in the findings or a follow-up plan.
 
 ---
 
@@ -132,19 +153,19 @@ These are built once in Phase 3 and used by both admin and themes:
 - **Package additions** _(Phase 0)_: `package.json` gets `"type": "module"` (node-tsx loads `.jsx` as CommonJS otherwise). The theme root ships a `tsconfig.json` with `"jsxImportSource": "remix/component"`. Browser-reachable npm dependencies are declared in `bermooda.browserPackages` (e.g. `["@stripe/stripe-js"]`), and the asset server allowlist is generated from it, because nested extension `node_modules` are not covered by `allowPackages`. The same three rules apply to plugins with UI.
 - Router primitives become platform primitives: `<a href={routes.product.href({ slug })}>`, `<form method="post">`. The theme SDK (`#/core/storefront/sdk`) re-exports `routes`, `useT`/`useFormatPrice` equivalents, `SlotBlocks`, the UI kit, and the icons, so themes never import router internals.
 - **Discovery is runtime, not `import.meta.glob`.** `app/core/themes/index.server.js` reads `app/themes/*/package.json` with `fs` and `import()`s `index.js` at bootstrap. `storefront-components/index.js` loses its lazy-chunk and `use()` machinery. Rendering is on the server, and the browser fetches only the active theme's islands that are actually on the page. That keeps the current "inactive themes cost shoppers nothing" property with less code.
-- `bermooda.engine`: the platform goes to the next major in Phase 4. React themes declare `>=0.x` ranges, so they fail the engine check and are **soft-skipped with the existing "Skipping incompatible theme" log**. Add an admin notice on the Themes page so merchants see why. `theme-default` ships `bermooda.engine: ">=1.0.0"` (or whatever the next major is) in lockstep.
+- **Contract marker, not a major version.** Because bermooda stays below 1.0 (§1.1), the semver `bermooda.engine` check cannot tell React themes apart: they declare ranges like `">=0.1.0"`, which every 0.x release satisfies. Add an explicit `bermooda.contract` field to `package.json` instead. A missing field means contract 1 (React); Remix themes declare `2`. From Phase 4 on, discovery **soft-skips contract-1 themes** with the same log-and-skip path as incompatible engines ("Skipping theme built for contract 1 (React)"). Add an admin notice on the Themes page so merchants see why. `theme-default` ships `"contract": 2` and `bermooda.engine: ">=0.N.0"`, where 0.N is the minor version that ships Phase 4, in lockstep.
 - `theme-default` peer dependencies: `react`, `react-dom`, `react-router`, `@heroicons/react`, and `clsx` become `remix`. `@stripe/react-stripe-js` is replaced by `@stripe/stripe-js` used directly inside the payment-element island.
 
 ## 4. Plugins: contract v2
 
-**Unchanged and fully compatible.** Server-only plugins need **no code change**: `definePlugin`, `defineHooks`, `defineProvider(s)`, `ctx`, before-hooks and `deny`, `PluginData`, settings (including encrypted passwords), the enable/disable lifecycle, ordering, and i18n are all framework-agnostic. `@bermooda/plugin-resend` is in this group, and its `engine: ">=0.1.0"` already allows the new major. A test should load it under the new bootstrap to confirm it.
+**Unchanged and fully compatible.** Server-only plugins need **no code change**: `definePlugin`, `defineHooks`, `defineProvider(s)`, `ctx`, before-hooks and `deny`, `PluginData`, settings (including encrypted passwords), the enable/disable lifecycle, ordering, and i18n are all framework-agnostic. `@bermooda/plugin-resend` is in this group. Its `engine: ">=0.1.0"` keeps matching because the platform stays 0.x, and it needs no `bermooda.contract` field: contract checks apply only to plugins with UI (`blocks`, admin or storefront routes). A test should load it under the new bootstrap to confirm it.
 
 **UI-bearing plugins:**
 
 - The route descriptor **shape is kept**: `{ path, loader?, action?, Component }`. The `/admin/plugins/:pluginId/*` and `/apps/:pluginId/*` dispatchers are rewritten as Remix handlers with the same policies: admin ignores enabled state, `/apps` requires enabled, 404 for unknown, 405 when no `action`, the core `save-settings` intent, and the theme `Layout` wrapper on `/apps`.
   - `GET` calls `loader`, then renders `Component` with `{ loaderData, params }`.
   - `POST` calls `action`. A returned `Response` passes through. Plain data re-renders with `{ loaderData, actionData, params }`. The page props plugins see today stay the same.
-- `Component` and `blocks` entries become `remix/component` components (the breaking part). Blocks render on the server inside `SlotBlocks`, which also removes today's oddity of component references traveling through loader data.
+- `Component` and `blocks` entries become `remix/component` components (the breaking part). Plugins with UI declare `bermooda.contract: 2`. From Phase 4 on, contract-1 plugins with UI are soft-skipped like themes, and server-only plugins are unaffected. Blocks render on the server inside `SlotBlocks`, which also removes today's oddity of component references traveling through loader data.
 - The server/client file split (`routes/index.server.js` + `routes.client.js`) is no longer needed. Rendering is on the server, so the dispatcher accepts `Component` on the server descriptor. It still reads `routes.client.js` when present and merges by `path`, so existing plugins keep their layout. Delete the `*.client.js` stubbing workaround note in `app/core/plugins/admin-routes.js`.
 - Discovery moves from `import.meta.glob` to the same runtime `fs` + `import()` scan as themes (`registry.server.js`, `admin-routes.js`, `storefront-routes.js`).
 
@@ -162,6 +183,8 @@ Each phase ends with `npm run lint`, the relevant `npm run test` projects, a pro
 - [x] **Visual baseline:** `scripts/admin-visual-baseline.mjs` (`npm run visual:admin`) covers 67 pages × light/dark × desktop/mobile (268 screenshots, zero run-to-run noise). Seeded dates are relative to seeding, so capture baseline and candidate **in the same job against the same database** instead of storing baselines. Wiring it into CI is a follow-up.
 - [x] **HTTP contract tests:** `scripts/http-contract.mjs` (`npm run contract:record` / `contract:verify`) holds 123 contracts in `test/contract/http-contract.snapshot.json`. They are identical through the Spike A Remix front server. The run exposed 5 existing API bugs (see findings); fix them in separate PRs and re-record.
 - [x] Pin `remix` (3.3.0) and `@remix-run/ui` (0.14.0) to exact versions, as dev dependencies until Phase 1.
+- [x] Release safety net (§1.1): `bump-minor-pre-major: true` in `bermooda`, `theme-default`, `plugin-resend`, and `mcp`. The pre-1.0 commit rule is in `AGENTS.md` and `.cursor/rules/conventional-commits.mdc` of each repository.
+- [x] Cleanup (§1.2): the guardrail scripts share `scripts/lib/` helpers (route flattening from `app/routes.js`, guarded local-SQLite access), use `node:util` `parseArgs`, no longer shell out to a `sqlite3` CLI, and report missing screenshots separately from real errors.
 
 ### Phase 1: Remix server shell with React Router fallback
 
@@ -170,8 +193,14 @@ Each phase ends with `npm run lint`, the relevant `npm run test` projects, a pro
 - [ ] _(Phase 0)_ Node loader hooks for `#/` aliases, extensionless imports and `import.meta.glob` (from `spikes/remix-v3/runtime/`, moved to `scripts/`). Add `with { type: 'json' }` to `app/core/extensions/engine.server.js`.
 - [ ] _(Phase 0)_ `"type": "module"` in `bermooda/theme-default` and first-party plugin packages (harmless under Vite). Set `engines.node` to `>=24.3` (required by `remix`). Move `remix` and `@remix-run/ui` to `dependencies`.
 - [ ] Update the `dev` and `start` scripts and the `Dockerfile`. Drop `@react-router/serve` and `isbot` (bots get the same fully rendered HTML). Replace `dotenv` with `--env-file`.
-- [ ] CLI (`bermooda/cli`): update `commands/dev.js`, the help text, the `update-merge.js` managed-file list (`server.js`, `app/router.js`, later removal of `react-router.config.js`/`vite.config.js`/`entry.server.jsx`/`root.jsx`), and the ignore list in `download.js`.
+- [ ] CLI (`bermooda/cli`, already 1.x, so changes must stay backward compatible per §1.1): detect the project layout (React Router or Remix `server.js`) and support both until Phase 6 has shipped. Update `commands/dev.js`, the help text, the `update-merge.js` managed-file list (`server.js`, `app/router.js`, later removal of `react-router.config.js`/`vite.config.js`/`entry.server.jsx`/`root.jsx`), and the ignore list in `download.js`.
 - [ ] Update CLAUDE.md, AGENTS.md, and `.cursor/rules` **now**. Record that the project is moving fully to Remix v3 and dropping React (link this plan). New routes and components are written for Remix v3 and `remix/component`. React and React Router code is legacy and must not be extended. Without this, agents keep adding React Router modules.
+
+Cleanup (§1.2):
+
+- [ ] Create `docs/upgrading/remix-v3.md` (§1.1). Every contract change in later phases adds a section to it.
+- [ ] Replace `console.error` in `app/entry.server.jsx` (moves to `server.js`) with `#/utils/logger.server`.
+- [ ] Move the spike loader hooks into `scripts/` with tests. Delete `spikes/remix-v3/` once Phase 1 has landed.
 
 ### Phase 2: Non-UI routes
 
@@ -181,6 +210,12 @@ Each phase ends with `npm run lint`, the relevant `npm run test` projects, a pro
 - [ ] Port route tests from React Router `loader({ request })` calls to `router.fetch(new Request(...))`. Retire `supertest`.
 - [ ] `npm run contract:verify` passes against the new handlers before each PR merges.
 
+Cleanup (§1.2):
+
+- [ ] Fix the five API bugs the contract snapshot recorded (Phase 0 findings), each as its own `fix:` commit with a re-recorded snapshot: empty-body product creation, 500 on unknown cart line, 500 on bad catalog params, 400 instead of 405 on `GET /webhooks/:provider`, and 409 instead of 401 on setup without a token.
+- [ ] Delete the hand-written `requireMethod` checks (62 route files). Method-specific route definitions give `405` + `Allow` for free.
+- [ ] `routes/health.jsx`: replace `console.error` with the logger. Stop returning the error message in the 500 body.
+
 ### Phase 3: Rendering foundation and emails
 
 - [ ] `Document`, `render()`, the error page, `NotFoundPage` fallback, the i18n/currency/color-mode component context, and island conventions.
@@ -188,14 +223,26 @@ Each phase ends with `npm run lint`, the relevant `npm run test` projects, a pro
 - [ ] Emails: port the 25 `@react-email` templates and components to `remix/component` + `renderToString`. Keep the markup and inline styles. Snapshot the rendered HTML of every template before and after and diff it, since email clients are unforgiving. This step is independent and can run in parallel with Phase 2.
 - [ ] Runtime theme and plugin discovery (§3, §4). It replaces `import.meta.glob` for server-side discovery. The React side keeps its globs until Phase 4.
 
-### Phase 4: Storefront and theme contract v2 (`feat!`, next major)
+Cleanup (§1.2):
+
+- [ ] Replace the 8 `import.meta.glob` call sites with one runtime discovery module for themes, plugins, and i18n catalogs. Merge the three parallel plugin route registries (`admin-routes.js`, `storefront-routes.js`, `registry.server.js`) into one, and drop the `*.client.js` naming workaround.
+- [ ] Emails: merge duplicated layout and footer markup across the 25 templates while porting. Diff the rendered HTML snapshots to prove nothing changed.
+- [ ] Add `with { type: 'json' }` to the remaining JSON imports.
+
+### Phase 4: Storefront and theme contract v2 (`feat`, next 0.x minor; no breaking marker, see §1.1)
 
 - [ ] Move all storefront routes at once: home, catalog, search, cart, checkout, thank-you, account (public and protected), CMS pages, and the `/apps/:pluginId/*` dispatcher. Layout loaders become middleware.
 - [ ] Theme SDK (`#/core/storefront/sdk`). `getStorefrontComponent` becomes a synchronous server lookup.
-- [ ] `bermooda/theme-default`: port all 32 components. Use islands for the cart, checkout steps, Stripe payment element, account address editor, catalog filters, and locale/currency switchers. Bump `engine`. Release in lockstep with this phase.
+- [ ] `bermooda/theme-default`: port all 32 components. Use islands for the cart, checkout steps, Stripe payment element, account address editor, catalog filters, and locale/currency switchers. Set `bermooda.contract: 2` and bump `engine` to `>=0.N.0`. Release in lockstep with this phase (as a `feat`, not `feat!`).
 - [ ] Slot blocks render on the server. The plugin storefront dispatcher keeps the descriptor shape (§4).
-- [ ] Update `docs/themes.md` and `docs/plugins.md` (contract v2 sections plus a short "porting a React theme or plugin" guide). Add the admin "incompatible theme" notice.
+- [ ] Update `docs/themes.md` and `docs/plugins.md` (contract v2 sections, the `bermooda.contract` field, plus a short "porting a React theme or plugin" guide), and add the Phase 4 section to `docs/upgrading/remix-v3.md`. Add the admin "incompatible theme" notice.
 - [ ] Storefront end-to-end checks: browse, add to cart, currency switch, checkout with Stripe test mode and manual payment, register, login, reset password, return request, wishlist, and a plugin `/apps` page with a slot block.
+
+Cleanup (§1.2):
+
+- [ ] Delete the lazy theme-chunk machinery in `#/core/themes/storefront-components` (`use()`, `LOADERS`, browser globs). Lookup becomes a plain server-side map.
+- [ ] Stop passing component references through loader data for slot blocks. `SlotBlocks` resolves them on the server.
+- [ ] `theme-default`: delete the unused `routes.js` (`routeComponents` is not imported anywhere), and drop `@stripe/react-stripe-js` and `clsx`.
 
 ### Phase 5: Admin, one nav group at a time (design frozen)
 
@@ -213,12 +260,23 @@ Each group PR:
 - [ ] Passes the visual baseline diff (light and dark, desktop and mobile; baseline and candidate captured in the same job) and keyboard and focus behavior checks on menus, dialogs, and comboboxes. Diffs that fix existing bugs (e.g. the React drawer's sticky-header stacking) get an explicit reviewer sign-off.
 - [ ] Removes its entries from the React Router `app/routes.js` and adds them to the Remix map.
 
+Cleanup (§1.2):
+
+- [ ] Replace per-row `onClick`/`onKeyDown` navigation on `tr[role="link"]` (dashboard, orders, customers, companies, quotes, …) with one delegated handler plus a real link in each row. Same visuals, better accessibility (Spike C pattern).
+- [ ] Fix the mobile-drawer stacking bug (sticky table header painted above the backdrop) by using the native `<dialog>`. Sign off its visual diff.
+- [ ] Replace `console.error` in `routes/admin/reset-password.jsx` with proper error handling. Merge the editor components' repeated form/pending/error patterns into the shared form islands.
+
 ### Phase 6: Remove React Router, React, and Vite
 
 - [ ] Delete the fallback, `react-router.config.js`, `vite.config.js`, `app/entry.server.jsx`, `app/root.jsx`, and the Vite-only code (`import.meta.env.SSR` branches, the lazy theme globs).
 - [ ] _(Phase 0)_ Codemod imports to explicit file extensions and map `#/*` through `package.json` `"imports"`, then delete the Node loader hooks. Update the CLAUDE.md "no file extensions" rule. Move the root `tsconfig`/`jsconfig` to `"jsxImportSource": "remix/component"` and drop the per-folder ones.
 - [ ] Remove dependencies (§6). Remove the oxlint React and React Router rules and add rules that block `react` and `react-router` imports in `app/**`, `app/themes/**`, and `app/plugins/**`.
 - [ ] Final CLAUDE.md, AGENTS.md, and `.cursor/rules/ecommerce-architecture.mdc` rewrite: the React Router sections become Remix v3 equivalents (route map, controllers, middleware, islands).
+
+Cleanup (§1.2):
+
+- [ ] Delete the Vite-only extension workarounds: `ssr.noExternal` for nested extension dependencies and the shared-graph build config. Keep `install-extension-deps.mjs` and `sync-extension-tw-sources.mjs`.
+- [ ] Remove oxlint rules and `jsconfig` paths that only existed for React and Vite. Run a final dead-code sweep over `app/hooks/` and `app/components/` (React-only hooks such as `use-toaster` and `use-color-mode` are replaced by islands).
 
 ### Phase 7 (optional): Tests on `remix/test`
 
@@ -252,15 +310,16 @@ Each group PR:
 
 ## 7. Risks
 
-| Risk                                                                                      | Mitigation                                                                                                                                                               |
-| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| UI rewrite size (~180 page routes, 59 admin components, 32 theme components, 25 emails)   | Strangler phases. Mechanical JSX carries over. Shared islands for the recurring `useFetcher`/`useNavigation` patterns.                                                   |
-| Admin visual drift (focus rings, transitions, portal stacking, `data-*` state variants)   | Spike C showed 0 px for the shell. Pixel-diff gate on every admin PR. Class-variant codemod onto `@remix-run/ui` attributes                                              |
-| Remix 3 API churn (young major; `remix/ui` → `@remix-run/ui` already moved)               | Exact version pins. Upgrade deliberately. Thin wrappers (`render()`, UI kit, theme SDK) so churn hits one place.                                                         |
-| Third-party React themes and plugins break                                                | Engine soft-skip already exists. Admin notice, porting guide, unchanged descriptor and props contracts. The ecosystem is first-party today, so breaking now is cheapest. |
-| Lost client interactivity (command palette, POS, product editor, checkout)                | Port these last within their phase, with Playwright flows per island                                                                                                     |
-| Tailwind outside the asset pipeline                                                       | Tailwind CLI watch plus the existing extension-sources sync. Spike B confirms it.                                                                                        |
-| Two pipelines during transition (Vite for the fallback, `remix/assets` for native routes) | Accepted temporarily. Removed in Phase 6.                                                                                                                                |
+| Risk                                                                                      | Mitigation                                                                                                                                                                                           |
+| ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| UI rewrite size (~180 page routes, 59 admin components, 32 theme components, 25 emails)   | Strangler phases. Mechanical JSX carries over. Shared islands for the recurring `useFetcher`/`useNavigation` patterns.                                                                               |
+| Admin visual drift (focus rings, transitions, portal stacking, `data-*` state variants)   | Spike C showed 0 px for the shell. Pixel-diff gate on every admin PR. Class-variant codemod onto `@remix-run/ui` attributes                                                                          |
+| An accidental 1.0.0 (or CLI 2.0.0) release from a breaking-change commit                  | §1.1: no `!`/`BREAKING CHANGE:` markers; `bump-minor-pre-major: true` in every 0.x repo; CLI changes stay backward compatible                                                                        |
+| Remix 3 API churn (young major; `remix/ui` → `@remix-run/ui` already moved)               | Exact version pins. Upgrade deliberately. Thin wrappers (`render()`, UI kit, theme SDK) so churn hits one place.                                                                                     |
+| Third-party React themes and plugins break                                                | `bermooda.contract` soft-skip (reuses the engine skip path), admin notice, porting guide, unchanged descriptor and props contracts. The ecosystem is first-party today, so breaking now is cheapest. |
+| Lost client interactivity (command palette, POS, product editor, checkout)                | Port these last within their phase, with Playwright flows per island                                                                                                                                 |
+| Tailwind outside the asset pipeline                                                       | Tailwind CLI watch plus the existing extension-sources sync. Spike B confirms it.                                                                                                                    |
+| Two pipelines during transition (Vite for the fallback, `remix/assets` for native routes) | Accepted temporarily. Removed in Phase 6.                                                                                                                                                            |
 
 ## 8. Repositories touched
 
