@@ -1,0 +1,2833 @@
+{
+  "GET /robots.txt": {
+    "status": 200,
+    "mediaType": "text/plain",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": "text/plain body"
+  },
+  "GET /sitemap.xml": {
+    "status": 200,
+    "mediaType": "application/xml",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": "application/xml body"
+  },
+  "GET /api/v1/cart": {
+    "status": 400,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "message": "string"
+    }
+  },
+  "GET /api/v1/catalog": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "limit": "number",
+      "page": "number",
+      "products": [
+        {
+          "createdAt": "string",
+          "description": "string",
+          "id": "string",
+          "media": [],
+          "position": "number",
+          "productType": "string",
+          "publishedAt": "string",
+          "slug": "string",
+          "title": "string",
+          "updatedAt": "string",
+          "variants": [
+            {
+              "createdAt": "string",
+              "id": "string",
+              "inventoryCount": "number",
+              "inventoryTracked": "boolean",
+              "position": "number",
+              "prices": [
+                {
+                  "comparePriceCents": "null",
+                  "createdAt": "string",
+                  "currency": "string",
+                  "id": "string",
+                  "priceCents": "number",
+                  "updatedAt": "string",
+                  "variantId": "string"
+                }
+              ],
+              "productId": "string",
+              "sku": "string",
+              "taxClassId": "null",
+              "updatedAt": "string"
+            }
+          ]
+        }
+      ],
+      "total": "number"
+    }
+  },
+  "GET /api/v1/categories": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "categories": [
+        {
+          "children": [],
+          "createdAt": "string",
+          "description": "string",
+          "id": "string",
+          "parentId": "null",
+          "position": "number",
+          "slug": "string",
+          "title": "string",
+          "updatedAt": "string"
+        }
+      ]
+    }
+  },
+  "GET /api/v1/checkout": {
+    "status": 400,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "message": "string"
+    }
+  },
+  "GET /api/v1/search": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "facets": {
+        "attributes": [
+          {
+            "name": "string",
+            "values": [
+              {
+                "count": "number",
+                "value": "string"
+              }
+            ]
+          }
+        ],
+        "availability": {
+          "inStock": "number",
+          "total": "number"
+        },
+        "categories": [
+          {
+            "count": "number",
+            "id": "string",
+            "name": "string"
+          }
+        ],
+        "price": {
+          "max": "number",
+          "min": "number"
+        }
+      },
+      "limit": "number",
+      "page": "number",
+      "products": [
+        {
+          "createdAt": "string",
+          "description": "string",
+          "id": "string",
+          "media": [],
+          "position": "number",
+          "productType": "string",
+          "publishedAt": "string",
+          "slug": "string",
+          "title": "string",
+          "updatedAt": "string",
+          "variants": [
+            {
+              "createdAt": "string",
+              "id": "string",
+              "inventoryCount": "number",
+              "inventoryTracked": "boolean",
+              "position": "number",
+              "prices": [
+                {
+                  "comparePriceCents": "null",
+                  "createdAt": "string",
+                  "currency": "string",
+                  "id": "string",
+                  "priceCents": "number",
+                  "updatedAt": "string",
+                  "variantId": "string"
+                }
+              ],
+              "productId": "string",
+              "sku": "string",
+              "taxClassId": "null",
+              "updatedAt": "string"
+            }
+          ]
+        }
+      ],
+      "query": "string",
+      "total": "number"
+    }
+  },
+  "GET /api/admin/v1/admin-users": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "total": "number",
+      "users": [
+        {
+          "createdAt": "string",
+          "email": "string",
+          "emailVerified": "boolean",
+          "id": "string",
+          "name": "string",
+          "role": "string"
+        }
+      ]
+    }
+  },
+  "GET /api/admin/v1/api-keys": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "apiKeys": [
+        {
+          "createdAt": "string",
+          "expiresAt": "null",
+          "id": "string",
+          "label": "string",
+          "lastUsedAt": "string",
+          "scopes": ["string"],
+          "updatedAt": "string"
+        }
+      ],
+      "limit": "number",
+      "page": "number",
+      "total": "number"
+    }
+  },
+  "GET /api/admin/v1/audit-logs": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "auditLogs": [
+        {
+          "action": "string",
+          "actorEmail": "null",
+          "actorId": "null",
+          "actorType": "string",
+          "createdAt": "string",
+          "diff": "null",
+          "entityId": "string",
+          "entityType": "string",
+          "id": "string",
+          "metadata": {
+            "productId": "string"
+          }
+        }
+      ],
+      "limit": "number",
+      "page": "number",
+      "supportedEvents": ["string"],
+      "total": "number",
+      "totalPages": "number"
+    }
+  },
+  "GET /api/admin/v1/back-in-stock-subscriptions": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "limit": "number",
+      "page": "number",
+      "subscriptionStatuses": ["string"],
+      "subscriptions": [
+        {
+          "createdAt": "string",
+          "customer": {
+            "email": "string",
+            "id": "string",
+            "name": "string"
+          },
+          "customerId": "string",
+          "email": "string",
+          "id": "string",
+          "notifiedAt": "null",
+          "productId": "string",
+          "productTitle": "string",
+          "variantId": "string",
+          "variantSku": "string"
+        }
+      ],
+      "total": "number",
+      "totalPages": "number"
+    }
+  },
+  "GET /api/admin/v1/categories": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "categories": [
+        {
+          "children": [],
+          "createdAt": "string",
+          "description": "string",
+          "id": "string",
+          "parentId": "null",
+          "position": "number",
+          "slug": "string",
+          "title": "string",
+          "updatedAt": "string"
+        }
+      ],
+      "locale": "string"
+    }
+  },
+  "GET /api/admin/v1/channels": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "channels": [
+        {
+          "active": "boolean",
+          "createdAt": "string",
+          "currency": "string",
+          "domain": "null",
+          "handle": "string",
+          "id": "string",
+          "isDefault": "boolean",
+          "locale": "string",
+          "name": "string",
+          "updatedAt": "string"
+        }
+      ],
+      "limit": "number",
+      "page": "number",
+      "total": "number"
+    }
+  },
+  "GET /api/admin/v1/collections": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "collections": [
+        {
+          "_count": {
+            "products": "number"
+          },
+          "collectionType": "string",
+          "createdAt": "string",
+          "handle": "string",
+          "id": "string",
+          "position": "number",
+          "publishedAt": "string",
+          "rulesJson": "null",
+          "title": "string",
+          "updatedAt": "string"
+        }
+      ],
+      "limit": "number",
+      "page": "number",
+      "total": "number"
+    }
+  },
+  "GET /api/admin/v1/companies": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "companies": [
+        {
+          "active": "boolean",
+          "createdAt": "string",
+          "id": "string",
+          "memberCount": "number",
+          "name": "string",
+          "netTermsDays": "number",
+          "quoteCount": "number",
+          "taxId": "string",
+          "updatedAt": "string"
+        }
+      ],
+      "limit": "number",
+      "page": "number",
+      "total": "number",
+      "totalPages": "number"
+    }
+  },
+  "GET /api/admin/v1/customers": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "customers": [
+        {
+          "createdAt": "string",
+          "email": "string",
+          "emailVerified": "boolean",
+          "id": "string",
+          "name": "string",
+          "phone": "string",
+          "preferredLocale": "string",
+          "updatedAt": "string"
+        }
+      ],
+      "limit": "number",
+      "page": "number",
+      "total": "number"
+    }
+  },
+  "GET /api/admin/v1/discounts": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "discounts": [
+        {
+          "active": "boolean",
+          "appliesTo": "string",
+          "automatic": "boolean",
+          "code": "string",
+          "createdAt": "string",
+          "currency": "null",
+          "customerGroupId": "null",
+          "expiresAt": "string",
+          "id": "string",
+          "maxUsesCount": "null",
+          "minQuantity": "null",
+          "minSubtotalCents": "null",
+          "priority": "number",
+          "rulesJson": "null",
+          "stackable": "boolean",
+          "startsAt": "null",
+          "title": "string",
+          "type": "string",
+          "updatedAt": "string",
+          "usedCount": "number",
+          "value": "number"
+        }
+      ],
+      "limit": "number",
+      "page": "number",
+      "total": "number"
+    }
+  },
+  "GET /api/admin/v1/gift-cards": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "giftCards": [
+        {
+          "balanceCents": "number",
+          "code": "string",
+          "createdAt": "string",
+          "currency": "string",
+          "customer": "null",
+          "customerId": "null",
+          "expiresAt": "null",
+          "id": "string",
+          "initialBalanceCents": "number",
+          "status": "string",
+          "updatedAt": "string"
+        }
+      ],
+      "limit": "number",
+      "page": "number",
+      "total": "number"
+    }
+  },
+  "GET /api/admin/v1/imports": {
+    "status": 400,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "message": "string"
+    }
+  },
+  "GET /api/admin/v1/loyalty": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "config": {
+        "enabled": "boolean",
+        "pointsPerDollar": "number",
+        "redemptionRateCents": "number",
+        "referralBonusPoints": "number"
+      }
+    }
+  },
+  "GET /api/admin/v1/media": {
+    "status": 400,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "message": "string"
+    }
+  },
+  "GET /api/admin/v1/menus": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "menuHandles": ["string"],
+      "menus": [
+        {
+          "handle": "string",
+          "id": "string",
+          "itemCount": "number",
+          "title": "string"
+        }
+      ]
+    }
+  },
+  "GET /api/admin/v1/orders": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "limit": "number",
+      "orders": [
+        {
+          "billingAddressJson": "string",
+          "couponCode": "null",
+          "createdAt": "string",
+          "currency": "string",
+          "customerId": "string",
+          "discountCents": "number",
+          "email": "string",
+          "giftCardCents": "number",
+          "id": "string",
+          "lines": [
+            {
+              "createdAt": "string",
+              "fulfilledQuantity": "number",
+              "id": "string",
+              "orderId": "string",
+              "priceCents": "number",
+              "quantity": "number",
+              "returnedQuantity": "number",
+              "sku": "string",
+              "title": "string",
+              "totalCents": "number",
+              "variantId": "string"
+            }
+          ],
+          "loyaltyPointsCents": "number",
+          "notes": "null",
+          "orderNumber": "string",
+          "paymentIntentId": "string",
+          "paymentProvider": "string",
+          "pickupLocationId": "null",
+          "salesChannelId": "string",
+          "shippingAddressJson": "string",
+          "shippingCents": "number",
+          "status": "string",
+          "storeCreditCents": "number",
+          "subtotalCents": "number",
+          "taxCents": "number",
+          "taxExempt": "boolean",
+          "totalCents": "number",
+          "updatedAt": "string",
+          "vatId": "null"
+        }
+      ],
+      "page": "number",
+      "total": "number"
+    }
+  },
+  "GET /api/admin/v1/pages": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "limit": "number",
+      "page": "number",
+      "pageStatuses": ["string"],
+      "pages": [
+        {
+          "createdAt": "string",
+          "id": "string",
+          "publishedAt": "string",
+          "slug": "string",
+          "status": "string",
+          "title": "string",
+          "type": "string",
+          "updatedAt": "string"
+        }
+      ],
+      "total": "number",
+      "totalPages": "number"
+    }
+  },
+  "GET /api/admin/v1/plugins": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "enabledPlugins": [],
+      "orderedPlugins": [],
+      "pluginOrder": [],
+      "pluginSettings": {},
+      "plugins": []
+    }
+  },
+  "GET /api/admin/v1/pos": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "limit": "number",
+      "page": "number",
+      "posOrderStatuses": ["string"],
+      "posSessionStatuses": ["string"],
+      "sessions": [
+        {
+          "closedAt": "null",
+          "createdAt": "string",
+          "id": "string",
+          "location": {
+            "id": "string",
+            "name": "string"
+          },
+          "locationId": "string",
+          "openedAt": "string",
+          "orderCount": "number",
+          "orders": [
+            {
+              "currency": "string",
+              "id": "string",
+              "orderId": "null",
+              "status": "string",
+              "totalCents": "number"
+            }
+          ],
+          "staff": {
+            "email": "string",
+            "id": "string",
+            "name": "string"
+          },
+          "staffId": "string",
+          "status": "string",
+          "updatedAt": "string"
+        }
+      ],
+      "total": "number",
+      "totalPages": "number"
+    }
+  },
+  "GET /api/admin/v1/products": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "limit": "number",
+      "page": "number",
+      "products": [
+        {
+          "createdAt": "string",
+          "description": "string",
+          "id": "string",
+          "media": [],
+          "position": "number",
+          "productType": "string",
+          "publishedAt": "string",
+          "slug": "string",
+          "title": "string",
+          "updatedAt": "string",
+          "variants": [
+            {
+              "createdAt": "string",
+              "id": "string",
+              "inventoryCount": "number",
+              "inventoryTracked": "boolean",
+              "position": "number",
+              "prices": [
+                {
+                  "comparePriceCents": "null",
+                  "createdAt": "string",
+                  "currency": "string",
+                  "id": "string",
+                  "priceCents": "number",
+                  "updatedAt": "string",
+                  "variantId": "string"
+                }
+              ],
+              "productId": "string",
+              "sku": "string",
+              "taxClassId": "null",
+              "updatedAt": "string"
+            }
+          ]
+        }
+      ],
+      "total": "number"
+    }
+  },
+  "GET /api/admin/v1/quotes": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "limit": "number",
+      "page": "number",
+      "quoteStatuses": ["string"],
+      "quotes": [
+        {
+          "company": {
+            "id": "string",
+            "name": "string"
+          },
+          "companyId": "string",
+          "createdAt": "string",
+          "currency": "string",
+          "customer": {
+            "email": "string",
+            "id": "string",
+            "name": "string"
+          },
+          "customerId": "string",
+          "expiresAt": "null",
+          "formattedTotal": "string",
+          "id": "string",
+          "lineCount": "number",
+          "notes": "string",
+          "orderId": "null",
+          "quoteNumber": "string",
+          "status": "string",
+          "subtotalCents": "number",
+          "totalCents": "number",
+          "updatedAt": "string"
+        }
+      ],
+      "total": "number",
+      "totalPages": "number"
+    }
+  },
+  "GET /api/admin/v1/returns": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "limit": "number",
+      "page": "number",
+      "returnResolutions": ["string"],
+      "returnStatuses": ["string"],
+      "returns": [
+        {
+          "createdAt": "string",
+          "customerId": "string",
+          "id": "string",
+          "lines": [
+            {
+              "id": "string",
+              "orderLineId": "string",
+              "priceCents": "null",
+              "quantity": "number",
+              "restocked": "boolean",
+              "sku": "string",
+              "title": "string"
+            }
+          ],
+          "order": {
+            "email": "string",
+            "id": "string",
+            "orderNumber": "string"
+          },
+          "orderId": "string",
+          "reason": "string",
+          "resolution": "string",
+          "status": "string",
+          "storeCreditCents": "null",
+          "updatedAt": "string"
+        }
+      ],
+      "total": "number",
+      "totalPages": "number"
+    }
+  },
+  "GET /api/admin/v1/reviews": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "limit": "number",
+      "page": "number",
+      "reviewStatuses": ["string"],
+      "reviews": [
+        {
+          "body": "string",
+          "createdAt": "string",
+          "customer": {
+            "email": "string",
+            "id": "string",
+            "name": "string"
+          },
+          "customerId": "string",
+          "customerName": "string",
+          "id": "string",
+          "productId": "string",
+          "productTitle": "string",
+          "rating": "number",
+          "status": "string",
+          "title": "string",
+          "updatedAt": "string",
+          "verifiedPurchase": "boolean"
+        }
+      ],
+      "total": "number",
+      "totalPages": "number"
+    }
+  },
+  "GET /api/admin/v1/scheduled-exports": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "exportSchedules": ["string"],
+      "exportTypes": ["string"],
+      "limit": "number",
+      "page": "number",
+      "scheduledExports": [
+        {
+          "active": "boolean",
+          "createdAt": "string",
+          "exportType": "string",
+          "filtersJson": "string",
+          "id": "string",
+          "label": "string",
+          "lastRunAt": "string",
+          "recipientEmail": "string",
+          "runs": [
+            {
+              "completedAt": "string",
+              "createdAt": "string",
+              "error": "null",
+              "exportType": "string",
+              "hasFileContent": "boolean",
+              "id": "string",
+              "rowCount": "number",
+              "scheduledExportId": "string",
+              "status": "string"
+            }
+          ],
+          "schedule": "string",
+          "updatedAt": "string"
+        }
+      ],
+      "total": "number"
+    }
+  },
+  "GET /api/admin/v1/settings": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "settings": {
+        "addressValidationProvider": "string",
+        "contactEmail": "string",
+        "currencies": ["string"],
+        "defaultCurrency": "string",
+        "defaultLocale": "string",
+        "locales": ["string"],
+        "seoAllowIndexing": "boolean",
+        "seoBingSiteVerification": "string",
+        "seoGoogleSiteVerification": "string",
+        "seoMetaDescription": "string",
+        "seoMetaTitle": "string",
+        "seoOgImageUrl": "string",
+        "seoTitleTemplate": "string",
+        "seoTwitterHandle": "string",
+        "shippingZones": [],
+        "shopName": "string",
+        "taxMode": "string",
+        "taxRegions": []
+      }
+    }
+  },
+  "GET /api/admin/v1/storage": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "configured": "boolean"
+    }
+  },
+  "GET /api/admin/v1/subscriptions": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "limit": "number",
+      "page": "number",
+      "subscriptionStatuses": ["string"],
+      "subscriptions": [
+        {
+          "createdAt": "string",
+          "currentPeriodEnd": "string",
+          "customer": {
+            "email": "string",
+            "id": "string",
+            "name": "string"
+          },
+          "customerId": "string",
+          "externalSubscriptionId": "null",
+          "id": "string",
+          "plan": {
+            "id": "string",
+            "interval": "string",
+            "intervalCount": "number",
+            "name": "string"
+          },
+          "planId": "string",
+          "status": "string",
+          "updatedAt": "string"
+        }
+      ],
+      "total": "number",
+      "totalPages": "number"
+    }
+  },
+  "GET /api/admin/v1/themes": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "activeTheme": {
+        "description": "string",
+        "id": "string",
+        "settings": [],
+        "slug": "string",
+        "title": "string",
+        "version": "string"
+      },
+      "activeThemeId": "string",
+      "themeSettings": {},
+      "themes": [
+        {
+          "description": "string",
+          "id": "string",
+          "settings": [],
+          "slug": "string",
+          "title": "string",
+          "version": "string"
+        }
+      ]
+    }
+  },
+  "GET /api/admin/v1/webhook-subscriptions": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "limit": "number",
+      "page": "number",
+      "subscriptions": [
+        {
+          "active": "boolean",
+          "createdAt": "string",
+          "events": ["string"],
+          "id": "string",
+          "label": "string",
+          "secret": "string",
+          "updatedAt": "string",
+          "url": "string"
+        }
+      ],
+      "supportedEvents": ["string"],
+      "total": "number"
+    }
+  },
+  "GET /api/admin/v1/wishlists": {
+    "status": 400,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "code": "string",
+      "error": "string"
+    }
+  },
+  "GET /api/v1/addresses/validate": {
+    "status": 400,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "message": "string"
+    }
+  },
+  "GET /api/v1/cart/:token": {
+    "skipped": "no fixture for params"
+  },
+  "GET /api/v1/catalog/:id": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "product": {
+        "categories": [
+          {
+            "category": {
+              "createdAt": "string",
+              "description": "string",
+              "id": "string",
+              "parentId": "null",
+              "position": "number",
+              "slug": "string",
+              "title": "string",
+              "updatedAt": "string"
+            },
+            "categoryId": "string",
+            "createdAt": "string",
+            "id": "string",
+            "position": "number",
+            "productId": "string"
+          }
+        ],
+        "createdAt": "string",
+        "description": "string",
+        "id": "string",
+        "media": [],
+        "options": [],
+        "position": "number",
+        "productType": "string",
+        "publishedAt": "string",
+        "slug": "string",
+        "title": "string",
+        "updatedAt": "string",
+        "variants": [
+          {
+            "createdAt": "string",
+            "id": "string",
+            "inventoryCount": "number",
+            "inventoryTracked": "boolean",
+            "position": "number",
+            "prices": [
+              {
+                "comparePriceCents": "null",
+                "createdAt": "string",
+                "currency": "string",
+                "id": "string",
+                "priceCents": "number",
+                "updatedAt": "string",
+                "variantId": "string"
+              }
+            ],
+            "productId": "string",
+            "sku": "string",
+            "taxClassId": "null",
+            "updatedAt": "string"
+          }
+        ]
+      }
+    }
+  },
+  "GET /api/v1/checkout/:id": {
+    "skipped": "no fixture for params"
+  },
+  "GET /api/admin/v1/address-validation/providers": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "providers": [
+        {
+          "id": "string",
+          "name": "string"
+        }
+      ]
+    }
+  },
+  "GET /api/admin/v1/address-validation/validate": {
+    "status": 400,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "message": "string"
+    }
+  },
+  "GET /api/admin/v1/admin-users/:id": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "user": {
+        "createdAt": "string",
+        "email": "string",
+        "emailVerified": "boolean",
+        "id": "string",
+        "name": "string",
+        "role": "string"
+      }
+    }
+  },
+  "GET /api/admin/v1/api-keys/:id": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "apiKey": {
+        "createdAt": "string",
+        "expiresAt": "null",
+        "id": "string",
+        "label": "string",
+        "lastUsedAt": "string",
+        "scopes": ["string"],
+        "updatedAt": "string"
+      }
+    }
+  },
+  "GET /api/admin/v1/audit-logs/:id": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "auditLog": {
+        "action": "string",
+        "actorEmail": "null",
+        "actorId": "null",
+        "actorType": "string",
+        "createdAt": "string",
+        "diff": "null",
+        "entityId": "string",
+        "entityType": "string",
+        "id": "string",
+        "metadata": {
+          "productId": "string"
+        }
+      }
+    }
+  },
+  "GET /api/admin/v1/back-in-stock-subscriptions/:id": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "subscription": {
+        "createdAt": "string",
+        "customer": {
+          "email": "string",
+          "id": "string",
+          "name": "string"
+        },
+        "customerId": "string",
+        "email": "string",
+        "id": "string",
+        "notifiedAt": "null",
+        "productId": "string",
+        "productTitle": "string",
+        "variantId": "string",
+        "variantSku": "string"
+      }
+    }
+  },
+  "GET /api/admin/v1/categories/:id": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "category": {
+        "children": [],
+        "createdAt": "string",
+        "description": "string",
+        "id": "string",
+        "parentId": "null",
+        "position": "number",
+        "products": [
+          {
+            "categoryId": "string",
+            "createdAt": "string",
+            "id": "string",
+            "position": "number",
+            "product": {
+              "createdAt": "string",
+              "id": "string",
+              "position": "number",
+              "productType": "string",
+              "publishedAt": "string",
+              "updatedAt": "string"
+            },
+            "productId": "string"
+          }
+        ],
+        "slug": "string",
+        "title": "string",
+        "updatedAt": "string"
+      }
+    }
+  },
+  "GET /api/admin/v1/channels/:id": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "channel": {
+        "active": "boolean",
+        "createdAt": "string",
+        "currency": "string",
+        "domain": "null",
+        "handle": "string",
+        "id": "string",
+        "isDefault": "boolean",
+        "locale": "string",
+        "name": "string",
+        "updatedAt": "string"
+      }
+    }
+  },
+  "GET /api/admin/v1/collections/:id": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "collection": {
+        "collectionType": "string",
+        "createdAt": "string",
+        "description": "string",
+        "handle": "string",
+        "id": "string",
+        "position": "number",
+        "productIds": ["string"],
+        "products": [
+          {
+            "position": "number",
+            "productId": "string"
+          }
+        ],
+        "publishedAt": "string",
+        "rules": "null",
+        "rulesJson": "null",
+        "title": "string",
+        "updatedAt": "string"
+      }
+    }
+  },
+  "GET /api/admin/v1/companies/:id": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "company": {
+        "active": "boolean",
+        "createdAt": "string",
+        "id": "string",
+        "memberCount": "number",
+        "members": [
+          {
+            "createdAt": "string",
+            "customer": {
+              "email": "string",
+              "id": "string",
+              "name": "string"
+            },
+            "id": "string",
+            "role": "string"
+          }
+        ],
+        "name": "string",
+        "netTermsDays": "number",
+        "quoteCount": "number",
+        "quotes": [
+          {
+            "companyId": "string",
+            "createdAt": "string",
+            "currency": "string",
+            "customerId": "string",
+            "expiresAt": "string",
+            "formattedTotal": "string",
+            "id": "string",
+            "lineCount": "number",
+            "notes": "string",
+            "orderId": "null",
+            "quoteNumber": "string",
+            "status": "string",
+            "subtotalCents": "number",
+            "totalCents": "number",
+            "updatedAt": "string"
+          }
+        ],
+        "taxId": "string",
+        "updatedAt": "string"
+      }
+    }
+  },
+  "GET /api/admin/v1/customers/:id": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "customer": {
+        "addresses": [
+          {
+            "city": "string",
+            "company": "null",
+            "country": "string",
+            "createdAt": "string",
+            "customerId": "string",
+            "firstName": "string",
+            "id": "string",
+            "isDefault": "boolean",
+            "lastName": "string",
+            "line1": "string",
+            "line2": "string",
+            "phone": "string",
+            "postalCode": "string",
+            "state": "string",
+            "updatedAt": "string"
+          }
+        ],
+        "consentJson": "null",
+        "createdAt": "string",
+        "email": "string",
+        "emailVerified": "boolean",
+        "erasedAt": "null",
+        "id": "string",
+        "name": "string",
+        "phone": "string",
+        "preferredLocale": "string",
+        "twoFactorEnabled": "boolean",
+        "updatedAt": "string"
+      }
+    }
+  },
+  "GET /api/admin/v1/discounts/:id": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "discount": {
+        "active": "boolean",
+        "appliesTo": "string",
+        "automatic": "boolean",
+        "code": "string",
+        "createdAt": "string",
+        "currency": "null",
+        "customerGroupId": "null",
+        "expiresAt": "string",
+        "id": "string",
+        "maxUsesCount": "null",
+        "minQuantity": "null",
+        "minSubtotalCents": "null",
+        "priority": "number",
+        "rulesJson": "null",
+        "stackable": "boolean",
+        "startsAt": "null",
+        "title": "string",
+        "type": "string",
+        "updatedAt": "string",
+        "usedCount": "number",
+        "value": "number"
+      }
+    }
+  },
+  "GET /api/admin/v1/inventory/levels": {
+    "status": 400,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "message": "string"
+    }
+  },
+  "GET /api/admin/v1/inventory/locations": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "locations": [
+        {
+          "active": "boolean",
+          "addressJson": "string",
+          "allowsPickup": "boolean",
+          "code": "string",
+          "createdAt": "string",
+          "id": "string",
+          "inventoryLevels": [
+            {
+              "createdAt": "string",
+              "id": "string",
+              "locationId": "string",
+              "quantity": "number",
+              "updatedAt": "string",
+              "variant": {
+                "id": "string",
+                "productId": "string",
+                "sku": "string"
+              },
+              "variantId": "string"
+            }
+          ],
+          "isDefault": "boolean",
+          "name": "string",
+          "updatedAt": "string"
+        }
+      ]
+    }
+  },
+  "GET /api/admin/v1/marketing/abandoned-cart-sequences": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "limit": "number",
+      "page": "number",
+      "sequences": [
+        {
+          "active": "boolean",
+          "createdAt": "string",
+          "delayMinutes": "number",
+          "id": "string",
+          "name": "string",
+          "stepNumber": "number",
+          "subject": "string",
+          "updatedAt": "string"
+        }
+      ],
+      "total": "number"
+    }
+  },
+  "GET /api/admin/v1/marketing/campaigns": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "campaigns": [
+        {
+          "_count": {
+            "deliveries": "number"
+          },
+          "bodyHtml": "string",
+          "createdAt": "string",
+          "id": "string",
+          "name": "string",
+          "scheduledAt": "null",
+          "segment": {
+            "createdAt": "string",
+            "id": "string",
+            "name": "string",
+            "rules": {},
+            "rulesJson": "string",
+            "updatedAt": "string"
+          },
+          "segmentId": "string",
+          "sentAt": "null",
+          "status": "string",
+          "subject": "string",
+          "updatedAt": "string"
+        }
+      ],
+      "limit": "number",
+      "page": "number",
+      "total": "number"
+    }
+  },
+  "GET /api/admin/v1/marketing/segments": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "limit": "number",
+      "page": "number",
+      "segments": [
+        {
+          "_count": {
+            "campaigns": "number"
+          },
+          "createdAt": "string",
+          "id": "string",
+          "name": "string",
+          "rules": {
+            "minOrders": "number"
+          },
+          "rulesJson": "string",
+          "updatedAt": "string"
+        }
+      ],
+      "total": "number"
+    }
+  },
+  "GET /api/admin/v1/media/:id": {
+    "skipped": "no fixture for params"
+  },
+  "GET /api/admin/v1/menus/:handle": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "menu": {
+        "handle": "string",
+        "id": "string",
+        "itemCount": "number",
+        "items": [
+          {
+            "categoryId": "null",
+            "createdAt": "string",
+            "id": "string",
+            "label": "string",
+            "menuId": "string",
+            "openInNew": "boolean",
+            "pageId": "string",
+            "parentId": "null",
+            "position": "number",
+            "updatedAt": "string",
+            "url": "null"
+          }
+        ],
+        "title": "string"
+      }
+    }
+  },
+  "GET /api/admin/v1/orders/:id": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "order": {
+        "billingAddressJson": "string",
+        "couponCode": "null",
+        "createdAt": "string",
+        "currency": "string",
+        "customer": {
+          "email": "string",
+          "name": "string"
+        },
+        "customerId": "string",
+        "discountCents": "number",
+        "email": "string",
+        "giftCardCents": "number",
+        "id": "string",
+        "lines": [
+          {
+            "createdAt": "string",
+            "fulfilledQuantity": "number",
+            "id": "string",
+            "orderId": "string",
+            "priceCents": "number",
+            "quantity": "number",
+            "returnedQuantity": "number",
+            "sku": "string",
+            "title": "string",
+            "totalCents": "number",
+            "variantId": "string"
+          }
+        ],
+        "loyaltyPointsCents": "number",
+        "notes": "null",
+        "orderNumber": "string",
+        "paymentIntentId": "string",
+        "paymentProvider": "string",
+        "pickupLocationId": "null",
+        "refunds": [],
+        "returns": [],
+        "salesChannelId": "string",
+        "shipments": [],
+        "shippingAddressJson": "string",
+        "shippingCents": "number",
+        "status": "string",
+        "storeCreditCents": "number",
+        "subtotalCents": "number",
+        "taxCents": "number",
+        "taxExempt": "boolean",
+        "totalCents": "number",
+        "updatedAt": "string",
+        "vatId": "null"
+      }
+    }
+  },
+  "GET /api/admin/v1/pages/:id": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "page": {
+        "createdAt": "string",
+        "id": "string",
+        "publishedAt": "string",
+        "slugMap": {
+          "en": "string"
+        },
+        "status": "string",
+        "translationMap": {
+          "en": {
+            "body": "string",
+            "title": "string"
+          }
+        },
+        "type": "string",
+        "updatedAt": "string"
+      }
+    }
+  },
+  "GET /api/admin/v1/products/:id": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "product": {
+        "categories": [
+          {
+            "category": {
+              "createdAt": "string",
+              "description": "string",
+              "id": "string",
+              "parentId": "null",
+              "position": "number",
+              "slug": "string",
+              "title": "string",
+              "updatedAt": "string"
+            },
+            "categoryId": "string",
+            "createdAt": "string",
+            "id": "string",
+            "position": "number",
+            "productId": "string"
+          }
+        ],
+        "createdAt": "string",
+        "description": "string",
+        "id": "string",
+        "media": [],
+        "options": [],
+        "position": "number",
+        "productType": "string",
+        "publishedAt": "string",
+        "slug": "string",
+        "title": "string",
+        "updatedAt": "string",
+        "variants": [
+          {
+            "createdAt": "string",
+            "id": "string",
+            "inventoryCount": "number",
+            "inventoryTracked": "boolean",
+            "position": "number",
+            "prices": [
+              {
+                "comparePriceCents": "null",
+                "createdAt": "string",
+                "currency": "string",
+                "id": "string",
+                "priceCents": "number",
+                "updatedAt": "string",
+                "variantId": "string"
+              }
+            ],
+            "productId": "string",
+            "sku": "string",
+            "taxClassId": "null",
+            "updatedAt": "string"
+          }
+        ]
+      }
+    }
+  },
+  "GET /api/admin/v1/quotes/:id": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "quote": {
+        "company": {
+          "id": "string",
+          "name": "string",
+          "netTermsDays": "number"
+        },
+        "companyId": "string",
+        "createdAt": "string",
+        "currency": "string",
+        "customer": {
+          "email": "string",
+          "id": "string",
+          "name": "string"
+        },
+        "customerId": "string",
+        "expiresAt": "null",
+        "formattedTotal": "string",
+        "id": "string",
+        "lineCount": "number",
+        "lines": [
+          {
+            "createdAt": "string",
+            "id": "string",
+            "priceCents": "number",
+            "quantity": "number",
+            "titleSnapshot": "string",
+            "variant": {
+              "id": "string",
+              "productTitle": "null",
+              "sku": "string"
+            },
+            "variantId": "string"
+          }
+        ],
+        "notes": "string",
+        "orderId": "null",
+        "quoteNumber": "string",
+        "status": "string",
+        "subtotalCents": "number",
+        "totalCents": "number",
+        "updatedAt": "string"
+      }
+    }
+  },
+  "GET /api/admin/v1/reports/customers": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "customers": {
+        "newCustomers": "number",
+        "ordersByNewVsReturning": {
+          "new": {
+            "orders": "number",
+            "revenueCents": "number"
+          },
+          "returning": {
+            "orders": "number",
+            "revenueCents": "number"
+          }
+        },
+        "range": {
+          "end": "string",
+          "start": "string"
+        },
+        "returningCustomers": "number",
+        "topCustomers": [
+          {
+            "customerId": "string",
+            "email": "string",
+            "name": "string",
+            "orderCount": "number",
+            "revenueCents": "number"
+          }
+        ]
+      }
+    }
+  },
+  "GET /api/admin/v1/reports/dashboard": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "report": {
+        "ops": {
+          "abandonedCheckouts": "number",
+          "asOf": "string",
+          "lowStock": {
+            "count": "number",
+            "threshold": "number",
+            "variants": []
+          },
+          "range": {
+            "end": "string",
+            "start": "string"
+          },
+          "recentOrders": [
+            {
+              "createdAt": "string",
+              "currency": "string",
+              "customer": {
+                "email": "string"
+              },
+              "email": "string",
+              "id": "string",
+              "orderNumber": "string",
+              "status": "string",
+              "totalCents": "number"
+            }
+          ]
+        },
+        "overview": {
+          "aovCents": "number",
+          "completedCheckouts": "number",
+          "conversionRate": "number",
+          "discountCents": "number",
+          "orderCount": "number",
+          "paidOrders": "number",
+          "range": {
+            "end": "string",
+            "start": "string"
+          },
+          "refundCents": "number",
+          "refundCount": "number",
+          "revenueCents": "number",
+          "startedCheckouts": "number",
+          "taxCents": "number"
+        },
+        "salesByCategory": [
+          {
+            "categoryId": "string",
+            "revenueCents": "number",
+            "title": "string"
+          }
+        ],
+        "salesByProduct": [
+          {
+            "quantity": "number",
+            "revenueCents": "number",
+            "sku": "string",
+            "title": "string",
+            "variantId": "string"
+          }
+        ],
+        "salesOverTime": [
+          {
+            "date": "string",
+            "discountCents": "number",
+            "orders": "number",
+            "revenueCents": "number",
+            "taxCents": "number"
+          }
+        ]
+      }
+    }
+  },
+  "GET /api/admin/v1/reports/inventory": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "inventory": {
+        "asOf": "string",
+        "byLocation": [
+          {
+            "code": "string",
+            "locationId": "string",
+            "name": "string",
+            "stockValueCents": "number",
+            "units": "number"
+          }
+        ],
+        "currency": "string",
+        "lowStock": {
+          "count": "number",
+          "variants": []
+        },
+        "outOfStock": {
+          "count": "number",
+          "variants": []
+        },
+        "stockValueCents": "number",
+        "threshold": "number"
+      }
+    }
+  },
+  "GET /api/admin/v1/reports/ops": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "ops": {
+        "abandonedCheckouts": "number",
+        "asOf": "string",
+        "lowStock": {
+          "count": "number",
+          "threshold": "number",
+          "variants": []
+        },
+        "range": {
+          "end": "string",
+          "start": "string"
+        },
+        "recentOrders": [
+          {
+            "createdAt": "string",
+            "currency": "string",
+            "customer": {
+              "email": "string"
+            },
+            "email": "string",
+            "id": "string",
+            "orderNumber": "string",
+            "status": "string",
+            "totalCents": "number"
+          }
+        ]
+      }
+    }
+  },
+  "GET /api/admin/v1/reports/overview": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "overview": {
+        "aovCents": "number",
+        "completedCheckouts": "number",
+        "conversionRate": "number",
+        "discountCents": "number",
+        "orderCount": "number",
+        "paidOrders": "number",
+        "range": {
+          "end": "string",
+          "start": "string"
+        },
+        "refundCents": "number",
+        "refundCount": "number",
+        "revenueCents": "number",
+        "startedCheckouts": "number",
+        "taxCents": "number"
+      }
+    }
+  },
+  "GET /api/admin/v1/reports/sales-by-category": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "salesByCategory": [
+        {
+          "categoryId": "string",
+          "revenueCents": "number",
+          "title": "string"
+        }
+      ]
+    }
+  },
+  "GET /api/admin/v1/reports/sales-by-product": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "salesByProduct": [
+        {
+          "quantity": "number",
+          "revenueCents": "number",
+          "sku": "string",
+          "title": "string",
+          "variantId": "string"
+        }
+      ]
+    }
+  },
+  "GET /api/admin/v1/reports/sales-over-time": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "salesOverTime": [
+        {
+          "date": "string",
+          "discountCents": "number",
+          "orders": "number",
+          "revenueCents": "number",
+          "taxCents": "number"
+        }
+      ]
+    }
+  },
+  "GET /api/admin/v1/returns/:id": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "return": {
+        "createdAt": "string",
+        "customerId": "string",
+        "id": "string",
+        "lines": [
+          {
+            "id": "string",
+            "orderLineId": "string",
+            "priceCents": "number",
+            "quantity": "number",
+            "restocked": "boolean",
+            "sku": "string",
+            "title": "string"
+          }
+        ],
+        "order": {
+          "email": "string",
+          "id": "string",
+          "orderNumber": "string"
+        },
+        "orderId": "string",
+        "reason": "string",
+        "resolution": "string",
+        "status": "string",
+        "storeCreditCents": "null",
+        "updatedAt": "string"
+      }
+    }
+  },
+  "GET /api/admin/v1/reviews/:id": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "review": {
+        "body": "string",
+        "createdAt": "string",
+        "customer": {
+          "email": "string",
+          "id": "string",
+          "name": "string"
+        },
+        "customerId": "string",
+        "customerName": "string",
+        "id": "string",
+        "productId": "string",
+        "productTitle": "string",
+        "rating": "number",
+        "status": "string",
+        "title": "string",
+        "updatedAt": "string",
+        "verifiedPurchase": "boolean"
+      }
+    }
+  },
+  "GET /api/admin/v1/scheduled-exports/:id": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "scheduledExport": {
+        "active": "boolean",
+        "createdAt": "string",
+        "exportType": "string",
+        "filtersJson": "string",
+        "id": "string",
+        "label": "string",
+        "lastRunAt": "string",
+        "recipientEmail": "string",
+        "runs": [
+          {
+            "completedAt": "string",
+            "createdAt": "string",
+            "error": "null",
+            "exportType": "string",
+            "hasFileContent": "boolean",
+            "id": "string",
+            "rowCount": "number",
+            "scheduledExportId": "string",
+            "status": "string"
+          }
+        ],
+        "schedule": "string",
+        "updatedAt": "string"
+      }
+    }
+  },
+  "GET /api/admin/v1/subscriptions/:id": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "subscription": {
+        "createdAt": "string",
+        "currentPeriodEnd": "string",
+        "customer": {
+          "email": "string",
+          "id": "string",
+          "name": "string"
+        },
+        "customerId": "string",
+        "externalSubscriptionId": "null",
+        "id": "string",
+        "plan": {
+          "active": "boolean",
+          "id": "string",
+          "interval": "string",
+          "intervalCount": "number",
+          "name": "string"
+        },
+        "planId": "string",
+        "status": "string",
+        "updatedAt": "string"
+      }
+    }
+  },
+  "GET /api/admin/v1/subscriptions/plans": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "limit": "number",
+      "page": "number",
+      "plans": [
+        {
+          "active": "boolean",
+          "createdAt": "string",
+          "id": "string",
+          "interval": "string",
+          "intervalCount": "number",
+          "name": "string",
+          "updatedAt": "string",
+          "variant": {
+            "id": "string",
+            "productId": "string",
+            "productTitle": "string",
+            "sku": "string"
+          },
+          "variantId": "string"
+        }
+      ],
+      "subscriptionIntervals": ["string"],
+      "total": "number",
+      "totalPages": "number"
+    }
+  },
+  "GET /api/admin/v1/webhook-subscriptions/:id": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "deliveries": [
+        {
+          "attempts": "number",
+          "createdAt": "string",
+          "error": "string",
+          "event": "string",
+          "id": "string",
+          "lastAttemptAt": "string",
+          "payload": "string",
+          "responseBody": "null",
+          "responseStatus": "number",
+          "status": "string",
+          "subscriptionId": "string",
+          "updatedAt": "string"
+        }
+      ],
+      "subscription": {
+        "active": "boolean",
+        "createdAt": "string",
+        "events": ["string"],
+        "id": "string",
+        "label": "string",
+        "secret": "string",
+        "updatedAt": "string",
+        "url": "string"
+      }
+    }
+  },
+  "GET /api/admin/v1/wishlist-items/:id": {
+    "skipped": "no fixture for params"
+  },
+  "GET /api/v1/cart/:token/lines": {
+    "skipped": "no fixture for params"
+  },
+  "GET /api/v1/checkout/:id/update": {
+    "skipped": "no fixture for params"
+  },
+  "GET /api/v1/products/:productId/reviews": {
+    "skipped": "no fixture for params"
+  },
+  "GET /api/admin/v1/customers/:id/consent": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "consent": {
+        "analytics": "boolean",
+        "marketing": "boolean",
+        "necessary": "boolean",
+        "updatedAt": "null"
+      },
+      "customerId": "string",
+      "erasedAt": "null"
+    }
+  },
+  "GET /api/admin/v1/customers/:id/data-export": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "activeSessions": "number",
+      "addresses": [
+        {
+          "city": "string",
+          "company": "null",
+          "country": "string",
+          "createdAt": "string",
+          "customerId": "string",
+          "firstName": "string",
+          "id": "string",
+          "isDefault": "boolean",
+          "lastName": "string",
+          "line1": "string",
+          "line2": "string",
+          "phone": "string",
+          "postalCode": "string",
+          "state": "string",
+          "updatedAt": "string"
+        }
+      ],
+      "carts": [],
+      "customer": {
+        "consent": {
+          "analytics": "boolean",
+          "marketing": "boolean",
+          "necessary": "boolean",
+          "updatedAt": "null"
+        },
+        "createdAt": "string",
+        "email": "string",
+        "emailVerified": "boolean",
+        "erasedAt": "null",
+        "id": "string",
+        "name": "string",
+        "phone": "string",
+        "preferredLocale": "string"
+      },
+      "exportedAt": "string",
+      "orders": [
+        {
+          "billingAddressJson": "string",
+          "couponCode": "null",
+          "createdAt": "string",
+          "currency": "string",
+          "customerId": "string",
+          "discountCents": "number",
+          "discounts": [],
+          "email": "string",
+          "giftCardCents": "number",
+          "id": "string",
+          "lines": [
+            {
+              "createdAt": "string",
+              "fulfilledQuantity": "number",
+              "id": "string",
+              "orderId": "string",
+              "priceCents": "number",
+              "quantity": "number",
+              "returnedQuantity": "number",
+              "sku": "string",
+              "title": "string",
+              "totalCents": "number",
+              "variantId": "string"
+            }
+          ],
+          "loyaltyPointsCents": "number",
+          "notes": "null",
+          "orderNumber": "string",
+          "paymentIntentId": "string",
+          "paymentProvider": "string",
+          "pickupLocationId": "null",
+          "refunds": [],
+          "salesChannelId": "string",
+          "shippingAddressJson": "string",
+          "shippingCents": "number",
+          "status": "string",
+          "storeCreditCents": "number",
+          "subtotalCents": "number",
+          "taxCents": "number",
+          "taxExempt": "boolean",
+          "totalCents": "number",
+          "updatedAt": "string",
+          "vatId": "null"
+        }
+      ]
+    }
+  },
+  "GET /api/admin/v1/customers/:id/erase": {
+    "status": 400,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "message": "string"
+    }
+  },
+  "GET /api/admin/v1/customers/:id/store-credit": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "balance": "number",
+      "entries": [],
+      "limit": "number",
+      "page": "number",
+      "total": "number"
+    }
+  },
+  "GET /api/admin/v1/marketing/abandoned-cart-sequences/:id": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "sequence": {
+        "active": "boolean",
+        "createdAt": "string",
+        "delayMinutes": "number",
+        "id": "string",
+        "name": "string",
+        "stepNumber": "number",
+        "subject": "string",
+        "updatedAt": "string"
+      }
+    }
+  },
+  "GET /api/admin/v1/marketing/abandoned-cart-sequences/run": {
+    "status": 400,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "message": "string"
+    }
+  },
+  "GET /api/admin/v1/marketing/campaigns/:id": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "campaign": {
+        "_count": {
+          "deliveries": "number"
+        },
+        "bodyHtml": "string",
+        "createdAt": "string",
+        "id": "string",
+        "name": "string",
+        "scheduledAt": "null",
+        "segment": {
+          "createdAt": "string",
+          "id": "string",
+          "name": "string",
+          "rules": {},
+          "rulesJson": "string",
+          "updatedAt": "string"
+        },
+        "segmentId": "string",
+        "sentAt": "null",
+        "status": "string",
+        "subject": "string",
+        "updatedAt": "string"
+      }
+    }
+  },
+  "GET /api/admin/v1/marketing/segments/:id": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "segment": {
+        "_count": {
+          "campaigns": "number"
+        },
+        "createdAt": "string",
+        "id": "string",
+        "name": "string",
+        "rules": {
+          "minOrders": "number"
+        },
+        "rulesJson": "string",
+        "updatedAt": "string"
+      }
+    }
+  },
+  "GET /api/admin/v1/orders/:id/refunds": {
+    "status": 400,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "message": "string"
+    }
+  },
+  "GET /api/admin/v1/orders/:id/returns": {
+    "status": 400,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "message": "string"
+    }
+  },
+  "GET /api/admin/v1/orders/:id/shipments": {
+    "status": 400,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "message": "string"
+    }
+  },
+  "GET /api/admin/v1/pos/sessions/:id": {
+    "skipped": "no fixture for params"
+  },
+  "GET /api/admin/v1/returns/:id/:action": {
+    "skipped": "no fixture for params"
+  },
+  "GET /api/admin/v1/scheduled-exports/:id/run": {
+    "status": 400,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "message": "string"
+    }
+  },
+  "GET /api/admin/v1/subscriptions/plans/:id": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "plan": {
+        "active": "boolean",
+        "createdAt": "string",
+        "id": "string",
+        "interval": "string",
+        "intervalCount": "number",
+        "name": "string",
+        "updatedAt": "string",
+        "variant": {
+          "id": "string",
+          "productId": "string",
+          "productTitle": "string",
+          "sku": "string"
+        },
+        "variantId": "string"
+      }
+    }
+  },
+  "GET /api/v1/cart/:token/lines/:lineId": {
+    "skipped": "no fixture for params"
+  },
+  "GET /api/admin/v1/marketing/campaigns/:id/send": {
+    "status": 400,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "message": "string"
+    }
+  },
+  "admin api: no key — GET /api/admin/v1/products": {
+    "status": 401,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "code": "string",
+      "error": "string"
+    }
+  },
+  "admin api: bad key — GET /api/admin/v1/products": {
+    "status": 401,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "code": "string",
+      "error": "string"
+    }
+  },
+  "admin api: unknown product — GET /api/admin/v1/products/does-not-exist": {
+    "status": 404,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "code": "string",
+      "error": "string"
+    }
+  },
+  "setup: no token — POST /api/admin/v1/setup/admin": {
+    "status": 409,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "error": "string"
+    }
+  },
+  "setup: status — GET /api/admin/v1/setup": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "setup": {
+        "adminExists": "boolean",
+        "adminSetupComplete": "boolean",
+        "apiKeyCount": "number",
+        "bootstrapApiKeyAvailable": "boolean",
+        "onboardingAvailable": "boolean",
+        "setupTokenConfigured": "boolean"
+      }
+    }
+  },
+  "cart: create — POST /api/v1/cart": {
+    "status": 201,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "cart": {
+        "createdAt": "string",
+        "currency": "string",
+        "customerId": "null",
+        "expiresAt": "string",
+        "id": "string",
+        "lockedAt": "null",
+        "salesChannelId": "string",
+        "token": "string",
+        "updatedAt": "string"
+      }
+    }
+  },
+  "cart: read — GET /api/v1/cart/{cartToken}": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "cart": {
+        "createdAt": "string",
+        "currency": "string",
+        "customerId": "null",
+        "expiresAt": "string",
+        "id": "string",
+        "lines": [],
+        "lockedAt": "null",
+        "salesChannelId": "string",
+        "token": "string",
+        "updatedAt": "string"
+      }
+    }
+  },
+  "cart: invalid line — POST /api/v1/cart/{cartToken}/lines": {
+    "status": 400,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "error": "string"
+    }
+  },
+  "cart: unknown line — DELETE /api/v1/cart/{cartToken}/lines/does-not-exist": {
+    "status": 500,
+    "mediaType": "text/plain",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": "text/plain body"
+  },
+  "cart: unknown token — GET /api/v1/cart/does-not-exist": {
+    "status": 404,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "error": "string"
+    }
+  },
+  "checkout: invalid body — POST /api/v1/checkout": {
+    "status": 400,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "error": "string"
+    }
+  },
+  "addresses: invalid body — POST /api/v1/addresses/validate": {
+    "status": 400,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "code": "string",
+      "error": "string"
+    }
+  },
+  "catalog: bad page param — GET /api/v1/catalog?page=abc&limit=-1": {
+    "status": 500,
+    "mediaType": "text/plain",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": "text/plain body"
+  },
+  "webhooks: unknown provider — POST /webhooks/does-not-exist": {
+    "status": 404,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "error": "string"
+    }
+  },
+  "webhooks: wrong method — GET /webhooks/stripe": {
+    "status": 400,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "message": "string"
+    }
+  },
+  "webhooks: stripe unsigned — POST /webhooks/stripe": {
+    "status": 400,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "error": "string"
+    }
+  },
+  "set-locale — POST /api/set-locale": {
+    "status": 302,
+    "mediaType": null,
+    "location": "/",
+    "allow": null,
+    "cookies": ["locale"],
+    "shape": null
+  },
+  "set-locale: invalid — POST /api/set-locale": {
+    "status": 302,
+    "mediaType": null,
+    "location": "/",
+    "allow": null,
+    "cookies": [],
+    "shape": null
+  },
+  "set-currency — POST /api/set-currency": {
+    "status": 302,
+    "mediaType": null,
+    "location": "/",
+    "allow": null,
+    "cookies": ["currency"],
+    "shape": null
+  },
+  "admin auth: session (anonymous) — GET /admin/auth/get-session": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": "null"
+  },
+  "customer auth: session (anonymous) — GET /account/auth/get-session": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": "null"
+  },
+  "customer auth: bad sign-in — POST /account/auth/sign-in/email": {
+    "status": 401,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "code": "string",
+      "message": "string"
+    }
+  },
+  "health: no token — GET /health": {
+    "status": 302,
+    "mediaType": null,
+    "location": "/404",
+    "allow": null,
+    "cookies": [],
+    "shape": null
+  },
+  "health: token — GET /health": {
+    "status": 200,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "database": "string",
+      "status": "string"
+    }
+  }
+}
