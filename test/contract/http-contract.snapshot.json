@@ -2793,14 +2793,12 @@
     }
   },
   "webhooks: wrong method — GET /webhooks/stripe": {
-    "status": 400,
-    "mediaType": "application/json",
+    "status": 405,
+    "mediaType": "text/plain",
     "location": null,
-    "allow": null,
+    "allow": "POST",
     "cookies": [],
-    "shape": {
-      "message": "string"
-    }
+    "shape": "text/plain body"
   },
   "webhooks: stripe unsigned — POST /webhooks/stripe": {
     "status": 400,

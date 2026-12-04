@@ -85,10 +85,11 @@ describe('POST /webhooks/:provider', () => {
     expect(mockProcessPaymentProviderWebhook).not.toHaveBeenCalled();
   });
 
-  it('answers GET with 400, as React Router did without a loader', async () => {
+  it('answers GET with 405 and Allow: POST', async () => {
     const res = await deliver('stripe', 'GET');
 
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(405);
+    expect(res.headers.get('Allow')).toBe('POST');
     expect(mockProcessPaymentProviderWebhook).not.toHaveBeenCalled();
   });
 });

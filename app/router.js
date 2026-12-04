@@ -180,6 +180,8 @@ const UNEXPECTED_ERROR = { message: 'Unexpected Server Error' };
  *   when it had an `action`;
  * - `405 {"message": …}` to other methods when it had no `action`.
  *
+ * Webhooks keep the router's answer (`GET /webhooks/:provider` was a bug).
+ *
  * Removed together with the hand-written `requireMethod` checks.
  *
  * @returns {import('remix/router').Middleware}
@@ -189,6 +191,7 @@ function reactRouterMethodErrors() {
     const response = await next();
     const allow = response.headers.get('Allow');
     if (response.status !== 405 || allow == null) return response;
+    if (context.url.pathname.startsWith('/webhooks/')) return response;
 
     if (context.method === 'GET' || context.method === 'HEAD') {
       return Response.json(UNEXPECTED_ERROR, { status: 400 });
