@@ -21,6 +21,8 @@ import { routes } from '#/routes';
 import health from '#/routes/health';
 import robots from '#/routes/robots';
 import sitemap from '#/routes/sitemap';
+import setCurrency from '#/routes/storefront/api/set-currency';
+import setLocale from '#/routes/storefront/api/set-locale';
 
 /** Vite fingerprints everything under `build/client/assets/`. */
 const IMMUTABLE = 'public, max-age=31536000, immutable';
@@ -78,6 +80,8 @@ export function createAppRouter({ fallback, clientDir = null }) {
   router.map(routes.health, health);
   router.map(routes.robots, robots);
   router.map(routes.sitemap, sitemap);
+  router.map(routes.storefront.api.setLocale, setLocale);
+  router.map(routes.storefront.api.setCurrency, setCurrency);
 
   return router;
 }

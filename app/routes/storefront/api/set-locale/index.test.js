@@ -11,7 +11,9 @@ vi.mock('#/core/storefront/page-context.server', () => ({
 }));
 
 vi.mock('#/core/i18n/index.server', () => ({
-  appendLocaleCookie: vi.fn(),
+  appendLocaleCookie: vi.fn((headers, locale) =>
+    headers.append('Set-Cookie', `locale=${locale}; Path=/`)
+  ),
 }));
 
 vi.mock('#/core/settings/index.server', () => ({
@@ -20,59 +22,52 @@ vi.mock('#/core/settings/index.server', () => ({
 
 import { appendLocaleCookie } from '#/core/i18n/index.server';
 
-import { action as setLocaleAction } from '#/routes/storefront/api/set-locale';
+import { fetchApp } from '#/test/helpers/router';
 
-describe('storefront set-locale action', () => {
+/** @param {Record<string, string>} fields */
+function postForm(fields) {
+  const body = new FormData();
+  for (const [name, value] of Object.entries(fields)) body.set(name, value);
+  return fetchApp('/api/set-locale', { method: 'POST', body });
+}
+
+describe('POST /api/set-locale', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
   it('set-locale sets cookie for enabled locale', async () => {
-    const form = new FormData();
-    form.set('locale', 'es');
-    form.set('returnTo', '/cart');
-
-    const response = await setLocaleAction({
-      request: new Request('http://localhost/api/set-locale', {
-        method: 'POST',
-        body: form,
-      }),
-    });
+    const response = await postForm({ locale: 'es', returnTo: '/cart' });
 
     expect(response.status).toBe(302);
     expect(response.headers.get('Location')).toBe('/cart');
-    expect(appendLocaleCookie).toHaveBeenCalledWith(response.headers, 'es');
+    expect(response.headers.get('Set-Cookie')).toBe('locale=es; Path=/');
   });
 
   it('set-locale ignores invalid locale but still redirects', async () => {
-    const form = new FormData();
-    form.set('locale', 'xx');
-    form.set('returnTo', '/');
-
-    const response = await setLocaleAction({
-      request: new Request('http://localhost/api/set-locale', {
-        method: 'POST',
-        body: form,
-      }),
-    });
+    const response = await postForm({ locale: 'xx', returnTo: '/' });
 
     expect(response.status).toBe(302);
+    expect(response.headers.get('Set-Cookie')).toBeNull();
     expect(appendLocaleCookie).not.toHaveBeenCalled();
   });
 
   it('set-locale accepts admin UI locales the storefront does not enable', async () => {
-    const form = new FormData();
-    form.set('locale', 'de');
-    form.set('returnTo', '/admin/settings');
-
-    const response = await setLocaleAction({
-      request: new Request('http://localhost/api/set-locale', {
-        method: 'POST',
-        body: form,
-      }),
+    const response = await postForm({
+      locale: 'de',
+      returnTo: '/admin/settings',
     });
 
     expect(response.headers.get('Location')).toBe('/admin/settings');
-    expect(appendLocaleCookie).toHaveBeenCalledWith(response.headers, 'de');
+    expect(response.headers.get('Set-Cookie')).toBe('locale=de; Path=/');
+  });
+});
+
+describe('GET /api/set-locale', () => {
+  it('redirects home', async () => {
+    const response = await fetchApp('/api/set-locale');
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get('Location')).toBe('/');
   });
 });

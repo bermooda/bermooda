@@ -11,7 +11,9 @@ vi.mock('#/core/storefront/page-context.server', () => ({
 }));
 
 vi.mock('#/core/currency/index.server', () => ({
-  setCurrencyCookie: vi.fn(),
+  setCurrencyCookie: vi.fn((response, currency) =>
+    response.headers.append('Set-Cookie', `currency=${currency}; Path=/`)
+  ),
 }));
 
 vi.mock('#/core/cart/index.server', () => ({
@@ -30,80 +32,73 @@ vi.mock('#/core/settings/index.server', () => ({
 
 import { handleError } from '#/libs/error/index.server';
 import { getCart, setCartCurrency } from '#/core/cart/index.server';
-import { setCurrencyCookie } from '#/core/currency/index.server';
 
-import { action as setCurrencyAction } from '#/routes/storefront/api/set-currency';
+import { fetchApp } from '#/test/helpers/router';
 
-describe('storefront set-currency action', () => {
+function switchCurrency(currency, cookie = 'cart_token=tok_1') {
+  const body = new FormData();
+  body.set('currency', currency);
+  body.set('returnTo', '/');
+  return fetchApp('/api/set-currency', {
+    method: 'POST',
+    headers: { cookie },
+    body,
+  });
+}
+
+describe('POST /api/set-currency', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
   it('set-currency sets cookie for enabled currency', async () => {
-    const form = new FormData();
-    form.set('currency', 'eur');
-    form.set('returnTo', '/');
-
-    const response = await setCurrencyAction({
-      request: new Request('http://localhost/api/set-currency', {
-        method: 'POST',
-        body: form,
-      }),
-    });
+    const response = await switchCurrency('eur', '');
 
     expect(response.status).toBe(302);
-    expect(setCurrencyCookie).toHaveBeenCalledWith(response, 'EUR');
+    expect(response.headers.get('Location')).toBe('/');
+    expect(response.headers.get('Set-Cookie')).toBe('currency=EUR; Path=/');
   });
 
-  function switchRequest(currency, cookie = 'cart_token=tok_1') {
-    const form = new FormData();
-    form.set('currency', currency);
-    form.set('returnTo', '/');
-    return new Request('http://localhost/api/set-currency', {
-      method: 'POST',
-      headers: { cookie },
-      body: form,
-    });
-  }
+  it('ignores a currency the shop does not enable', async () => {
+    const response = await switchCurrency('GBP');
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get('Set-Cookie')).toBeNull();
+    expect(getCart).not.toHaveBeenCalled();
+  });
 
   it('reprices the cart into the chosen currency', async () => {
     getCart.mockResolvedValue({ id: 'cart_1', currency: 'USD' });
 
-    const response = await setCurrencyAction({
-      request: switchRequest('EUR'),
-    });
+    const response = await switchCurrency('EUR');
 
     expect(setCartCurrency).toHaveBeenCalledWith('cart_1', 'EUR');
-    expect(setCurrencyCookie).toHaveBeenCalledWith(response, 'EUR');
+    expect(response.headers.get('Set-Cookie')).toBe('currency=EUR; Path=/');
   });
 
   it('keeps the cart currency when items have no price there', async () => {
     getCart.mockResolvedValue({ id: 'cart_1', currency: 'USD' });
     setCartCurrency.mockRejectedValue(new Error('PRICE_NOT_FOUND'));
 
-    const response = await setCurrencyAction({
-      request: switchRequest('EUR'),
-    });
+    const response = await switchCurrency('EUR');
 
     expect(response.status).toBe(302);
-    expect(setCurrencyCookie).toHaveBeenCalledWith(response, 'EUR');
+    expect(response.headers.get('Set-Cookie')).toBe('currency=EUR; Path=/');
     expect(handleError).not.toHaveBeenCalled();
   });
 
   it('still saves the preference when repricing fails unexpectedly', async () => {
     getCart.mockRejectedValue(new Error('db down'));
 
-    const response = await setCurrencyAction({
-      request: switchRequest('EUR'),
-    });
+    const response = await switchCurrency('EUR');
 
     expect(response.status).toBe(302);
-    expect(setCurrencyCookie).toHaveBeenCalledWith(response, 'EUR');
+    expect(response.headers.get('Set-Cookie')).toBe('currency=EUR; Path=/');
     expect(handleError).toHaveBeenCalled();
   });
 
   it('skips the cart lookup without a cart cookie', async () => {
-    await setCurrencyAction({ request: switchRequest('EUR', '') });
+    await switchCurrency('EUR', '');
     expect(getCart).not.toHaveBeenCalled();
   });
 });

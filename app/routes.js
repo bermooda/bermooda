@@ -9,7 +9,7 @@
 // scripts/lib/route-patterns.mjs can load it with plain Node.
 
 import { index, layout, prefix, route } from '@react-router/dev/routes';
-import { get, route as remixRoute } from 'remix/routes';
+import { get, post, route as remixRoute } from 'remix/routes';
 
 /**
  * Remix route map. It mirrors the handler files: `routes.health` is handled by
@@ -23,6 +23,20 @@ export const routes = remixRoute({
   health: { index: get('/health') },
   robots: { index: get('/robots.txt') },
   sitemap: { index: get('/sitemap.xml') },
+
+  storefront: {
+    api: {
+      // Locale and currency switchers (POST, then redirect back)
+      setLocale: {
+        index: get('/api/set-locale'),
+        action: post('/api/set-locale'),
+      },
+      setCurrency: {
+        index: get('/api/set-currency'),
+        action: post('/api/set-currency'),
+      },
+    },
+  },
 });
 
 /**
@@ -92,10 +106,6 @@ export default [
     // CMS pages — catch-all slug route (after reserved prefixes)
     route(':slug', 'routes/storefront/pages/$slug.jsx'),
   ]),
-
-  // Locale + currency cookie API endpoints (POST-redirect pattern)
-  route('api/set-locale', 'routes/storefront/api/set-locale/index.jsx'),
-  route('api/set-currency', 'routes/storefront/api/set-currency/index.jsx'),
 
   // ---------------------------------------------------------------------------
   // W2: Storefront public REST API (/api/v1/*) — no API key required for catalog

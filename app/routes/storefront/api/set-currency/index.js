@@ -1,4 +1,9 @@
-import { redirect } from 'react-router';
+// POST /api/set-currency — save the currency cookie, reprice the cart, then
+// redirect back
+// GET /api/set-currency — redirect home
+
+import { redirect } from 'remix/response/redirect';
+import { createController } from 'remix/router';
 
 import { getCartTokenFromRequest } from '#/utils/cart-cookie.server';
 import { handleError } from '#/libs/error/index.server';
@@ -10,7 +15,9 @@ import {
 } from '#/core/settings/index.server';
 import { parseReturnTo } from '#/core/storefront/page-context.server';
 
-export async function action({ request }) {
+import { routes } from '#/routes';
+
+async function action({ request }) {
   const formData = await request.formData();
   const currency = formData.get('currency')?.toString().trim().toUpperCase();
   const returnTo = parseReturnTo(formData);
@@ -55,6 +62,10 @@ async function moveCartToCurrency(request, currency) {
   }
 }
 
-export async function loader() {
+async function index() {
   return redirect('/');
 }
+
+export default createController(routes.storefront.api.setCurrency, {
+  actions: { index, action },
+});
