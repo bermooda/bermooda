@@ -57,18 +57,6 @@ export function checkRateLimit(request, policy) {
 }
 
 /**
- * Enforce a named rate limit policy. Throws a 429 Response when exceeded.
- *
- * @param {Request} request
- * @param {keyof typeof RATE_LIMITS} policy
- * @returns {void}
- */
-export function enforceRateLimit(request, policy) {
-  const limited = checkRateLimit(request, policy);
-  if (limited) throw limited;
-}
-
-/**
  * Rate-limiting middleware: answers `429` without calling the handler when the
  * client is over the policy's limit.
  *

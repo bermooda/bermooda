@@ -2,7 +2,7 @@ import '#/libs/auth/test-setup.server';
 import { describe, expect, it } from 'vitest';
 
 import { customerAuth } from '#/libs/auth/customer/index.server';
-import { enforceRateLimit } from '#/libs/rate-limit.server';
+import { checkRateLimit } from '#/libs/rate-limit.server';
 
 import { fetchApp } from '#/test/helpers/router';
 
@@ -27,6 +27,6 @@ describe('/account/auth/*', () => {
 
     await fetchApp('/account/auth/get-session');
 
-    expect(enforceRateLimit).toHaveBeenCalledWith(expect.any(Request), 'auth');
+    expect(checkRateLimit).toHaveBeenCalledWith(expect.any(Request), 'auth');
   });
 });

@@ -1,6 +1,7 @@
 import { betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
-import { createContext, redirect } from 'react-router';
+import { redirect } from 'remix/response/redirect';
+import { createContextKey } from 'remix/router';
 
 import config, { PLATFORM_NAME } from '#/libs/config';
 import logger from '#/utils/logger.server';
@@ -17,7 +18,7 @@ import {
 } from '#/libs/auth/shared/index.server';
 import prisma from '#/libs/prisma.server';
 import { getBetterAuthProvider } from '#/libs/prisma/provider/index.server';
-import { enforceRateLimit } from '#/libs/rate-limit.server';
+import { checkRateLimit } from '#/libs/rate-limit.server';
 import { queuePasswordResetEmail } from '#/emails/job.server';
 
 /** @type {null | ((payload: { customerId: string, email: string, name?: string | null }) => void | Promise<void>)} */
@@ -143,35 +144,35 @@ export function customerAuthHandler({ request }) {
 }
 
 /**
- * Context object for customer authentication middleware
- *
- * @type {import('react-router').RouterContext<{
- *   id: string,
- *   email: string,
- *   name: string,
- *   emailVerified: boolean,
- *   createdAt: Date,
- *   updatedAt: Date
- * }>}
+ * Request context key for the signed-in customer, set by
+ * `customerAuthMiddleware`: `{ id, email, name, emailVerified, createdAt,
+ * updatedAt }`. Read it with `context.get(customerAuthContext)`.
  */
-export const customerAuthContext = createContext();
+export const customerAuthContext = createContextKey();
 
 /**
- * Middleware function to set the customer auth context
+ * Router middleware for customer account routes. Applies the `auth` rate
+ * limit, redirects to `/account/login` without a session, and stores the
+ * customer in `customerAuthContext` before calling the handler.
  *
- * @param {object} context - The context object
- * @param {Request} context.request - The incoming request
- * @param {import('react-router').RouterContextProvider} context.context - The context set
+ * @param {import('remix/router').RequestContext} context
+ * @param {import('remix/router').NextFunction} next
+ * @returns {Promise<Response>}
  */
-export async function customerAuthMiddleware({ request, context }) {
-  enforceRateLimit(request, 'auth');
-  const session = await getCustomerSession(request);
+export async function customerAuthMiddleware(context, next) {
+  const limited = checkRateLimit(context.request, 'auth');
+  if (limited) return limited;
 
+  const session = await getCustomerSession(context.request);
   if (!session?.user) {
-    throw redirect(buildLoginRedirectUrl('/account/login', request), 302);
+    return redirect(
+      buildLoginRedirectUrl('/account/login', context.request),
+      302
+    );
   }
 
   context.set(customerAuthContext, pickAuthUserContextFields(session.user));
+  return next();
 }
 
 /**

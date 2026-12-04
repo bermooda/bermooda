@@ -7,83 +7,90 @@ import logger from '#/utils/logger.server';
 import {
   customerAuth,
   customerAuthHandler,
+  customerAuthContext,
   customerAuthMiddleware,
   getCustomerSession,
   notifyCustomerRegistered,
   setOnCustomerRegistered,
 } from '#/libs/auth/customer/index.server';
-import {
-  catchThrown,
-  customerAuthTestState,
-} from '#/libs/auth/test-setup.server';
-import { enforceRateLimit } from '#/libs/rate-limit.server';
+import { customerAuthTestState } from '#/libs/auth/test-setup.server';
+import { checkRateLimit } from '#/libs/rate-limit.server';
+
+/**
+ * Runs the middleware the way the router does.
+ *
+ * @param {string} url
+ */
+async function runCustomerAuthMiddleware(url) {
+  const values = new Map();
+  const context = {
+    request: new Request(url),
+    set: vi.fn((key, value) => values.set(key, value)),
+  };
+  const next = vi.fn(async () => new Response('handler'));
+  const response = await customerAuthMiddleware(context, next);
+  return { response, context, next, values };
+}
 
 describe('customerAuthMiddleware', () => {
   beforeEach(() => {
     customerAuthTestState.sessionImpl.mockReset();
-    vi.mocked(enforceRateLimit).mockReset();
+    vi.mocked(checkRateLimit).mockReset();
   });
 
-  it('applies the auth rate limit before checking the session', async () => {
-    customerAuthTestState.sessionImpl.mockResolvedValue(null);
-    const request = new Request('http://localhost:3000/account/orders');
-    const context = { set: vi.fn() };
+  it('answers 429 from the auth rate limit before checking the session', async () => {
+    const limited = new Response(null, { status: 429 });
+    vi.mocked(checkRateLimit).mockReturnValue(limited);
 
-    await catchThrown(() => customerAuthMiddleware({ request, context }));
-
-    expect(enforceRateLimit).toHaveBeenCalledWith(request, 'auth');
-  });
-
-  it('throws a 302 redirect to /account/login when getSession returns null', async () => {
-    customerAuthTestState.sessionImpl.mockResolvedValue(null);
-    const request = new Request('http://localhost:3000/account/orders');
-    const context = { set: vi.fn() };
-
-    const thrown = await catchThrown(() =>
-      customerAuthMiddleware({ request, context })
+    const { response, context, next } = await runCustomerAuthMiddleware(
+      'http://localhost:3000/account/orders'
     );
 
-    expect(thrown).toBeInstanceOf(Response);
-    expect(thrown.status).toBe(302);
-    expect(thrown.headers.get('Location')).toMatch(/^\/account\/login/);
+    expect(response).toBe(limited);
+    expect(checkRateLimit).toHaveBeenCalledWith(context.request, 'auth');
+    expect(customerAuthTestState.sessionImpl).not.toHaveBeenCalled();
+    expect(next).not.toHaveBeenCalled();
   });
 
-  it('throws a 302 redirect to /account/login when session has no user', async () => {
+  it('redirects to the login page when getSession returns null', async () => {
+    customerAuthTestState.sessionImpl.mockResolvedValue(null);
+
+    const { response, next } = await runCustomerAuthMiddleware(
+      'http://localhost:3000/account/orders'
+    );
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get('Location')).toMatch(/^\/account\/login/);
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('redirects to the login page when the session has no user', async () => {
     customerAuthTestState.sessionImpl.mockResolvedValue({
       session: {},
       user: null,
     });
-    const request = new Request('http://localhost:3000/account/profile');
-    const context = { set: vi.fn() };
 
-    const thrown = await catchThrown(() =>
-      customerAuthMiddleware({ request, context })
+    const { response } = await runCustomerAuthMiddleware(
+      'http://localhost:3000/account/orders'
     );
 
-    expect(thrown).toBeInstanceOf(Response);
-    expect(thrown.status).toBe(302);
-    expect(thrown.headers.get('Location')).toMatch(/^\/account\/login/);
+    expect(response.status).toBe(302);
+    expect(response.headers.get('Location')).toMatch(/^\/account\/login/);
   });
 
   it('includes returnTo query param in the redirect URL', async () => {
     customerAuthTestState.sessionImpl.mockResolvedValue(null);
-    const request = new Request(
-      'http://localhost:3000/account/orders?status=pending'
-    );
-    const context = { set: vi.fn() };
 
-    const thrown = await catchThrown(() =>
-      customerAuthMiddleware({ request, context })
+    const { response } = await runCustomerAuthMiddleware(
+      'http://localhost:3000/account/orders?page=2'
     );
 
-    const location = thrown.headers.get('Location');
+    const location = response.headers.get('Location');
     expect(location).toContain('returnTo=');
-    expect(decodeURIComponent(location)).toContain(
-      '/account/orders?status=pending'
-    );
+    expect(decodeURIComponent(location)).toContain('/account/orders?page=2');
   });
 
-  it('sets customer data in context when session is valid', async () => {
+  it('stores the user in customerAuthContext and calls the handler', async () => {
     const user = {
       id: 'c1',
       email: 'customer@example.com',
@@ -93,20 +100,17 @@ describe('customerAuthMiddleware', () => {
       updatedAt: new Date(),
     };
     customerAuthTestState.sessionImpl.mockResolvedValue({
-      session: { id: 's2' },
+      session: { id: 's1' },
       user,
     });
-    const request = new Request('http://localhost:3000/account/orders');
-    const context = { set: vi.fn() };
 
-    const thrown = await catchThrown(() =>
-      customerAuthMiddleware({ request, context })
+    const { response, next, values } = await runCustomerAuthMiddleware(
+      'http://localhost:3000/account/orders'
     );
 
-    expect(thrown).toBeNull();
-    expect(context.set).toHaveBeenCalledOnce();
-    const [, userData] = context.set.mock.calls[0];
-    expect(userData).toMatchObject({
+    expect(await response.text()).toBe('handler');
+    expect(next).toHaveBeenCalledOnce();
+    expect(values.get(customerAuthContext)).toMatchObject({
       id: 'c1',
       email: 'customer@example.com',
       name: 'Test Customer',

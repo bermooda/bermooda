@@ -127,19 +127,23 @@ allows (see the README's "Behind a reverse proxy"). `adminAuthHandler` /
 
 ## Protecting routes
 
-Use either React Router middleware or loader-based session checks — follow the
-pattern in the nearest sibling route.
+Native Remix routes use the middleware; React Router (legacy) routes check the
+session in their loaders. Follow the pattern in the nearest sibling route.
 
-### Middleware (optional)
+### Middleware (Remix routes)
 
-- **Admin routes** — `adminAuthMiddleware` from `admin.server.js`. Applies the
-  `auth` rate limit, then verifies the session. On success it sets
-  `adminAuthContext` so child routes can read the current admin user via
-  `context.get(adminAuthContext)`.
+Both are Remix router middleware (`(context, next)`); put them in a
+controller's or action's `middleware`.
 
-- **Customer routes** — `customerAuthMiddleware` from `customer.server.js`.
-  Applies the `auth` rate limit, then verifies the session. On success it sets
-  `customerAuthContext`. Unauthenticated requests redirect to `/account/login`.
+- **Admin routes** — `adminAuthMiddleware` from `#/libs/auth/admin/index.server`.
+  Applies the `auth` rate limit, then verifies the session and redirects to
+  `/admin/login` without one. On success it sets `adminAuthContext`, so the
+  handler reads the current admin user with `context.get(adminAuthContext)`.
+
+- **Customer routes** — `customerAuthMiddleware` from
+  `#/libs/auth/customer/index.server`. Applies the `auth` rate limit, then
+  verifies the session and redirects to `/account/login` without one. On
+  success it sets `customerAuthContext`.
 
 ### Loader-based (current default in layouts)
 
