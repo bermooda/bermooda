@@ -3,6 +3,7 @@
 import { redirect } from 'remix/response/redirect';
 import { createController } from 'remix/router';
 
+import logger from '#/utils/logger.server';
 import prisma from '#/libs/prisma.server';
 
 import { routes } from '#/routes';
@@ -22,13 +23,10 @@ async function index({ request }) {
       { status: 200 }
     );
   } catch (error) {
-    console.error('Healthcheck FAILED:', error);
+    // The error stays in the log: its message can name hosts and paths.
+    logger.error({ err: error }, 'Healthcheck failed: database unreachable');
     return Response.json(
-      {
-        status: 'error',
-        message: 'Database connectivity issue',
-        error: error.message,
-      },
+      { status: 'error', message: 'Database connectivity issue' },
       { status: 500 }
     );
   }

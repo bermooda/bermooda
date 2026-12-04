@@ -6,6 +6,8 @@ const { prisma } = vi.hoisted(() => ({
 
 vi.mock('#/libs/prisma.server', () => ({ default: prisma }));
 
+import logger from '#/utils/logger.server';
+
 import { fetchApp } from '#/test/helpers/router';
 
 const TOKEN = 'health-secret';
@@ -36,16 +38,24 @@ describe('GET /health', () => {
     });
   });
 
-  it('answers 500 when the database is unreachable', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    prisma.user.count.mockRejectedValue(new Error('SQLITE_CANTOPEN'));
+  it('answers 500 without the error message and logs the error', async () => {
+    const log = vi.spyOn(logger, 'error').mockImplementation(() => {});
+    const error = new Error('SQLITE_CANTOPEN: /srv/shop/prisma/prod.db');
+    prisma.user.count.mockRejectedValue(error);
 
     const response = await fetchApp('/health', {
       headers: { 'X-Health-Token': TOKEN },
     });
 
     expect(response.status).toBe(500);
-    await expect(response.json()).resolves.toMatchObject({ status: 'error' });
+    await expect(response.json()).resolves.toEqual({
+      status: 'error',
+      message: 'Database connectivity issue',
+    });
+    expect(log).toHaveBeenCalledWith(
+      { err: error },
+      'Healthcheck failed: database unreachable'
+    );
   });
 
   it('answers other methods with 405 and Allow', async () => {
