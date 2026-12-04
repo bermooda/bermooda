@@ -3,7 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   getClientIp,
   getRequestOrigin,
+  getSocketAddress,
   parseTrustedProxies,
+  setSocketAddress,
 } from '#/utils/request/index.server';
 
 /**
@@ -70,13 +72,47 @@ describe('getClientIp', () => {
     expect(getClientIp(request, 0)).toBeNull();
   });
 
-  it('returns null without proxy headers', () => {
+  it('uses the socket address when TRUST_PROXY=0', () => {
+    const request = req({ 'X-Forwarded-For': '203.0.113.7' });
+    setSocketAddress(request, '192.0.2.10');
+    expect(getClientIp(request, 0)).toBe('192.0.2.10');
+  });
+
+  it('prefers the trusted proxy headers to the socket (the proxy) address', () => {
+    const forwarded = req({ 'X-Forwarded-For': '6.6.6.6, 203.0.113.7' });
+    setSocketAddress(forwarded, '10.0.0.2');
+    expect(getClientIp(forwarded, 1)).toBe('203.0.113.7');
+
+    const real = req({ 'X-Real-IP': '198.51.100.4' });
+    setSocketAddress(real, '10.0.0.2');
+    expect(getClientIp(real, 1)).toBe('198.51.100.4');
+  });
+
+  it('uses the socket address when no proxy header came', () => {
+    const request = req({});
+    setSocketAddress(request, '192.0.2.10');
+    expect(getClientIp(request, 1)).toBe('192.0.2.10');
+  });
+
+  it('returns null without proxy headers or a socket address', () => {
     expect(getClientIp(req({}), 1)).toBeNull();
   });
 
   it('caps oversized values so they cannot bloat rate-limit keys', () => {
     const ip = getClientIp(req({ 'X-Forwarded-For': 'a'.repeat(5000) }), 1);
     expect(ip).toHaveLength(64);
+  });
+});
+
+describe('getSocketAddress', () => {
+  it('returns the address recorded for the request, else null', () => {
+    const request = req({});
+    expect(getSocketAddress(request)).toBeNull();
+
+    setSocketAddress(request, '::1');
+
+    expect(getSocketAddress(request)).toBe('::1');
+    expect(getSocketAddress(req({}))).toBeNull();
   });
 });
 

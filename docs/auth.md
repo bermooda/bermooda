@@ -120,8 +120,9 @@ export default createController(routes.auth.admin, {
 
 `rateLimitMiddleware('auth')` applies the auth policy (20 requests/min per
 IP+path). The client IP comes from `X-Forwarded-For` as far as `TRUST_PROXY`
-allows (see the README's "Behind a reverse proxy"). `adminAuthHandler` /
-`customerAuthHandler` return the better-auth handler response.
+allows, else from the socket (see the README's "Behind a reverse proxy").
+`adminAuthHandler` / `customerAuthHandler` return the better-auth handler
+response.
 
 ---
 

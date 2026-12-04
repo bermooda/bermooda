@@ -55,11 +55,12 @@ Verified non-issues:
 
 ### Open
 
-#### O1. Rate-limit keys still come from headers, not the socket (Medium, security)
+#### O1. Rate-limit keys still come from headers, not the socket (Medium, security) — fixed
 
 - **Where:** `getClientIp` / `getClientKey`; `npm start` (`react-router-serve`), `Dockerfile`, `bermooda start`.
 - **Problem:** `react-router-serve` doesn't pass the socket address to loaders or middleware, so the limiter can only use proxy headers. If the app is reachable without a proxy, or `TRUST_PROXY` is set higher than the real number of proxies, clients can still pick their own key. `TRUST_PROXY=0` avoids spoofing but puts every client in one bucket per endpoint.
 - **Proposed fix:** add a small `server.js` that mounts `@react-router/express`'s `createRequestHandler` with a `getLoadContext` that stores `req.socket.remoteAddress` in a `RouterContextProvider` context. Use it in `npm start`, the Dockerfile, and `bermooda start`, and have `getClientIp` fall back to the socket address (and use it outright when `TRUST_PROXY=0`). The Vite dev server needs the same context (a Vite plugin or a dev-only fallback).
+- **Fixed (Remix v3 migration, Phase 2):** `server.js` (Phase 1) answers every request through `createRequestListener`, which passes the socket address; it records it with `setSocketAddress(request, address)` from `#/utils/request/index.server`. `getClientIp` returns it when `TRUST_PROXY=0` and when no proxy header came. Every rate-limited URL is a Remix route by then, so the limiter sees the same `Request`. Verified live with `TRUST_PROXY=0`: 25 requests to `/api/admin/v1/setup` with a different `X-Forwarded-For` each got 429 from the 11th on, and a request from another loopback address (`curl --interface 127.0.0.2`) still got 200.
 
 #### O2. Buckets are per raw pathname (Medium, security / scalability)
 
