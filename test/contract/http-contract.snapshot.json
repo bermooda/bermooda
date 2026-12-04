@@ -239,17 +239,15 @@
       "auditLogs": [
         {
           "action": "string",
-          "actorEmail": "null",
-          "actorId": "null",
+          "actorEmail": "string",
+          "actorId": "string",
           "actorType": "string",
           "createdAt": "string",
           "diff": "null",
           "entityId": "string",
           "entityType": "string",
           "id": "string",
-          "metadata": {
-            "productId": "string"
-          }
+          "metadata": "null"
         }
       ],
       "limit": "number",
@@ -1181,17 +1179,15 @@
     "shape": {
       "auditLog": {
         "action": "string",
-        "actorEmail": "null",
-        "actorId": "null",
+        "actorEmail": "string",
+        "actorId": "string",
         "actorType": "string",
         "createdAt": "string",
         "diff": "null",
         "entityId": "string",
         "entityType": "string",
         "id": "string",
-        "metadata": {
-          "productId": "string"
-        }
+        "metadata": "null"
       }
     }
   },

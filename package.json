@@ -7,13 +7,14 @@
     "#bermooda.config": "./bermooda.config.js"
   },
   "engines": {
-    "node": ">=24"
+    "node": ">=24.3"
   },
   "scripts": {
     "build": "react-router build",
     "prebuild": "node scripts/ensure-bermooda-config.mjs && node scripts/install-extension-deps.mjs --omit=dev && node scripts/sync-extension-tw-sources.mjs",
-    "dev": "op run --env-file=.env -- react-router dev --host",
-    "start": "react-router-serve ./build/server/index.js",
+    "dev": "op run --env-file=.env -- npm run dev:server",
+    "dev:server": "node --env-file-if-exists=.env scripts/dev.mjs",
+    "start": "NODE_ENV=production node --env-file-if-exists=.env --import ./scripts/node-loader/register.mjs server.js",
     "docker:build": "docker build -t bermooda .",
     "docker:run": "docker run -p 3000:3000 --env-file .env -e DATABASE_URL=file:/data/sqlite.db bermooda",
     "setup": "bash scripts/ensure-env.sh && node scripts/ensure-bermooda-config.mjs && npm run prisma:generate && prisma migrate deploy && npm run extensions:install",
@@ -29,7 +30,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "node scripts/ensure-bermooda-config.mjs && vitest run --coverage",
-    "seed": "node --experimental-strip-types prisma/seed.js",
+    "seed": "node --env-file-if-exists=.env --experimental-strip-types prisma/seed.js",
     "cli:bootstrap": "node scripts/cli-bootstrap.mjs",
     "cli:set-extensions": "node --experimental-strip-types scripts/cli-set-extensions.mjs",
     "extensions:install": "node scripts/install-default-extensions.mjs",
@@ -53,15 +54,13 @@
     "@react-email/render": "^2.1.0",
     "@react-router/dev": "^8.3.0",
     "@react-router/node": "^8.3.0",
-    "@react-router/serve": "^8.3.0",
+    "@remix-run/ui": "0.14.0",
     "@stripe/react-stripe-js": "^6.8.0",
     "@stripe/stripe-js": "^9.13.0",
     "@sturmfrei/litequu": "^2.0.1",
     "bcryptjs": "^3.0.3",
     "better-auth": "^1.6.26",
     "clsx": "^2.1.1",
-    "dotenv": "^17.4.2",
-    "isbot": "^5.2.1",
     "nodemailer": "^9.0.5",
     "pdfkit": "^0.19.1",
     "pg": "^8.22.0",
@@ -71,6 +70,7 @@
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-router": "^8.3.0",
+    "remix": "3.3.0",
     "resend": "^6.18.1",
     "semver": "^7.8.5",
     "sharp": "^0.35.3",
@@ -80,7 +80,6 @@
     "telegraf": "^4.16.3"
   },
   "devDependencies": {
-    "@remix-run/ui": "0.14.0",
     "@tailwindcss/cli": "4.3.3",
     "@tailwindcss/vite": "^4.3.3",
     "@testing-library/dom": "^10.4.1",
@@ -94,7 +93,6 @@
     "happy-dom": "^20.11.2",
     "oxfmt": "^0.62.0",
     "oxlint": "^1.77.0",
-    "remix": "3.3.0",
     "supertest": "^7.2.2",
     "vite": "^8.2.1",
     "vitest": "^4.1.10"
@@ -119,10 +117,12 @@
     "!scripts/http-contract.mjs",
     "!scripts/http-contract.test.mjs",
     "!scripts/lib",
+    "!scripts/node-loader/*.test.mjs",
     "bermooda.config.example.js",
     "prisma.config.js",
     "react-router.config.js",
     "vite.config.js",
+    "server.js",
     "Dockerfile",
     ".dockerignore",
     ".env.example"

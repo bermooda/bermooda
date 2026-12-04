@@ -35,10 +35,8 @@ const ADMIN_NAMESPACE = 'admin';
 const UNSAFE_MERGE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 /**
- * Core message catalogs are eager-imported so they ship inside the SSR
- * bundle. Production `react-router-serve` runs `build/server/index.js`, where
- * `import.meta.url`-relative paths to `app/core/i18n/messages` resolve outside
- * the shop (and Docker images may omit source trees entirely).
+ * Core message catalogs, eager-imported (Vite glob; at runtime,
+ * scripts/node-loader).
  *
  * @type {Record<string, Record<string, any>>}
  */

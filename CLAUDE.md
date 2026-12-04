@@ -2,9 +2,20 @@
 
 Project-wide conventions. Operational/setup notes live in [AGENTS.md](AGENTS.md).
 
-bermooda is an open-source ecommerce platform: one React Router app with a themed storefront, merchant admin, and REST API. Ecommerce domain logic lives in `app/core/*`; do not add new shop workflows under `app/services`.
+bermooda is an open-source ecommerce platform: one app with a themed storefront, merchant admin, and REST API. Ecommerce domain logic lives in `app/core/*`; do not add new shop workflows under `app/services`.
 
 This ruleset intentionally keeps only non-obvious, repository-specific requirements. Favor existing patterns in nearby files over introducing new abstractions.
+
+## Remix v3 migration (in progress)
+
+bermooda is moving fully to Remix v3 and dropping React and React Router. See the [migration plan](docs/superpowers/plans/2026-12-03-remix-v3-migration.md). Remix v3 is not React: it has its own component model, `remix/component`.
+
+- `server.js` runs the Remix v3 server. Its router (`app/router.js`, `remix/router`) answers what it can and forwards every other request to the React Router app.
+- **React and React Router code is legacy:** `app/root.jsx`, `app/entry.server.jsx`, `app/routes/**`, `app/routes.js`, React components and hooks. Fix bugs in it and keep it working, but do not extend it. Do not add React Router route modules, React components, or React-only dependencies. If a task needs a new page before its surface has moved to Remix (plan Phases 3–5), ask the user first.
+- New server code (routes, handlers, middleware) uses Remix v3 APIs and goes in the Remix router. New UI uses `remix/component`.
+- For Remix v3 APIs, read the docs of the installed version: `node_modules/remix/INDEX.md` and `node_modules/remix/guides/`. Do not rely on memory or web results: Remix v3 differs from Remix 1/2 and from React Router.
+- A change that affects shops, themes or plugins adds a note to [docs/upgrading/remix-v3.md](docs/upgrading/remix-v3.md).
+- Node ≥ 24.3. `npm start` and `npm run dev:server` run `server.js` from source under the Node loader hooks in `scripts/node-loader/` (which resolve `#/…`, extensionless imports and `import.meta.glob`).
 
 ## Core
 
@@ -14,7 +25,7 @@ This ruleset intentionally keeps only non-obvious, repository-specific requireme
 
 ## Imports and logging
 
-- For imports inside `app/`, use the `#/*` alias instead of deep relative paths (`#/*` maps to `./app/`, configured in [vite.config.js](vite.config.js)).
+- For imports inside `app/`, use the `#/*` alias instead of deep relative paths (`#/*` maps to `./app/`: [vite.config.js](vite.config.js) for Vite, `scripts/node-loader/` for Node).
 - **Exception — themes and plugins:** inside `app/themes/<slug>/` and `app/plugins/<slug>/`, import sibling files in the same theme/plugin with **relative** paths. Keep `#/…` only for core app modules (`#/core`, `#/components`, `#/libs`, `#/utils`, etc.). Outside themes/plugins, continue to load them via `#/themes/…` and `#/plugins/…`.
 - Do not include file extensions in imports (except `.json` when required).
 - On the server, use `#/utils/logger.server` for logging; avoid `console.log`.
@@ -96,18 +107,18 @@ See also [.cursor/rules/ecommerce-architecture.mdc](.cursor/rules/ecommerce-arch
 
 - Keep data-layer workflows in routes and `app/core`, not in generic hooks/utils.
 
-## React Router framework
+## React Router (legacy)
 
-Use React Router framework mode for routing and data APIs in this repo.
+The React Router app serves every request the Remix router does not answer. Maintain it; do not extend it (see [Remix v3 migration](#remix-v3-migration-in-progress)). When you change existing React Router code:
 
-- Do not use Remix imports.
+- Do not import `remix/*` in React Router modules. Remix code lives in `server.js`, `app/router.js` and the modules they load.
 - Define URL mappings in [app/routes.js](app/routes.js), not via route-file naming conventions.
-- When adding/removing a route module, update `app/routes.js` in the same change.
-- Prefer React Router loaders/actions for server data work in route modules.
+- When removing a route module (or moving it to Remix), update `app/routes.js` in the same change.
+- Use React Router loaders/actions for server data work in existing route modules.
 
 Reference: https://reactrouter.com/home
 
-## Routes (`app/routes/**`)
+## Routes (`app/routes/**`, legacy)
 
 **Surfaces** — `storefront/` (shop), `admin/` (back office), `api/v1/` (public API), `api/admin/v1/` (admin API), `webhooks/`, `auth/`. Plugin dispatchers: `admin/plugins/$pluginId`, `storefront/apps/$pluginId`.
 
@@ -155,6 +166,7 @@ Dual auth — admin/staff and customers are separate better-auth instances ([doc
 - **Themes** — `app/themes/<name>/` (manifest, components, i18n). See [docs/themes.md](docs/themes.md).
 - **Plugins** — `app/plugins/<id>/` (manifest, hooks, blocks, admin routes). See [docs/plugins.md](docs/plugins.md).
 - Inside themes/plugins, use relative imports for sibling modules; keep `#/…` for core app modules.
+- Every theme and plugin `package.json` sets `"type": "module"`: Node runs extensions from source.
 - Storefront locale is cookie-driven, not in URL paths (`app/core/i18n/`).
 
 ## Emails

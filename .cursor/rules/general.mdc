@@ -8,6 +8,16 @@ alwaysApply: true
 
 This ruleset intentionally keeps only non-obvious, repository-specific requirements.
 
+## Remix v3 migration (in progress)
+
+bermooda is moving fully to Remix v3 and dropping React and React Router: [migration plan](mdc:docs/superpowers/plans/2026-12-03-remix-v3-migration.md). Remix v3 is not React; it has its own component model (`remix/component`).
+
+- `server.js` runs the Remix v3 server. Its router ([app/router.js](mdc:app/router.js)) answers what it can and forwards every other request to the React Router app.
+- **React and React Router code is legacy** (`app/root.jsx`, `app/entry.server.jsx`, `app/routes/**`, `app/routes.js`, React components and hooks). Fix bugs in it, but do not extend it: no new React Router route modules, React components, or React-only dependencies. If a task needs a new page before its surface has moved to Remix (plan Phases 3–5), ask first.
+- New server code uses Remix v3 APIs in the Remix router; new UI uses `remix/component`.
+- For Remix v3 APIs, read the installed version's docs: `node_modules/remix/INDEX.md` and `node_modules/remix/guides/`. Do not rely on memory or web results.
+- Shop-, theme- or plugin-facing changes add a note to [docs/upgrading/remix-v3.md](mdc:docs/upgrading/remix-v3.md).
+
 ## Core
 
 - Make the smallest change that fully solves the task.

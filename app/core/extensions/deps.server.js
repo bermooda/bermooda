@@ -136,25 +136,6 @@ export function listExtensionPackages(appDir) {
 }
 
 /**
- * Collect unique runtime dependency package names across all extensions.
- *
- * Used by Vite `ssr.noExternal` so extension-only deps are bundled into the
- * server build instead of being left as unresolved root externals.
- *
- * @param {string} appDir Absolute path to the shop `app/` directory
- * @returns {string[]}
- */
-export function collectExtensionRuntimeDependencyNames(appDir) {
-  const names = new Set();
-  for (const ext of listExtensionPackages(appDir)) {
-    for (const name of runtimeDependencyNamesFromPackage(ext.packageJson)) {
-      names.add(name);
-    }
-  }
-  return [...names].sort();
-}
-
-/**
  * Extension directories that need `npm install --prefix` (have runtime deps).
  *
  * @param {ExtensionPackageInfo[]} extensions From {@link listExtensionPackages}

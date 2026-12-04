@@ -10,7 +10,7 @@ If you want a full shop you can fork, understand, and grow—welcome.
 
 ## Why engineers try it
 
-- **One service, three surfaces** — storefront, admin, and public/admin REST APIs in a single React Router app
+- **One service, three surfaces** — storefront, admin, and public/admin REST APIs in a single app (a Remix v3 server, [migrating](docs/superpowers/plans/2026-12-03-remix-v3-migration.md) from React Router)
 - **Real commerce primitives** — catalog, cart, checkout, payments, shipping, customers, discounts, inventory, and more under `app/core/*`
 - **Themes & plugins** — swap storefront UI under `app/themes/*`; extend behavior with hook-based plugins under `app/plugins/*`
 - **Local-first** — SQLite for development, PostgreSQL when you need it; no Docker or external DB required to start
@@ -20,7 +20,7 @@ If you want a full shop you can fork, understand, and grow—welcome.
 
 | Layer         | Choice                                                                                   |
 | ------------- | ---------------------------------------------------------------------------------------- |
-| Runtime       | Node.js ≥ 24                                                                             |
+| Runtime       | Node.js ≥ 24.3                                                                           |
 | App framework | [React Router](https://reactrouter.com/) (SSR, loaders, actions)                         |
 | UI            | React, Tailwind CSS                                                                      |
 | Build         | Vite                                                                                     |
@@ -55,7 +55,7 @@ Open [http://localhost:3000](http://localhost:3000). Admin is typically at `/adm
 npm i -g @bermooda/cli@latest
 ```
 
-Requires **Node.js ≥ 24**. After install, the `bermooda` binary is available globally.
+Requires **Node.js ≥ 24.3**. After install, the `bermooda` binary is available globally.
 
 ### CLI commands (overview)
 
@@ -99,7 +99,7 @@ npm run seed           # optional demo catalog + admin
 npm run dev
 
 # Plain env file (no 1Password):
-npx react-router dev --port 3000 --host
+npm run dev:server     # PORT=4000 npm run dev:server for another port
 # or, with the CLI installed:
 bermooda dev
 ```
@@ -183,8 +183,10 @@ Build output:
 ```
 build/
   client/   # Static assets
-  server/   # Server bundle
+  server/   # React Router server bundle
 ```
+
+`npm start` runs `server.js` with Node (≥ 24.3) from source: it loads `app/core`, `app/libs`, `app/utils`, `app/emails`, `bermooda.config.js` and the installed themes and plugins (with their `node_modules`) directly, and the React Router bundle from `build/server`. Deploy the whole checkout, not only `build/`. `.env` is read when present.
 
 ### Docker
 

@@ -188,19 +188,33 @@ Each phase ends with `npm run lint`, the relevant `npm run test` projects, a pro
 
 ### Phase 1: Remix server shell with React Router fallback
 
-- [ ] Add `server.js`. Move bootstrap out of `entry.server.jsx`. Add static, compression, logger, and error middleware. Forward unmatched requests to React Router's `createRequestHandler(build)` through `createRouter({ defaultHandler })`.
-- [ ] _(Phase 0)_ **One module graph:** build the React Router server bundle with `#/core|libs|utils|emails` and `#bermooda.config` external (`spikes/remix-v3/runtime/vite.shared-graph.config.js`). Otherwise bootstrap, registries, caches and schedulers run twice.
-- [ ] _(Phase 0)_ Node loader hooks for `#/` aliases, extensionless imports and `import.meta.glob` (from `spikes/remix-v3/runtime/`, moved to `scripts/`). Add `with { type: 'json' }` to `app/core/extensions/engine.server.js`.
-- [ ] _(Phase 0)_ `"type": "module"` in `bermooda/theme-default` and first-party plugin packages (harmless under Vite). Set `engines.node` to `>=24.3` (required by `remix`). Move `remix` and `@remix-run/ui` to `dependencies`.
-- [ ] Update the `dev` and `start` scripts and the `Dockerfile`. Drop `@react-router/serve` and `isbot` (bots get the same fully rendered HTML). Replace `dotenv` with `--env-file`.
-- [ ] CLI (`bermooda/cli`, already 1.x, so changes must stay backward compatible per §1.1): detect the project layout (React Router or Remix `server.js`) and support both until Phase 6 has shipped. Update `commands/dev.js`, the help text, the `update-merge.js` managed-file list (`server.js`, `app/router.js`, later removal of `react-router.config.js`/`vite.config.js`/`entry.server.jsx`/`root.jsx`), and the ignore list in `download.js`.
-- [ ] Update CLAUDE.md, AGENTS.md, and `.cursor/rules` **now**. Record that the project is moving fully to Remix v3 and dropping React (link this plan). New routes and components are written for Remix v3 and `remix/component`. React and React Router code is legacy and must not be extended. Without this, agents keep adding React Router modules.
+- [x] Add `server.js`. Move bootstrap out of `entry.server.jsx`. Add static, compression, logger, and error middleware. Forward unmatched requests to React Router's `createRequestHandler(build)` through `createRouter({ defaultHandler })`. The router is `app/router.js`; the error middleware is `#/libs/error/middleware.server`.
+- [x] _(Phase 0)_ **One module graph:** build the React Router server bundle with `#/core|libs|utils|emails` and `#bermooda.config` external (`sharedServerGraphPlugin` in `vite.config.js`; dev SSR keeps them external too). Bootstrap, theme registration and the scheduler each run once, in prod and dev.
+- [x] _(Phase 0)_ Node loader hooks for `#/` aliases, extensionless imports and `import.meta.glob`, in `scripts/node-loader/` with tests. Add `with { type: 'json' }` to `app/core/extensions/engine.server.js`.
+- [x] _(Phase 0)_ `"type": "module"` in `bermooda/theme-default` and first-party plugin packages (harmless under Vite). Set `engines.node` to `>=24.3` (required by `remix`). Move `remix` and `@remix-run/ui` to `dependencies`.
+- [x] Update the `dev` and `start` scripts and the `Dockerfile`. Drop `@react-router/serve` and `isbot` (bots get the same fully rendered HTML). Replace `dotenv` with `--env-file`.
+- [x] CLI (`bermooda/cli`, already 1.x, so changes must stay backward compatible per §1.1): detect the project layout (React Router or Remix `server.js`) and support both until Phase 6 has shipped. Update `commands/dev.js`, the help text, the `update-merge.js` managed-file list (`server.js`, `app/router.js`, later removal of `react-router.config.js`/`vite.config.js`/`entry.server.jsx`/`root.jsx`), and the ignore list in `download.js`. `bermooda update` also warns when an update moves a shop onto the Remix server and Node or an extension is not ready.
+- [x] Update CLAUDE.md, AGENTS.md, and `.cursor/rules` **now**. Record that the project is moving fully to Remix v3 and dropping React (link this plan). New routes and components are written for Remix v3 and `remix/component`. React and React Router code is legacy and must not be extended. Without this, agents keep adding React Router modules.
 
 Cleanup (§1.2):
 
-- [ ] Create `docs/upgrading/remix-v3.md` (§1.1). Every contract change in later phases adds a section to it.
-- [ ] Replace `console.error` in `app/entry.server.jsx` (moves to `server.js`) with `#/utils/logger.server`.
-- [ ] Move the spike loader hooks into `scripts/` with tests. Delete `spikes/remix-v3/` once Phase 1 has landed.
+- [x] Create `docs/upgrading/remix-v3.md` (§1.1). Every contract change in later phases adds a section to it.
+- [x] Replace `console.error` in `app/entry.server.jsx` (moves to `server.js`) with `#/utils/logger.server`.
+- [x] Move the spike loader hooks into `scripts/` with tests. Delete `spikes/remix-v3/` once Phase 1 has landed (its last copy: [bddf40d](https://github.com/bermooda/bermooda/tree/bddf40db844b6f76469f08edfe75bd77ed509658/spikes/remix-v3)).
+- [x] Dead code the Remix server made obsolete: `ssr.noExternal` and `collectExtensionRuntimeDependencyNames` (extensions now run from source with their own `node_modules`), Vite's `server.port` block, the `#bermooda.config` alias, and the Docker and CI steps that deleted nested extension `node_modules`.
+
+Phase 1 findings:
+
+- **The contract snapshot did not reproduce from a fresh seed** (121/123 on `master`). It had been recorded on a database with an extra system audit-log entry, and a local `.env` that pointed `QUEUE_DATABASE_PATH` elsewhere left seeded events unprocessed. Re-recorded from a fresh seed in its own commit; only the audit-log shapes changed. Always record and verify against a fresh `migrate deploy` + `seed` with the default queue path.
+- **Vite skips its builtin check for ids that match an alias.** With `#/` aliased to `app/`, external `#/core/…` ids came out as `/@id/#/core/…` in dev SSR. The alias now excludes the shared directories, and `environments.ssr.resolve.builtins` lists them (that option replaces Vite's defaults, so it also lists Node's builtins).
+- **Dev needs `--conditions=development`.** Vite's dev SSR resolves `react-router` with the `development` condition and Node without it, which loaded two copies ("useRouteLoaderData must be used within a data router"). `scripts/dev.mjs` passes the condition to Node.
+- **`remix/node-hmr` needs synchronous `registerHooks` and string sources.** It restarts only for modules it saw loaded with a string `source`; async `register()` hooks and `Buffer` sources for `.js` files made it miss every edit. The loader hooks are synchronous and decode first-party sources.
+- **`node --watch` breaks pino's transport thread** ("this should not happen" from thread-stream), so dev restarts with `remix/node-hmr`, not `--watch`.
+- **An extension without `"type": "module"` fails with a bare "Cannot use import statement outside a module".** The loader now checks first and throws an error that names the extension's `package.json` and links `docs/upgrading/remix-v3.md`.
+- **The Docker image now ships `app/` source** (with extensions and their nested `node_modules`), `server.js`, `bermooda.config.js` and `scripts/node-loader/`. `bermooda.config.js` is read at startup, not inlined at build time.
+- **`HOST`:** `react-router-serve` honored it, so `server.js` does too.
+- **`remix/middleware/compression` runs Brotli at zlib's default quality 11:** ~300 ms per request for the 180 KB client entry, ~240 ms per HTML page, so pages hydrated ~200 ms later. The visual run caught it (logins submitted before hydration). `app/router.js` sets quality 4, as Express `compression` did; output and timing now match `react-router-serve`. Static assets could be precompressed at build time later.
+- **Follow-up:** rate limiting can use the socket address now that the app owns the server: `createRequestListener` passes the client address to the fetch handler ([audit](../../audits/app-utils.md)). Not done in Phase 1 to keep behavior identical.
 
 ### Phase 2: Non-UI routes
 
@@ -219,7 +233,7 @@ Cleanup (§1.2):
 ### Phase 3: Rendering foundation and emails
 
 - [ ] `Document`, `render()`, the error page, `NotFoundPage` fallback, the i18n/currency/color-mode component context, and island conventions.
-- [ ] The UI kit (§2.4): generated icons (from `spikes/remix-v3/admin-shell/generate-icons.mjs`), `cx`, native-`<dialog>` Dialog, and Menu, Toast, Popover, Combobox, Tabs wrappers over `@remix-run/ui`. Also the `data-focus:`/`data-active:` class-variant codemod, the sortable list, and the form islands. Each primitive gets a fixture page in dev and visual tests. **Include an editor form fixture** (inputs, validation errors, pending state, locale tabs), which Spike C did not cover.
+- [ ] The UI kit (§2.4): generated icons (from [`spikes/remix-v3/admin-shell/generate-icons.mjs`](https://github.com/bermooda/bermooda/blob/bddf40db844b6f76469f08edfe75bd77ed509658/spikes/remix-v3/admin-shell/generate-icons.mjs)), `cx`, native-`<dialog>` Dialog, and Menu, Toast, Popover, Combobox, Tabs wrappers over `@remix-run/ui`. Also the `data-focus:`/`data-active:` class-variant codemod, the sortable list, and the form islands. Each primitive gets a fixture page in dev and visual tests. **Include an editor form fixture** (inputs, validation errors, pending state, locale tabs), which Spike C did not cover.
 - [ ] Emails: port the 25 `@react-email` templates and components to `remix/component` + `renderToString`. Keep the markup and inline styles. Snapshot the rendered HTML of every template before and after and diff it, since email clients are unforgiving. This step is independent and can run in parallel with Phase 2.
 - [ ] Runtime theme and plugin discovery (§3, §4). It replaces `import.meta.glob` for server-side discovery. The React side keeps its globs until Phase 4.
 

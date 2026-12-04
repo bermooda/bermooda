@@ -51,6 +51,7 @@ Every theme has a `package.json` for identity and display metadata:
   "name": "@bermooda/theme-default",
   "version": "1.0.0",
   "description": "The default bermooda storefront theme.",
+  "type": "module",
   "private": true,
   "bermooda": {
     "title": "Default",
@@ -79,6 +80,7 @@ Every theme has a `package.json` for identity and display metadata:
 Rules:
 
 - `id` is the full `package.json` `name`, such as `@bermooda/theme-default`.
+- `"type": "module"` is required. The shop's server runs theme source with Node, which treats `.js` files in any other package as CommonJS; a theme without it stops the server at startup with an error that names its `package.json`.
 - `bermooda.slug` must match `^[a-z0-9]+(?:-[a-z0-9]+)*$`.
 - Bundled folders use `app/themes/<slug>/`; the folder name must equal `bermooda.slug`.
 - `activeTheme` stores the full package id.
@@ -545,7 +547,7 @@ The TTL / preload caches will expire within their windows, or restart the dev se
 - **Relative sibling imports.** Theme files must not import each other via `#/themes/…`; use relative paths. Keep `#/…` for core app modules.
 - **Client-safe runtime entry.** Theme `index.js` imports `defineTheme` from `#/core/themes/define`, not from the server-only registry. Component lookup uses `#/core/themes/storefront-components`.
 - **Server-only registry.** `app/core/themes/index.server.js` must never be imported in client code. The `.server.js` suffix enforces this in React Router / Vite builds.
-- **Own npm dependencies.** Themes may list packages in `package.json` `dependencies`. Install them into the theme folder (`npm install` in that directory — the CLI and `npm run extensions:install` / `extensions:install-deps` do this). Prefer `peerDependencies` for shared shop libraries (`react`, `react-dom`, `react-router`). Vite resolves nested `app/themes/<slug>/node_modules` from theme source during build and forces those runtime deps into the SSR bundle via `ssr.noExternal`. `extensions:install-deps` uses `npm ci` when the theme ships a `package-lock.json` and skips dependency lifecycle scripts (`--ignore-scripts`) unless the shop operator sets `BERMOODA_EXTENSION_INSTALL_SCRIPTS` (`1` / `true` / `all`, or a comma list such as `themes/default`; Docker: `--build-arg`). A theme cannot opt itself in. See [Plugin npm dependencies](plugins.md#plugin-npm-dependencies).
+- **Own npm dependencies.** Themes may list packages in `package.json` `dependencies`. Install them into the theme folder (`npm install` in that directory — the CLI and `npm run extensions:install` / `extensions:install-deps` do this). Prefer `peerDependencies` for shared shop libraries (`react`, `react-dom`, `react-router`). Themes run from source at runtime and resolve their own packages from `app/themes/<slug>/node_modules`, so those nested installs must exist wherever the shop runs (the Docker image keeps them). `extensions:install-deps` uses `npm ci` when the theme ships a `package-lock.json` and skips dependency lifecycle scripts (`--ignore-scripts`) unless the shop operator sets `BERMOODA_EXTENSION_INSTALL_SCRIPTS` (`1` / `true` / `all`, or a comma list such as `themes/default`; Docker: `--build-arg`). A theme cannot opt itself in. See [Plugin npm dependencies](plugins.md#plugin-npm-dependencies).
 - **In-memory registry.** The registry is process-local. In a multi-process deployment (e.g. multiple Node workers) every process registers themes independently at startup from the same source files, so the registry is consistent across processes without any shared state.
 - **Single-process activeTheme caches.** `resolveActiveTheme` / `preloadStorefrontTheme` use in-process TTL caches. Multi-instance deploys may lag until each process’s TTL expires (or restart), even though the activating process busts its own cache immediately.
 - **i18n catalogs.** `loadMessages` merges core + active theme slug + plugins in `pluginOrder ∩ enabledPlugins`. `setActiveTheme` and plugin enable/order changes bust the `i18n:` cache prefix. The storefront layout sends `loadStorefrontMessages(locale)`, which is the same catalog minus the `admin.*` namespace (flat `admin.x` keys or a nested `admin` object), so theme strings must not use `admin.` keys. Locale resolution and the `<html lang>` attribute follow the storefront layout's resolved `locale`; see [docs/i18n.md](i18n.md).

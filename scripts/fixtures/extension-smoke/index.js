@@ -1,9 +1,8 @@
 // CI fixture theme (see "Extension smoke build" in .github/workflows/ci.yml
 // and scripts/check-extension-smoke-build.mjs).
 // - `p-limit` is extension-only and itself imports `yocto-queue`; neither is a
-//   shop-root dependency, so the build needs this folder's nested install.
-// - `clsx@1` shadows the shop root's `clsx@2`; without `ssr.noExternal` the
-//   SSR build would externalize it and resolve the root copy at runtime.
+//   shop-root dependency, so the server needs this folder's nested install.
+// - `clsx@1` shadows the shop root's `clsx@2`; the theme must get its own.
 import clsx from 'clsx';
 import pLimit from 'p-limit';
 

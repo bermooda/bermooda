@@ -35,7 +35,9 @@ Conventional Commits. See
 
 ### Overview
 
-bermooda is an open-source ecommerce platform built with React Router 7 (SSR), Prisma 7 with SQLite, and Vite 8. It is a single-service monolith — no Docker, no external database server needed for development. One app serves the themed storefront, merchant admin, and REST API.
+bermooda is an open-source ecommerce platform built with Prisma 7 with SQLite, served by a Remix v3 server (`server.js`) that forwards what it does not answer to a React Router 7 app built with Vite 8. It is a single-service monolith — no Docker, no external database server needed for development. One app serves the themed storefront, merchant admin, and REST API. Requires Node ≥ 24.3.
+
+**Migration in progress:** the project is moving fully to Remix v3 and dropping React and React Router ([plan](docs/superpowers/plans/2026-12-03-remix-v3-migration.md)). React and React Router code is legacy: maintain it, do not extend it. New server code and UI use Remix v3 (`remix/router`, `remix/component`). Read the installed version's docs in `node_modules/remix/INDEX.md` and `node_modules/remix/guides/`. Shop-facing changes get a note in [docs/upgrading/remix-v3.md](docs/upgrading/remix-v3.md). See [CLAUDE.md](CLAUDE.md#remix-v3-migration-in-progress).
 
 ### Cloud Agent environment
 
@@ -66,10 +68,12 @@ The install script is idempotent and safe to run repeatedly. To reset the local 
 The `npm run dev` script wraps with `op run` (1Password CLI), which is **not** available in Cloud Agent environments. Start the dev server directly:
 
 ```
-npx react-router dev --host
+npm run dev:server
 ```
 
-Port comes from `PORT` (default `3000`) via Vite `server.port` / `#/libs/config` — set `PORT=4000` to change it. `strictPort` is enabled so a busy port fails instead of silently binding another one.
+It runs `server.js` under `remix/node-hmr` (`scripts/dev.mjs`) with Vite in middleware mode: route and component edits hot-reload in the browser, and edits to server modules outside Vite (`app/core`, `app/libs`, `app/utils`, `app/emails`, `bermooda.config.js`, `server.js`, `app/router.js`) restart the server. `.env` is loaded with Node's `--env-file-if-exists`.
+
+Port comes from `PORT` (default `3000`, `resolveDevPort` in `#/libs/config/port`) — set `PORT=4000` to change it. A busy port fails instead of silently binding another one.
 
 A `.env` file must exist in the repo root (see `.env.example`). `npm run setup` creates it from the example when missing. Placeholder values are fine for basic local development — the app starts and serves pages without real API keys for Stripe, etc. Transactional email defaults to built-in Nodemailer (SMTP via `email.smtp` in `bermooda.config.js`; Nodemailer defaults when omitted).
 
@@ -83,7 +87,8 @@ A `.env` file must exist in the repo root (see `.env.example`). `npm run setup` 
 | Full local setup       | `npm run setup` (`.env` + config + Prisma + theme) |
 | Install default theme  | `npm run extensions:install`                       |
 | Install extension deps | `npm run extensions:install-deps`                  |
-| Dev server             | `npx react-router dev --host`                      |
+| Dev server             | `npm run dev:server`                               |
+| Production server      | `npm run build && npm start`                       |
 | Lint                   | `npm run lint` (oxlint + oxfmt --check)            |
 | Format                 | `npm run fmt`                                      |
 | Build                  | `npm run build`                                    |
@@ -97,9 +102,10 @@ A `.env` file must exist in the repo root (see `.env.example`). `npm run setup` 
 - The SQLite database file is created at `prisma/dev.db` on first `prisma migrate deploy`. Delete it and re-run `npm run setup` to reset.
 - The Prisma client under `app/generated/prisma/` is gitignored; create it with `npm run prisma:generate` (also run by `npm run setup`). Do not call `npx prisma generate` or `prisma generate` directly.
 - Lint exit code 1 from pre-existing oxfmt formatting warnings is expected and not a sign of breakage.
-- The `#/*` import alias maps to `./app/` (configured in `vite.config.js`).
+- The `#/*` import alias maps to `./app/`. Vite resolves it in `vite.config.js`; Node resolves it (with extensionless imports and `import.meta.glob`) through the loader hooks in `scripts/node-loader/`.
+- **One module graph:** the React Router server build keeps `#/core`, `#/libs`, `#/utils`, `#/emails` and `#bermooda.config` external, so they load once, in Node, shared with `server.js` (`sharedServerGraphPlugin` in `vite.config.js`). Do not make them bundled again: bootstrap, registries and schedulers would run twice.
 - Inside `app/themes/<slug>/` and `app/plugins/<slug>/`, use relative imports for sibling modules; keep `#/…` for core app modules. Oxlint enforces this via `no-restricted-imports` overrides.
 - **Alerting:** use `sendErrorAlert` / `sendAlertMessage` from `#/libs/alerting/index.server` for production errors and ops notifications; route handlers use `handleError` from `#/libs/error/index.server`. Default provider is Telegram (`ERROR_ALERT_PROVIDER=telegram`). Do not call `sendTelegramError` / `sendTelegramMessage` in new code. See [.cursor/rules/alerting.mdc](.cursor/rules/alerting.mdc).
 - **Emails:** shop transactional templates in `app/emails/shop/`; auth templates in `app/emails/templates/`. Optional email transports are external plugins (`@bermooda/plugin-resend`, `@bermooda/plugin-sendgrid`, `@bermooda/plugin-aws-ses`) activated under Admin → Plugins — see [.cursor/rules/email-providers.mdc](.cursor/rules/email-providers.mdc).
-- **Extensions:** `app/themes/` and `app/plugins/` are empty in the repo and gitignored. `npm run setup` (or `npm run extensions:install`) installs the default theme from a sibling checkout or npm — not plugins. `npm run build` runs `prebuild` → `extensions:install-deps` so nested deps exist for Vite; extension runtime deps are listed in `ssr.noExternal` and bundled into the server build.
+- **Extensions:** `app/themes/` and `app/plugins/` are empty in the repo and gitignored. `npm run setup` (or `npm run extensions:install`) installs the default theme from a sibling checkout or npm — not plugins. `npm run build` runs `prebuild` → `extensions:install-deps` so nested deps exist. Extensions run from source at runtime with their own nested `node_modules`, so every theme and plugin `package.json` must set `"type": "module"`.
 - **Locale:** storefront locale is cookie-driven, not in URL paths.

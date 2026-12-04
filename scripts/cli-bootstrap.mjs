@@ -16,11 +16,17 @@
  *   npm run cli:bootstrap
  */
 
-import 'dotenv/config';
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+// Load .env when present; variables already set win (as with dotenv).
+try {
+  process.loadEnvFile();
+} catch (error) {
+  if (error?.code !== 'ENOENT') throw error;
+}
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const shopRoot = join(__dirname, '..');

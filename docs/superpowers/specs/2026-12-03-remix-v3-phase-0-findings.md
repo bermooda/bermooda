@@ -2,7 +2,7 @@
 
 > **Date:** 2026-12-03. **Plan:** [2026-12-03-remix-v3-migration.md](../plans/2026-12-03-remix-v3-migration.md).
 > **Versions tested:** `remix@3.3.0`, `@remix-run/ui@0.14.0`, `@tailwindcss/cli@4.3.3`, Node 24.23, pinned exactly in `package.json` (dev dependencies until Phase 1).
-> **Code:** [`spikes/remix-v3/`](../../../spikes/remix-v3/README.md) (throwaway), plus two permanent guardrails: `scripts/admin-visual-baseline.mjs` and `scripts/http-contract.mjs`.
+> **Code:** [`spikes/remix-v3/`](https://github.com/bermooda/bermooda/blob/bddf40db844b6f76469f08edfe75bd77ed509658/spikes/remix-v3/README.md) (throwaway, deleted in Phase 1; the link points at the last commit that has it), plus two permanent guardrails: `scripts/admin-visual-baseline.mjs` and `scripts/http-contract.mjs`.
 
 **Verdict: go.** The three spikes found no blocker. The admin can be rebuilt on `remix/component` with pixel-identical output, `app/core` runs unchanged under Remix, and themes can keep their contract with three small additions. Everything below that changes the plan is marked **→ plan**.
 

@@ -4,9 +4,7 @@
 import { translate } from '#/core/i18n';
 
 /**
- * Email catalogs are eager-imported so they ship inside the SSR bundle.
- * Production `react-router-serve` runs from `build/server/index.js`, where
- * `import.meta.url`-relative `./i18n` paths do not exist on disk.
+ * Email catalogs, eager-imported (Vite glob; at runtime, scripts/node-loader).
  *
  * @type {Record<string, Record<string, string>>}
  */

@@ -1,7 +1,7 @@
 // app/core/extensions/engine.server.js
 import semver from 'semver';
 
-import appPackage from '../../../package.json';
+import appPackage from '../../../package.json' with { type: 'json' };
 
 /**
  * Read and validate the bermooda shop version from the root `package.json`.

@@ -1,7 +1,7 @@
 // app/core/bootstrap/index.server.js
 // Server startup bootstrap: registers all built-in providers, themes, and event
 // subscribers exactly once per process. Call registerBuiltins() from
-// app/entry.server.jsx at module load time (before any request is handled).
+// server.js at startup (before any request is handled).
 //
 // Extension pattern for downstream workstreams:
 //   - W1: import registerSearchProvider and call it here

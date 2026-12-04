@@ -19,12 +19,18 @@
  *   npm run cli:set-extensions
  */
 
-import 'dotenv/config';
 import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3';
 import { PrismaPg } from '@prisma/adapter-pg';
 import pg from 'pg';
 
 import { PrismaClient } from '../app/generated/prisma/client.ts';
+
+// Load .env when present; variables already set win (as with dotenv).
+try {
+  process.loadEnvFile();
+} catch (error) {
+  if (error?.code !== 'ENOENT') throw error;
+}
 
 /** @returns {'sqlite' | 'postgresql'} */
 function getDatabaseProvider() {
