@@ -29,7 +29,6 @@
  *   (also invoked by `npm run setup`)
  */
 
-import 'dotenv/config';
 import { execFileSync } from 'node:child_process';
 import {
   cpSync,
@@ -47,6 +46,13 @@ import semver from 'semver';
 
 import { installAllExtensionDeps } from './install-extension-deps.mjs';
 import { syncExtensionTwSources } from './sync-extension-tw-sources.mjs';
+
+// Load .env when present; variables already set win (as with dotenv).
+try {
+  process.loadEnvFile();
+} catch (error) {
+  if (error?.code !== 'ENOENT') throw error;
+}
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, '..');
