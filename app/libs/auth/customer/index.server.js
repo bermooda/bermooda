@@ -132,13 +132,14 @@ export const customerAuth = betterAuth({
 });
 
 /**
- * React Router middleware that proxies requests to the customer Better Auth handler.
+ * Route handler for the customer Better Auth API (/account/auth/*): passes the request
+ * to Better Auth and returns its response.
  *
- * @param {object} context
- * @param {Request} context.request
+ * @param {{ request: Request }} context
+ * @returns {Promise<Response>}
  */
-export async function customerAuthHandlerMiddleware({ request }) {
-  throw await customerAuth.handler(request);
+export function customerAuthHandler({ request }) {
+  return customerAuth.handler(request);
 }
 
 /**

@@ -115,13 +115,14 @@ export const adminAuth = betterAuth({
 });
 
 /**
- * React Router middleware that proxies requests to the admin Better Auth handler.
+ * Route handler for the admin Better Auth API (/admin/auth/*): passes the request
+ * to Better Auth and returns its response.
  *
- * @param {object} context
- * @param {Request} context.request
+ * @param {{ request: Request }} context
+ * @returns {Promise<Response>}
  */
-export async function adminAuthHandlerMiddleware({ request }) {
-  throw await adminAuth.handler(request);
+export function adminAuthHandler({ request }) {
+  return adminAuth.handler(request);
 }
 
 /**

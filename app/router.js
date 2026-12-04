@@ -18,6 +18,8 @@ import logger from '#/utils/logger.server';
 import { errorMiddleware } from '#/libs/error/middleware.server';
 
 import { routes } from '#/routes';
+import adminAuth from '#/routes/auth/admin';
+import customerAuth from '#/routes/auth/customer';
 import health from '#/routes/health';
 import robots from '#/routes/robots';
 import sitemap from '#/routes/sitemap';
@@ -84,6 +86,8 @@ export function createAppRouter({ fallback, clientDir = null }) {
   router.map(routes.storefront.api.setLocale, setLocale);
   router.map(routes.storefront.api.setCurrency, setCurrency);
   router.map(routes.webhooks.$provider, webhook);
+  router.map(routes.auth.admin, adminAuth);
+  router.map(routes.auth.customer, customerAuth);
 
   return router;
 }

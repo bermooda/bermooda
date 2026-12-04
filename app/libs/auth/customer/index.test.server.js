@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import logger from '#/utils/logger.server';
 import {
   customerAuth,
-  customerAuthHandlerMiddleware,
+  customerAuthHandler,
   customerAuthMiddleware,
   getCustomerSession,
   notifyCustomerRegistered,
@@ -114,19 +114,15 @@ describe('customerAuthMiddleware', () => {
   });
 });
 
-describe('customerAuthHandlerMiddleware', () => {
-  it('throws the customer auth handler response', async () => {
+describe('customerAuthHandler', () => {
+  it('returns the customer auth handler response', async () => {
     const request = new Request(
       'http://localhost:3000/account/auth/get-session'
     );
     const response = Response.json({ session: null });
     customerAuth.handler.mockResolvedValue(response);
 
-    const thrown = await catchThrown(() =>
-      customerAuthHandlerMiddleware({ request })
-    );
-
-    expect(thrown).toBe(response);
+    await expect(customerAuthHandler({ request })).resolves.toBe(response);
     expect(customerAuth.handler).toHaveBeenCalledWith(request);
   });
 });

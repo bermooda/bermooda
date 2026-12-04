@@ -97,27 +97,31 @@ instance.
 ## Route handlers
 
 ```
-GET/POST  /admin/auth/*    app/routes/auth/admin/index.jsx     (adminAuth)
-GET/POST  /account/auth/*  app/routes/auth/customer/index.jsx  (customerAuth)
+any method  /admin/auth/*    app/routes/auth/admin/index.js     (adminAuth)
+any method  /account/auth/*  app/routes/auth/customer/index.js  (customerAuth)
 ```
 
-Each file is a thin React Router route that applies middleware before proxying
-to the corresponding better-auth handler:
+Each file is a thin Remix controller (`routes.auth.admin` /
+`routes.auth.customer` in `app/routes.js`) that rate-limits, then hands the
+request to the corresponding better-auth handler:
 
 ```js
-import { adminAuthHandlerMiddleware } from '#/libs/auth/admin/index.server';
-import { rateLimitMiddleware } from '#/libs/rate-limit.server';
+import { createController } from 'remix/router';
 
-export const middleware = [
-  rateLimitMiddleware('auth'),
-  adminAuthHandlerMiddleware,
-];
+import { adminAuthHandler } from '#/libs/auth/admin/index.server';
+import { rateLimitMiddleware } from '#/libs/rate-limit.server';
+import { routes } from '#/routes';
+
+export default createController(routes.auth.admin, {
+  middleware: [rateLimitMiddleware('auth')],
+  actions: { index: adminAuthHandler },
+});
 ```
 
 `rateLimitMiddleware('auth')` applies the auth policy (20 requests/min per
 IP+path). The client IP comes from `X-Forwarded-For` as far as `TRUST_PROXY`
-allows (see the README's "Behind a reverse proxy"). `adminAuthHandlerMiddleware` / `customerAuthHandlerMiddleware` throw
-the better-auth handler response without calling `next()`.
+allows (see the README's "Behind a reverse proxy"). `adminAuthHandler` /
+`customerAuthHandler` return the better-auth handler response.
 
 ---
 

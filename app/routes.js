@@ -17,12 +17,18 @@ import { get, post, route as remixRoute } from 'remix/routes';
  * `app/routes/api/v1/cart/$token.js`. A node's leaves are the methods its
  * file handles: GET `index` (`show` when the URL ends in a param), POST
  * `create` (`action` when it does not create a resource), PATCH `update`, PUT
- * `replace`, DELETE `destroy`.
+ * `replace`, DELETE `destroy`, any method `index`.
  */
 export const routes = remixRoute({
   health: { index: get('/health') },
   robots: { index: get('/robots.txt') },
   sitemap: { index: get('/sitemap.xml') },
+
+  // Better Auth APIs, every method (admin staff, shop customers)
+  auth: {
+    admin: { index: '/admin/auth/*' },
+    customer: { index: '/account/auth/*' },
+  },
 
   // Payment provider webhooks
   webhooks: {
@@ -330,13 +336,6 @@ export default [
       route('imports', 'routes/api/admin/v1/imports.jsx'),
     ]),
   ]),
-
-  // ---------------------------------------------------------------------------
-  // Better Auth API handlers
-  // ---------------------------------------------------------------------------
-
-  route('admin/auth/*', 'routes/auth/admin/index.jsx'),
-  route('account/auth/*', 'routes/auth/customer/index.jsx'),
 
   // Admin panel
   ...prefix('admin', [

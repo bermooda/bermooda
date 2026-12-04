@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import {
   adminAuthMiddleware,
-  adminAuthHandlerMiddleware,
+  adminAuthHandler,
 } from '#/libs/auth/admin/index.server';
 import { adminAuthTestState, catchThrown } from '#/libs/auth/test-setup.server';
 import { enforceRateLimit } from '#/libs/rate-limit.server';
@@ -102,18 +102,14 @@ describe('adminAuthMiddleware', () => {
   });
 });
 
-describe('adminAuthHandlerMiddleware', () => {
-  it('throws the admin auth handler response', async () => {
+describe('adminAuthHandler', () => {
+  it('returns the admin auth handler response', async () => {
     const request = new Request('http://localhost:3000/admin/auth/get-session');
     const response = Response.json({ session: null });
     const { adminAuth } = await import('#/libs/auth/admin/index.server');
     adminAuth.handler.mockResolvedValue(response);
 
-    const thrown = await catchThrown(() =>
-      adminAuthHandlerMiddleware({ request })
-    );
-
-    expect(thrown).toBe(response);
+    await expect(adminAuthHandler({ request })).resolves.toBe(response);
     expect(adminAuth.handler).toHaveBeenCalledWith(request);
   });
 });
