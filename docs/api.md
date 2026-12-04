@@ -340,7 +340,7 @@ List products (all — including unpublished).
 
 #### `POST /api/admin/v1/products`
 
-Create a product. See `app/core/catalog/index.server.js` for the accepted shape.
+Create a product. `title` and `locale` are required (400 `PRODUCT_INVALID` otherwise); see `createProduct` in `app/core/catalog/index.server.js` for the other fields.
 
 #### `GET /api/admin/v1/products/:id`
 

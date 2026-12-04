@@ -2590,6 +2590,17 @@
       "error": "string"
     }
   },
+  "admin api: create product without a title — POST /api/admin/v1/products": {
+    "status": 400,
+    "mediaType": "application/json",
+    "location": null,
+    "allow": null,
+    "cookies": [],
+    "shape": {
+      "code": "string",
+      "error": "string"
+    }
+  },
   "admin api: unknown product — GET /api/admin/v1/products/does-not-exist": {
     "status": 404,
     "mediaType": "application/json",

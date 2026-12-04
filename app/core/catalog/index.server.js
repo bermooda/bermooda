@@ -230,13 +230,23 @@ export async function createProduct(data) {
   if (prices !== undefined) {
     throw new Error('prices must be set per-variant, not on createProduct');
   }
+  // A product's title lives in its translations, so it needs both.
+  if (
+    typeof locale !== 'string' ||
+    !locale.trim() ||
+    typeof title !== 'string' ||
+    !title.trim()
+  ) {
+    throw Object.assign(new Error('title and locale are required'), {
+      code: 'PRODUCT_INVALID',
+      status: 400,
+    });
+  }
 
   const product = await prisma.product.create({ data: productData });
 
-  if (locale && title) {
-    await setTranslation('product', product.id, locale, 'title', title);
-  }
-  if (locale && description) {
+  await setTranslation('product', product.id, locale, 'title', title);
+  if (description) {
     await setTranslation(
       'product',
       product.id,

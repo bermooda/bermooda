@@ -30,3 +30,11 @@ A Remix v3 server (`server.js`) now receives every request. It serves static fil
 - Add `"type": "module"` to `package.json` (see above). It changes nothing under Vite.
 - Your package's own dependencies in `app/themes/<slug>/node_modules` or `app/plugins/<slug>/node_modules` are now resolved at runtime, not bundled into the server build. Ship a `package-lock.json` so `npm run extensions:install-deps` installs the same versions everywhere.
 - Your components and route modules are still React. Theme and plugin contract v2 (Remix components) comes in later phases and gets its own section here.
+
+## Phase 2: REST APIs, webhooks and auth on Remix handlers
+
+The REST APIs (`/api/v1/*`, `/api/admin/v1/*`), payment webhooks, the Better Auth endpoints, `/health`, `/robots.txt`, `/sitemap.xml` and the locale and currency switchers are served by native Remix handlers. Their responses stay the same except for the changes listed here.
+
+### API clients
+
+- **`POST /api/admin/v1/products` requires `title` and `locale`.** A request without them used to create an empty, untitled product. It now gets `400` with `code: "PRODUCT_INVALID"`.
