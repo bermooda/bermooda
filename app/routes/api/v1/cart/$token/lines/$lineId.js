@@ -4,6 +4,7 @@ import { createController } from 'remix/router';
 
 import {
   cartNotFoundResponse,
+  jsonDomainError,
   methodNotAllowedResponse,
   parseJsonBody,
 } from '#/libs/api/public/index.server';
@@ -11,12 +12,29 @@ import { getCart, removeLine, updateQuantity } from '#/core/cart/index.server';
 
 import { routes } from '#/routes';
 
+/**
+ * Runs a line change; an unknown line answers 404.
+ *
+ * @param {() => Promise<void>} change
+ * @returns {Promise<Response | null>}
+ */
+async function changeLine(change) {
+  try {
+    await change();
+    return null;
+  } catch (err) {
+    if (err?.code === 'LINE_NOT_FOUND') return jsonDomainError(err);
+    throw err;
+  }
+}
+
 async function action({ request, params }) {
   const cart = await getCart(params.token);
   if (!cart) return cartNotFoundResponse();
 
   if (request.method === 'DELETE') {
-    await removeLine(cart.id, params.lineId);
+    const error = await changeLine(() => removeLine(cart.id, params.lineId));
+    if (error) return error;
     const updated = await getCart(params.token);
     return Response.json({ cart: updated });
   }
@@ -33,7 +51,10 @@ async function action({ request, params }) {
       );
     }
 
-    await updateQuantity(cart.id, params.lineId, quantity);
+    const error = await changeLine(() =>
+      updateQuantity(cart.id, params.lineId, quantity)
+    );
+    if (error) return error;
     const updated = await getCart(params.token);
     return Response.json({ cart: updated });
   }

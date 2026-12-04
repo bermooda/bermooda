@@ -217,6 +217,8 @@ Update a line's quantity.
 
 Remove a line from the cart.
 
+Both answer `404` with `code: "LINE_NOT_FOUND"` when the line is not in the cart.
+
 ---
 
 ### Checkout

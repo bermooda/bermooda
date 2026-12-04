@@ -2691,12 +2691,15 @@
     }
   },
   "cart: unknown line — DELETE /api/v1/cart/{cartToken}/lines/does-not-exist": {
-    "status": 500,
-    "mediaType": "text/plain",
+    "status": 404,
+    "mediaType": "application/json",
     "location": null,
     "allow": null,
     "cookies": [],
-    "shape": "text/plain body"
+    "shape": {
+      "code": "string",
+      "error": "string"
+    }
   },
   "cart: unknown token — GET /api/v1/cart/does-not-exist": {
     "status": 404,
