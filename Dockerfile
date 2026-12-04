@@ -24,10 +24,9 @@ RUN npm ci --omit=dev
 # Build environment
 # Themes/plugins under app/themes and app/plugins (when present in the build
 # context) keep their own package.json dependencies. `prebuild` runs
-# `install-extension-deps` so nested node_modules exist for Vite resolution;
-# vite.config.js lists those deps in ssr.noExternal so they are bundled into
-# build/server and do not need nested node_modules at runtime, so they are
-# removed before the final stage copies the extension trees.
+# `install-extension-deps`, which installs them (production only) into nested
+# node_modules for this image's platform. The server loads extensions from
+# source at runtime, so those node_modules ship in the final image.
 FROM base AS build-env
 # Extension dependency lifecycle scripts are skipped unless the operator opts
 # in, e.g. --build-arg BERMOODA_EXTENSION_INSTALL_SCRIPTS=plugins/<slug>.
@@ -37,7 +36,6 @@ COPY --from=development-dependencies-env /app/node_modules /app/node_modules
 WORKDIR /app
 RUN npm run prisma:generate
 RUN npm run build
-RUN rm -rf app/themes/*/node_modules app/plugins/*/node_modules
 
 # Build production image
 FROM base
@@ -57,11 +55,12 @@ COPY --from=production-dependencies-env /app/node_modules /app/node_modules
 COPY --from=build-env /app/prisma /app/prisma
 COPY --from=build-env /app/prisma.config.js /app/prisma.config.js
 COPY --from=build-env /app/build /app/build
-# Theme/plugin i18n overlays are read from disk at runtime (core + email
-# catalogs are bundled into build/server). Nested extension node_modules were
-# removed in build-env — SSR already inlined those deps via ssr.noExternal.
-COPY --from=build-env /app/app/themes /app/app/themes
-COPY --from=build-env /app/app/plugins /app/app/plugins
+# server.js runs app/ from source (scripts/node-loader/), including the
+# generated Prisma client and the installed themes and plugins with their
+# nested node_modules. bermooda.config.js is read at startup.
+COPY --from=build-env /app/app /app/app
+COPY --from=build-env /app/server.js /app/bermooda.config.js /app/
+COPY --from=build-env /app/scripts/node-loader /app/scripts/node-loader
 WORKDIR /app
 
 EXPOSE 3000

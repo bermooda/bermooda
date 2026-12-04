@@ -1,0 +1,123 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const { sendErrorAlert, logger } = vi.hoisted(() => ({
+  sendErrorAlert: vi.fn(async () => true),
+  logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn(), debug: vi.fn() },
+}));
+
+vi.mock('#/utils/logger.server', () => ({ default: logger }));
+vi.mock('#/libs/alerting/index.server', () => ({ sendErrorAlert }));
+
+import { createAppRouter } from '#/router';
+
+/** @type {string} */
+let clientDir;
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  clientDir = mkdtempSync(join(tmpdir(), 'bermooda-router-'));
+  mkdirSync(join(clientDir, 'assets'));
+  writeFileSync(join(clientDir, 'assets', 'entry-abc123.js'), 'export {};');
+  writeFileSync(join(clientDir, 'favicon.svg'), '<svg/>');
+});
+
+afterEach(() => {
+  rmSync(clientDir, { recursive: true, force: true });
+});
+
+describe('createAppRouter', () => {
+  it('hands requests nothing else answers to the fallback', async () => {
+    const fallback = vi.fn(
+      (/** @type {Request} */ request) =>
+        new Response(`fallback ${new URL(request.url).pathname}`)
+    );
+    const router = createAppRouter({ fallback, clientDir });
+
+    const response = await router.fetch('http://shop.test/products/shoe?x=1');
+
+    expect(await response.text()).toBe('fallback /products/shoe');
+    expect(fallback).toHaveBeenCalledOnce();
+  });
+
+  it('serves fingerprinted assets as immutable and other files for an hour', async () => {
+    const fallback = vi.fn(() => new Response('fallback'));
+    const router = createAppRouter({ fallback, clientDir });
+
+    const asset = await router.fetch('http://shop.test/assets/entry-abc123.js');
+    expect(asset.status).toBe(200);
+    expect(asset.headers.get('cache-control')).toBe(
+      'public, max-age=31536000, immutable'
+    );
+
+    const favicon = await router.fetch('http://shop.test/favicon.svg');
+    expect(favicon.status).toBe(200);
+    expect(favicon.headers.get('cache-control')).toBe('public, max-age=3600');
+
+    expect(fallback).not.toHaveBeenCalled();
+  });
+
+  it('leaves static files to Vite when there is no client directory', async () => {
+    const fallback = vi.fn(() => new Response('fallback'));
+    const router = createAppRouter({ fallback });
+
+    await router.fetch('http://shop.test/favicon.svg');
+
+    expect(fallback).toHaveBeenCalledOnce();
+  });
+
+  it('logs one access line per request', async () => {
+    const router = createAppRouter({
+      fallback: () => new Response('ok', { status: 201 }),
+    });
+
+    await router.fetch('http://shop.test/health?probe=1');
+
+    expect(logger.info).toHaveBeenCalledWith(
+      expect.stringMatching(/^GET \/health\?probe=1 201 /)
+    );
+  });
+
+  it('turns a thrown error into a generic 500, logged and alerted', async () => {
+    const router = createAppRouter({
+      fallback: () => {
+        throw new Error('secret database detail');
+      },
+    });
+
+    const response = await router.fetch('http://shop.test/admin');
+
+    expect(response.status).toBe(500);
+    expect(await response.text()).toBe('Internal Server Error');
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ source: 'GET /admin' }),
+      'Unhandled request error'
+    );
+    expect(sendErrorAlert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: 'secret database detail',
+        source: 'GET /admin',
+      })
+    );
+  });
+
+  it('compresses large text responses', async () => {
+    const router = createAppRouter({
+      fallback: () =>
+        new Response('x'.repeat(4096), {
+          headers: { 'Content-Type': 'text/html', 'Content-Length': '4096' },
+        }),
+    });
+
+    const response = await router.fetch(
+      new Request('http://shop.test/', {
+        headers: { 'Accept-Encoding': 'gzip' },
+      })
+    );
+
+    expect(response.headers.get('content-encoding')).toBe('gzip');
+  });
+});

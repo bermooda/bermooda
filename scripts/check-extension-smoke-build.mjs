@@ -1,16 +1,20 @@
 #!/usr/bin/env node
 /**
- * Assert a production build bundled an installed extension's nested deps.
+ * Assert that a production build serves an installed extension that brings
+ * its own nested dependencies.
  *
  * Used by the CI build job's "Extension smoke build" step after it copies
- * `scripts/fixtures/extension-smoke/` into `app/themes/extension-smoke/`,
- * runs `npm run build`, and deletes the theme's nested `node_modules` (as the
- * Docker image does). Checks:
+ * `scripts/fixtures/extension-smoke/` into `app/themes/extension-smoke/` and
+ * runs `npm run build` (whose `prebuild` installs the theme's nested deps).
+ * Checks:
  *
- * - `build/server/index.js` has no external import of the theme's deps,
- *   including one the shop root also ships (`ssr.noExternal` inlined them).
- * - Importing `build/server/index.js` succeeds (no `ERR_MODULE_NOT_FOUND`)
- *   and server discovery registers the fixture theme.
+ * - `build/server/index.js` keeps the modules it shares with server.js
+ *   external (`#/core/…`) and carries no extension code or dependency:
+ *   extensions run from source, in the one module graph.
+ * - Under the Node loader server.js uses, the build imports cleanly (no
+ *   `ERR_MODULE_NOT_FOUND`), server discovery registers the fixture theme,
+ *   and the theme renders with its own nested `clsx@1`, not the shop
+ *   root's `clsx@2`.
  * - The client `storefront-components-*.js` chunk does not bundle `semver`
  *   (engine checks are server-only).
  *
@@ -33,11 +37,9 @@ const fixturePkg = JSON.parse(
   readFileSync(join(FIXTURE_DIR, 'package.json'), 'utf8')
 );
 const THEME_ID = fixturePkg.name;
-/**
- * The fixture's deps plus `yocto-queue` (imported by `p-limit`). `clsx` is
- * also a shop-root dep (v2), so only `ssr.noExternal` keeps it inlined.
- */
-const BUNDLED_DEPS = ['clsx', 'p-limit', 'yocto-queue'];
+const THEME_DIR = join(REPO_ROOT, 'app', 'themes', fixturePkg.bermooda.slug);
+/** The fixture's deps plus `yocto-queue` (imported by `p-limit`). */
+const THEME_DEPS = ['clsx', 'p-limit', 'yocto-queue'];
 
 /** @type {string[]} */
 const failures = [];
@@ -46,31 +48,56 @@ const failures = [];
  * @param {string} dep
  * @returns {RegExp}
  */
-function externalImportPattern(dep) {
+function importPattern(dep) {
   const escaped = dep.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return new RegExp(`(?:from\\s*|import\\s*\\(\\s*)["']${escaped}["']`);
 }
 
-function checkServerBundleInlinesDeps() {
+function checkServerBundleSharesGraph() {
   const server = readFileSync(join(BUILD_DIR, 'server', 'index.js'), 'utf8');
-  for (const dep of BUNDLED_DEPS) {
-    if (externalImportPattern(dep).test(server)) {
+  if (!/(?:from\s*|import\s*\(\s*)["']#\/core\//.test(server)) {
+    failures.push(
+      'build/server/index.js has no #/core/… import; app/core must stay external (vite.config.js sharedServerGraphPlugin)'
+    );
+  }
+  if (server.includes('function registerBuiltins')) {
+    failures.push(
+      'build/server/index.js bundles app/core (registerBuiltins); bootstrap would run twice'
+    );
+  }
+  for (const dep of ['p-limit', 'yocto-queue']) {
+    if (importPattern(dep).test(server)) {
       failures.push(
-        `build/server/index.js imports "${dep}" as an external; it should be inlined via ssr.noExternal`
+        `build/server/index.js imports the extension-only dependency "${dep}"; extensions must load from source`
       );
     }
   }
 }
 
-function checkServerBundleImports() {
+function checkServerLoadsExtension() {
   const tmp = mkdtempSync(join(tmpdir(), 'bermooda-smoke-'));
+  const script = `
+    import { createRequire } from 'node:module';
+    await import('./build/server/index.js');
+    const { discoverThemes } = await import('#/core/themes/index.server');
+    discoverThemes();
+    const theme = await import('./app/themes/${fixturePkg.bermooda.slug}/index.js');
+    const require = createRequire(${JSON.stringify(join(THEME_DIR, 'index.js'))});
+    console.log(JSON.stringify({
+      smoke: theme.default.components.HomePage(),
+      clsx: require('clsx/package.json').version,
+    }));
+    process.exit(0);
+  `;
   try {
     const result = spawnSync(
       process.execPath,
       [
+        '--import',
+        './scripts/node-loader/register.mjs',
         '--input-type=module',
         '-e',
-        "await import('./build/server/index.js'); process.exit(0);",
+        script,
       ],
       {
         cwd: REPO_ROOT,
@@ -78,6 +105,7 @@ function checkServerBundleImports() {
         timeout: 60_000,
         env: {
           ...process.env,
+          NODE_ENV: 'production',
           DATABASE_URL: process.env.DATABASE_URL ?? 'file:./sqlite.db',
           QUEUE_DATABASE_PATH: join(tmp, 'queue.db'),
           // Payments modules construct SDK clients at import time.
@@ -88,26 +116,37 @@ function checkServerBundleImports() {
     const output = `${result.stdout}\n${result.stderr}`;
     if (result.status !== 0) {
       failures.push(
-        `importing build/server/index.js exited with ${result.status ?? result.signal}:\n${output.trim()}`
+        `loading the build and the theme exited with ${result.status ?? result.signal}:\n${output.trim()}`
       );
       return;
     }
     if (output.includes('ERR_MODULE_NOT_FOUND')) {
-      failures.push(
-        `importing build/server/index.js logged ERR_MODULE_NOT_FOUND:\n${output.trim()}`
-      );
+      failures.push(`loading logged ERR_MODULE_NOT_FOUND:\n${output.trim()}`);
     }
-    const registered = output.split('\n').some((line) => {
+    /** @type {Record<string, unknown>[]} */
+    const entries = output.split('\n').flatMap((line) => {
       try {
-        const entry = JSON.parse(line);
-        return entry.msg === 'Theme registered' && entry.themeId === THEME_ID;
+        return [JSON.parse(line)];
       } catch {
-        return false;
+        return [];
       }
     });
-    if (!registered) {
+    if (
+      !entries.some(
+        (e) => e.msg === 'Theme registered' && e.themeId === THEME_ID
+      )
+    ) {
       failures.push(
         `server discovery did not register ${THEME_ID}:\n${output.trim()}`
+      );
+    }
+    const report = entries.find((e) => 'smoke' in e);
+    if (report?.smoke !== 'extension-smoke concurrency-1') {
+      failures.push(`the theme did not render: ${JSON.stringify(report)}`);
+    }
+    if (report?.clsx !== fixturePkg.dependencies.clsx) {
+      failures.push(
+        `the theme resolved clsx ${report?.clsx}, not its own ${fixturePkg.dependencies.clsx}`
       );
     }
   } finally {
@@ -139,8 +178,8 @@ function checkClientChunkHasNoSemver() {
   }
 }
 
-checkServerBundleInlinesDeps();
-checkServerBundleImports();
+checkServerBundleSharesGraph();
+checkServerLoadsExtension();
 checkClientChunkHasNoSemver();
 
 if (failures.length > 0) {
@@ -149,5 +188,5 @@ if (failures.length > 0) {
   process.exit(1);
 }
 console.log(
-  `extension-smoke: ok (${THEME_ID} registered; ${BUNDLED_DEPS.join(', ')} inlined; client chunk has no semver)`
+  `extension-smoke: ok (${THEME_ID} registered from source with its own ${THEME_DEPS.join(', ')}; app/core shared; client chunk has no semver)`
 );

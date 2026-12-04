@@ -1,5 +1,6 @@
-import path from 'path';
-import { fileURLToPath } from 'url';
+import { builtinModules } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { reactRouter } from '@react-router/dev/vite';
 import tailwindcss from '@tailwindcss/vite';
@@ -40,8 +41,61 @@ function extensionTwSourcesPlugin() {
   };
 }
 
+const APP_DIR = path.resolve(__dirname, 'app');
+const CONFIG_FILE = path.resolve(__dirname, 'bermooda.config.js');
+
+/**
+ * Specifiers of the modules the React Router server code shares with
+ * server.js: app/core, app/libs, app/utils, app/emails and bermooda.config.js.
+ */
+const SHARED_SPECIFIER =
+  /^#(?:\/(?:core|libs|utils|emails)\/|bermooda\.config$)/;
+
+/**
+ * Keeps the shared modules out of the React Router server build and out of
+ * Vite's dev SSR module graph: Node imports them, through the same
+ * `#/…` specifiers server.js uses (scripts/node-loader/), so bootstrap,
+ * registries, caches and schedulers exist once per process, not once per
+ * side. The browser build resolves them to files as before.
+ *
+ * Vite skips its builtin check for specifiers that match an alias, so the
+ * shared ones are left out of the `#/` alias and resolved here instead.
+ *
+ * @returns {import('vite').Plugin}
+ */
+function sharedServerGraphPlugin() {
+  return {
+    name: 'bermooda-shared-server-graph',
+    enforce: 'pre',
+    // Dev SSR hands builtins to Node's import() instead of loading them.
+    // Builtins set here replace Vite's defaults, so Node's are listed too.
+    configEnvironment(name) {
+      if (name !== 'ssr') return;
+      return {
+        resolve: {
+          builtins: [...builtinModules, /^node:/, SHARED_SPECIFIER],
+        },
+      };
+    },
+    resolveId(id, importer) {
+      if (!SHARED_SPECIFIER.test(id)) return null;
+      if (this.environment.name === 'ssr') return { id, external: true };
+      const file =
+        id === '#bermooda.config'
+          ? CONFIG_FILE
+          : path.join(APP_DIR, id.slice(2));
+      return this.resolve(file, importer, { skipSelf: true });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [extensionTwSourcesPlugin(), reactRouter(), tailwindcss()],
+  plugins: [
+    extensionTwSourcesPlugin(),
+    sharedServerGraphPlugin(),
+    reactRouter(),
+    tailwindcss(),
+  ],
   server: {
     port,
     // Fail loudly if PORT is taken instead of silently binding another port
@@ -49,10 +103,13 @@ export default defineConfig({
     strictPort: true,
   },
   resolve: {
-    alias: {
-      '#': path.resolve(__dirname, './app'),
-      '#bermooda.config': path.resolve(__dirname, './bermooda.config.js'),
-    },
+    alias: [
+      // `#/…` → app/, except the shared modules (sharedServerGraphPlugin).
+      {
+        find: /^#\/(?!(?:core|libs|utils|emails)\/)/,
+        replacement: `${APP_DIR}/`,
+      },
+    ],
     // Prefer the shop's React when themes/plugins also nest a copy via peers.
     dedupe: ['react', 'react-dom', 'react-router', 'react-router/dom'],
   },

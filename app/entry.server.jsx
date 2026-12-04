@@ -1,10 +1,6 @@
 // app/entry.server.jsx
-// React Router server entry point.
-//
-// Module-level code here runs once when the Node process loads this module —
-// not on every request. This is where we register built-in providers, themes,
-// and event subscribers so they are available before the first request is
-// handled.
+// React Router server entry point (legacy: the React Router app is the
+// fallback of the Remix server in server.js, which also runs bootstrap).
 
 import { PassThrough } from 'node:stream';
 
@@ -12,13 +8,6 @@ import { createReadableStreamFromReadable } from '@react-router/node';
 import { isbot } from 'isbot';
 import { renderToPipeableStream } from 'react-dom/server';
 import { ServerRouter } from 'react-router';
-
-import { registerBuiltins, whenReady } from '#/core/bootstrap/index.server';
-
-// Register providers + event subscribers once at process start, then await
-// async bootstrap (including enablePersistedPlugins) before the first request.
-registerBuiltins();
-const bootstrapReady = whenReady();
 
 const ABORT_DELAY = 5000;
 
@@ -29,13 +18,12 @@ const ABORT_DELAY = 5000;
  * @param {unknown} routerContext
  * @returns {Promise<Response>}
  */
-export default async function handleRequest(
+export default function handleRequest(
   request,
   responseStatusCode,
   responseHeaders,
   routerContext
 ) {
-  await bootstrapReady;
   return isbot(request.headers.get('user-agent') ?? '')
     ? handleBotRequest(
         request,
