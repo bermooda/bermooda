@@ -29,6 +29,7 @@ import {
 import { createApiKey, listApiKeys } from '#/core/api-keys/index.server';
 
 import {
+  checkSetupAdminToken,
   checkSetupToken,
   createBootstrapApiKey,
   createBootstrapApiKeyTrusted,
@@ -134,6 +135,23 @@ describe('checkSetupToken', () => {
         status: 401,
       });
     }
+  });
+});
+
+describe('checkSetupAdminToken', () => {
+  const request = new Request('http://localhost/setup');
+
+  it('is open without SETUP_TOKEN while onboarding is available', async () => {
+    isOnboardingAvailable.mockResolvedValue(true);
+    await expect(checkSetupAdminToken(request)).resolves.toBeNull();
+  });
+
+  it('requires a token once onboarding is closed', async () => {
+    isOnboardingAvailable.mockResolvedValue(false);
+    await expect(checkSetupAdminToken(request)).resolves.toMatchObject({
+      status: 401,
+      body: { code: 'SETUP_TOKEN_REQUIRED' },
+    });
   });
 });
 

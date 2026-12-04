@@ -6,24 +6,8 @@ import { parseListPagination } from '#/libs/prisma/pagination/index.server';
 export {
   cartNotFoundResponse,
   jsonDomainError,
-  methodNotAllowedResponse,
   parseJsonBody,
-  requireMethod,
 } from '#/libs/api/public/index.server';
-
-/**
- * Return a 405 response when the request method is not in the allowed set.
- *
- * @param {Request} request
- * @param {string[]} methods
- * @returns {Response|null}
- */
-export function requireOneOfMethods(request, methods) {
-  if (!methods.includes(request.method)) {
-    return Response.json({ error: 'Method not allowed' }, { status: 405 });
-  }
-  return null;
-}
 
 /**
  * Parse a JSON request body, allowing empty bodies.

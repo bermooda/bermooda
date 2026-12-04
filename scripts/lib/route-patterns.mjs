@@ -1,5 +1,6 @@
-// Flattens the React Router route config in app/routes.js into URL patterns.
-// Shared by the migration guardrails (admin-visual-baseline, http-contract).
+// Flattens the URL map in app/routes.js (the legacy React Router config and
+// the Remix route map) into URL patterns. Shared by the migration guardrails
+// (admin-visual-baseline, http-contract).
 
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -35,13 +36,46 @@ export function flattenRoutePatterns(config) {
 }
 
 /**
- * Loads app/routes.js from a shop root and flattens it.
+ * Returns the pattern of every route in a Remix route map (`route()` from
+ * `remix/routes`), whatever its method, without duplicates, in map order.
+ *
+ * @param {object} routeMap
+ * @returns {string[]}
+ */
+export function flattenRouteMap(routeMap) {
+  /** @type {string[]} */
+  const out = [];
+  /** @param {object} node */
+  const walk = (node) => {
+    for (const value of Object.values(node)) {
+      if (value && typeof value === 'object' && 'pattern' in value) {
+        // A named wildcard (`*handle`) is written as a param, the way the
+        // React Router config wrote the same URL (`:handle`).
+        out.push(String(value.pattern).replace(/\*(?=\w)/g, ':'));
+      } else if (value && typeof value === 'object') {
+        walk(value);
+      }
+    }
+  };
+  walk(routeMap);
+  return [...new Set(out)];
+}
+
+/**
+ * Loads app/routes.js from a shop root and flattens both of its maps: the
+ * React Router config (default export) and, once routes have moved, the Remix
+ * route map (`routes`).
  *
  * @param {string} root - shop root directory
  * @returns {Promise<string[]>}
  */
 export async function loadRoutePatterns(root) {
   const url = pathToFileURL(path.join(root, 'app/routes.js')).href;
-  const { default: config } = await import(url);
-  return flattenRoutePatterns(config);
+  const { default: config, routes } = await import(url);
+  return [
+    ...new Set([
+      ...flattenRoutePatterns(config),
+      ...(routes ? flattenRouteMap(routes) : []),
+    ]),
+  ];
 }

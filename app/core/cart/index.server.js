@@ -281,8 +281,22 @@ export async function setCartCurrency(cartId, currency) {
 // removeLine
 // ---------------------------------------------------------------------------
 
+/** The line is not in the cart (`code: 'LINE_NOT_FOUND'`, status 404). */
+function lineNotFound() {
+  return Object.assign(new Error('Cart line not found'), {
+    code: 'LINE_NOT_FOUND',
+    status: 404,
+  });
+}
+
 export async function removeLine(cartId, lineId) {
-  await prisma.cartLine.delete({ where: { id: lineId, cartId } });
+  try {
+    await prisma.cartLine.delete({ where: { id: lineId, cartId } });
+  } catch (err) {
+    // P2025: no record matched the where clause.
+    if (err?.code === 'P2025') throw lineNotFound();
+    throw err;
+  }
 
   await queueEmit('cart.itemRemoved', {
     cartId,
@@ -303,7 +317,7 @@ export async function updateQuantity(cartId, lineId, quantity) {
     where: { id: lineId, cartId },
   });
   if (!existingLine) {
-    throw new Error('LINE_NOT_FOUND');
+    throw lineNotFound();
   }
 
   const cart = await prisma.cart.findUnique({ where: { id: cartId } });

@@ -3,30 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   cartNotFoundResponse,
   jsonDomainError,
-  methodNotAllowedResponse,
   parseJsonBody,
-  requireMethod,
 } from '#/libs/api/public/index.server';
-
-describe('requireMethod', () => {
-  it('returns null when the method matches', () => {
-    const request = new Request('http://localhost/api/v1/cart', {
-      method: 'POST',
-    });
-    expect(requireMethod(request, 'POST')).toBeNull();
-  });
-
-  it('returns 405 when the method does not match', async () => {
-    const request = new Request('http://localhost/api/v1/cart', {
-      method: 'GET',
-    });
-    const response = requireMethod(request, 'POST');
-    expect(response?.status).toBe(405);
-    await expect(response?.json()).resolves.toEqual({
-      error: 'Method not allowed',
-    });
-  });
-});
 
 describe('parseJsonBody', () => {
   it('parses a JSON object body', async () => {
@@ -77,16 +55,6 @@ describe('jsonDomainError', () => {
     });
     const response = jsonDomainError(err);
     expect(response.status).toBe(422);
-  });
-});
-
-describe('methodNotAllowedResponse', () => {
-  it('returns a 405 JSON payload', async () => {
-    const response = methodNotAllowedResponse();
-    expect(response.status).toBe(405);
-    await expect(response.json()).resolves.toEqual({
-      error: 'Method not allowed',
-    });
   });
 });
 

@@ -52,12 +52,11 @@ vi.mock('#/libs/prisma.server', () => ({
 }));
 
 vi.mock('#/libs/rate-limit.server', () => ({
-  enforceRateLimit: vi.fn(),
+  checkRateLimit: vi.fn(() => null),
   rateLimitMiddleware: vi.fn((policy) => {
-    return async function rateLimitMiddlewareHandler({ request }, next) {
-      const { enforceRateLimit } = await import('#/libs/rate-limit.server');
-      enforceRateLimit(request, policy);
-      return next();
+    return async function rateLimitMiddlewareHandler(context, next) {
+      const { checkRateLimit } = await import('#/libs/rate-limit.server');
+      return checkRateLimit(context.request, policy) ?? next();
     };
   }),
 }));
@@ -104,19 +103,8 @@ vi.mock('#/libs/config', () => ({
 }));
 
 vi.mock('react-router', () => ({
-  createContext: vi.fn(() => ({})),
   redirect: vi.fn(
     (url, status = 302) =>
       new Response(null, { status, headers: { Location: url } })
   ),
 }));
-
-/** Run middleware and return the thrown value (or null if it resolves). */
-export async function catchThrown(fn) {
-  try {
-    await fn();
-    return null;
-  } catch (e) {
-    return e;
-  }
-}

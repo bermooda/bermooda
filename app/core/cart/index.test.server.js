@@ -417,6 +417,20 @@ describe('setCartCurrency', () => {
 });
 
 describe('removeLine', () => {
+  it('throws LINE_NOT_FOUND when the line is not in the cart', async () => {
+    prisma.cartLine.delete.mockRejectedValue(
+      Object.assign(new Error('No record was found for a delete.'), {
+        code: 'P2025',
+      })
+    );
+
+    await expect(removeLine('cart_1', 'nope')).rejects.toMatchObject({
+      code: 'LINE_NOT_FOUND',
+      status: 404,
+    });
+    expect(queueEmit).not.toHaveBeenCalled();
+  });
+
   it('calls prisma.cartLine.delete with correct ids', async () => {
     prisma.cartLine.delete.mockResolvedValue({});
 
@@ -437,6 +451,15 @@ describe('removeLine', () => {
 // ---------------------------------------------------------------------------
 
 describe('updateQuantity', () => {
+  it('throws LINE_NOT_FOUND when the line is not in the cart', async () => {
+    prisma.cartLine.findFirst.mockResolvedValue(null);
+
+    await expect(updateQuantity('cart_1', 'nope', 2)).rejects.toMatchObject({
+      code: 'LINE_NOT_FOUND',
+      status: 404,
+    });
+  });
+
   it('removes line when quantity is 0', async () => {
     prisma.cartLine.delete.mockResolvedValue({});
 

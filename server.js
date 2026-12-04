@@ -21,6 +21,7 @@ import { createRequestListener } from 'remix/node-fetch-server';
 
 import { resolveDevPort } from '#/libs/config/port';
 import logger from '#/utils/logger.server';
+import { setSocketAddress } from '#/utils/request/index.server';
 import { registerBuiltins, whenReady } from '#/core/bootstrap/index.server';
 
 import { createAppRouter } from '#/router';
@@ -57,10 +58,18 @@ for (const signal of ['SIGTERM', 'SIGINT']) {
 }
 
 /**
+ * Wraps the router for `http.Server`. Each request's socket address is
+ * recorded for the rate limiter (`getClientIp`).
+ *
  * @param {(request: Request) => Response | Promise<Response>} fetch
  */
 function toListener(fetch) {
-  return createRequestListener(fetch, {
+  /** @type {import('remix/node-fetch-server').FetchHandler} */
+  const handler = (request, client) => {
+    setSocketAddress(request, client.address);
+    return fetch(request);
+  };
+  return createRequestListener(handler, {
     onError(error) {
       logger.error({ err: error }, 'Unhandled server error');
       return new Response('Internal Server Error', { status: 500 });

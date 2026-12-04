@@ -20,7 +20,7 @@ alwaysApply: false
 ## Common patterns
 
 - Custom hooks in `app/hooks` should use `use-*.jsx` naming.
-- Layout route modules use `_layout.jsx`.
+- Layout route modules use `_layout.jsx` (`_layout.js` for a Remix handler group).
 - Use `index.jsx`/`index.js` only for directory entry modules.
 
 ## Imports

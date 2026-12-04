@@ -2,74 +2,88 @@ import '#/libs/auth/test-setup.server';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import {
+  adminAuthContext,
   adminAuthMiddleware,
-  adminAuthHandlerMiddleware,
+  adminAuthHandler,
 } from '#/libs/auth/admin/index.server';
-import { adminAuthTestState, catchThrown } from '#/libs/auth/test-setup.server';
-import { enforceRateLimit } from '#/libs/rate-limit.server';
+import { adminAuthTestState } from '#/libs/auth/test-setup.server';
+import { checkRateLimit } from '#/libs/rate-limit.server';
+
+/**
+ * Runs the middleware the way the router does.
+ *
+ * @param {string} url
+ */
+async function runAdminAuthMiddleware(url) {
+  const values = new Map();
+  const context = {
+    request: new Request(url),
+    set: vi.fn((key, value) => values.set(key, value)),
+  };
+  const next = vi.fn(async () => new Response('handler'));
+  const response = await adminAuthMiddleware(context, next);
+  return { response, context, next, values };
+}
 
 describe('adminAuthMiddleware', () => {
   beforeEach(() => {
     adminAuthTestState.sessionImpl.mockReset();
-    vi.mocked(enforceRateLimit).mockReset();
+    vi.mocked(checkRateLimit).mockReset();
   });
 
-  it('applies the auth rate limit before checking the session', async () => {
-    adminAuthTestState.sessionImpl.mockResolvedValue(null);
-    const request = new Request('http://localhost:3000/admin/products');
-    const context = { set: vi.fn() };
+  it('answers 429 from the auth rate limit before checking the session', async () => {
+    const limited = new Response(null, { status: 429 });
+    vi.mocked(checkRateLimit).mockReturnValue(limited);
 
-    await catchThrown(() => adminAuthMiddleware({ request, context }));
-
-    expect(enforceRateLimit).toHaveBeenCalledWith(request, 'auth');
-  });
-
-  it('throws a 302 redirect to /admin/login when getSession returns null', async () => {
-    adminAuthTestState.sessionImpl.mockResolvedValue(null);
-    const request = new Request('http://localhost:3000/admin/products');
-    const context = { set: vi.fn() };
-
-    const thrown = await catchThrown(() =>
-      adminAuthMiddleware({ request, context })
+    const { response, context, next } = await runAdminAuthMiddleware(
+      'http://localhost:3000/admin/products'
     );
 
-    expect(thrown).toBeInstanceOf(Response);
-    expect(thrown.status).toBe(302);
-    expect(thrown.headers.get('Location')).toMatch(/^\/admin\/login/);
+    expect(response).toBe(limited);
+    expect(checkRateLimit).toHaveBeenCalledWith(context.request, 'auth');
+    expect(adminAuthTestState.sessionImpl).not.toHaveBeenCalled();
+    expect(next).not.toHaveBeenCalled();
   });
 
-  it('throws a 302 redirect to /admin/login when session has no user', async () => {
+  it('redirects to the login page when getSession returns null', async () => {
+    adminAuthTestState.sessionImpl.mockResolvedValue(null);
+
+    const { response, next } = await runAdminAuthMiddleware(
+      'http://localhost:3000/admin/products'
+    );
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get('Location')).toMatch(/^\/admin\/login/);
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('redirects to the login page when the session has no user', async () => {
     adminAuthTestState.sessionImpl.mockResolvedValue({
       session: {},
       user: null,
     });
-    const request = new Request('http://localhost:3000/admin/products');
-    const context = { set: vi.fn() };
 
-    const thrown = await catchThrown(() =>
-      adminAuthMiddleware({ request, context })
+    const { response } = await runAdminAuthMiddleware(
+      'http://localhost:3000/admin/products'
     );
 
-    expect(thrown).toBeInstanceOf(Response);
-    expect(thrown.status).toBe(302);
-    expect(thrown.headers.get('Location')).toMatch(/^\/admin\/login/);
+    expect(response.status).toBe(302);
+    expect(response.headers.get('Location')).toMatch(/^\/admin\/login/);
   });
 
   it('includes returnTo query param in the redirect URL', async () => {
     adminAuthTestState.sessionImpl.mockResolvedValue(null);
-    const request = new Request('http://localhost:3000/admin/products?page=2');
-    const context = { set: vi.fn() };
 
-    const thrown = await catchThrown(() =>
-      adminAuthMiddleware({ request, context })
+    const { response } = await runAdminAuthMiddleware(
+      'http://localhost:3000/admin/products?page=2'
     );
 
-    const location = thrown.headers.get('Location');
+    const location = response.headers.get('Location');
     expect(location).toContain('returnTo=');
     expect(decodeURIComponent(location)).toContain('/admin/products?page=2');
   });
 
-  it('sets user data in context when session is valid', async () => {
+  it('stores the user in adminAuthContext and calls the handler', async () => {
     const user = {
       id: 'u1',
       email: 'admin@example.com',
@@ -83,17 +97,14 @@ describe('adminAuthMiddleware', () => {
       session: { id: 's1' },
       user,
     });
-    const request = new Request('http://localhost:3000/admin/products');
-    const context = { set: vi.fn() };
 
-    const thrown = await catchThrown(() =>
-      adminAuthMiddleware({ request, context })
+    const { response, next, values } = await runAdminAuthMiddleware(
+      'http://localhost:3000/admin/products'
     );
 
-    expect(thrown).toBeNull();
-    expect(context.set).toHaveBeenCalledOnce();
-    const [, userData] = context.set.mock.calls[0];
-    expect(userData).toMatchObject({
+    expect(await response.text()).toBe('handler');
+    expect(next).toHaveBeenCalledOnce();
+    expect(values.get(adminAuthContext)).toMatchObject({
       id: 'u1',
       email: 'admin@example.com',
       name: 'Admin User',
@@ -102,18 +113,14 @@ describe('adminAuthMiddleware', () => {
   });
 });
 
-describe('adminAuthHandlerMiddleware', () => {
-  it('throws the admin auth handler response', async () => {
+describe('adminAuthHandler', () => {
+  it('returns the admin auth handler response', async () => {
     const request = new Request('http://localhost:3000/admin/auth/get-session');
     const response = Response.json({ session: null });
     const { adminAuth } = await import('#/libs/auth/admin/index.server');
     adminAuth.handler.mockResolvedValue(response);
 
-    const thrown = await catchThrown(() =>
-      adminAuthHandlerMiddleware({ request })
-    );
-
-    expect(thrown).toBe(response);
+    await expect(adminAuthHandler({ request })).resolves.toBe(response);
     expect(adminAuth.handler).toHaveBeenCalledWith(request);
   });
 });

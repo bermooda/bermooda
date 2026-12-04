@@ -56,4 +56,12 @@ describe('parsePublicSearchParams', () => {
       filters: { categoryId: undefined },
     });
   });
+
+  it.each([
+    ['page=abc&limit=-1', { page: 1, limit: 1 }],
+    ['page=0&limit=abc', { page: 1, limit: 20 }],
+  ])('falls back or clamps for %s', (query, expected) => {
+    const url = new URL(`http://localhost/api/v1/search?${query}`);
+    expect(parsePublicSearchParams(url)).toMatchObject(expected);
+  });
 });

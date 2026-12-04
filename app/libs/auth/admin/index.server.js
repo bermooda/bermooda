@@ -1,7 +1,8 @@
 import { betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { twoFactor } from 'better-auth/plugins';
-import { createContext, redirect } from 'react-router';
+import { redirect } from 'react-router';
+import { createContextKey } from 'remix/router';
 
 import config, { PLATFORM_NAME } from '#/libs/config';
 import logger from '#/utils/logger.server';
@@ -18,7 +19,7 @@ import {
 } from '#/libs/auth/shared/index.server';
 import prisma from '#/libs/prisma.server';
 import { getBetterAuthProvider } from '#/libs/prisma/provider/index.server';
-import { enforceRateLimit } from '#/libs/rate-limit.server';
+import { checkRateLimit } from '#/libs/rate-limit.server';
 import {
   queuePasswordResetEmail,
   queueStaffInviteEmail,
@@ -115,44 +116,49 @@ export const adminAuth = betterAuth({
 });
 
 /**
- * React Router middleware that proxies requests to the admin Better Auth handler.
+ * Route handler for the admin Better Auth API (/admin/auth/*): passes the request
+ * to Better Auth and returns its response.
  *
- * @param {object} context
- * @param {Request} context.request
+ * @param {{ request: Request }} context
+ * @returns {Promise<Response>}
  */
-export async function adminAuthHandlerMiddleware({ request }) {
-  throw await adminAuth.handler(request);
+export function adminAuthHandler({ request }) {
+  return adminAuth.handler(request);
 }
 
 /**
- * Context object for admin authentication middleware
- *
- * @type {import('react-router').RouterContext<{
- *   id: string,
- *   email: string,
- *   name: string,
- *   emailVerified: boolean,
- *   createdAt: Date,
- *   updatedAt: Date
- * }>}
+ * Request context key for the signed-in admin, set by `adminAuthMiddleware`:
+ * `{ id, email, name, emailVerified, createdAt, updatedAt, role }`.
+ * Read it with `context.get(adminAuthContext)`.
  */
-export const adminAuthContext = createContext();
+export const adminAuthContext = createContextKey();
 
 /**
- * Middleware function to set the admin auth context
+ * Router middleware for admin-only routes. Applies the `auth` rate limit,
+ * redirects to the admin login without a session, and stores the admin in
+ * `adminAuthContext` before calling the handler.
  *
- * @param {object} context - The context object
- * @param {Request} context.request - The incoming request
- * @param {import('react-router').RouterContextProvider} context.context - The context Set
+ * @param {import('remix/router').RequestContext} context
+ * @param {import('remix/router').NextFunction} next
+ * @returns {Promise<Response>}
  */
-export async function adminAuthMiddleware({ request, context }) {
-  enforceRateLimit(request, 'auth');
-  const { user } = await authenticate(request);
+export async function adminAuthMiddleware(context, next) {
+  const limited = checkRateLimit(context.request, 'auth');
+  if (limited) return limited;
+
+  let session;
+  try {
+    session = await authenticate(context.request);
+  } catch (error) {
+    if (error instanceof Response) return error;
+    throw error;
+  }
 
   context.set(adminAuthContext, {
-    ...pickAuthUserContextFields(user),
-    role: user.role,
+    ...pickAuthUserContextFields(session.user),
+    role: session.user.role,
   });
+  return next();
 }
 
 /**

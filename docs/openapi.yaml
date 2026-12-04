@@ -117,8 +117,8 @@ paths:
       description: >-
         No API key required. When SETUP_TOKEN is configured on the server, the
         request must send it via X-Setup-Token or Authorization Bearer; when it
-        is unset, the endpoint is open while onboarding is available (same gate
-        as the Admin UI).
+        is unset, the endpoint is open only while onboarding is available (same
+        gate as the Admin UI).
       tags: [Setup]
       security: [{ setupToken: [] }, {}]
       requestBody:
@@ -141,9 +141,11 @@ paths:
         '400':
           description: Invalid JSON
         '401':
-          description: SETUP_TOKEN is configured and missing or invalid
+          description: >-
+            SETUP_TOKEN is configured and missing or invalid, or it is not
+            configured and onboarding is closed
         '409':
-          description: Setup already complete
+          description: Setup already complete (valid token)
         '422':
           description: Validation failed (fieldErrors + fields)
         '429':

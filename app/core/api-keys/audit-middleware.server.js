@@ -28,15 +28,14 @@ function entityFromPath(pathname) {
 }
 
 /**
- * React Router middleware: after a successful mutating Admin API response,
- * write an audit log entry for the API key.
+ * Router middleware: after a successful mutating Admin API response, write an
+ * audit log entry for the API key.
  *
- * @param {object} args
- * @param {Request} args.request
- * @param {import('react-router').RouterContextProvider} args.context
- * @param {() => Promise<Response|void>} next
+ * @param {import('remix/router').RequestContext} context
+ * @param {() => Promise<Response>} next
  */
-export async function adminApiAuditMiddleware({ request, context }, next) {
+export async function adminApiAuditMiddleware(context, next) {
+  const { request } = context;
   const response = await next();
   const method = request.method.toUpperCase();
   if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') {

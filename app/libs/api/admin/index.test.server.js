@@ -12,29 +12,8 @@ import {
   parseAdminListPagination,
   parseBooleanQueryParam,
   parseOptionalJsonBody,
-  requireOneOfMethods,
 } from '#/libs/api/admin/index.server';
 import { handleError } from '#/libs/error/index.server';
-
-describe('requireOneOfMethods', () => {
-  it('returns null when the method is allowed', () => {
-    const request = new Request('http://localhost/api/admin/v1/products/1', {
-      method: 'PATCH',
-    });
-    expect(requireOneOfMethods(request, ['PATCH', 'DELETE'])).toBeNull();
-  });
-
-  it('returns 405 when the method is not allowed', async () => {
-    const request = new Request('http://localhost/api/admin/v1/products/1', {
-      method: 'GET',
-    });
-    const response = requireOneOfMethods(request, ['PATCH', 'DELETE']);
-    expect(response?.status).toBe(405);
-    await expect(response?.json()).resolves.toEqual({
-      error: 'Method not allowed',
-    });
-  });
-});
 
 describe('parseOptionalJsonBody', () => {
   it('returns the default value for empty bodies', async () => {

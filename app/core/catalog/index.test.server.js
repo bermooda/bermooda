@@ -601,13 +601,17 @@ describe('createProduct', () => {
     expect(result.id).toBe('prod_new');
   });
 
-  it('creates a product without translations when no locale', async () => {
-    prisma.product.create.mockResolvedValue({ id: 'prod_no_locale' });
-
-    await createProduct({});
-
-    expect(prisma.product.create).toHaveBeenCalled();
-    expect(prisma.translation.upsert).not.toHaveBeenCalled();
+  it.each([
+    [{}],
+    [{ locale: 'en' }],
+    [{ title: 'New Shirt' }],
+    [{ locale: 'en', title: '  ' }],
+  ])('rejects %j without creating a product', async (input) => {
+    await expect(createProduct(input)).rejects.toMatchObject({
+      code: 'PRODUCT_INVALID',
+      status: 400,
+    });
+    expect(prisma.product.create).not.toHaveBeenCalled();
   });
 
   it('throws when prices are passed (prices must be set per-variant)', async () => {
@@ -619,7 +623,7 @@ describe('createProduct', () => {
   it('emits product.created after creating a product', async () => {
     prisma.product.create.mockResolvedValue({ id: 'prod_new' });
 
-    await createProduct({});
+    await createProduct({ locale: 'en', title: 'New Shirt' });
 
     expect(queueEmit).toHaveBeenCalledWith('product.created', {
       productId: 'prod_new',

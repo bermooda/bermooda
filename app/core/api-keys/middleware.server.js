@@ -1,6 +1,6 @@
 // Admin API key middleware for REST API route handlers.
 
-import { createContext } from 'react-router';
+import { createContextKey } from 'remix/router';
 
 import {
   apiKeyCanAccessAdminApi,
@@ -8,53 +8,56 @@ import {
   validateApiKey,
 } from '#/core/api-keys/index.server';
 
-/**
- * Context object for admin API key middleware.
- *
- * @type {import('react-router').RouterContext<object>}
- */
-export const adminApiKeyContext = createContext();
+/** Router context key for the API key that `adminApiKeyMiddleware` accepted. */
+export const adminApiKeyContext = createContextKey();
+
+function insufficientScope() {
+  return Response.json(
+    { error: 'Insufficient scope', code: 'INSUFFICIENT_SCOPE' },
+    { status: 403 }
+  );
+}
 
 /**
  * Middleware to validate an Admin API key for /api/admin/v1/* routes.
  *
  * Accepts keys with `admin` or any granular admin-area scope.
- * On success, sets `adminApiKeyContext` so child routes can read the key via
+ * On success, sets `adminApiKeyContext` so handlers can read the key via
  * `context.get(adminApiKeyContext)`.
  *
- * @param {object} context
- * @param {Request} context.request
- * @param {import('react-router').RouterContextProvider} context.context
+ * @param {import('remix/router').RequestContext} context
+ * @param {() => Promise<Response>} next
  */
-export async function adminApiKeyMiddleware({ request, context }, next) {
-  const apiKey = await requireApiKey(request);
+export async function adminApiKeyMiddleware(context, next) {
+  let apiKey;
+  try {
+    apiKey = await requireApiKey(context.request);
+  } catch (error) {
+    if (error instanceof Response) return error;
+    throw error;
+  }
   if (!apiKeyCanAccessAdminApi(apiKey.scopes ?? [])) {
-    throw Response.json(
-      { error: 'Insufficient scope', code: 'INSUFFICIENT_SCOPE' },
-      { status: 403 }
-    );
+    return insufficientScope();
   }
   context.set(adminApiKeyContext, apiKey);
   return next();
 }
 
 /**
- * Assert the authenticated API key has a required scope (`admin` satisfies all
- * non-storefront scopes). Call from route loaders/actions after middleware.
+ * Middleware that answers 403 unless the authenticated API key has a required
+ * scope (`admin` satisfies all non-storefront scopes). Runs after
+ * `adminApiKeyMiddleware`; use it as action middleware.
  *
- * @param {import('react-router').RouterContextProvider} context
  * @param {string} requiredScope
- * @returns {object} ApiKey record from middleware context
  */
-export function requireAdminApiScope(context, requiredScope) {
-  const apiKey = context.get(adminApiKeyContext);
-  if (!apiKey || !apiKeySatisfiesScope(apiKey.scopes ?? [], requiredScope)) {
-    throw Response.json(
-      { error: 'Insufficient scope', code: 'INSUFFICIENT_SCOPE' },
-      { status: 403 }
-    );
-  }
-  return apiKey;
+export function requireAdminApiScope(requiredScope) {
+  return function requireAdminApiScopeMiddleware(context, next) {
+    const apiKey = context.get(adminApiKeyContext);
+    if (!apiKey || !apiKeySatisfiesScope(apiKey.scopes ?? [], requiredScope)) {
+      return insufficientScope();
+    }
+    return next();
+  };
 }
 
 /**

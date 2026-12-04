@@ -1,6 +1,7 @@
+import { del, get, post, route } from 'remix/routes';
 import { describe, expect, it } from 'vitest';
 
-import { flattenRoutePatterns } from './route-patterns.mjs';
+import { flattenRouteMap, flattenRoutePatterns } from './route-patterns.mjs';
 
 describe('flattenRoutePatterns', () => {
   it('joins parents, skips layouts, and keeps index routes', () => {
@@ -21,5 +22,34 @@ describe('flattenRoutePatterns', () => {
       '/admin',
       '/admin/products/:id',
     ]);
+  });
+});
+
+describe('flattenRouteMap', () => {
+  it('lists each pattern of a Remix route map once, whatever its method', () => {
+    const routes = route({
+      health: { index: get('/health') },
+      api: {
+        cart: {
+          create: post('/api/cart'),
+          $token: {
+            show: get('/api/cart/:token'),
+            destroy: del('/api/cart/:token'),
+          },
+        },
+      },
+      auth: { index: '/auth/*' },
+    });
+    expect(flattenRouteMap(routes)).toEqual([
+      '/health',
+      '/api/cart',
+      '/api/cart/:token',
+      '/auth/*',
+    ]);
+  });
+
+  it('writes a named wildcard as a param', () => {
+    const routes = route({ menus: { show: get('/menus/*handle') } });
+    expect(flattenRouteMap(routes)).toEqual(['/menus/:handle']);
   });
 });

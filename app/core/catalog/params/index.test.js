@@ -30,6 +30,15 @@ describe('parsePublicCatalogListParams', () => {
       categoryId: 'cat_1',
     });
   });
+
+  it.each([
+    ['page=abc&limit=-1', { page: 1, limit: 1 }],
+    ['page=0&limit=abc', { page: 1, limit: 20 }],
+    ['page=-3&limit=0', { page: 1, limit: 20 }],
+  ])('falls back or clamps for %s', (query, expected) => {
+    const url = new URL(`http://localhost/api/v1/catalog?${query}`);
+    expect(parsePublicCatalogListParams(url)).toMatchObject(expected);
+  });
 });
 
 describe('parsePublicCatalogDetailParams', () => {

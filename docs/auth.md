@@ -97,45 +97,54 @@ instance.
 ## Route handlers
 
 ```
-GET/POST  /admin/auth/*    app/routes/auth/admin/index.jsx     (adminAuth)
-GET/POST  /account/auth/*  app/routes/auth/customer/index.jsx  (customerAuth)
+any method  /admin/auth/*    app/routes/auth/admin/index.js     (adminAuth)
+any method  /account/auth/*  app/routes/auth/customer/index.js  (customerAuth)
 ```
 
-Each file is a thin React Router route that applies middleware before proxying
-to the corresponding better-auth handler:
+Each file is a thin Remix controller (`routes.auth.admin` /
+`routes.auth.customer` in `app/routes.js`) that rate-limits, then hands the
+request to the corresponding better-auth handler:
 
 ```js
-import { adminAuthHandlerMiddleware } from '#/libs/auth/admin/index.server';
-import { rateLimitMiddleware } from '#/libs/rate-limit.server';
+import { createController } from 'remix/router';
 
-export const middleware = [
-  rateLimitMiddleware('auth'),
-  adminAuthHandlerMiddleware,
-];
+import { adminAuthHandler } from '#/libs/auth/admin/index.server';
+import { rateLimitMiddleware } from '#/libs/rate-limit.server';
+import { routes } from '#/routes';
+
+export default createController(routes.auth.admin, {
+  middleware: [rateLimitMiddleware('auth')],
+  actions: { index: adminAuthHandler },
+});
 ```
 
 `rateLimitMiddleware('auth')` applies the auth policy (20 requests/min per
 IP+path). The client IP comes from `X-Forwarded-For` as far as `TRUST_PROXY`
-allows (see the README's "Behind a reverse proxy"). `adminAuthHandlerMiddleware` / `customerAuthHandlerMiddleware` throw
-the better-auth handler response without calling `next()`.
+allows, else from the socket (see the README's "Behind a reverse proxy").
+`adminAuthHandler` / `customerAuthHandler` return the better-auth handler
+response.
 
 ---
 
 ## Protecting routes
 
-Use either React Router middleware or loader-based session checks — follow the
-pattern in the nearest sibling route.
+Native Remix routes use the middleware; React Router (legacy) routes check the
+session in their loaders. Follow the pattern in the nearest sibling route.
 
-### Middleware (optional)
+### Middleware (Remix routes)
 
-- **Admin routes** — `adminAuthMiddleware` from `admin.server.js`. Applies the
-  `auth` rate limit, then verifies the session. On success it sets
-  `adminAuthContext` so child routes can read the current admin user via
-  `context.get(adminAuthContext)`.
+Both are Remix router middleware (`(context, next)`); put them in a
+controller's or action's `middleware`.
 
-- **Customer routes** — `customerAuthMiddleware` from `customer.server.js`.
-  Applies the `auth` rate limit, then verifies the session. On success it sets
-  `customerAuthContext`. Unauthenticated requests redirect to `/account/login`.
+- **Admin routes** — `adminAuthMiddleware` from `#/libs/auth/admin/index.server`.
+  Applies the `auth` rate limit, then verifies the session and redirects to
+  `/admin/login` without one. On success it sets `adminAuthContext`, so the
+  handler reads the current admin user with `context.get(adminAuthContext)`.
+
+- **Customer routes** — `customerAuthMiddleware` from
+  `#/libs/auth/customer/index.server`. Applies the `auth` rate limit, then
+  verifies the session and redirects to `/account/login` without one. On
+  success it sets `customerAuthContext`.
 
 ### Loader-based (current default in layouts)
 

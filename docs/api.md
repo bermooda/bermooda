@@ -61,11 +61,11 @@ Bootstrap readiness snapshot: `onboardingAvailable`, `adminExists`, `adminSetupC
 
 #### `POST /api/admin/v1/setup/admin`
 
-Create the first admin when onboarding is still available (same gate as the Admin UI). When `SETUP_TOKEN` is configured, the request must include it; when it is unset, the endpoint is open while onboarding is available.
+Create the first admin when onboarding is still available (same gate as the Admin UI). When `SETUP_TOKEN` is configured, the request must include it; when it is unset, the endpoint is open only while onboarding is available and answers `401` after that.
 
 **Body:** `{ "name": "...", "email": "...", "password": "...", "confirmPassword": "..." }` — `confirmPassword` defaults to `password` when omitted.
 
-Errors: `401 SETUP_TOKEN_REQUIRED` (only when `SETUP_TOKEN` is configured), `409` when setup is already complete, `422` with `fieldErrors` + `fields` on validation failure.
+Errors: `401 SETUP_TOKEN_REQUIRED` (missing or wrong token when `SETUP_TOKEN` is configured, or onboarding closed while it is not), `409` to a valid token when setup is already complete, `422` with `fieldErrors` + `fields` on validation failure.
 
 #### `POST /api/admin/v1/setup/api-key`
 
@@ -79,20 +79,20 @@ When `SETUP_TOKEN` is unset, this endpoint always returns `401`; use CLI seed/bo
 
 ## Error responses
 
-All errors return JSON with a machine-readable `code` field:
+Errors return JSON with a machine-readable `code` field (except `405`, see below):
 
 ```json
 { "error": "Invalid API key", "code": "KEY_INVALID" }
 ```
 
-| HTTP status | Meaning                               |
-| ----------- | ------------------------------------- |
-| 400         | Bad request (missing or invalid body) |
-| 401         | Missing or invalid API key            |
-| 403         | API key lacks the required scope      |
-| 404         | Resource not found                    |
-| 405         | Method not allowed                    |
-| 422         | Business logic error (see `code`)     |
+| HTTP status | Meaning                                                 |
+| ----------- | ------------------------------------------------------- |
+| 400         | Bad request (missing or invalid body)                   |
+| 401         | Missing or invalid API key                              |
+| 403         | API key lacks the required scope                        |
+| 404         | Resource not found                                      |
+| 405         | Method not allowed (plain text, with an `Allow` header) |
+| 422         | Business logic error (see `code`)                       |
 
 ---
 
@@ -104,7 +104,7 @@ All errors return JSON with a machine-readable `code` field:
 
 List published products.
 
-**Query params:** `page`, `limit` (max 100), `locale`, `currency`, `categoryId`
+**Query params:** `page`, `limit` (1–100; invalid values fall back to page 1 and limit 20), `locale`, `currency`, `categoryId`
 
 **Response:**
 
@@ -141,7 +141,7 @@ List all categories.
 
 Search products.
 
-**Query params:** `q`, `page`, `limit`, `locale`, `currency`, `categoryId`, `sortBy`, `sortDir`
+**Query params:** `q`, `page`, `limit` (as for the catalog), `locale`, `currency`, `categoryId`, `sortBy`, `sortDir`
 
 ---
 
@@ -216,6 +216,8 @@ Update a line's quantity.
 #### `DELETE /api/v1/cart/:token/lines/:lineId`
 
 Remove a line from the cart.
+
+Both answer `404` with `code: "LINE_NOT_FOUND"` when the line is not in the cart.
 
 ---
 
@@ -340,7 +342,7 @@ List products (all — including unpublished).
 
 #### `POST /api/admin/v1/products`
 
-Create a product. See `app/core/catalog/index.server.js` for the accepted shape.
+Create a product. `title` and `locale` are required (400 `PRODUCT_INVALID` otherwise); see `createProduct` in `app/core/catalog/index.server.js` for the other fields.
 
 #### `GET /api/admin/v1/products/:id`
 

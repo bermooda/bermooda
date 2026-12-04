@@ -136,8 +136,13 @@ const CURATED = [
     path: '/api/admin/v1/products',
     auth: 'bad',
   },
-  // Not covered: POST /api/admin/v1/products with `{}` returns 201 and creates
-  // a product (no validation), so it can't be part of a repeatable snapshot.
+  {
+    name: 'admin api: create product without a title',
+    method: 'POST',
+    path: '/api/admin/v1/products',
+    auth: 'admin',
+    body: {},
+  },
   {
     name: 'admin api: unknown product',
     method: 'GET',
