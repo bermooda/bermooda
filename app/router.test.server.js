@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { brotliCompressSync, constants as zlib } from 'node:zlib';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -12,7 +13,7 @@ const { sendErrorAlert, logger } = vi.hoisted(() => ({
 vi.mock('#/utils/logger.server', () => ({ default: logger }));
 vi.mock('#/libs/alerting/index.server', () => ({ sendErrorAlert }));
 
-import { createAppRouter } from '#/router';
+import { BROTLI_QUALITY, createAppRouter } from '#/router';
 
 /** @type {string} */
 let clientDir;
@@ -119,5 +120,37 @@ describe('createAppRouter', () => {
     );
 
     expect(response.headers.get('content-encoding')).toBe('gzip');
+  });
+
+  it('compresses with Brotli at a fast quality, not zlib default 11', async () => {
+    const body = Array.from(
+      { length: 2000 },
+      (_, i) => `const v${i} = ${i};`
+    ).join('\n');
+    const router = createAppRouter({
+      fallback: () =>
+        new Response(body, {
+          headers: {
+            'Content-Type': 'text/javascript',
+            'Content-Length': String(Buffer.byteLength(body)),
+          },
+        }),
+    });
+
+    const response = await router.fetch(
+      new Request('http://shop.test/assets/app.js', {
+        headers: { 'Accept-Encoding': 'gzip, deflate, br, zstd' },
+      })
+    );
+
+    expect(response.headers.get('content-encoding')).toBe('br');
+    const compressed = Buffer.from(await response.arrayBuffer());
+    const params = (quality) => ({
+      params: { [zlib.BROTLI_PARAM_QUALITY]: quality },
+    });
+    expect(compressed).toEqual(
+      brotliCompressSync(body, params(BROTLI_QUALITY))
+    );
+    expect(compressed).not.toEqual(brotliCompressSync(body, params(11)));
   });
 });

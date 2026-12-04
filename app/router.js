@@ -5,6 +5,8 @@
 // it falls through to the legacy React Router app via `fallback`
 // (docs/superpowers/plans/2026-12-03-remix-v3-migration.md).
 
+import { constants as zlib } from 'node:zlib';
+
 import { compression } from 'remix/middleware/compression';
 import { logger as accessLog } from 'remix/middleware/logger';
 import { staticFiles } from 'remix/middleware/static';
@@ -16,6 +18,14 @@ import { errorMiddleware } from '#/libs/error/middleware.server';
 /** Vite fingerprints everything under `build/client/assets/`. */
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 const ONE_HOUR = 'public, max-age=3600';
+
+/**
+ * Brotli quality for on-the-fly compression. zlib defaults to 11, which takes
+ * ~300 ms for the 180 KB client entry on every request and delays hydration.
+ * 4 is what Express `compression` (react-router-serve) used: as fast as gzip,
+ * and smaller.
+ */
+export const BROTLI_QUALITY = 4;
 
 /**
  * Creates the app router.
@@ -36,7 +46,9 @@ export function createAppRouter({ fallback, clientDir = null }) {
       colors: false,
       log: (line) => logger.info(line),
     }),
-    compression(),
+    compression({
+      brotli: { params: { [zlib.BROTLI_PARAM_QUALITY]: BROTLI_QUALITY } },
+    }),
     errorMiddleware(),
   ];
   if (clientDir) {
