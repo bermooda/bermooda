@@ -25,6 +25,38 @@ export function getClientKey(request) {
 }
 
 /**
+ * Count a request against a named policy.
+ *
+ * @param {Request} request
+ * @param {keyof typeof RATE_LIMITS} policy
+ * @returns {Response | null} The `429` response when the client is over the
+ *   limit, otherwise null.
+ */
+export function checkRateLimit(request, policy) {
+  const config = RATE_LIMITS[policy];
+  if (!config) return null;
+
+  const key = `${policy}:${getClientKey(request)}:${new URL(request.url).pathname}`;
+  const result = consumeRateLimit(key, config);
+  if (result.allowed) return null;
+
+  return Response.json(
+    {
+      error: 'Too many requests',
+      code: 'RATE_LIMITED',
+      retryAfterMs: result.retryAfterMs,
+    },
+    {
+      status: 429,
+      headers: {
+        'Retry-After': String(Math.ceil(result.retryAfterMs / 1000)),
+        'X-RateLimit-Remaining': '0',
+      },
+    }
+  );
+}
+
+/**
  * Enforce a named rate limit policy. Throws a 429 Response when exceeded.
  *
  * @param {Request} request
@@ -32,39 +64,23 @@ export function getClientKey(request) {
  * @returns {void}
  */
 export function enforceRateLimit(request, policy) {
-  const config = RATE_LIMITS[policy];
-  if (!config) return;
-
-  const key = `${policy}:${getClientKey(request)}:${new URL(request.url).pathname}`;
-  const result = consumeRateLimit(key, config);
-
-  if (!result.allowed) {
-    throw Response.json(
-      {
-        error: 'Too many requests',
-        code: 'RATE_LIMITED',
-        retryAfterMs: result.retryAfterMs,
-      },
-      {
-        status: 429,
-        headers: {
-          'Retry-After': String(Math.ceil(result.retryAfterMs / 1000)),
-          'X-RateLimit-Remaining': '0',
-        },
-      }
-    );
-  }
+  const limited = checkRateLimit(request, policy);
+  if (limited) throw limited;
 }
 
 /**
- * React Router middleware factory for rate limiting.
+ * Rate-limiting middleware: answers `429` without calling the handler when the
+ * client is over the policy's limit.
+ *
+ * It has the Remix router `(context, next)` signature. React Router accepts
+ * it as well (its middleware arguments carry `request`, and a returned
+ * `Response` ends the chain) while routes still move between the two.
  *
  * @param {keyof typeof RATE_LIMITS} policy
- * @returns {(args: { request: Request }, next: () => Promise<Response>) => Promise<Response>}
+ * @returns {import('remix/router').Middleware}
  */
 export function rateLimitMiddleware(policy) {
-  return async function rateLimitMiddlewareHandler({ request }, next) {
-    enforceRateLimit(request, policy);
-    return next();
+  return function rateLimitMiddlewareHandler(context, next) {
+    return checkRateLimit(context.request, policy) ?? next();
   };
 }
