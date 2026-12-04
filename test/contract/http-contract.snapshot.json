@@ -2733,12 +2733,54 @@
     }
   },
   "catalog: bad page param — GET /api/v1/catalog?page=abc&limit=-1": {
-    "status": 500,
-    "mediaType": "text/plain",
+    "status": 200,
+    "mediaType": "application/json",
     "location": null,
     "allow": null,
     "cookies": [],
-    "shape": "text/plain body"
+    "shape": {
+      "limit": "number",
+      "page": "number",
+      "products": [
+        {
+          "createdAt": "string",
+          "description": "string",
+          "id": "string",
+          "media": [],
+          "position": "number",
+          "productType": "string",
+          "publishedAt": "string",
+          "slug": "string",
+          "title": "string",
+          "updatedAt": "string",
+          "variants": [
+            {
+              "createdAt": "string",
+              "id": "string",
+              "inventoryCount": "number",
+              "inventoryTracked": "boolean",
+              "position": "number",
+              "prices": [
+                {
+                  "comparePriceCents": "null",
+                  "createdAt": "string",
+                  "currency": "string",
+                  "id": "string",
+                  "priceCents": "number",
+                  "updatedAt": "string",
+                  "variantId": "string"
+                }
+              ],
+              "productId": "string",
+              "sku": "string",
+              "taxClassId": "null",
+              "updatedAt": "string"
+            }
+          ]
+        }
+      ],
+      "total": "number"
+    }
   },
   "webhooks: unknown provider — POST /webhooks/does-not-exist": {
     "status": 404,

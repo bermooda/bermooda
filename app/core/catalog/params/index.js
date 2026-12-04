@@ -1,12 +1,14 @@
 /**
- * Parse shared GET query params for public catalog list endpoints.
+ * Parse shared GET query params for public catalog list endpoints. Invalid or
+ * out-of-range `page` and `limit` values fall back to the defaults or clamp
+ * (limit 1–100), as `parseListPagination` does for the other list endpoints.
  *
  * @param {URL} url
  */
 export function parsePublicCatalogListParams(url) {
-  const page = Math.max(1, parseInt(url.searchParams.get('page') ?? '1', 10));
+  const page = Math.max(1, parseInt(url.searchParams.get('page'), 10) || 1);
   const limit = Math.min(
-    parseInt(url.searchParams.get('limit') ?? '20', 10),
+    Math.max(1, parseInt(url.searchParams.get('limit'), 10) || 20),
     100
   );
   const locale = url.searchParams.get('locale') ?? 'en';

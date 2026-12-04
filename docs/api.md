@@ -104,7 +104,7 @@ All errors return JSON with a machine-readable `code` field:
 
 List published products.
 
-**Query params:** `page`, `limit` (max 100), `locale`, `currency`, `categoryId`
+**Query params:** `page`, `limit` (1–100; invalid values fall back to page 1 and limit 20), `locale`, `currency`, `categoryId`
 
 **Response:**
 
@@ -141,7 +141,7 @@ List all categories.
 
 Search products.
 
-**Query params:** `q`, `page`, `limit`, `locale`, `currency`, `categoryId`, `sortBy`, `sortDir`
+**Query params:** `q`, `page`, `limit` (as for the catalog), `locale`, `currency`, `categoryId`, `sortBy`, `sortDir`
 
 ---
 

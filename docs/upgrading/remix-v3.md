@@ -39,3 +39,4 @@ The REST APIs (`/api/v1/*`, `/api/admin/v1/*`), payment webhooks, the Better Aut
 
 - **`POST /api/admin/v1/products` requires `title` and `locale`.** A request without them used to create an empty, untitled product. It now gets `400` with `code: "PRODUCT_INVALID"`.
 - **`PATCH` and `DELETE /api/v1/cart/:token/lines/:lineId` answer `404` for a line that is not in the cart**, with `code: "LINE_NOT_FOUND"`. They answered `500` before.
+- **`GET /api/v1/catalog` and `GET /api/v1/search` accept invalid `page` and `limit` values** (`page=abc`, `limit=-1`) the way the other list endpoints do: they fall back to the defaults or clamp to 1–100. They answered `500` before.
