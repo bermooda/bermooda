@@ -1,8 +1,10 @@
 // app/router.js
 // The Remix v3 router that serves every request (started by server.js).
 //
-// Native Remix routes are added here phase by phase. Until a URL has moved,
-// it falls through to the legacy React Router app via `fallback`
+// Native Remix routes are added here phase by phase: `routes` (app/routes.js)
+// names the URLs, and each handler module under app/routes/ default-exports
+// the controller for its node. Until a URL has moved, it falls through to the
+// legacy React Router app via `fallback`
 // (docs/superpowers/plans/2026-12-03-remix-v3-migration.md).
 
 import { constants as zlib } from 'node:zlib';
@@ -14,6 +16,11 @@ import { createRouter } from 'remix/router';
 
 import logger from '#/utils/logger.server';
 import { errorMiddleware } from '#/libs/error/middleware.server';
+
+import { routes } from '#/routes';
+import health from '#/routes/health';
+import robots from '#/routes/robots';
+import sitemap from '#/routes/sitemap';
 
 /** Vite fingerprints everything under `build/client/assets/`. */
 const IMMUTABLE = 'public, max-age=31536000, immutable';
@@ -50,6 +57,7 @@ export function createAppRouter({ fallback, clientDir = null }) {
       brotli: { params: { [zlib.BROTLI_PARAM_QUALITY]: BROTLI_QUALITY } },
     }),
     errorMiddleware(),
+    reactRouterMethodErrors(),
   ];
   if (clientDir) {
     middleware.push(
@@ -62,8 +70,49 @@ export function createAppRouter({ fallback, clientDir = null }) {
     );
   }
 
-  return createRouter({
+  const router = createRouter({
     middleware,
     defaultHandler: ({ request }) => fallback(request),
   });
+
+  router.map(routes.health, health);
+  router.map(routes.robots, robots);
+  router.map(routes.sitemap, sitemap);
+
+  return router;
+}
+
+const UNEXPECTED_ERROR = { message: 'Unexpected Server Error' };
+
+/**
+ * Temporary (Phase 2): answers a request whose method a moved URL does not
+ * handle the way React Router answered it, so moving a route keeps its HTTP
+ * contract. The router itself replies `405` with an `Allow` header; React
+ * Router replied:
+ *
+ * - `400 {"message": …}` to GET or HEAD when the route had no `loader`;
+ * - `405 {"error": "Method not allowed"}` from the route's own method check
+ *   when it had an `action`;
+ * - `405 {"message": …}` to other methods when it had no `action`.
+ *
+ * Removed together with the hand-written `requireMethod` checks.
+ *
+ * @returns {import('remix/router').Middleware}
+ */
+function reactRouterMethodErrors() {
+  return async (context, next) => {
+    const response = await next();
+    const allow = response.headers.get('Allow');
+    if (response.status !== 405 || allow == null) return response;
+
+    if (context.method === 'GET' || context.method === 'HEAD') {
+      return Response.json(UNEXPECTED_ERROR, { status: 400 });
+    }
+    const hasAction = allow
+      .split(',')
+      .some((method) => !['GET', 'HEAD'].includes(method.trim()));
+    return hasAction
+      ? Response.json({ error: 'Method not allowed' }, { status: 405 })
+      : Response.json(UNEXPECTED_ERROR, { status: 405 });
+  };
 }

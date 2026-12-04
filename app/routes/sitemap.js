@@ -1,9 +1,15 @@
+// GET /sitemap.xml
+
+import { createController } from 'remix/router';
+
 import { buildSitemapXml } from '#/core/seo/index.server';
+
+import { routes } from '#/routes';
 
 /**
  * Serve sitemap.xml with catalog, CMS, and static routes.
  */
-export async function loader({ request }) {
+async function index({ request }) {
   const { xml, allowIndexing } = await buildSitemapXml({ request });
 
   if (!allowIndexing) {
@@ -21,3 +27,5 @@ export async function loader({ request }) {
     },
   });
 }
+
+export default createController(routes.sitemap, { actions: { index } });

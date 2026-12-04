@@ -1,7 +1,32 @@
+// The app's URL map, during the move to Remix v3 in two parts
+// (docs/superpowers/plans/2026-12-03-remix-v3-migration.md):
+//
+// - the named export `routes`: URLs served by native Remix handlers, wired to
+//   their controllers in app/router.js;
+// - the default export: the legacy React Router config for everything else.
+//
+// A URL is in exactly one of them. This module imports only packages, so
+// scripts/lib/route-patterns.mjs can load it with plain Node.
+
 import { index, layout, prefix, route } from '@react-router/dev/routes';
+import { get, route as remixRoute } from 'remix/routes';
 
 /**
- * For more route config examples, see:
+ * Remix route map. It mirrors the handler files: `routes.health` is handled by
+ * `app/routes/health.js`, `routes.api.v1.cart.$token` by
+ * `app/routes/api/v1/cart/$token.js`. A node's leaves are the methods its
+ * file handles: GET `index` (`show` when the URL ends in a param), POST
+ * `create` (`action` when it does not create a resource), PATCH `update`, PUT
+ * `replace`, DELETE `destroy`.
+ */
+export const routes = remixRoute({
+  health: { index: get('/health') },
+  robots: { index: get('/robots.txt') },
+  sitemap: { index: get('/sitemap.xml') },
+});
+
+/**
+ * React Router config (legacy). For more route config examples, see:
  * https://reactrouter.com/start/framework/routing
  *
  * @type {import('@react-router/dev/routes').RouteConfigEntry[]}
@@ -419,13 +444,6 @@ export default [
       route('settings/users/new', 'routes/admin/settings/users/new.jsx'),
     ]),
   ]),
-
-  // Healthcheck for deployments
-  route('health', 'routes/health.jsx'),
-
-  // Sitemap + robots
-  route('sitemap.xml', 'routes/sitemap.jsx'),
-  route('robots.txt', 'routes/robots.jsx'),
 
   // 404 catch-all — must be last
   route('*', 'routes/404.jsx'),

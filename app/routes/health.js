@@ -1,12 +1,17 @@
-import { redirect } from 'react-router';
+// GET /health — database check for deployments, behind X-Health-Token
+
+import { redirect } from 'remix/response/redirect';
+import { createController } from 'remix/router';
 
 import prisma from '#/libs/prisma.server';
 
-export async function loader({ request }) {
+import { routes } from '#/routes';
+
+async function index({ request }) {
   // Only allow requests that present the configured health token
   const token = request.headers.get('X-Health-Token');
   if (token !== process.env.HEALTH_TOKEN) {
-    throw redirect('/404');
+    return redirect('/404');
   }
 
   try {
@@ -28,3 +33,5 @@ export async function loader({ request }) {
     );
   }
 }
+
+export default createController(routes.health, { actions: { index } });

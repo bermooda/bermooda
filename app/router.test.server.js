@@ -75,10 +75,10 @@ describe('createAppRouter', () => {
       fallback: () => new Response('ok', { status: 201 }),
     });
 
-    await router.fetch('http://shop.test/health?probe=1');
+    await router.fetch('http://shop.test/search?probe=1');
 
     expect(logger.info).toHaveBeenCalledWith(
-      expect.stringMatching(/^GET \/health\?probe=1 201 /)
+      expect.stringMatching(/^GET \/search\?probe=1 201 /)
     );
   });
 

@@ -1,9 +1,15 @@
+// GET /robots.txt
+
+import { createController } from 'remix/router';
+
 import { buildRobotsTxt } from '#/core/seo/index.server';
+
+import { routes } from '#/routes';
 
 /**
  * Serve robots.txt with crawl rules and sitemap reference.
  */
-export async function loader({ request }) {
+async function index({ request }) {
   const body = await buildRobotsTxt(request);
 
   return new Response(body, {
@@ -14,3 +20,5 @@ export async function loader({ request }) {
     },
   });
 }
+
+export default createController(routes.robots, { actions: { index } });

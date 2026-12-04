@@ -15,6 +15,7 @@ export default defineConfig({
             'app/**/*.test.server.js',
             'app/**/*.test.server.jsx',
             'app/routes/**/*.test.jsx',
+            'app/routes/**/*.test.js',
           ],
           setupFiles: ['./app/test-setup.js'],
           alias: {
@@ -32,6 +33,7 @@ export default defineConfig({
             'app/**/*.test.server.js',
             'app/**/*.test.server.jsx',
             'app/routes/**/*.test.jsx',
+            'app/routes/**/*.test.js',
             'scripts/**/*.test.mjs',
           ],
           setupFiles: ['./app/test-setup.js'],
