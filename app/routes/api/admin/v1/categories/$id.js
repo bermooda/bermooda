@@ -9,7 +9,6 @@ import {
   createDomainErrorMapper,
   jsonResourceOr404,
   parseJsonBody,
-  requireOneOfMethods,
 } from '#/libs/api/admin/index.server';
 import prisma from '#/libs/prisma.server';
 import { deleteCategoryRecursive } from '#/core/catalog/admin/index.server';
@@ -70,42 +69,39 @@ async function show({ request, params }) {
   });
 }
 
-async function action({ request, params }) {
-  const methodError = requireOneOfMethods(request, ['PATCH', 'DELETE']);
-  if (methodError) return methodError;
+async function update({ request, params }) {
+  const parsed = await parseJsonBody(request, {
+    invalidMessage: 'Invalid JSON',
+  });
+  if (parsed.error) return parsed.error;
 
-  if (request.method === 'PATCH') {
-    const parsed = await parseJsonBody(request, {
-      invalidMessage: 'Invalid JSON',
-    });
-    if (parsed.error) return parsed.error;
-
-    const existing = await prisma.category.findUnique({
-      where: { id: params.id },
-      select: { id: true },
-    });
-    if (!existing) {
-      return Response.json(
-        { error: 'Category not found', code: 'CATEGORY_NOT_FOUND' },
-        { status: 404 }
-      );
-    }
-
-    const defaultLocale = (await get(SETTING_KEYS.DEFAULT_LOCALE)) || 'en';
-    const input = normalizeCategoryPatchBody(parsed.body, defaultLocale);
-
-    try {
-      await updateCategory(params.id, input);
-      const category = await getCategory(params.id, { locale: input.locale });
-      return Response.json({ category });
-    } catch (err) {
-      if (err.message === 'Slug already taken') {
-        return Response.json({ error: err.message }, { status: 409 });
-      }
-      return mapCategoryError(err);
-    }
+  const existing = await prisma.category.findUnique({
+    where: { id: params.id },
+    select: { id: true },
+  });
+  if (!existing) {
+    return Response.json(
+      { error: 'Category not found', code: 'CATEGORY_NOT_FOUND' },
+      { status: 404 }
+    );
   }
 
+  const defaultLocale = (await get(SETTING_KEYS.DEFAULT_LOCALE)) || 'en';
+  const input = normalizeCategoryPatchBody(parsed.body, defaultLocale);
+
+  try {
+    await updateCategory(params.id, input);
+    const category = await getCategory(params.id, { locale: input.locale });
+    return Response.json({ category });
+  } catch (err) {
+    if (err.message === 'Slug already taken') {
+      return Response.json({ error: err.message }, { status: 409 });
+    }
+    return mapCategoryError(err);
+  }
+}
+
+async function destroy({ params }) {
   const existing = await prisma.category.findUnique({
     where: { id: params.id },
     select: { id: true },
@@ -128,7 +124,7 @@ async function action({ request, params }) {
 export default createController(routes.api.admin.v1.categories.$id, {
   actions: {
     show,
-    update: action,
-    destroy: action,
+    update,
+    destroy,
   },
 });

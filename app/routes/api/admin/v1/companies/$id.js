@@ -7,7 +7,6 @@ import { createController } from 'remix/router';
 import {
   createDomainErrorMapper,
   parseJsonBody,
-  requireMethod,
 } from '#/libs/api/admin/index.server';
 import {
   addCompanyMember,
@@ -38,9 +37,6 @@ async function show({ params }) {
 }
 
 async function action({ request, params }) {
-  const methodError = requireMethod(request, 'POST');
-  if (methodError) return methodError;
-
   const parsed = await parseJsonBody(request, {
     invalidMessage: 'Invalid JSON',
   });

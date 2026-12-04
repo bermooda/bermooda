@@ -10,7 +10,6 @@ import {
   parseAdminListPagination,
   parseBooleanQueryParam,
   parseJsonBody,
-  requireMethod,
 } from '#/libs/api/admin/index.server';
 import { listProducts, createProduct } from '#/core/catalog/index.server';
 
@@ -37,9 +36,6 @@ async function index({ request }) {
 }
 
 async function create({ request }) {
-  const methodError = requireMethod(request, 'POST');
-  if (methodError) return methodError;
-
   const parsed = await parseJsonBody(request);
   if (parsed.error) return parsed.error;
 

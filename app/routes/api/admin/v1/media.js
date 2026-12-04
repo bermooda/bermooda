@@ -15,13 +15,6 @@ const mapMediaError = createDomainErrorMapper({
 });
 
 async function create({ request }) {
-  if (request.method !== 'POST') {
-    return Response.json(
-      { error: 'Method not allowed', code: 'METHOD_NOT_ALLOWED' },
-      { status: 405 }
-    );
-  }
-
   let formData;
   try {
     formData = await request.formData();

@@ -9,7 +9,6 @@ import {
   jsonDomainError,
   jsonResourceOr404,
   parseJsonBody,
-  requireOneOfMethods,
 } from '#/libs/api/admin/index.server';
 import {
   getProduct,
@@ -30,22 +29,19 @@ async function show({ request, params }) {
   });
 }
 
-async function action({ request, params }) {
-  const methodError = requireOneOfMethods(request, ['PATCH', 'DELETE']);
-  if (methodError) return methodError;
+async function update({ request, params }) {
+  const parsed = await parseJsonBody(request);
+  if (parsed.error) return parsed.error;
 
-  if (request.method === 'PATCH') {
-    const parsed = await parseJsonBody(request);
-    if (parsed.error) return parsed.error;
-
-    try {
-      const product = await updateProduct(params.id, parsed.body);
-      return Response.json({ product });
-    } catch (err) {
-      return jsonDomainError(err);
-    }
+  try {
+    const product = await updateProduct(params.id, parsed.body);
+    return Response.json({ product });
+  } catch (err) {
+    return jsonDomainError(err);
   }
+}
 
+async function destroy({ params }) {
   try {
     await deleteProduct(params.id);
     return Response.json({ deleted: true });
@@ -57,7 +53,7 @@ async function action({ request, params }) {
 export default createController(routes.api.admin.v1.products.$id, {
   actions: {
     show,
-    update: action,
-    destroy: action,
+    update,
+    destroy,
   },
 });

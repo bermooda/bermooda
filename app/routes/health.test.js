@@ -48,13 +48,10 @@ describe('GET /health', () => {
     await expect(response.json()).resolves.toMatchObject({ status: 'error' });
   });
 
-  it('answers other methods like React Router did (no action: 405)', async () => {
+  it('answers other methods with 405 and Allow', async () => {
     const response = await fetchApp('/health', { method: 'POST' });
 
     expect(response.status).toBe(405);
-    expect(response.headers.get('Allow')).toBeNull();
-    await expect(response.json()).resolves.toEqual({
-      message: 'Unexpected Server Error',
-    });
+    expect(response.headers.get('Allow')).toBe('GET, HEAD');
   });
 });

@@ -7,7 +7,6 @@ import { createController } from 'remix/router';
 import {
   createDomainErrorMapper,
   parseJsonBody,
-  requireMethod,
 } from '#/libs/api/admin/index.server';
 import { get } from '#/core/settings/index.server';
 import { SETTING_KEYS } from '#/core/settings/keys';
@@ -83,9 +82,6 @@ async function index() {
 }
 
 async function update({ request }) {
-  const methodError = requireMethod(request, 'PATCH');
-  if (methodError) return methodError;
-
   const parsed = await parseJsonBody(request, {
     invalidMessage: 'Invalid JSON',
   });

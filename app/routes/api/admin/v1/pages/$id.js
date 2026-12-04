@@ -8,7 +8,6 @@ import { createController } from 'remix/router';
 import {
   createDomainErrorMapper,
   parseJsonBody,
-  requireOneOfMethods,
 } from '#/libs/api/admin/index.server';
 import {
   deletePage,
@@ -33,19 +32,16 @@ async function show({ params }) {
   }
 }
 
-async function action({ request, params }) {
-  const methodError = requireOneOfMethods(request, ['PATCH', 'DELETE']);
-  if (methodError) return methodError;
-
-  if (request.method === 'DELETE') {
-    try {
-      await deletePage(params.id);
-      return Response.json({ deleted: true });
-    } catch (err) {
-      return mapPageError(err);
-    }
+async function destroy({ params }) {
+  try {
+    await deletePage(params.id);
+    return Response.json({ deleted: true });
+  } catch (err) {
+    return mapPageError(err);
   }
+}
 
+async function update({ request, params }) {
   const parsed = await parseJsonBody(request);
   if (parsed.error) return parsed.error;
 
@@ -62,7 +58,7 @@ async function action({ request, params }) {
 export default createController(routes.api.admin.v1.pages.$id, {
   actions: {
     show,
-    update: action,
-    destroy: action,
+    update,
+    destroy,
   },
 });

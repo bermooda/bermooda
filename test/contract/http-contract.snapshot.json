@@ -16,14 +16,12 @@
     "shape": "application/xml body"
   },
   "GET /api/v1/cart": {
-    "status": 400,
-    "mediaType": "application/json",
+    "status": 405,
+    "mediaType": "text/plain",
     "location": null,
-    "allow": null,
+    "allow": "POST",
     "cookies": [],
-    "shape": {
-      "message": "string"
-    }
+    "shape": "text/plain body"
   },
   "GET /api/v1/catalog": {
     "status": 200,
@@ -98,14 +96,12 @@
     }
   },
   "GET /api/v1/checkout": {
-    "status": 400,
-    "mediaType": "application/json",
+    "status": 405,
+    "mediaType": "text/plain",
     "location": null,
-    "allow": null,
+    "allow": "POST",
     "cookies": [],
-    "shape": {
-      "message": "string"
-    }
+    "shape": "text/plain body"
   },
   "GET /api/v1/search": {
     "status": 200,
@@ -481,14 +477,12 @@
     }
   },
   "GET /api/admin/v1/imports": {
-    "status": 400,
-    "mediaType": "application/json",
+    "status": 405,
+    "mediaType": "text/plain",
     "location": null,
-    "allow": null,
+    "allow": "POST",
     "cookies": [],
-    "shape": {
-      "message": "string"
-    }
+    "shape": "text/plain body"
   },
   "GET /api/admin/v1/loyalty": {
     "status": 200,
@@ -506,14 +500,12 @@
     }
   },
   "GET /api/admin/v1/media": {
-    "status": 400,
-    "mediaType": "application/json",
+    "status": 405,
+    "mediaType": "text/plain",
     "location": null,
-    "allow": null,
+    "allow": "POST",
     "cookies": [],
-    "shape": {
-      "message": "string"
-    }
+    "shape": "text/plain body"
   },
   "GET /api/admin/v1/menus": {
     "status": 200,
@@ -1030,14 +1022,12 @@
     }
   },
   "GET /api/v1/addresses/validate": {
-    "status": 400,
-    "mediaType": "application/json",
+    "status": 405,
+    "mediaType": "text/plain",
     "location": null,
-    "allow": null,
+    "allow": "POST",
     "cookies": [],
-    "shape": {
-      "message": "string"
-    }
+    "shape": "text/plain body"
   },
   "GET /api/v1/cart/:token": {
     "skipped": "no fixture for params"
@@ -1126,14 +1116,12 @@
     }
   },
   "GET /api/admin/v1/address-validation/validate": {
-    "status": 400,
-    "mediaType": "application/json",
+    "status": 405,
+    "mediaType": "text/plain",
     "location": null,
-    "allow": null,
+    "allow": "POST",
     "cookies": [],
-    "shape": {
-      "message": "string"
-    }
+    "shape": "text/plain body"
   },
   "GET /api/admin/v1/admin-users/:id": {
     "status": 200,
@@ -1428,14 +1416,12 @@
     }
   },
   "GET /api/admin/v1/inventory/levels": {
-    "status": 400,
-    "mediaType": "application/json",
+    "status": 405,
+    "mediaType": "text/plain",
     "location": null,
-    "allow": null,
+    "allow": "PUT",
     "cookies": [],
-    "shape": {
-      "message": "string"
-    }
+    "shape": "text/plain body"
   },
   "GET /api/admin/v1/inventory/locations": {
     "status": 200,
@@ -2378,14 +2364,12 @@
     }
   },
   "GET /api/admin/v1/customers/:id/erase": {
-    "status": 400,
-    "mediaType": "application/json",
+    "status": 405,
+    "mediaType": "text/plain",
     "location": null,
-    "allow": null,
+    "allow": "POST",
     "cookies": [],
-    "shape": {
-      "message": "string"
-    }
+    "shape": "text/plain body"
   },
   "GET /api/admin/v1/customers/:id/store-credit": {
     "status": 200,
@@ -2421,14 +2405,12 @@
     }
   },
   "GET /api/admin/v1/marketing/abandoned-cart-sequences/run": {
-    "status": 400,
-    "mediaType": "application/json",
+    "status": 405,
+    "mediaType": "text/plain",
     "location": null,
-    "allow": null,
+    "allow": "POST",
     "cookies": [],
-    "shape": {
-      "message": "string"
-    }
+    "shape": "text/plain body"
   },
   "GET /api/admin/v1/marketing/campaigns/:id": {
     "status": 200,
@@ -2485,34 +2467,28 @@
     }
   },
   "GET /api/admin/v1/orders/:id/refunds": {
-    "status": 400,
-    "mediaType": "application/json",
+    "status": 405,
+    "mediaType": "text/plain",
     "location": null,
-    "allow": null,
+    "allow": "POST",
     "cookies": [],
-    "shape": {
-      "message": "string"
-    }
+    "shape": "text/plain body"
   },
   "GET /api/admin/v1/orders/:id/returns": {
-    "status": 400,
-    "mediaType": "application/json",
+    "status": 405,
+    "mediaType": "text/plain",
     "location": null,
-    "allow": null,
+    "allow": "POST",
     "cookies": [],
-    "shape": {
-      "message": "string"
-    }
+    "shape": "text/plain body"
   },
   "GET /api/admin/v1/orders/:id/shipments": {
-    "status": 400,
-    "mediaType": "application/json",
+    "status": 405,
+    "mediaType": "text/plain",
     "location": null,
-    "allow": null,
+    "allow": "POST",
     "cookies": [],
-    "shape": {
-      "message": "string"
-    }
+    "shape": "text/plain body"
   },
   "GET /api/admin/v1/pos/sessions/:id": {
     "skipped": "no fixture for params"
@@ -2521,14 +2497,12 @@
     "skipped": "no fixture for params"
   },
   "GET /api/admin/v1/scheduled-exports/:id/run": {
-    "status": 400,
-    "mediaType": "application/json",
+    "status": 405,
+    "mediaType": "text/plain",
     "location": null,
-    "allow": null,
+    "allow": "POST",
     "cookies": [],
-    "shape": {
-      "message": "string"
-    }
+    "shape": "text/plain body"
   },
   "GET /api/admin/v1/subscriptions/plans/:id": {
     "status": 200,
@@ -2559,14 +2533,12 @@
     "skipped": "no fixture for params"
   },
   "GET /api/admin/v1/marketing/campaigns/:id/send": {
-    "status": 400,
-    "mediaType": "application/json",
+    "status": 405,
+    "mediaType": "text/plain",
     "location": null,
-    "allow": null,
+    "allow": "POST",
     "cookies": [],
-    "shape": {
-      "message": "string"
-    }
+    "shape": "text/plain body"
   },
   "admin api: no key — GET /api/admin/v1/products": {
     "status": 401,

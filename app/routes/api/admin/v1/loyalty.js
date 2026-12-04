@@ -1,6 +1,6 @@
 import { createController } from 'remix/router';
 
-import { parseJsonBody, requireMethod } from '#/libs/api/admin/index.server';
+import { parseJsonBody } from '#/libs/api/admin/index.server';
 import {
   getLoyaltyConfig,
   parseLoyaltySettingsInput,
@@ -15,9 +15,6 @@ async function index() {
 }
 
 async function update({ request }) {
-  const methodError = requireMethod(request, 'PATCH');
-  if (methodError) return methodError;
-
   const parsed = await parseJsonBody(request, {
     invalidMessage: 'Invalid JSON',
   });

@@ -42,3 +42,5 @@ The REST APIs (`/api/v1/*`, `/api/admin/v1/*`), payment webhooks, the Better Aut
 - **`GET /api/v1/catalog` and `GET /api/v1/search` accept invalid `page` and `limit` values** (`page=abc`, `limit=-1`) the way the other list endpoints do: they fall back to the defaults or clamp to 1–100. They answered `500` before.
 - **`GET /webhooks/:provider` answers `405` with `Allow: POST`** (it answered `400`). Other methods than `POST` get the same `405`.
 - **`POST /api/admin/v1/setup/admin` answers `401 SETUP_TOKEN_REQUIRED` once onboarding is closed** when the shop has no `SETUP_TOKEN`. It answered `409` before. With a valid token it still answers `409` after setup.
+- **A method a URL does not handle gets `405` with an `Allow` header**, as plain text (`Method Not Allowed: GET`). Before, `GET` on a URL that only takes `POST` answered `400 {"message": "Unexpected Server Error"}`, and other wrong methods answered `405` with a JSON body and no `Allow`. Clients that matched on those bodies should check the status instead.
+- **`OPTIONS`** on these URLs answers `405` too (React Router ran the `GET` handler).

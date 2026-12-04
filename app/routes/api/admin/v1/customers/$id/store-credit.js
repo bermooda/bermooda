@@ -6,7 +6,6 @@ import { createController } from 'remix/router';
 import {
   parseAdminListPagination,
   parseJsonBody,
-  requireMethod,
 } from '#/libs/api/admin/index.server';
 import { getCustomer } from '#/core/customers/index.server';
 import {
@@ -44,9 +43,6 @@ async function index({ request, params }) {
 }
 
 async function create({ request, params }) {
-  const methodError = requireMethod(request, 'POST');
-  if (methodError) return methodError;
-
   const result = await loadCustomerOr404(params.id);
   if (result.error) return result.error;
 

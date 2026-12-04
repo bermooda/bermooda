@@ -2,10 +2,7 @@
 
 import { createController } from 'remix/router';
 
-import {
-  cartNotFoundResponse,
-  requireMethod,
-} from '#/libs/api/public/index.server';
+import { cartNotFoundResponse } from '#/libs/api/public/index.server';
 import { deleteCart, getCart } from '#/core/cart/index.server';
 
 import { routes } from '#/routes';
@@ -16,10 +13,7 @@ async function show({ params }) {
   return Response.json({ cart });
 }
 
-async function destroy({ request, params }) {
-  const methodError = requireMethod(request, 'DELETE');
-  if (methodError) return methodError;
-
+async function destroy({ params }) {
   const deleted = await deleteCart(params.token);
   if (!deleted) return cartNotFoundResponse();
 

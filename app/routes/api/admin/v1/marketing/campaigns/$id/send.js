@@ -3,10 +3,7 @@
 
 import { createController } from 'remix/router';
 
-import {
-  createDomainErrorMapper,
-  requireMethod,
-} from '#/libs/api/admin/index.server';
+import { createDomainErrorMapper } from '#/libs/api/admin/index.server';
 import { sendCampaign } from '#/core/marketing/index.server';
 
 import { routes } from '#/routes';
@@ -19,10 +16,7 @@ function campaignNotFoundResponse() {
   return Response.json({ error: 'Campaign not found' }, { status: 404 });
 }
 
-async function action({ request, params }) {
-  const methodError = requireMethod(request, 'POST');
-  if (methodError) return methodError;
-
+async function action({ params }) {
   try {
     const result = await sendCampaign(params.id);
     return Response.json(result);

@@ -6,16 +6,12 @@ import {
   cartNotFoundResponse,
   jsonDomainError,
   parseJsonBody,
-  requireMethod,
 } from '#/libs/api/public/index.server';
 import { addLine, getCart } from '#/core/cart/index.server';
 
 import { routes } from '#/routes';
 
 async function create({ request, params }) {
-  const methodError = requireMethod(request, 'POST');
-  if (methodError) return methodError;
-
   const parsed = await parseJsonBody(request);
   if (parsed.error) return parsed.error;
 

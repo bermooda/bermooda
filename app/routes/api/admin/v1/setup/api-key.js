@@ -8,7 +8,6 @@ import {
   createDomainErrorMapper,
   jsonUnexpectedError,
   parseOptionalJsonBody,
-  requireMethod,
 } from '#/libs/api/admin/index.server';
 import { rateLimitMiddleware } from '#/libs/rate-limit.server';
 import {
@@ -37,9 +36,6 @@ const mapSetupError = createDomainErrorMapper({
 });
 
 async function create({ request }) {
-  const methodError = requireMethod(request, 'POST');
-  if (methodError) return methodError;
-
   const tokenError = checkSetupToken(request);
   if (tokenError) {
     return Response.json(tokenError.body, { status: tokenError.status });

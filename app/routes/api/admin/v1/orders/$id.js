@@ -8,7 +8,6 @@ import {
   jsonDomainError,
   jsonResourceOr404,
   parseJsonBody,
-  requireMethod,
 } from '#/libs/api/admin/index.server';
 import { getOrder, updateOrderStatus } from '#/core/orders/index.server';
 
@@ -20,9 +19,6 @@ async function show({ params }) {
 }
 
 async function update({ request, params }) {
-  const methodError = requireMethod(request, 'PATCH');
-  if (methodError) return methodError;
-
   const parsed = await parseJsonBody(request);
   if (parsed.error) return parsed.error;
 

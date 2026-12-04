@@ -4,11 +4,7 @@
 
 import { createController } from 'remix/router';
 
-import {
-  jsonDomainError,
-  parseJsonBody,
-  requireMethod,
-} from '#/libs/api/admin/index.server';
+import { jsonDomainError, parseJsonBody } from '#/libs/api/admin/index.server';
 import { getAdminUser, updateAdminUserRole } from '#/core/rbac/index.server';
 
 import { routes } from '#/routes';
@@ -23,9 +19,6 @@ async function show({ params }) {
 }
 
 async function update({ request, params }) {
-  const methodError = requireMethod(request, 'PATCH');
-  if (methodError) return methodError;
-
   const parsed = await parseJsonBody(request);
   if (parsed.error) return parsed.error;
   const body = parsed.body;

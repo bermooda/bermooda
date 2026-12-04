@@ -8,7 +8,6 @@ import { createController } from 'remix/router';
 import {
   jsonUnexpectedError,
   parseJsonBody,
-  requireMethod,
 } from '#/libs/api/admin/index.server';
 import { rateLimitMiddleware } from '#/libs/rate-limit.server';
 import {
@@ -21,9 +20,6 @@ import {
 import { routes } from '#/routes';
 
 async function action({ request }) {
-  const methodError = requireMethod(request, 'POST');
-  if (methodError) return methodError;
-
   const tokenError = await checkSetupAdminToken(request);
   if (tokenError) {
     return Response.json(tokenError.body, { status: tokenError.status });

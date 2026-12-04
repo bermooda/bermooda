@@ -9,7 +9,6 @@ import {
   jsonDomainError,
   jsonResourceOr404,
   parseJsonBody,
-  requireOneOfMethods,
 } from '#/libs/api/admin/index.server';
 import {
   getDiscount,
@@ -26,22 +25,19 @@ async function show({ params }) {
   });
 }
 
-async function action({ request, params }) {
-  const methodError = requireOneOfMethods(request, ['PATCH', 'DELETE']);
-  if (methodError) return methodError;
+async function update({ request, params }) {
+  const parsed = await parseJsonBody(request);
+  if (parsed.error) return parsed.error;
 
-  if (request.method === 'PATCH') {
-    const parsed = await parseJsonBody(request);
-    if (parsed.error) return parsed.error;
-
-    try {
-      const discount = await updateDiscount(params.id, parsed.body);
-      return Response.json({ discount });
-    } catch (err) {
-      return jsonDomainError(err);
-    }
+  try {
+    const discount = await updateDiscount(params.id, parsed.body);
+    return Response.json({ discount });
+  } catch (err) {
+    return jsonDomainError(err);
   }
+}
 
+async function destroy({ params }) {
   try {
     await deleteDiscount(params.id);
     return Response.json({ deleted: true });
@@ -53,7 +49,7 @@ async function action({ request, params }) {
 export default createController(routes.api.admin.v1.discounts.$id, {
   actions: {
     show,
-    update: action,
-    destroy: action,
+    update,
+    destroy,
   },
 });

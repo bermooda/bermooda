@@ -2,16 +2,13 @@
 
 import { createController } from 'remix/router';
 
-import { parseJsonBody, requireMethod } from '#/libs/api/public/index.server';
+import { parseJsonBody } from '#/libs/api/public/index.server';
 import { createCart } from '#/core/cart/index.server';
 import { resolveChannelFromRequest } from '#/core/channels/index.server';
 
 import { routes } from '#/routes';
 
 async function create({ request }) {
-  const methodError = requireMethod(request, 'POST');
-  if (methodError) return methodError;
-
   const parsed = await parseJsonBody(request, { defaultValue: {} });
   if (parsed.error) return parsed.error;
 

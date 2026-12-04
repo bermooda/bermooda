@@ -3,10 +3,7 @@
 
 import { createController } from 'remix/router';
 
-import {
-  createDomainErrorMapper,
-  requireMethod,
-} from '#/libs/api/admin/index.server';
+import { createDomainErrorMapper } from '#/libs/api/admin/index.server';
 import { eraseCustomer } from '#/core/gdpr/index.server';
 
 import { routes } from '#/routes';
@@ -16,10 +13,7 @@ const mapEraseError = createDomainErrorMapper({
   conflict: ['ALREADY_ERASED'],
 });
 
-async function action({ request, params }) {
-  const methodError = requireMethod(request, 'POST');
-  if (methodError) return methodError;
-
+async function action({ params }) {
   try {
     const result = await eraseCustomer(params.id);
     return Response.json(result);

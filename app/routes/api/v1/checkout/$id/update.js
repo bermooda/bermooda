@@ -2,11 +2,7 @@
 
 import { createController } from 'remix/router';
 
-import {
-  jsonDomainError,
-  parseJsonBody,
-  requireMethod,
-} from '#/libs/api/public/index.server';
+import { jsonDomainError, parseJsonBody } from '#/libs/api/public/index.server';
 import {
   normalizeAddressForSession,
   parseAddressJson,
@@ -16,9 +12,6 @@ import { updateCheckoutSession } from '#/core/checkout/index.server';
 import { routes } from '#/routes';
 
 async function action({ request, params }) {
-  const methodError = requireMethod(request, 'POST');
-  if (methodError) return methodError;
-
   const parsed = await parseJsonBody(request);
   if (parsed.error) return parsed.error;
 

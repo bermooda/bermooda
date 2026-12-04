@@ -4,10 +4,7 @@
 
 import { createController } from 'remix/router';
 
-import {
-  createDomainErrorMapper,
-  requireMethod,
-} from '#/libs/api/admin/index.server';
+import { createDomainErrorMapper } from '#/libs/api/admin/index.server';
 import {
   deleteScheduledExport,
   getScheduledExport,
@@ -38,10 +35,7 @@ async function show({ params }) {
   }
 }
 
-async function destroy({ request, params }) {
-  const methodError = requireMethod(request, 'DELETE');
-  if (methodError) return methodError;
-
+async function destroy({ params }) {
   try {
     await deleteScheduledExport(params.id);
     return Response.json({ deleted: true });

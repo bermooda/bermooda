@@ -8,7 +8,6 @@ import { createController } from 'remix/router';
 import {
   createDomainErrorMapper,
   parseJsonBody,
-  requireOneOfMethods,
 } from '#/libs/api/admin/index.server';
 import {
   deleteSegment,
@@ -38,22 +37,19 @@ async function show({ params }) {
   }
 }
 
-async function action({ request, params }) {
-  const methodError = requireOneOfMethods(request, ['PATCH', 'DELETE']);
-  if (methodError) return methodError;
-
-  if (request.method === 'DELETE') {
-    try {
-      await deleteSegment(params.id);
-      return Response.json({ deleted: true });
-    } catch (err) {
-      if (err.code === 'NOT_FOUND') {
-        return segmentNotFoundResponse();
-      }
-      throw err;
+async function destroy({ params }) {
+  try {
+    await deleteSegment(params.id);
+    return Response.json({ deleted: true });
+  } catch (err) {
+    if (err.code === 'NOT_FOUND') {
+      return segmentNotFoundResponse();
     }
+    throw err;
   }
+}
 
+async function update({ request, params }) {
   const parsed = await parseJsonBody(request);
   if (parsed.error) return parsed.error;
 
@@ -71,7 +67,7 @@ async function action({ request, params }) {
 export default createController(routes.api.admin.v1.marketing.segments.$id, {
   actions: {
     show,
-    update: action,
-    destroy: action,
+    update,
+    destroy,
   },
 });

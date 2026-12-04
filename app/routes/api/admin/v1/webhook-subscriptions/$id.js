@@ -9,7 +9,6 @@ import {
   createDomainErrorMapper,
   jsonDomainError,
   parseJsonBody,
-  requireOneOfMethods,
 } from '#/libs/api/admin/index.server';
 import {
   getSubscription,
@@ -43,22 +42,19 @@ async function show({ params }) {
   }
 }
 
-async function action({ request, params }) {
-  const methodError = requireOneOfMethods(request, ['PATCH', 'DELETE']);
-  if (methodError) return methodError;
-
-  if (request.method === 'DELETE') {
-    try {
-      await deleteSubscription(params.id);
-      return Response.json({ deleted: true });
-    } catch (err) {
-      if (err.code === 'NOT_FOUND') {
-        return subscriptionNotFoundResponse();
-      }
-      return jsonDomainError(err);
+async function destroy({ params }) {
+  try {
+    await deleteSubscription(params.id);
+    return Response.json({ deleted: true });
+  } catch (err) {
+    if (err.code === 'NOT_FOUND') {
+      return subscriptionNotFoundResponse();
     }
+    return jsonDomainError(err);
   }
+}
 
+async function update({ request, params }) {
   const parsed = await parseJsonBody(request);
   if (parsed.error) return parsed.error;
 
@@ -76,7 +72,7 @@ async function action({ request, params }) {
 export default createController(routes.api.admin.v1.webhookSubscriptions.$id, {
   actions: {
     show,
-    update: action,
-    destroy: action,
+    update,
+    destroy,
   },
 });

@@ -9,7 +9,6 @@ import { createController } from 'remix/router';
 import {
   createDomainErrorMapper,
   parseOptionalJsonBody,
-  requireMethod,
 } from '#/libs/api/admin/index.server';
 import {
   approveReturn,
@@ -27,9 +26,6 @@ const mapReturnError = createDomainErrorMapper({
 });
 
 async function action({ request, params }) {
-  const methodError = requireMethod(request, 'POST');
-  if (methodError) return methodError;
-
   const url = new URL(request.url);
   const actionName = url.pathname.split('/').pop();
 

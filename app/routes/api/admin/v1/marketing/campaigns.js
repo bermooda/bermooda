@@ -10,7 +10,6 @@ import {
   jsonListResponse,
   parseAdminListPagination,
   parseJsonBody,
-  requireMethod,
 } from '#/libs/api/admin/index.server';
 import { createCampaign, listCampaigns } from '#/core/marketing/index.server';
 
@@ -36,9 +35,6 @@ async function index({ request }) {
 }
 
 async function create({ request }) {
-  const methodError = requireMethod(request, 'POST');
-  if (methodError) return methodError;
-
   const parsed = await parseJsonBody(request);
   if (parsed.error) return parsed.error;
 

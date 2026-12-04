@@ -4,10 +4,7 @@
 
 import { createController } from 'remix/router';
 
-import {
-  createDomainErrorMapper,
-  requireMethod,
-} from '#/libs/api/admin/index.server';
+import { createDomainErrorMapper } from '#/libs/api/admin/index.server';
 import { getApiKey, revokeApiKey } from '#/core/api-keys/index.server';
 
 import { routes } from '#/routes';
@@ -25,10 +22,7 @@ async function show({ params }) {
   }
 }
 
-async function destroy({ request, params }) {
-  const methodError = requireMethod(request, 'DELETE');
-  if (methodError) return methodError;
-
+async function destroy({ params }) {
   try {
     await revokeApiKey(params.id);
     return Response.json({ revoked: true });

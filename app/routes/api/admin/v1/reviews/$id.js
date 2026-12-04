@@ -8,7 +8,6 @@ import { createController } from 'remix/router';
 import {
   createDomainErrorMapper,
   parseJsonBody,
-  requireOneOfMethods,
 } from '#/libs/api/admin/index.server';
 import {
   deleteReview,
@@ -33,19 +32,16 @@ async function show({ params }) {
   }
 }
 
-async function action({ request, params }) {
-  const methodError = requireOneOfMethods(request, ['PATCH', 'DELETE']);
-  if (methodError) return methodError;
-
-  if (request.method === 'DELETE') {
-    try {
-      await deleteReview(params.id);
-      return Response.json({ deleted: true });
-    } catch (err) {
-      return mapReviewError(err);
-    }
+async function destroy({ params }) {
+  try {
+    await deleteReview(params.id);
+    return Response.json({ deleted: true });
+  } catch (err) {
+    return mapReviewError(err);
   }
+}
 
+async function update({ request, params }) {
   const parsed = await parseJsonBody(request);
   if (parsed.error) return parsed.error;
 
@@ -61,7 +57,7 @@ async function action({ request, params }) {
 export default createController(routes.api.admin.v1.reviews.$id, {
   actions: {
     show,
-    update: action,
-    destroy: action,
+    update,
+    destroy,
   },
 });

@@ -3,10 +3,7 @@
 
 import { createController } from 'remix/router';
 
-import {
-  createDomainErrorMapper,
-  requireMethod,
-} from '#/libs/api/admin/index.server';
+import { createDomainErrorMapper } from '#/libs/api/admin/index.server';
 import { getScheduledExport } from '#/core/exports/index.server';
 import { queueScheduledExport } from '#/core/exports/job.server';
 
@@ -23,10 +20,7 @@ function scheduledExportNotFoundResponse() {
   );
 }
 
-async function action({ request, params }) {
-  const methodError = requireMethod(request, 'POST');
-  if (methodError) return methodError;
-
+async function action({ params }) {
   try {
     await getScheduledExport(params.id);
     queueScheduledExport({ scheduledExportId: params.id });

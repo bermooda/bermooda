@@ -7,7 +7,6 @@ import { createController } from 'remix/router';
 import {
   createDomainErrorMapper,
   parseJsonBody,
-  requireOneOfMethods,
 } from '#/libs/api/admin/index.server';
 import {
   getMenuForAdmin,
@@ -34,10 +33,8 @@ async function show({ params }) {
   return Response.json({ menu: serializeMenu(menu) });
 }
 
-async function action({ request, params }) {
-  const methodError = requireOneOfMethods(request, ['PUT', 'PATCH']);
-  if (methodError) return methodError;
-
+/** PUT and PATCH both replace the menu's title and items. */
+async function save({ request, params }) {
   const parsed = await parseJsonBody(request);
   if (parsed.error) return parsed.error;
   const body = parsed.body;
@@ -57,7 +54,7 @@ async function action({ request, params }) {
 export default createController(routes.api.admin.v1.menus.$handle, {
   actions: {
     show,
-    replace: action,
-    update: action,
+    replace: save,
+    update: save,
   },
 });

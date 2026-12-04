@@ -6,7 +6,6 @@ import { createController } from 'remix/router';
 import {
   createDomainErrorMapper,
   parseJsonBody,
-  requireMethod,
 } from '#/libs/api/admin/index.server';
 import { requireAdminApiScope } from '#/core/api-keys/middleware.server';
 import { setInventoryLevelQuantity } from '#/core/inventory/index.server';
@@ -19,9 +18,6 @@ const mapInventoryError = createDomainErrorMapper({
 });
 
 async function replace({ request }) {
-  const methodError = requireMethod(request, 'PUT');
-  if (methodError) return methodError;
-
   const parsed = await parseJsonBody(request, {
     invalidMessage: 'Invalid JSON',
   });

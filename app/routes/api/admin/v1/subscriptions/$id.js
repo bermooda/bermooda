@@ -4,10 +4,7 @@
 
 import { createController } from 'remix/router';
 
-import {
-  createDomainErrorMapper,
-  requireMethod,
-} from '#/libs/api/admin/index.server';
+import { createDomainErrorMapper } from '#/libs/api/admin/index.server';
 import {
   cancelSubscription,
   getSubscription,
@@ -28,10 +25,7 @@ async function show({ params }) {
   }
 }
 
-async function update({ request, params }) {
-  const methodError = requireMethod(request, 'PATCH');
-  if (methodError) return methodError;
-
+async function update({ params }) {
   try {
     const subscription = await cancelSubscription(params.id);
     return Response.json({ subscription });

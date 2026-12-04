@@ -9,7 +9,6 @@ import {
   createDomainErrorMapper,
   jsonResourceOr404,
   parseJsonBody,
-  requireOneOfMethods,
 } from '#/libs/api/admin/index.server';
 import {
   deleteCollection,
@@ -31,28 +30,25 @@ async function show({ params }) {
   });
 }
 
-async function action({ request, params }) {
-  const methodError = requireOneOfMethods(request, ['PATCH', 'DELETE']);
-  if (methodError) return methodError;
+async function update({ request, params }) {
+  const parsed = await parseJsonBody(request, {
+    invalidMessage: 'Invalid JSON',
+  });
+  if (parsed.error) return parsed.error;
 
-  if (request.method === 'PATCH') {
-    const parsed = await parseJsonBody(request, {
-      invalidMessage: 'Invalid JSON',
-    });
-    if (parsed.error) return parsed.error;
-
-    try {
-      await updateCollection(params.id, parsed.body);
-      const collection = await getCollection(params.id);
-      return Response.json({ collection });
-    } catch (err) {
-      if (err.message === 'Slug already taken') {
-        return Response.json({ error: err.message }, { status: 409 });
-      }
-      return mapCollectionError(err);
+  try {
+    await updateCollection(params.id, parsed.body);
+    const collection = await getCollection(params.id);
+    return Response.json({ collection });
+  } catch (err) {
+    if (err.message === 'Slug already taken') {
+      return Response.json({ error: err.message }, { status: 409 });
     }
+    return mapCollectionError(err);
   }
+}
 
+async function destroy({ params }) {
   try {
     await deleteCollection(params.id);
     return Response.json({ deleted: true });
@@ -64,7 +60,7 @@ async function action({ request, params }) {
 export default createController(routes.api.admin.v1.collections.$id, {
   actions: {
     show,
-    update: action,
-    destroy: action,
+    update,
+    destroy,
   },
 });

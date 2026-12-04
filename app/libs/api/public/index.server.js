@@ -1,27 +1,6 @@
 // Shared helpers for unauthenticated public REST API routes (/api/v1/*).
 
 /**
- * @returns {Response}
- */
-export function methodNotAllowedResponse() {
-  return Response.json({ error: 'Method not allowed' }, { status: 405 });
-}
-
-/**
- * Return a 405 response when the request method does not match.
- *
- * @param {Request} request
- * @param {string} method
- * @returns {Response|null}
- */
-export function requireMethod(request, method) {
-  if (request.method !== method) {
-    return methodNotAllowedResponse();
-  }
-  return null;
-}
-
-/**
  * Parse a JSON request body.
  *
  * @param {Request} request

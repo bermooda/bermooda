@@ -4,10 +4,7 @@
 
 import { createController } from 'remix/router';
 
-import {
-  createDomainErrorMapper,
-  requireOneOfMethods,
-} from '#/libs/api/admin/index.server';
+import { createDomainErrorMapper } from '#/libs/api/admin/index.server';
 import {
   deleteWishlistItem,
   getWishlistItem,
@@ -28,10 +25,7 @@ async function show({ params }) {
   }
 }
 
-async function destroy({ request, params }) {
-  const methodError = requireOneOfMethods(request, ['DELETE']);
-  if (methodError) return methodError;
-
+async function destroy({ params }) {
   try {
     await deleteWishlistItem(params.id);
     return Response.json({ deleted: true });

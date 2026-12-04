@@ -67,7 +67,6 @@ export function createAppRouter({ fallback, clientDir = null }) {
       brotli: { params: { [zlib.BROTLI_PARAM_QUALITY]: BROTLI_QUALITY } },
     }),
     errorMiddleware(),
-    reactRouterMethodErrors(),
   ];
   if (clientDir) {
     middleware.push(
@@ -165,42 +164,4 @@ function mapController(router, node, controller, middleware = []) {
       router.route(method, pattern, { middleware, handler });
     }
   }
-}
-
-const UNEXPECTED_ERROR = { message: 'Unexpected Server Error' };
-
-/**
- * Temporary (Phase 2): answers a request whose method a moved URL does not
- * handle the way React Router answered it, so moving a route keeps its HTTP
- * contract. The router itself replies `405` with an `Allow` header; React
- * Router replied:
- *
- * - `400 {"message": …}` to GET or HEAD when the route had no `loader`;
- * - `405 {"error": "Method not allowed"}` from the route's own method check
- *   when it had an `action`;
- * - `405 {"message": …}` to other methods when it had no `action`.
- *
- * Webhooks keep the router's answer (`GET /webhooks/:provider` was a bug).
- *
- * Removed together with the hand-written `requireMethod` checks.
- *
- * @returns {import('remix/router').Middleware}
- */
-function reactRouterMethodErrors() {
-  return async (context, next) => {
-    const response = await next();
-    const allow = response.headers.get('Allow');
-    if (response.status !== 405 || allow == null) return response;
-    if (context.url.pathname.startsWith('/webhooks/')) return response;
-
-    if (context.method === 'GET' || context.method === 'HEAD') {
-      return Response.json(UNEXPECTED_ERROR, { status: 400 });
-    }
-    const hasAction = allow
-      .split(',')
-      .some((method) => !['GET', 'HEAD'].includes(method.trim()));
-    return hasAction
-      ? Response.json({ error: 'Method not allowed' }, { status: 405 })
-      : Response.json(UNEXPECTED_ERROR, { status: 405 });
-  };
 }

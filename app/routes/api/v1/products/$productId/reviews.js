@@ -1,10 +1,6 @@
 import { createController } from 'remix/router';
 
-import {
-  jsonDomainError,
-  parseJsonBody,
-  requireMethod,
-} from '#/libs/api/public/index.server';
+import { jsonDomainError, parseJsonBody } from '#/libs/api/public/index.server';
 import {
   createReview,
   listReviewsForProduct,
@@ -32,9 +28,6 @@ async function index({ request, params }) {
 }
 
 async function create({ request, params }) {
-  const methodError = requireMethod(request, 'POST');
-  if (methodError) return methodError;
-
   const parsed = await parseJsonBody(request, {
     defaultValue: {},
     invalidMessage: 'Invalid JSON',
