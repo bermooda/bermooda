@@ -61,11 +61,11 @@ Bootstrap readiness snapshot: `onboardingAvailable`, `adminExists`, `adminSetupC
 
 #### `POST /api/admin/v1/setup/admin`
 
-Create the first admin when onboarding is still available (same gate as the Admin UI). When `SETUP_TOKEN` is configured, the request must include it; when it is unset, the endpoint is open while onboarding is available.
+Create the first admin when onboarding is still available (same gate as the Admin UI). When `SETUP_TOKEN` is configured, the request must include it; when it is unset, the endpoint is open only while onboarding is available and answers `401` after that.
 
 **Body:** `{ "name": "...", "email": "...", "password": "...", "confirmPassword": "..." }` — `confirmPassword` defaults to `password` when omitted.
 
-Errors: `401 SETUP_TOKEN_REQUIRED` (only when `SETUP_TOKEN` is configured), `409` when setup is already complete, `422` with `fieldErrors` + `fields` on validation failure.
+Errors: `401 SETUP_TOKEN_REQUIRED` (missing or wrong token when `SETUP_TOKEN` is configured, or onboarding closed while it is not), `409` to a valid token when setup is already complete, `422` with `fieldErrors` + `fields` on validation failure.
 
 #### `POST /api/admin/v1/setup/api-key`
 

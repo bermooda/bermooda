@@ -96,10 +96,22 @@ export function checkSetupToken(request, { optional = false } = {}) {
     body: {
       error: expected
         ? 'A valid SETUP_TOKEN is required (X-Setup-Token or Authorization: Bearer).'
-        : 'SETUP_TOKEN is not configured on the server. Create the key via CLI seed/bootstrap instead.',
+        : 'SETUP_TOKEN is not configured on the server. Use the CLI (seed/bootstrap) instead.',
       code: 'SETUP_TOKEN_REQUIRED',
     },
   };
+}
+
+/**
+ * Token check for `POST /api/admin/v1/setup/admin`. Without a configured
+ * SETUP_TOKEN the route is open only while onboarding is available (no admin
+ * yet), like the Admin UI onboarding form; after that it needs the token.
+ *
+ * @param {Request} request
+ * @returns {Promise<{ status: number, body: object } | null>}
+ */
+export async function checkSetupAdminToken(request) {
+  return checkSetupToken(request, { optional: await isOnboardingAvailable() });
 }
 
 /**

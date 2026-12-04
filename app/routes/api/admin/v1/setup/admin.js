@@ -1,6 +1,7 @@
 // POST /api/admin/v1/setup/admin — create first admin when onboarding is open
 // No API key required. Same gate as the Admin UI onboarding form, plus
-// SETUP_TOKEN (X-Setup-Token or Authorization Bearer) when it is configured.
+// SETUP_TOKEN (X-Setup-Token or Authorization Bearer) when it is configured or
+// onboarding is closed.
 
 import { createController } from 'remix/router';
 
@@ -11,7 +12,7 @@ import {
 } from '#/libs/api/admin/index.server';
 import { rateLimitMiddleware } from '#/libs/rate-limit.server';
 import {
-  checkSetupToken,
+  checkSetupAdminToken,
   createSetupAdmin,
   mapSetupAdminError,
   parseSetupAdminInput,
@@ -23,7 +24,7 @@ async function action({ request }) {
   const methodError = requireMethod(request, 'POST');
   if (methodError) return methodError;
 
-  const tokenError = checkSetupToken(request, { optional: true });
+  const tokenError = await checkSetupAdminToken(request);
   if (tokenError) {
     return Response.json(tokenError.body, { status: tokenError.status });
   }

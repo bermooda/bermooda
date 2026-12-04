@@ -16,12 +16,18 @@ vi.mock('#/libs/error/index.server', () => ({
 
 vi.mock('#/libs/prisma.server', () => ({ default: {} }));
 
+vi.mock('#/core/admin-onboarding/index.server', async (importOriginal) => ({
+  ...(await importOriginal()),
+  isOnboardingAvailable: vi.fn(),
+}));
+
 vi.mock('#/core/setup/index.server', async (importOriginal) => ({
   ...(await importOriginal()),
   createSetupAdmin: vi.fn(),
 }));
 
 import { handleError } from '#/libs/error/index.server';
+import { isOnboardingAvailable } from '#/core/admin-onboarding/index.server';
 import { createSetupAdmin } from '#/core/setup/index.server';
 
 import { fetchApp } from '#/test/helpers/router';
@@ -42,6 +48,7 @@ function post({ token, body = JSON.stringify(BODY) } = {}) {
 beforeEach(() => {
   vi.clearAllMocks();
   delete process.env.SETUP_TOKEN;
+  isOnboardingAvailable.mockResolvedValue(true);
   createSetupAdmin.mockResolvedValue({
     admin: { id: 'u1', email: 'ada@example.com', name: 'Ada', role: 'admin' },
   });
@@ -87,14 +94,28 @@ describe('POST /api/admin/v1/setup/admin', () => {
     expect(response.status).toBe(400);
   });
 
-  it('returns 409 when onboarding is no longer available', async () => {
+  it('requires the token once onboarding is closed, also without SETUP_TOKEN', async () => {
+    isOnboardingAvailable.mockResolvedValue(false);
+
+    const response = await fetchApp(post());
+
+    expect(response.status).toBe(401);
+    await expect(response.json()).resolves.toMatchObject({
+      code: 'SETUP_TOKEN_REQUIRED',
+    });
+    expect(createSetupAdmin).not.toHaveBeenCalled();
+  });
+
+  it('returns 409 to a valid token when onboarding is no longer available', async () => {
+    process.env.SETUP_TOKEN = 'shop-setup-secret';
+    isOnboardingAvailable.mockResolvedValue(false);
     createSetupAdmin.mockRejectedValue(
       Object.assign(new Error('Onboarding is not available.'), {
         code: 'ONBOARDING_UNAVAILABLE',
       })
     );
 
-    const response = await fetchApp(post());
+    const response = await fetchApp(post({ token: 'shop-setup-secret' }));
     expect(response.status).toBe(409);
     expect(handleError).not.toHaveBeenCalled();
   });

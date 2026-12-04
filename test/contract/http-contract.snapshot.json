@@ -2613,12 +2613,13 @@
     }
   },
   "setup: no token — POST /api/admin/v1/setup/admin": {
-    "status": 409,
+    "status": 401,
     "mediaType": "application/json",
     "location": null,
     "allow": null,
     "cookies": [],
     "shape": {
+      "code": "string",
       "error": "string"
     }
   },
