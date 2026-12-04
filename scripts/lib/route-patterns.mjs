@@ -49,7 +49,9 @@ export function flattenRouteMap(routeMap) {
   const walk = (node) => {
     for (const value of Object.values(node)) {
       if (value && typeof value === 'object' && 'pattern' in value) {
-        out.push(String(value.pattern));
+        // A named wildcard (`*handle`) is written as a param, the way the
+        // React Router config wrote the same URL (`:handle`).
+        out.push(String(value.pattern).replace(/\*(?=\w)/g, ':'));
       } else if (value && typeof value === 'object') {
         walk(value);
       }

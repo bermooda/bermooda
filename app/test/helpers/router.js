@@ -15,7 +15,8 @@ let router;
  *
  * Call it after `vi.mock()` setup: the router imports every handler module.
  *
- * @param {string} path - path and query, e.g. `/api/v1/catalog?page=2`
+ * @param {string | Request} path - path and query, e.g.
+ *   `/api/v1/catalog?page=2`, or a whole request (sent as is)
  * @param {RequestInit & { json?: unknown }} [init] - `json` is sent as a JSON body
  * @returns {Promise<Response>}
  */
@@ -27,6 +28,8 @@ export function fetchApp(path, { json, headers, ...init } = {}) {
         headers: { 'X-Fallback': 'react-router' },
       }),
   });
+  if (path instanceof Request) return router.fetch(path);
+
   /** @type {RequestInit} */
   const requestInit = { ...init, headers: new Headers(headers) };
   if (json !== undefined) {

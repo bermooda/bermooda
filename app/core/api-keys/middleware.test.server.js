@@ -21,16 +21,28 @@ import {
 import {
   adminApiKeyContext,
   adminApiKeyMiddleware,
+  requireAdminApiScope,
 } from '#/core/api-keys/middleware.server';
 
-/** Run middleware and return the thrown value (or null if it resolves). */
-async function catchThrown(fn) {
-  try {
-    await fn();
-    return null;
-  } catch (e) {
-    return e;
-  }
+/**
+ * Runs a middleware the way the router does.
+ *
+ * @param {Function} middleware
+ * @param {Record<string, string>} [headers]
+ * @param {object} [apiKey] value already in `adminApiKeyContext`
+ */
+async function run(middleware, headers = {}, apiKey) {
+  const values = new Map(apiKey ? [[adminApiKeyContext, apiKey]] : []);
+  const context = {
+    request: new Request('http://localhost:3000/api/admin/v1/products', {
+      headers,
+    }),
+    get: (key) => values.get(key),
+    set: vi.fn((key, value) => values.set(key, value)),
+  };
+  const next = vi.fn(async () => new Response('handler'));
+  const response = await middleware(context, next);
+  return { response, context, next };
 }
 
 describe('adminApiKeyMiddleware', () => {
@@ -41,7 +53,7 @@ describe('adminApiKeyMiddleware', () => {
     );
   });
 
-  it('throws a 401 JSON response when the API key is missing', async () => {
+  it('answers 401 when the API key is missing', async () => {
     validateApiKey.mockRejectedValue(
       Object.assign(new Error('API key required'), {
         code: 'KEY_REQUIRED',
@@ -49,17 +61,10 @@ describe('adminApiKeyMiddleware', () => {
       })
     );
 
-    const request = new Request('http://localhost:3000/api/admin/v1/products');
-    const context = { set: vi.fn() };
-    const next = vi.fn();
+    const { response, context, next } = await run(adminApiKeyMiddleware);
 
-    const thrown = await catchThrown(() =>
-      adminApiKeyMiddleware({ request, context }, next)
-    );
-
-    expect(thrown).toBeInstanceOf(Response);
-    expect(thrown.status).toBe(401);
-    const body = await thrown.json();
+    expect(response.status).toBe(401);
+    const body = await response.json();
     expect(body).toEqual({ error: 'API key required', code: 'KEY_REQUIRED' });
     expect(context.set).not.toHaveBeenCalled();
     expect(next).not.toHaveBeenCalled();
@@ -69,38 +74,56 @@ describe('adminApiKeyMiddleware', () => {
     const apiKey = { id: 'key-1', label: 'Test', scopes: ['admin'] };
     validateApiKey.mockResolvedValue(apiKey);
 
-    const request = new Request('http://localhost:3000/api/admin/v1/products', {
-      headers: { Authorization: 'Bearer berm_testkey' },
+    const { response, context, next } = await run(adminApiKeyMiddleware, {
+      Authorization: 'Bearer berm_testkey',
     });
-    const context = { set: vi.fn() };
-    const next = vi.fn(async () => new Response(null, { status: 200 }));
 
-    await adminApiKeyMiddleware({ request, context }, next);
-
+    await expect(response.text()).resolves.toBe('handler');
     expect(validateApiKey).toHaveBeenCalledWith('berm_testkey', []);
     expect(apiKeyCanAccessAdminApi).toHaveBeenCalledWith(['admin']);
     expect(context.set).toHaveBeenCalledWith(adminApiKeyContext, apiKey);
     expect(next).toHaveBeenCalledOnce();
   });
 
-  it('throws 403 when the key cannot access the Admin API', async () => {
+  it('answers 403 when the key cannot access the Admin API', async () => {
     const apiKey = { id: 'key-2', label: 'SF', scopes: ['storefront'] };
     validateApiKey.mockResolvedValue(apiKey);
     apiKeyCanAccessAdminApi.mockReturnValue(false);
 
-    const request = new Request('http://localhost:3000/api/admin/v1/products', {
-      headers: { Authorization: 'Bearer berm_sf' },
+    const { response, context, next } = await run(adminApiKeyMiddleware, {
+      Authorization: 'Bearer berm_sf',
     });
-    const context = { set: vi.fn() };
-    const next = vi.fn();
 
-    const thrown = await catchThrown(() =>
-      adminApiKeyMiddleware({ request, context }, next)
+    expect(response.status).toBe(403);
+    expect(context.set).not.toHaveBeenCalled();
+    expect(next).not.toHaveBeenCalled();
+  });
+});
+
+describe('requireAdminApiScope', () => {
+  it('calls the handler when the key has the scope', async () => {
+    const { response, next } = await run(
+      requireAdminApiScope('media:read'),
+      {},
+      { id: 'key-3', scopes: ['media:read'] }
     );
 
-    expect(thrown).toBeInstanceOf(Response);
-    expect(thrown.status).toBe(403);
-    expect(context.set).not.toHaveBeenCalled();
+    await expect(response.text()).resolves.toBe('handler');
+    expect(next).toHaveBeenCalledOnce();
+  });
+
+  it('answers 403 when the key lacks the scope', async () => {
+    const { response, next } = await run(
+      requireAdminApiScope('media:write'),
+      {},
+      { id: 'key-4', scopes: ['media:read'] }
+    );
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({
+      error: 'Insufficient scope',
+      code: 'INSUFFICIENT_SCOPE',
+    });
     expect(next).not.toHaveBeenCalled();
   });
 });

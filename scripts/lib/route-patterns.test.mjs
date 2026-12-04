@@ -47,4 +47,9 @@ describe('flattenRouteMap', () => {
       '/auth/*',
     ]);
   });
+
+  it('writes a named wildcard as a param', () => {
+    const routes = route({ menus: { show: get('/menus/*handle') } });
+    expect(flattenRouteMap(routes)).toEqual(['/menus/:handle']);
+  });
 });

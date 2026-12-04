@@ -1,0 +1,33 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { __resetRateLimits } from '#/utils/rate-limit/index.server';
+import { RATE_LIMITS } from '#/libs/rate-limit.server';
+
+import { fetchApp } from '#/test/helpers/router';
+
+beforeEach(() => {
+  __resetRateLimits();
+});
+
+describe('/api/v1/*', () => {
+  it('applies the public API rate limit, also to unhandled methods', async () => {
+    const put = () =>
+      fetchApp('/api/v1/categories', {
+        method: 'PUT',
+        headers: { 'X-Forwarded-For': '203.0.113.7' },
+      });
+    for (let i = 0; i < RATE_LIMITS['api-public'].limit; i++) {
+      expect((await put()).status).toBe(405);
+    }
+
+    const response = await put();
+
+    expect(response.status).toBe(429);
+  });
+
+  it('leaves unknown /api/v1 paths to React Router', async () => {
+    const response = await fetchApp('/api/v1/nope');
+
+    expect(response.headers.get('X-Fallback')).toBe('react-router');
+  });
+});

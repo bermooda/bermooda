@@ -9,7 +9,7 @@
 // scripts/lib/route-patterns.mjs can load it with plain Node.
 
 import { index, layout, prefix, route } from '@react-router/dev/routes';
-import { get, post, route as remixRoute } from 'remix/routes';
+import { del, get, patch, post, put, route as remixRoute } from 'remix/routes';
 
 /**
  * Remix route map. It mirrors the handler files: `routes.health` is handled by
@@ -33,6 +33,422 @@ export const routes = remixRoute({
   // Payment provider webhooks
   webhooks: {
     $provider: { action: post('/webhooks/:provider') },
+  },
+
+  // Storefront REST API (/api/v1/*) and Admin REST API (/api/admin/v1/*)
+  api: {
+    v1: {
+      catalog: {
+        index: get('/api/v1/catalog'),
+        $id: {
+          show: get('/api/v1/catalog/:id'),
+        },
+      },
+      products: {
+        $productId: {
+          reviews: {
+            index: get('/api/v1/products/:productId/reviews'),
+            create: post('/api/v1/products/:productId/reviews'),
+          },
+        },
+      },
+      categories: {
+        index: get('/api/v1/categories'),
+      },
+      search: {
+        index: get('/api/v1/search'),
+      },
+      cart: {
+        create: post('/api/v1/cart'),
+        $token: {
+          show: get('/api/v1/cart/:token'),
+          destroy: del('/api/v1/cart/:token'),
+          lines: {
+            create: post('/api/v1/cart/:token/lines'),
+            $lineId: {
+              update: patch('/api/v1/cart/:token/lines/:lineId'),
+              destroy: del('/api/v1/cart/:token/lines/:lineId'),
+            },
+          },
+        },
+      },
+      checkout: {
+        create: post('/api/v1/checkout'),
+        $id: {
+          show: get('/api/v1/checkout/:id'),
+          update: {
+            action: post('/api/v1/checkout/:id/update'),
+          },
+        },
+      },
+      addresses: {
+        validate: {
+          action: post('/api/v1/addresses/validate'),
+        },
+      },
+    },
+    admin: {
+      v1: {
+        setup: {
+          index: get('/api/admin/v1/setup'),
+          admin: {
+            action: post('/api/admin/v1/setup/admin'),
+          },
+          apiKey: {
+            create: post('/api/admin/v1/setup/api-key'),
+          },
+        },
+        products: {
+          index: get('/api/admin/v1/products'),
+          create: post('/api/admin/v1/products'),
+          $id: {
+            show: get('/api/admin/v1/products/:id'),
+            update: patch('/api/admin/v1/products/:id'),
+            destroy: del('/api/admin/v1/products/:id'),
+          },
+        },
+        categories: {
+          index: get('/api/admin/v1/categories'),
+          create: post('/api/admin/v1/categories'),
+          $id: {
+            show: get('/api/admin/v1/categories/:id'),
+            update: patch('/api/admin/v1/categories/:id'),
+            destroy: del('/api/admin/v1/categories/:id'),
+          },
+        },
+        themes: {
+          index: get('/api/admin/v1/themes'),
+          update: patch('/api/admin/v1/themes'),
+        },
+        plugins: {
+          index: get('/api/admin/v1/plugins'),
+          update: patch('/api/admin/v1/plugins'),
+        },
+        orders: {
+          index: get('/api/admin/v1/orders'),
+          $id: {
+            show: get('/api/admin/v1/orders/:id'),
+            update: patch('/api/admin/v1/orders/:id'),
+            refunds: {
+              create: post('/api/admin/v1/orders/:id/refunds'),
+            },
+            returns: {
+              create: post('/api/admin/v1/orders/:id/returns'),
+            },
+            shipments: {
+              create: post('/api/admin/v1/orders/:id/shipments'),
+            },
+            documents: {
+              invoice: {
+                index: get('/api/admin/v1/orders/:id/documents/invoice'),
+              },
+            },
+          },
+        },
+        shipments: {
+          $id: {
+            documents: {
+              packingSlip: {
+                index: get(
+                  '/api/admin/v1/shipments/:id/documents/packing-slip'
+                ),
+              },
+            },
+          },
+        },
+        returns: {
+          index: get('/api/admin/v1/returns'),
+          $id: {
+            show: get('/api/admin/v1/returns/:id'),
+            $action: {
+              action: post('/api/admin/v1/returns/:id/:action'),
+            },
+          },
+        },
+        reviews: {
+          index: get('/api/admin/v1/reviews'),
+          $id: {
+            show: get('/api/admin/v1/reviews/:id'),
+            update: patch('/api/admin/v1/reviews/:id'),
+            destroy: del('/api/admin/v1/reviews/:id'),
+          },
+        },
+        pages: {
+          index: get('/api/admin/v1/pages'),
+          create: post('/api/admin/v1/pages'),
+          $id: {
+            show: get('/api/admin/v1/pages/:id'),
+            update: patch('/api/admin/v1/pages/:id'),
+            destroy: del('/api/admin/v1/pages/:id'),
+          },
+        },
+        menus: {
+          index: get('/api/admin/v1/menus'),
+          $handle: {
+            show: get('/api/admin/v1/menus/*handle'),
+            replace: put('/api/admin/v1/menus/*handle'),
+            update: patch('/api/admin/v1/menus/*handle'),
+          },
+        },
+        customers: {
+          index: get('/api/admin/v1/customers'),
+          $id: {
+            show: get('/api/admin/v1/customers/:id'),
+            update: patch('/api/admin/v1/customers/:id'),
+            storeCredit: {
+              index: get('/api/admin/v1/customers/:id/store-credit'),
+              create: post('/api/admin/v1/customers/:id/store-credit'),
+            },
+            consent: {
+              index: get('/api/admin/v1/customers/:id/consent'),
+              update: patch('/api/admin/v1/customers/:id/consent'),
+            },
+            dataExport: {
+              index: get('/api/admin/v1/customers/:id/data-export'),
+            },
+            erase: {
+              action: post('/api/admin/v1/customers/:id/erase'),
+            },
+          },
+        },
+        inventory: {
+          locations: {
+            index: get('/api/admin/v1/inventory/locations'),
+            create: post('/api/admin/v1/inventory/locations'),
+          },
+          levels: {
+            replace: put('/api/admin/v1/inventory/levels'),
+          },
+        },
+        giftCards: {
+          index: get('/api/admin/v1/gift-cards'),
+          create: post('/api/admin/v1/gift-cards'),
+        },
+        loyalty: {
+          index: get('/api/admin/v1/loyalty'),
+          update: patch('/api/admin/v1/loyalty'),
+        },
+        settings: {
+          index: get('/api/admin/v1/settings'),
+          update: patch('/api/admin/v1/settings'),
+        },
+        storage: {
+          index: get('/api/admin/v1/storage'),
+        },
+        addressValidation: {
+          providers: {
+            index: get('/api/admin/v1/address-validation/providers'),
+          },
+          validate: {
+            action: post('/api/admin/v1/address-validation/validate'),
+          },
+        },
+        media: {
+          create: post('/api/admin/v1/media'),
+          $id: {
+            show: get('/api/admin/v1/media/:id'),
+          },
+        },
+        adminUsers: {
+          index: get('/api/admin/v1/admin-users'),
+          $id: {
+            show: get('/api/admin/v1/admin-users/:id'),
+            update: patch('/api/admin/v1/admin-users/:id'),
+          },
+        },
+        auditLogs: {
+          index: get('/api/admin/v1/audit-logs'),
+          $id: {
+            show: get('/api/admin/v1/audit-logs/:id'),
+          },
+        },
+        wishlists: {
+          index: get('/api/admin/v1/wishlists'),
+          action: post('/api/admin/v1/wishlists'),
+        },
+        wishlistItems: {
+          $id: {
+            show: get('/api/admin/v1/wishlist-items/:id'),
+            destroy: del('/api/admin/v1/wishlist-items/:id'),
+          },
+        },
+        backInStockSubscriptions: {
+          index: get('/api/admin/v1/back-in-stock-subscriptions'),
+          $id: {
+            show: get('/api/admin/v1/back-in-stock-subscriptions/:id'),
+            destroy: del('/api/admin/v1/back-in-stock-subscriptions/:id'),
+          },
+        },
+        pos: {
+          index: get('/api/admin/v1/pos'),
+          action: post('/api/admin/v1/pos'),
+          sessions: {
+            $id: {
+              show: get('/api/admin/v1/pos/sessions/:id'),
+            },
+          },
+        },
+        subscriptions: {
+          index: get('/api/admin/v1/subscriptions'),
+          create: post('/api/admin/v1/subscriptions'),
+          plans: {
+            index: get('/api/admin/v1/subscriptions/plans'),
+            create: post('/api/admin/v1/subscriptions/plans'),
+            $id: {
+              show: get('/api/admin/v1/subscriptions/plans/:id'),
+              update: patch('/api/admin/v1/subscriptions/plans/:id'),
+            },
+          },
+          $id: {
+            show: get('/api/admin/v1/subscriptions/:id'),
+            update: patch('/api/admin/v1/subscriptions/:id'),
+          },
+        },
+        discounts: {
+          index: get('/api/admin/v1/discounts'),
+          create: post('/api/admin/v1/discounts'),
+          $id: {
+            show: get('/api/admin/v1/discounts/:id'),
+            update: patch('/api/admin/v1/discounts/:id'),
+            destroy: del('/api/admin/v1/discounts/:id'),
+          },
+        },
+        collections: {
+          index: get('/api/admin/v1/collections'),
+          create: post('/api/admin/v1/collections'),
+          $id: {
+            show: get('/api/admin/v1/collections/:id'),
+            update: patch('/api/admin/v1/collections/:id'),
+            destroy: del('/api/admin/v1/collections/:id'),
+          },
+        },
+        channels: {
+          index: get('/api/admin/v1/channels'),
+          create: post('/api/admin/v1/channels'),
+          $id: {
+            show: get('/api/admin/v1/channels/:id'),
+            update: patch('/api/admin/v1/channels/:id'),
+          },
+        },
+        companies: {
+          index: get('/api/admin/v1/companies'),
+          create: post('/api/admin/v1/companies'),
+          $id: {
+            show: get('/api/admin/v1/companies/:id'),
+            action: post('/api/admin/v1/companies/:id'),
+          },
+        },
+        quotes: {
+          index: get('/api/admin/v1/quotes'),
+          create: post('/api/admin/v1/quotes'),
+          $id: {
+            show: get('/api/admin/v1/quotes/:id'),
+            update: patch('/api/admin/v1/quotes/:id'),
+          },
+        },
+        apiKeys: {
+          index: get('/api/admin/v1/api-keys'),
+          create: post('/api/admin/v1/api-keys'),
+          $id: {
+            show: get('/api/admin/v1/api-keys/:id'),
+            destroy: del('/api/admin/v1/api-keys/:id'),
+          },
+        },
+        webhookSubscriptions: {
+          index: get('/api/admin/v1/webhook-subscriptions'),
+          create: post('/api/admin/v1/webhook-subscriptions'),
+          $id: {
+            show: get('/api/admin/v1/webhook-subscriptions/:id'),
+            update: patch('/api/admin/v1/webhook-subscriptions/:id'),
+            destroy: del('/api/admin/v1/webhook-subscriptions/:id'),
+          },
+        },
+        marketing: {
+          segments: {
+            index: get('/api/admin/v1/marketing/segments'),
+            create: post('/api/admin/v1/marketing/segments'),
+            $id: {
+              show: get('/api/admin/v1/marketing/segments/:id'),
+              update: patch('/api/admin/v1/marketing/segments/:id'),
+              destroy: del('/api/admin/v1/marketing/segments/:id'),
+            },
+          },
+          campaigns: {
+            index: get('/api/admin/v1/marketing/campaigns'),
+            create: post('/api/admin/v1/marketing/campaigns'),
+            $id: {
+              show: get('/api/admin/v1/marketing/campaigns/:id'),
+              send: {
+                action: post('/api/admin/v1/marketing/campaigns/:id/send'),
+              },
+            },
+          },
+          abandonedCartSequences: {
+            index: get('/api/admin/v1/marketing/abandoned-cart-sequences'),
+            create: post('/api/admin/v1/marketing/abandoned-cart-sequences'),
+            run: {
+              action: post(
+                '/api/admin/v1/marketing/abandoned-cart-sequences/run'
+              ),
+            },
+            $id: {
+              show: get('/api/admin/v1/marketing/abandoned-cart-sequences/:id'),
+              update: patch(
+                '/api/admin/v1/marketing/abandoned-cart-sequences/:id'
+              ),
+            },
+          },
+        },
+        reports: {
+          overview: {
+            index: get('/api/admin/v1/reports/overview'),
+          },
+          salesOverTime: {
+            index: get('/api/admin/v1/reports/sales-over-time'),
+          },
+          salesByProduct: {
+            index: get('/api/admin/v1/reports/sales-by-product'),
+          },
+          salesByCategory: {
+            index: get('/api/admin/v1/reports/sales-by-category'),
+          },
+          ops: {
+            index: get('/api/admin/v1/reports/ops'),
+          },
+          customers: {
+            index: get('/api/admin/v1/reports/customers'),
+          },
+          inventory: {
+            index: get('/api/admin/v1/reports/inventory'),
+          },
+          exports: {
+            index: get('/api/admin/v1/reports/exports'),
+          },
+          dashboard: {
+            index: get('/api/admin/v1/reports/dashboard'),
+          },
+        },
+        scheduledExports: {
+          index: get('/api/admin/v1/scheduled-exports'),
+          create: post('/api/admin/v1/scheduled-exports'),
+          $id: {
+            show: get('/api/admin/v1/scheduled-exports/:id'),
+            destroy: del('/api/admin/v1/scheduled-exports/:id'),
+            run: {
+              action: post('/api/admin/v1/scheduled-exports/:id/run'),
+            },
+          },
+        },
+        exportRuns: {
+          $id: {
+            show: get('/api/admin/v1/export-runs/:id'),
+          },
+        },
+        imports: {
+          create: post('/api/admin/v1/imports'),
+        },
+      },
+    },
   },
 
   storefront: {
@@ -116,225 +532,6 @@ export default [
 
     // CMS pages — catch-all slug route (after reserved prefixes)
     route(':slug', 'routes/storefront/pages/$slug.jsx'),
-  ]),
-
-  // ---------------------------------------------------------------------------
-  // W2: Storefront public REST API (/api/v1/*) — no API key required for catalog
-  // ---------------------------------------------------------------------------
-  layout('routes/api/v1/_layout.jsx', [
-    ...prefix('api/v1', [
-      route('catalog', 'routes/api/v1/catalog.jsx'),
-      route('catalog/:id', 'routes/api/v1/catalog/$id.jsx'),
-      route(
-        'products/:productId/reviews',
-        'routes/api/v1/products/$productId/reviews.jsx'
-      ),
-      route('categories', 'routes/api/v1/categories.jsx'),
-      route('search', 'routes/api/v1/search.jsx'),
-      route('cart', 'routes/api/v1/cart.jsx'),
-      route('cart/:token', 'routes/api/v1/cart/$token.jsx'),
-      route('cart/:token/lines', 'routes/api/v1/cart/$token/lines.jsx'),
-      route(
-        'cart/:token/lines/:lineId',
-        'routes/api/v1/cart/$token/lines/$lineId.jsx'
-      ),
-      route('checkout', 'routes/api/v1/checkout.jsx'),
-      route('checkout/:id', 'routes/api/v1/checkout/$id.jsx'),
-      route('checkout/:id/update', 'routes/api/v1/checkout/$id/update.jsx'),
-      route('addresses/validate', 'routes/api/v1/addresses/validate.jsx'),
-    ]),
-  ]),
-
-  // ---------------------------------------------------------------------------
-  // Admin setup (no API key) — first admin + bootstrap key via SETUP_TOKEN
-  // ---------------------------------------------------------------------------
-  ...prefix('api/admin/v1', [
-    route('setup', 'routes/api/admin/v1/setup.jsx'),
-    route('setup/admin', 'routes/api/admin/v1/setup/admin.jsx'),
-    route('setup/api-key', 'routes/api/admin/v1/setup/api-key.jsx'),
-  ]),
-
-  // ---------------------------------------------------------------------------
-  // W2: Admin REST API (/api/admin/v1/*) — requires admin-scoped API key
-  // ---------------------------------------------------------------------------
-  layout('routes/api/admin/v1/_layout.jsx', [
-    ...prefix('api/admin/v1', [
-      route('products', 'routes/api/admin/v1/products.jsx'),
-      route('products/:id', 'routes/api/admin/v1/products/$id.jsx'),
-      route('categories', 'routes/api/admin/v1/categories.jsx'),
-      route('categories/:id', 'routes/api/admin/v1/categories/$id.jsx'),
-      route('themes', 'routes/api/admin/v1/themes.jsx'),
-      route('plugins', 'routes/api/admin/v1/plugins.jsx'),
-      route('orders', 'routes/api/admin/v1/orders.jsx'),
-      route('orders/:id', 'routes/api/admin/v1/orders/$id.jsx'),
-      route('orders/:id/refunds', 'routes/api/admin/v1/orders/$id/refunds.jsx'),
-      route('orders/:id/returns', 'routes/api/admin/v1/orders/$id/returns.jsx'),
-      route(
-        'orders/:id/shipments',
-        'routes/api/admin/v1/orders/$id/shipments.jsx'
-      ),
-      route(
-        'orders/:id/documents/invoice',
-        'routes/api/admin/v1/orders/$id/documents/invoice.jsx'
-      ),
-      route(
-        'shipments/:id/documents/packing-slip',
-        'routes/api/admin/v1/shipments/$id/documents/packing-slip.jsx'
-      ),
-      route(
-        'returns/:id/:action',
-        'routes/api/admin/v1/returns/$id/$action.jsx'
-      ),
-      route('returns/:id', 'routes/api/admin/v1/returns/$id.jsx'),
-      route('returns', 'routes/api/admin/v1/returns.jsx'),
-      route('reviews/:id', 'routes/api/admin/v1/reviews/$id.jsx'),
-      route('reviews', 'routes/api/admin/v1/reviews.jsx'),
-      route('pages/:id', 'routes/api/admin/v1/pages/$id.jsx'),
-      route('pages', 'routes/api/admin/v1/pages.jsx'),
-      route('menus/:handle', 'routes/api/admin/v1/menus/$handle.jsx'),
-      route('menus', 'routes/api/admin/v1/menus.jsx'),
-      route('customers', 'routes/api/admin/v1/customers.jsx'),
-      route('customers/:id', 'routes/api/admin/v1/customers/$id.jsx'),
-      route(
-        'customers/:id/store-credit',
-        'routes/api/admin/v1/customers/$id/store-credit.jsx'
-      ),
-      route(
-        'customers/:id/consent',
-        'routes/api/admin/v1/customers/$id/consent.jsx'
-      ),
-      route(
-        'customers/:id/data-export',
-        'routes/api/admin/v1/customers/$id/data-export.jsx'
-      ),
-      route(
-        'customers/:id/erase',
-        'routes/api/admin/v1/customers/$id/erase.jsx'
-      ),
-      route(
-        'inventory/locations',
-        'routes/api/admin/v1/inventory/locations.jsx'
-      ),
-      route('inventory/levels', 'routes/api/admin/v1/inventory/levels.jsx'),
-      route('gift-cards', 'routes/api/admin/v1/gift-cards.jsx'),
-      route('loyalty', 'routes/api/admin/v1/loyalty.jsx'),
-      route('settings', 'routes/api/admin/v1/settings.jsx'),
-      route('storage', 'routes/api/admin/v1/storage.jsx'),
-      route(
-        'address-validation/providers',
-        'routes/api/admin/v1/address-validation/providers.jsx'
-      ),
-      route(
-        'address-validation/validate',
-        'routes/api/admin/v1/address-validation/validate.jsx'
-      ),
-      route('media', 'routes/api/admin/v1/media.jsx'),
-      route('media/:id', 'routes/api/admin/v1/media/$id.jsx'),
-      route('admin-users', 'routes/api/admin/v1/admin-users.jsx'),
-      route('admin-users/:id', 'routes/api/admin/v1/admin-users/$id.jsx'),
-      route('audit-logs', 'routes/api/admin/v1/audit-logs.jsx'),
-      route('audit-logs/:id', 'routes/api/admin/v1/audit-logs/$id.jsx'),
-      route('wishlists', 'routes/api/admin/v1/wishlists.jsx'),
-      route('wishlist-items/:id', 'routes/api/admin/v1/wishlist-items/$id.jsx'),
-      route(
-        'back-in-stock-subscriptions/:id',
-        'routes/api/admin/v1/back-in-stock-subscriptions/$id.jsx'
-      ),
-      route(
-        'back-in-stock-subscriptions',
-        'routes/api/admin/v1/back-in-stock-subscriptions.jsx'
-      ),
-      route('pos/sessions/:id', 'routes/api/admin/v1/pos/sessions/$id.jsx'),
-      route('pos', 'routes/api/admin/v1/pos.jsx'),
-      route(
-        'subscriptions/plans/:id',
-        'routes/api/admin/v1/subscriptions/plans/$id.jsx'
-      ),
-      route(
-        'subscriptions/plans',
-        'routes/api/admin/v1/subscriptions/plans.jsx'
-      ),
-      route('subscriptions/:id', 'routes/api/admin/v1/subscriptions/$id.jsx'),
-      route('subscriptions', 'routes/api/admin/v1/subscriptions.jsx'),
-      route('discounts', 'routes/api/admin/v1/discounts.jsx'),
-      route('discounts/:id', 'routes/api/admin/v1/discounts/$id.jsx'),
-      route('collections', 'routes/api/admin/v1/collections.jsx'),
-      route('collections/:id', 'routes/api/admin/v1/collections/$id.jsx'),
-      route('channels', 'routes/api/admin/v1/channels.jsx'),
-      route('channels/:id', 'routes/api/admin/v1/channels/$id.jsx'),
-      route('companies/:id', 'routes/api/admin/v1/companies/$id.jsx'),
-      route('companies', 'routes/api/admin/v1/companies.jsx'),
-      route('quotes/:id', 'routes/api/admin/v1/quotes/$id.jsx'),
-      route('quotes', 'routes/api/admin/v1/quotes.jsx'),
-      route('api-keys', 'routes/api/admin/v1/api-keys.jsx'),
-      route('api-keys/:id', 'routes/api/admin/v1/api-keys/$id.jsx'),
-      route(
-        'webhook-subscriptions',
-        'routes/api/admin/v1/webhook-subscriptions.jsx'
-      ),
-      route(
-        'webhook-subscriptions/:id',
-        'routes/api/admin/v1/webhook-subscriptions/$id.jsx'
-      ),
-      route('marketing/segments', 'routes/api/admin/v1/marketing/segments.jsx'),
-      route(
-        'marketing/segments/:id',
-        'routes/api/admin/v1/marketing/segments/$id.jsx'
-      ),
-      route(
-        'marketing/campaigns',
-        'routes/api/admin/v1/marketing/campaigns.jsx'
-      ),
-      route(
-        'marketing/campaigns/:id',
-        'routes/api/admin/v1/marketing/campaigns/$id.jsx'
-      ),
-      route(
-        'marketing/campaigns/:id/send',
-        'routes/api/admin/v1/marketing/campaigns/$id/send.jsx'
-      ),
-      route(
-        'marketing/abandoned-cart-sequences',
-        'routes/api/admin/v1/marketing/abandoned-cart-sequences.jsx'
-      ),
-      route(
-        'marketing/abandoned-cart-sequences/run',
-        'routes/api/admin/v1/marketing/abandoned-cart-sequences/run.jsx'
-      ),
-      route(
-        'marketing/abandoned-cart-sequences/:id',
-        'routes/api/admin/v1/marketing/abandoned-cart-sequences/$id.jsx'
-      ),
-      route('reports/overview', 'routes/api/admin/v1/reports/overview.jsx'),
-      route(
-        'reports/sales-over-time',
-        'routes/api/admin/v1/reports/sales-over-time.jsx'
-      ),
-      route(
-        'reports/sales-by-product',
-        'routes/api/admin/v1/reports/sales-by-product.jsx'
-      ),
-      route(
-        'reports/sales-by-category',
-        'routes/api/admin/v1/reports/sales-by-category.jsx'
-      ),
-      route('reports/ops', 'routes/api/admin/v1/reports/ops.jsx'),
-      route('reports/customers', 'routes/api/admin/v1/reports/customers.jsx'),
-      route('reports/inventory', 'routes/api/admin/v1/reports/inventory.jsx'),
-      route('reports/exports', 'routes/api/admin/v1/reports/exports.jsx'),
-      route('reports/dashboard', 'routes/api/admin/v1/reports/dashboard.jsx'),
-      route('scheduled-exports', 'routes/api/admin/v1/scheduled-exports.jsx'),
-      route(
-        'scheduled-exports/:id',
-        'routes/api/admin/v1/scheduled-exports/$id.jsx'
-      ),
-      route(
-        'scheduled-exports/:id/run',
-        'routes/api/admin/v1/scheduled-exports/$id/run.jsx'
-      ),
-      route('export-runs/:id', 'routes/api/admin/v1/export-runs/$id.jsx'),
-      route('imports', 'routes/api/admin/v1/imports.jsx'),
-    ]),
   ]),
 
   // Admin panel
