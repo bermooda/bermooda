@@ -24,6 +24,11 @@ export const routes = remixRoute({
   robots: { index: get('/robots.txt') },
   sitemap: { index: get('/sitemap.xml') },
 
+  // Payment provider webhooks
+  webhooks: {
+    $provider: { action: post('/webhooks/:provider') },
+  },
+
   storefront: {
     api: {
       // Locale and currency switchers (POST, then redirect back)
@@ -332,12 +337,6 @@ export default [
 
   route('admin/auth/*', 'routes/auth/admin/index.jsx'),
   route('account/auth/*', 'routes/auth/customer/index.jsx'),
-
-  // ---------------------------------------------------------------------------
-  // Webhooks + infrastructure
-  // ---------------------------------------------------------------------------
-
-  route('webhooks/:provider', 'routes/webhooks/$provider.jsx'),
 
   // Admin panel
   ...prefix('admin', [

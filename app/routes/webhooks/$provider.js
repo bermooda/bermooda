@@ -1,18 +1,20 @@
 // Generic payment webhook dispatcher — POST /webhooks/:provider
 
+import { createController } from 'remix/router';
+
 import logger from '#/utils/logger.server';
 import { requireMethod } from '#/libs/api/public/index.server';
 import { jsonPaymentWebhookError } from '#/libs/api/webhooks/index.server';
 import { rateLimitMiddleware } from '#/libs/rate-limit.server';
 import { processPaymentProviderWebhook } from '#/core/payments/inbound/index.server';
 
-export const middleware = [rateLimitMiddleware('webhooks')];
+import { routes } from '#/routes';
 
 /**
  * @param {{ request: Request, params: { provider: string } }} args
  * @returns {Promise<Response>}
  */
-export async function action({ request, params }) {
+async function action({ request, params }) {
   const methodError = requireMethod(request, 'POST');
   if (methodError) return methodError;
 
@@ -23,7 +25,7 @@ export async function action({ request, params }) {
     );
     return Response.json(result, { status: 200 });
   } catch (error) {
-    if (error instanceof Response) throw error;
+    if (error instanceof Response) return error;
 
     if (error?.status === 404 || error?.code === 'PROVIDER_NOT_FOUND') {
       return Response.json({ error: 'Unknown provider' }, { status: 404 });
@@ -44,3 +46,8 @@ export async function action({ request, params }) {
     );
   }
 }
+
+export default createController(routes.webhooks.$provider, {
+  middleware: [rateLimitMiddleware('webhooks')],
+  actions: { action },
+});
