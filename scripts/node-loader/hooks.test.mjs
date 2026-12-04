@@ -6,7 +6,14 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { initialize, load, probe, resolve, rewriteViteMeta } from './hooks.mjs';
+import {
+  assertExtensionIsModule,
+  load,
+  probe,
+  resolve,
+  rewriteViteMeta,
+  setAppDir,
+} from './hooks.mjs';
 import { importGlob } from './import-glob.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -32,12 +39,12 @@ const url = (/** @type {string} */ rel) => pathToFileURL(join(dir, rel)).href;
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'bermooda-node-loader-'));
   appDir = join(dir, 'app');
-  initialize({ appDir });
+  setAppDir(appDir);
 });
 
 afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
-  initialize({ appDir: join(ROOT, 'app') });
+  setAppDir(join(ROOT, 'app'));
 });
 
 describe('probe', () => {
@@ -59,7 +66,7 @@ describe('probe', () => {
 });
 
 describe('resolve', () => {
-  const next = vi.fn(async (specifier) => ({ url: `next:${specifier}` }));
+  const next = vi.fn((specifier) => ({ url: `next:${specifier}` }));
   beforeEach(() => next.mockClear());
 
   it('maps #/ aliases into app/ with extension probing', async () => {
@@ -110,14 +117,14 @@ describe('resolve', () => {
     const fromSource = await resolve(
       '../package.json',
       { parentURL: url('app/a.js'), importAttributes: {} },
-      async () => ({ url: pathToFileURL(pkg).href })
+      () => ({ url: pathToFileURL(pkg).href })
     );
     expect(fromSource.importAttributes).toEqual({ type: 'json' });
 
     const fromPackage = await resolve(
       './data.json',
       { parentURL: url('node_modules/p/i.js'), importAttributes: {} },
-      async () => ({ url: url('node_modules/p/data.json') })
+      () => ({ url: url('node_modules/p/data.json') })
     );
     expect(fromPackage.importAttributes).toBeUndefined();
   });
@@ -157,7 +164,7 @@ describe('rewriteViteMeta', () => {
 
 describe('load', () => {
   const nextLoad = (/** @type {string} */ source) =>
-    vi.fn(async () => ({ format: 'module', source }));
+    vi.fn(() => ({ format: 'module', source }));
 
   it('rewrites modules inside app/', async () => {
     const result = await load(
@@ -168,12 +175,47 @@ describe('load', () => {
     expect(result.source).toBe('x = true;');
   });
 
-  it('does not touch modules outside app/ or in node_modules', async () => {
+  it('returns byte sources of first-party modules as text', () => {
+    const bytes = new TextEncoder().encode('export const a = "é";');
+    const result = load(url('server.js'), {}, () => ({
+      format: 'module',
+      source: bytes,
+    }));
+    expect(result.source).toBe('export const a = "é";');
+  });
+
+  it('does not rewrite modules outside app/ or in node_modules', async () => {
     const src = 'x = import.meta.env.SSR;';
     for (const target of ['server.js', 'app/themes/t/node_modules/p/i.js']) {
       const result = await load(url(target), {}, nextLoad(src));
       expect(result.source).toBe(src);
     }
+  });
+});
+
+describe('assertExtensionIsModule', () => {
+  it('rejects theme and plugin sources whose package is not ESM', () => {
+    write('app/themes/old/package.json', '{"name":"old"}');
+    write('app/plugins/new/package.json', '{"name":"new","type":"module"}');
+    expect(() =>
+      assertExtensionIsModule('themes/old/components/a.jsx')
+    ).toThrow('app/themes/old/package.json must set "type": "module"');
+    expect(() =>
+      assertExtensionIsModule('plugins/new/index.server.js')
+    ).not.toThrow();
+    expect(() =>
+      assertExtensionIsModule('themes/old/i18n/en.json')
+    ).not.toThrow();
+    expect(() => assertExtensionIsModule('core/a.js')).not.toThrow();
+  });
+
+  it('stops load() before the module is parsed', () => {
+    write('app/themes/legacy/package.json', '{}');
+    const nextLoad = vi.fn();
+    expect(() => load(url('app/themes/legacy/index.js'), {}, nextLoad)).toThrow(
+      '"type": "module"'
+    );
+    expect(nextLoad).not.toHaveBeenCalled();
   });
 });
 
