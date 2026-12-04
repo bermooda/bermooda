@@ -1,4 +1,0 @@
-/* Spike C: the real admin stylesheet plus this spike's sources, so the
-   remapped state variants (data-highlighted:, aria-expanded:) get generated. */
-@import '../../../app/styles/app.css';
-@source './';
