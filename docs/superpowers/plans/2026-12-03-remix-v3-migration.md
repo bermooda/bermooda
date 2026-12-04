@@ -218,7 +218,19 @@ Phase 1 findings:
 
 ### Phase 2: Non-UI routes
 
-- [ ] Decide the handler layout _(Phase 0)_: adopt Remix's `app/actions/<name>/controller.jsx` convention, which `remix routes` and `remix doctor` check, or keep `app/routes/**` as handler modules. `app/routes.js` stays the URL map either way.
+- [x] Decide the handler layout _(Phase 0)_: adopt Remix's `app/actions/<name>/controller.jsx` convention, which `remix routes` and `remix doctor` check, or keep `app/routes/**` as handler modules. `app/routes.js` stays the URL map either way.
+
+  **Decision (2026-12-04): handler modules stay in `app/routes/`.** Reasons:
+  - The CLI checks would not run. `remix routes` and `remix doctor` (3.3.0) load only `app/routes.ts` and look for `app/actions/**/controller.{ts,tsx,js,jsx}`. bermooda writes JavaScript (`app/routes.js`), so adopting `app/actions` would buy the directory names without the tooling.
+  - It is the layout §2.1 and the CLAUDE.md route rules already describe (nested directories, `$param` file names, no `.server` in route file names), and a module keeps its path when it moves, so history and review diffs stay readable.
+  - During the strangler, one tree holds both sides, and `app/routes.js` says which side owns a URL.
+
+  How it works:
+  - `app/routes.js` keeps the React Router config as its default export and adds the Remix route map as the named export `routes` (`route()` from `remix/routes`). The map mirrors the file tree: `app/routes/api/admin/v1/products/$id.js` handles `routes.api.admin.v1.products.$id`, whose leaves are its methods (`show`, `update`, `destroy`, …). `app/routes.js` imports only packages, so `scripts/lib/route-patterns.mjs` can still load it with plain Node.
+  - Every handler module default-exports a controller (`createController(routes.<node>, { middleware?, actions })`) for its node. Route-level middleware (the old `export const middleware`) becomes controller middleware.
+  - A `_layout.js` exports the middleware of a group (the old `_layout.jsx` middleware). `app/router.js` maps each controller and prepends its layout's middleware, the way React Router ran layout middleware for the routes listed under the layout in `app/routes.js`.
+  - Handler modules without JSX use `.js`.
+
 - [ ] Move `/api/v1/*`, `/api/admin/v1/*`, `/webhooks/:provider`, `/auth/admin/*`, `/auth/customer/*`, `/health`, `/robots.txt`, `/sitemap.xml`, `/api/set-locale`, and `/api/set-currency` to native handlers. Bodies are mostly unchanged because they already return `Response`.
 - [ ] Port `rateLimitMiddleware`, API-key middleware, and the auth middlewares to the `(context, next)` signature.
 - [ ] Port route tests from React Router `loader({ request })` calls to `router.fetch(new Request(...))`. Retire `supertest`.
