@@ -79,20 +79,20 @@ When `SETUP_TOKEN` is unset, this endpoint always returns `401`; use CLI seed/bo
 
 ## Error responses
 
-All errors return JSON with a machine-readable `code` field:
+Errors return JSON with a machine-readable `code` field (except `405`, see below):
 
 ```json
 { "error": "Invalid API key", "code": "KEY_INVALID" }
 ```
 
-| HTTP status | Meaning                               |
-| ----------- | ------------------------------------- |
-| 400         | Bad request (missing or invalid body) |
-| 401         | Missing or invalid API key            |
-| 403         | API key lacks the required scope      |
-| 404         | Resource not found                    |
-| 405         | Method not allowed                    |
-| 422         | Business logic error (see `code`)     |
+| HTTP status | Meaning                                                 |
+| ----------- | ------------------------------------------------------- |
+| 400         | Bad request (missing or invalid body)                   |
+| 401         | Missing or invalid API key                              |
+| 403         | API key lacks the required scope                        |
+| 404         | Resource not found                                      |
+| 405         | Method not allowed (plain text, with an `Allow` header) |
+| 422         | Business logic error (see `code`)                       |
 
 ---
 

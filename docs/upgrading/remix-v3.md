@@ -40,8 +40,22 @@ The REST APIs (`/api/v1/*`, `/api/admin/v1/*`), payment webhooks, the Better Aut
 - **`POST /api/admin/v1/products` requires `title` and `locale`.** A request without them used to create an empty, untitled product. It now gets `400` with `code: "PRODUCT_INVALID"`.
 - **`PATCH` and `DELETE /api/v1/cart/:token/lines/:lineId` answer `404` for a line that is not in the cart**, with `code: "LINE_NOT_FOUND"`. They answered `500` before.
 - **`GET /api/v1/catalog` and `GET /api/v1/search` accept invalid `page` and `limit` values** (`page=abc`, `limit=-1`) the way the other list endpoints do: they fall back to the defaults or clamp to 1–100. They answered `500` before.
-- **`GET /webhooks/:provider` answers `405` with `Allow: POST`** (it answered `400`). Other methods than `POST` get the same `405`.
+- **`GET /webhooks/:provider` answers `405` with `Allow: POST`** (it answered `400`). Methods other than `POST` get the same `405`.
 - **`POST /api/admin/v1/setup/admin` answers `401 SETUP_TOKEN_REQUIRED` once onboarding is closed** when the shop has no `SETUP_TOKEN`. It answered `409` before. With a valid token it still answers `409` after setup.
 - **A method a URL does not handle gets `405` with an `Allow` header**, as plain text (`Method Not Allowed: GET`). Before, `GET` on a URL that only takes `POST` answered `400 {"message": "Unexpected Server Error"}`, and other wrong methods answered `405` with a JSON body and no `Allow`. Clients that matched on those bodies should check the status instead.
 - **`OPTIONS`** on these URLs answers `405` too (React Router ran the `GET` handler).
 - **`/health` no longer returns the database error in its `500` body** (the `error` field is gone). The error is in the server log.
+
+### Shop owners
+
+- **Rate limits key on the socket address** when no trusted proxy header names the client. With `TRUST_PROXY=0` (no proxy in front of the app), each client now gets its own bucket instead of all clients sharing one. Behind proxies nothing changes: set `TRUST_PROXY` to their number, as before.
+
+### Plugin and custom code authors
+
+These helpers changed with the move to Remix handlers. Only code that imports them directly is affected; no bundled theme or plugin does.
+
+- `adminApiKeyMiddleware`, `adminApiAuditMiddleware` (`#/core/api-keys/…`), `adminAuthMiddleware` and `customerAuthMiddleware` (`#/libs/auth/…`) are Remix middleware: `(context, next)`, read the request from `context.request`, and return their error responses instead of throwing them.
+- `adminApiKeyContext`, `adminAuthContext` and `customerAuthContext` are Remix context keys (`createContextKey` from `remix/router`); read them with `context.get(key)` in a Remix handler.
+- `requireAdminApiScope(scope)` returns action middleware that answers `403`; it used to be called as `requireAdminApiScope(context, scope)` inside a loader or action and threw.
+- `adminAuthHandlerMiddleware` and `customerAuthHandlerMiddleware` are now `adminAuthHandler` and `customerAuthHandler`.
+- `requireMethod`, `requireOneOfMethods` and `methodNotAllowedResponse` (`#/libs/api/…`) are gone: the router answers methods a route does not define.

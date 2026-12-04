@@ -214,7 +214,7 @@ Phase 1 findings:
 - **The Docker image now ships `app/` source** (with extensions and their nested `node_modules`), `server.js`, `bermooda.config.js` and `scripts/node-loader/`. `bermooda.config.js` is read at startup, not inlined at build time.
 - **`HOST`:** `react-router-serve` honored it, so `server.js` does too.
 - **`remix/middleware/compression` runs Brotli at zlib's default quality 11:** ~300 ms per request for the 180 KB client entry, ~240 ms per HTML page, so pages hydrated ~200 ms later. The visual run caught it (logins submitted before hydration). `app/router.js` sets quality 4, as Express `compression` did; output and timing now match `react-router-serve`. Static assets could be precompressed at build time later.
-- **Follow-up:** rate limiting can use the socket address now that the app owns the server: `createRequestListener` passes the client address to the fetch handler ([audit](../../audits/app-utils.md)). Not done in Phase 1 to keep behavior identical.
+- **Follow-up:** rate limiting can use the socket address now that the app owns the server: `createRequestListener` passes the client address to the fetch handler ([audit](../../audits/app-utils.md)). Not done in Phase 1 to keep behavior identical. _Done in Phase 2._
 
 ### Phase 2: Non-UI routes
 
@@ -231,16 +231,28 @@ Phase 1 findings:
   - A `_layout.js` exports the middleware of a group (the old `_layout.jsx` middleware). `app/router.js` maps each controller and prepends its layout's middleware, the way React Router ran layout middleware for the routes listed under the layout in `app/routes.js`.
   - Handler modules without JSX use `.js`.
 
-- [ ] Move `/api/v1/*`, `/api/admin/v1/*`, `/webhooks/:provider`, `/auth/admin/*`, `/auth/customer/*`, `/health`, `/robots.txt`, `/sitemap.xml`, `/api/set-locale`, and `/api/set-currency` to native handlers. Bodies are mostly unchanged because they already return `Response`.
-- [ ] Port `rateLimitMiddleware`, API-key middleware, and the auth middlewares to the `(context, next)` signature.
-- [ ] Port route tests from React Router `loader({ request })` calls to `router.fetch(new Request(...))`. Retire `supertest`.
-- [ ] `npm run contract:verify` passes against the new handlers before each PR merges.
+- [x] Move `/api/v1/*`, `/api/admin/v1/*`, `/webhooks/:provider`, `/admin/auth/*`, `/account/auth/*`, `/health`, `/robots.txt`, `/sitemap.xml`, `/api/set-locale`, and `/api/set-currency` to native handlers. Bodies are mostly unchanged because they already return `Response`.
+- [x] Port `rateLimitMiddleware`, API-key middleware, and the auth middlewares to the `(context, next)` signature. The rate limiter keys on the socket address when no trusted proxy header names the client (audit O1).
+- [x] Port route tests from React Router `loader({ request })` calls to `router.fetch(new Request(...))` (`fetchApp` in `app/test/helpers/router.js`). Retire `supertest`.
+- [x] `npm run contract:verify` passes against the new handlers before each PR merges.
 
 Cleanup (§1.2):
 
-- [ ] Fix the five API bugs the contract snapshot recorded (Phase 0 findings), each as its own `fix:` commit with a re-recorded snapshot: empty-body product creation, 500 on unknown cart line, 500 on bad catalog params, 400 instead of 405 on `GET /webhooks/:provider`, and 409 instead of 401 on setup without a token.
-- [ ] Delete the hand-written `requireMethod` checks (62 route files). Method-specific route definitions give `405` + `Allow` for free.
-- [ ] `routes/health.jsx`: replace `console.error` with the logger. Stop returning the error message in the 500 body.
+- [x] Fix the five API bugs the contract snapshot recorded (Phase 0 findings), each as its own `fix:` commit with a re-recorded snapshot: empty-body product creation, 500 on unknown cart line, 500 on bad catalog params, 400 instead of 405 on `GET /webhooks/:provider`, and 409 instead of 401 on setup without a token.
+- [x] Delete the hand-written `requireMethod` checks (70 route files, with `requireOneOfMethods` and `methodNotAllowedResponse`). Method-specific route definitions give `405` + `Allow` for free.
+- [x] `routes/health.js`: replace `console.error` with the logger. Stop returning the error message in the 500 body.
+
+Phase 2 findings:
+
+- **Router 405s and fall-through.** When a URL matches but its method does not, the Remix router answers `405` with `Allow` itself; it never reaches the fallback. But when a _less specific_ route handles the method, the router uses that one: `GET …/abandoned-cart-sequences/run` (POST only) went to `…/abandoned-cart-sequences/:id` as `id: 'run'`, and `PATCH /subscriptions/plans` to `/subscriptions/plans/:id`. `mapController` in `app/router.js` therefore registers a `405` route for every method a pattern lacks, behind the group middleware (so rate limit and API key still come first). It skips HEAD when GET exists (GET serves HEAD, and an equally specific HEAD route would win) and ANY leaves. Same-pattern ties go to the first registered route, so the guards come after the real leaves.
+- **Moves kept the contract with a temporary shim.** React Router answered GET on an action-only route with `400 {"message": "Unexpected Server Error"}` and a wrong mutation with `405` (JSON, no `Allow`). A temporary middleware rewrote the router's `405` to match until the cleanup commit, which re-recorded 14 contracts (`405` text/plain with `Allow`). Not reproduced: `OPTIONS` (React Router ran the loader; now `405`), media's `METHOD_NOT_ALLOWED` code, and set-locale/set-currency answering `500` to PUT (now `405`).
+- **A thrown `Response` is a 500 in Remix.** React Router middleware and loaders could `throw Response`; in Remix the error middleware turns it into a 500. `adminApiKeyMiddleware`, `requireAdminApiScope` (now action middleware, `requireAdminApiScope(scope)`) and the auth middlewares return their responses.
+- **`:param` stops at `.`.** Menu handles are free-form, so `menus/*handle` is a wildcard; `scripts/lib/route-patterns.mjs` lists it as `:handle` for the contract.
+- **Group middleware lives in `_layout.js`** next to a `controllers` list of `[node, controller]` pairs; the setup routes under `/api/admin/v1/setup*` are mapped on their own (no API key), as React Router had them outside the layout.
+- **Bad catalog params clamp instead of answering 400.** The Phase 0 table suggested 400; every other list endpoint clamps through `parseListPagination`, and the public parser already meant to, so it clamps. `/api/v1/search` had the same bug.
+- **Setup without a token after onboarding** now answers 401 because, without `SETUP_TOKEN`, the route is only open while onboarding is available (docs/api.md). With a valid token it still answers 409.
+- **The socket address works for every rate-limited URL**, since all of them are Remix routes now and see the `Request` that `server.js` tagged. The auth middlewares (`adminAuthMiddleware`, `customerAuthMiddleware`) have no route users yet; React Router layouts call `authenticate()` / `getCustomerSession()`.
+- **The Remix CLI cannot check a JavaScript app** (`remix routes` / `doctor` read only `app/routes.ts`), see the layout decision.
 
 ### Phase 3: Rendering foundation and emails
 

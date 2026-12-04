@@ -11,8 +11,9 @@ This ruleset intentionally keeps only non-obvious, repository-specific requireme
 bermooda is moving fully to Remix v3 and dropping React and React Router. See the [migration plan](docs/superpowers/plans/2026-12-03-remix-v3-migration.md). Remix v3 is not React: it has its own component model, `remix/component`.
 
 - `server.js` runs the Remix v3 server. Its router (`app/router.js`, `remix/router`) answers what it can and forwards every other request to the React Router app.
-- **React and React Router code is legacy:** `app/root.jsx`, `app/entry.server.jsx`, `app/routes/**`, `app/routes.js`, React components and hooks. Fix bugs in it and keep it working, but do not extend it. Do not add React Router route modules, React components, or React-only dependencies. If a task needs a new page before its surface has moved to Remix (plan Phases 3–5), ask the user first.
+- **React and React Router code is legacy:** `app/root.jsx`, `app/entry.server.jsx`, the React Router route modules in `app/routes/**` and the config (default export) in `app/routes.js`, React components and hooks. Fix bugs in it and keep it working, but do not extend it. Do not add React Router route modules, React components, or React-only dependencies. If a task needs a new page before its surface has moved to Remix (plan Phases 3–5), ask the user first.
 - New server code (routes, handlers, middleware) uses Remix v3 APIs and goes in the Remix router. New UI uses `remix/component`.
+- **Native Remix handlers** live in `app/routes/**` next to the legacy modules. The named export `routes` of `app/routes.js` is the Remix route map; it mirrors the file tree, and a node's leaves are its methods (`index`/`show` GET, `create`/`action` POST, `update` PATCH, `replace` PUT, `destroy` DELETE). Each handler module (`.js`) default-exports `createController(routes.<node>, { middleware?, actions })`; a group's `_layout.js` exports its `middleware` and `controllers`; `app/router.js` maps them (`mapController` answers missing methods with `405` + `Allow`). Return error responses, never throw them. Route tests use `fetchApp` from `#/test/helpers/router`. A URL that moves leaves the React Router config in the same change.
 - For Remix v3 APIs, read the docs of the installed version: `node_modules/remix/INDEX.md` and `node_modules/remix/guides/`. Do not rely on memory or web results: Remix v3 differs from Remix 1/2 and from React Router.
 - A change that affects shops, themes or plugins adds a note to [docs/upgrading/remix-v3.md](docs/upgrading/remix-v3.md).
 - Node ≥ 24.3. `npm start` and `npm run dev:server` run `server.js` from source under the Node loader hooks in `scripts/node-loader/` (which resolve `#/…`, extensionless imports and `import.meta.glob`).
@@ -41,7 +42,7 @@ bermooda is moving fully to Remix v3 and dropping React and React Router. See th
 - Use `.jsx` for files containing JSX; `.js` for non-JSX modules.
 - Add `.server` before the extension for server-only modules (`*.server.js`, `*.server.jsx`).
 - Custom hooks in `app/hooks` use `use-*.jsx` naming.
-- Layout route modules use `_layout.jsx`.
+- Layout route modules use `_layout.jsx` (`_layout.js` for a Remix handler group).
 - Use `index.jsx` / `index.js` only for directory entry modules.
 
 ## Components (`app/components/**`, `app/themes/**`)
@@ -150,8 +151,8 @@ Configure explicit URLs in [app/routes.js](app/routes.js) to match this tree.
 
 Dual auth — admin/staff and customers are separate better-auth instances ([docs/auth.md](docs/auth.md)).
 
-- **Admin routes** — `adminAuthMiddleware` from `#/libs/auth/admin/index.server`, or `authenticate(request)` in layout loaders.
-- **Customer account routes** — `customerAuthMiddleware` from `#/libs/auth/customer/index.server`, or `getCustomerSession(request)` in layout loaders.
+- **Admin routes** — `authenticate(request)` in layout loaders; Remix controllers use `adminAuthMiddleware` from `#/libs/auth/admin/index.server`.
+- **Customer account routes** — `getCustomerSession(request)` in layout loaders; Remix controllers use `customerAuthMiddleware` from `#/libs/auth/customer/index.server`.
 - In loader/action `catch` blocks, return `handleError` from `#/libs/error/index.server` (logs + production alert via `#/libs/alerting/index.server`).
 - For background jobs or direct alerts, use `sendErrorAlert` / `sendAlertMessage` from `#/libs/alerting/index.server`.
 
