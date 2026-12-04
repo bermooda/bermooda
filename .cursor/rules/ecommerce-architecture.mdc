@@ -6,7 +6,7 @@ alwaysApply: false
 
 # Ecommerce architecture
 
-bermooda is a single-shop, open-source ecommerce platform. One React Router app serves the storefront, admin back office, and REST API.
+bermooda is a single-shop, open-source ecommerce platform. One app serves the storefront, admin back office, and REST API: a Remix v3 server (`server.js`, `app/router.js`) in front, forwarding what it does not answer to the legacy React Router app. See the [migration plan](mdc:docs/superpowers/plans/2026-12-03-remix-v3-migration.md).
 
 ## Surfaces
 
@@ -34,14 +34,14 @@ Do not put ecommerce domain workflows in `app/services`, `app/utils`, or `app/co
 
 ## Themes
 
-- Each theme lives under `app/themes/<slug>/` with `package.json`, `index.js` (`defineTheme({ components })`), `components/`, and optional `i18n/<locale>.json`.
+- Each theme lives under `app/themes/<slug>/` with `package.json` (must set `"type": "module"`), `index.js` (`defineTheme({ components })`), `components/`, and optional `i18n/<locale>.json`.
 - Storefront page components belong in the active theme, not in `app/components/`.
 - Inside a theme, import sibling modules with relative paths; use `#/…` only for core app modules. Core/routes load themes via `#/themes/<slug>/…`.
 - Theme engine: `#/core/themes/index.server`. See [docs/themes.md](mdc:docs/themes.md).
 
 ## Plugins
 
-- Each plugin lives under `app/plugins/<slug>/` with `package.json`, `index.server.js` (runtime via `definePlugin`), optional `admin/routes`, `storefront/routes`, and `blocks/`.
+- Each plugin lives under `app/plugins/<slug>/` with `package.json` (must set `"type": "module"`), `index.server.js` (runtime via `definePlugin`), optional `admin/routes`, `storefront/routes`, and `blocks/`.
 - Inside a plugin, import sibling modules with relative paths; use `#/…` only for core app modules. Core/routes load plugins via `#/plugins/<slug>/…`.
 - Plugin engine: `#/core/plugins/index.server`. See [docs/plugins.md](mdc:docs/plugins.md).
 

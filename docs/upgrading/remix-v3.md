@@ -1,0 +1,32 @@
+# Upgrading to Remix v3
+
+bermooda is moving from React Router 7 to [Remix v3](https://github.com/remix-run/remix) in phases ([migration plan](../superpowers/plans/2026-12-03-remix-v3-migration.md)). Each phase that changes something shop owners, theme authors or plugin authors depend on adds a section here. Read the sections for every release you skip.
+
+bermooda is below 1.0, so these changes ship as minor releases, not major ones. Check this page before updating across a minor version.
+
+## Update the CLI first
+
+Update `@bermooda/cli` before you update a shop (`npm install -g @bermooda/cli@latest`). The CLI supports shops on both layouts. `bermooda update` merges the new files and, when the update moves a shop onto the Remix server, warns about anything on the list below that still needs doing.
+
+## Phase 1: Remix server in front of React Router
+
+A Remix v3 server (`server.js`) now receives every request. It serves static files, compresses responses, writes one access-log line per request, and turns unhandled errors into a logged and alerted `500`. It forwards everything else to the React Router app, which renders the same pages as before. Pages, the API, and the admin look and behave the same.
+
+### Shop owners
+
+- **Node.js 24.3 or later.** `package.json` sets `engines.node` to `>=24.3`, which the `remix` package requires.
+- **Themes and plugins must set `"type": "module"`** in their `package.json`. The server runs them from source with Node, and Node treats `.js` files in any other package as CommonJS. Without the field the server stops at startup with an error that names the package. Update `@bermooda/theme-default` and `@bermooda/plugin-resend` to their latest versions, which have the field. For other extensions, update them or add the field yourself.
+- **`npm start` runs `server.js` from source**, not only the build. It loads `app/core`, `app/libs`, `app/utils`, `app/emails`, `bermooda.config.js`, and the installed themes and plugins (with their own `node_modules`) directly, and the React Router bundle from `build/server`. Deploy the whole checkout after `npm run build`, not just `build/`.
+- **`bermooda.config.js` is read at startup**, no longer copied into the build. A config change needs a restart, not a rebuild.
+- **`.env` is loaded by Node** (`node --env-file-if-exists=.env`). As with `dotenv` before, variables already set in the environment win over the file.
+- **`PORT` and `HOST`** still choose where the server listens (default port `3000`, all interfaces).
+- **Removed dependencies:** `@react-router/serve`, `isbot`, and `dotenv`. If you run the server another way than `npm start` (a process manager calling `react-router-serve` directly, for example), switch it to `npm start`.
+- **Bots get the same HTML as browsers.** Every page now renders fully before it is sent. The streaming path for browsers is gone.
+- **Docker:** the image keeps `app/` (including the generated Prisma client and the installed extensions with their nested `node_modules`), `server.js`, `bermooda.config.js`, and `scripts/node-loader/`. Rebuild your image; the `CMD` is still `npm start`.
+- **Development:** `npm run dev` (with 1Password `op run`) and `npm run dev:server` (without) start the same server with Vite in middleware mode. `npx react-router dev` no longer starts the shop's server: use `npm run dev:server` or `bermooda dev`.
+
+### Theme and plugin authors
+
+- Add `"type": "module"` to `package.json` (see above). It changes nothing under Vite.
+- Your package's own dependencies in `app/themes/<slug>/node_modules` or `app/plugins/<slug>/node_modules` are now resolved at runtime, not bundled into the server build. Ship a `package-lock.json` so `npm run extensions:install-deps` installs the same versions everywhere.
+- Your components and route modules are still React. Theme and plugin contract v2 (Remix components) comes in later phases and gets its own section here.

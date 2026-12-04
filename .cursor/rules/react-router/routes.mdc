@@ -1,5 +1,5 @@
 ---
-description: Use when implementing a new route or update an existing route. Useful to understand the necessary routing component structure.
+description: Use when updating an existing React Router route module (legacy; new routes are Remix v3 handlers). Explains the routing file structure.
 globs: app/routes/**/*
 alwaysApply: false
 ---

@@ -55,6 +55,7 @@ Every plugin has a `package.json` for identity and display metadata:
   "name": "@bermooda/my-plugin",
   "version": "1.0.0",
   "description": "Adds a custom integration.",
+  "type": "module",
   "private": true,
   "bermooda": {
     "title": "My Plugin",
@@ -80,6 +81,7 @@ Every plugin has a `package.json` for identity and display metadata:
 Rules:
 
 - `id` is the full `package.json` `name`, such as `@bermooda/plugin-meilisearch`.
+- `"type": "module"` is required. The shop's server runs plugin source with Node, which treats `.js` files in any other package as CommonJS; a plugin without it stops the server at startup with an error that names its `package.json`.
 - `bermooda.slug` must match `^[a-z0-9]+(?:-[a-z0-9]+)*$`.
 - URLs use slug, not id: `/admin/plugins/<slug>/*` and `/apps/<slug>/*`.
 - Bundled folders use `app/plugins/<slug>/`; the folder name must equal `bermooda.slug`.
@@ -1007,5 +1009,5 @@ Plugins may declare their own packages in `package.json` `dependencies` / `optio
 - `npm run build` runs `prebuild` → `extensions:install-deps` so nested `node_modules` exist before Vite resolves imports.
 - `extensions:install-deps` runs `npm ci` for extensions that ship a `package-lock.json` (reproducible, never rewrites the lockfile) and `npm install` otherwise. Ship a lockfile with published plugins. An extension `package.json` that is not valid JSON fails the install/build with its path.
 - npm lifecycle scripts (`preinstall`, `install`, `postinstall`, `prepare`) of extension dependencies do **not** run: `extensions:install-deps` passes `--ignore-scripts`, because they would execute third-party code with full access to the build environment (env vars, registry tokens). Only the shop operator can opt in, with `BERMOODA_EXTENSION_INSTALL_SCRIPTS`: `1` / `true` / `all` for every extension, or a comma list of `<kind>/<slug>` (for example `plugins/resend,themes/default`). A plugin cannot opt itself in from its own `package.json`. For Docker, pass it as a build arg: `docker build --build-arg BERMOODA_EXTENSION_INSTALL_SCRIPTS=plugins/resend .`
-- Vite sets `ssr.noExternal` to the union of extension runtime dependency names so those packages are bundled into `build/server`. Production does not need nested extension `node_modules` at runtime; the Docker image deletes them after `npm run build`.
+- Plugins run from source at runtime and resolve their own packages from `app/plugins/<slug>/node_modules`, so those nested installs must exist wherever the shop runs. The Docker image keeps them.
 - Native addons that cannot be bundled should be shop-root dependencies (or peers installed at the shop root), not extension-only nested installs.
