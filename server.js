@@ -40,8 +40,10 @@ const listener = isDevelopment
 server.on('request', listener);
 
 const port = resolveDevPort();
-server.listen(port, () => {
-  logger.info(`bermooda listening on http://localhost:${port}`);
+// Like react-router-serve: HOST picks the interface, default all of them.
+const host = process.env.HOST || undefined;
+server.listen(port, host, () => {
+  logger.info(`bermooda listening on http://${host ?? 'localhost'}:${port}`);
 });
 
 for (const signal of ['SIGTERM', 'SIGINT']) {
