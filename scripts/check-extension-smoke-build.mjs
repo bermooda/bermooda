@@ -105,7 +105,8 @@ function checkServerLoadsExtension() {
         timeout: 60_000,
         env: {
           ...process.env,
-          NODE_ENV: 'production',
+          // Not NODE_ENV=production: that requires a deployment's `baseUrl`
+          // in bermooda.config.js, and nothing checked here depends on it.
           DATABASE_URL: process.env.DATABASE_URL ?? 'file:./sqlite.db',
           QUEUE_DATABASE_PATH: join(tmp, 'queue.db'),
           // Payments modules construct SDK clients at import time.
