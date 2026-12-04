@@ -213,6 +213,7 @@ Phase 1 findings:
 - **An extension without `"type": "module"` fails with a bare "Cannot use import statement outside a module".** The loader now checks first and throws an error that names the extension's `package.json` and links `docs/upgrading/remix-v3.md`.
 - **The Docker image now ships `app/` source** (with extensions and their nested `node_modules`), `server.js`, `bermooda.config.js` and `scripts/node-loader/`. `bermooda.config.js` is read at startup, not inlined at build time.
 - **`HOST`:** `react-router-serve` honored it, so `server.js` does too.
+- **`remix/middleware/compression` runs Brotli at zlib's default quality 11:** ~300 ms per request for the 180 KB client entry, ~240 ms per HTML page, so pages hydrated ~200 ms later. The visual run caught it (logins submitted before hydration). `app/router.js` sets quality 4, as Express `compression` did; output and timing now match `react-router-serve`. Static assets could be precompressed at build time later.
 - **Follow-up:** rate limiting can use the socket address now that the app owns the server: `createRequestListener` passes the client address to the fetch handler ([audit](../../audits/app-utils.md)). Not done in Phase 1 to keep behavior identical.
 
 ### Phase 2: Non-UI routes
