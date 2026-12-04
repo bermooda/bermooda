@@ -1,13 +1,12 @@
 // app/libs/config/port.js
-// Port helpers shared by Vite config and runtime app config.
-// Keep this module free of bermooda.config / createConfig side effects so
-// vite.config.js can import it during production builds.
+// Port helpers shared by server.js and the runtime app config.
+// Keep this module free of bermooda.config / createConfig side effects.
 
-/** Default local dev server port (shared with Vite `server.port`). */
+/** Default server port (server.js listens on it unless `PORT` is set). */
 export const DEFAULT_DEV_PORT = 3000;
 
 /**
- * Resolve the local dev server port.
+ * Resolve the port server.js listens on.
  *
  * Prefers `options.port`, then `process.env.PORT`, then {@link DEFAULT_DEV_PORT}.
  * `process` is guarded so this module is safe to import in the browser

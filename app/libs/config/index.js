@@ -75,7 +75,7 @@ export const DEFAULT_AUTH = {
  *
  * - Uses `root.baseUrl` when set (overrides the auto-dev URL).
  * - Outside production, defaults to `http://localhost:${PORT}` when unset
- *   (`PORT` env, else 3000). Matches Vite `server.port`.
+ *   (`PORT` env, else 3000). Matches the port server.js listens on.
  * - In production, `root.baseUrl` is required.
  *
  * @param {RootConfig | Record<string, unknown> | null | undefined} root

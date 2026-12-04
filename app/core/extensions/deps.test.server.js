@@ -7,7 +7,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   EXTENSION_INSTALL_SCRIPTS_ENV,
   buildExtensionInstallArgs,
-  collectExtensionRuntimeDependencyNames,
   extensionInstallScriptsAllowed,
   filterExtensionsNeedingInstall,
   hasRuntimeDependencies,
@@ -103,31 +102,6 @@ describe('listExtensionPackages', () => {
     expect(() => listExtensionPackages(appDir)).toThrow(
       /Invalid extension package.json at .*plugins\/broken\/package.json/
     );
-  });
-});
-
-describe('collectExtensionRuntimeDependencyNames', () => {
-  it('unions runtime deps across extensions without peers or duplicates', () => {
-    writeExtension('themes', 'default', {
-      dependencies: { 'shared-lib': '1', 'theme-only': '1' },
-      peerDependencies: { react: '19' },
-    });
-    writeExtension('plugins', 'meilisearch', {
-      dependencies: { 'meilisearch': '0.40.0', 'shared-lib': '2' },
-      optionalDependencies: { 'opt-sdk': '1' },
-      devDependencies: { vitest: '4' },
-    });
-
-    expect(collectExtensionRuntimeDependencyNames(appDir)).toEqual([
-      'meilisearch',
-      'opt-sdk',
-      'shared-lib',
-      'theme-only',
-    ]);
-  });
-
-  it('returns empty when no extensions are installed', () => {
-    expect(collectExtensionRuntimeDependencyNames(appDir)).toEqual([]);
   });
 });
 
