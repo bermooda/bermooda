@@ -1,11 +1,10 @@
 import config from '#/libs/config';
-import EmailButton from '#/emails/components/button';
-import EmailFooterLink from '#/emails/components/footer-link';
-import EmailHeading from '#/emails/components/heading';
-import EmailLayout from '#/emails/components/layout';
-import { Section } from '#/emails/components/primitives';
-import { BUTTON_ROW, CARD_SUCCESS, TEXT_SM } from '#/emails/components/styles';
-import EmailSubheading from '#/emails/components/subheading';
+import EmailLayout, {
+  Card,
+  EmailButton,
+  Text,
+} from '#/emails/components/layout';
+import { CARD_SUCCESS, TEXT_SM } from '#/emails/components/styles';
 import { emailT } from '#/emails/i18n.server';
 
 /**
@@ -27,22 +26,15 @@ export default function OrderDeliveredEmail(handle) {
       <EmailLayout
         brandName={brandName}
         preview={`${heading} — ${orderNumber}`}
+        heading={heading}
+        subheading={t('orderDelivered.subheading', { orderNumber })}
+        linkUrl={url}
       >
-        <EmailHeading>{heading}</EmailHeading>
-        <EmailSubheading>
-          {t('orderDelivered.subheading', { orderNumber })}
-        </EmailSubheading>
+        <Card style={CARD_SUCCESS}>
+          <Text style={TEXT_SM}>{t('orderDelivered.body')}</Text>
+        </Card>
 
-        <Section className="dark-mode-bg" style={CARD_SUCCESS}>
-          <p className="dark-mode-text" style={TEXT_SM}>
-            {t('orderDelivered.body')}
-          </p>
-        </Section>
-
-        <Section style={BUTTON_ROW}>
-          <EmailButton url={url}>{t('orderDelivered.cta')}</EmailButton>
-        </Section>
-        <EmailFooterLink url={url} />
+        <EmailButton url={url}>{t('orderDelivered.cta')}</EmailButton>
       </EmailLayout>
     );
   };

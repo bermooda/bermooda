@@ -62,13 +62,15 @@ async function handleSignUp(userData) {
 ## How to Create a New Email Template
 
 1. Create a component in `shop/` (or `templates/` for auth mail): a setup
-   function that reads `handle.props` and returns a render function. Wrap the
-   content in `EmailLayout` and build it from the helpers in `components/`.
+   function that reads `handle.props` and returns a render function. Render
+   `EmailLayout` (it takes the `heading`, `subheading` and the fallback
+   `linkUrl`) and build the content from `Card`, `Text` and `EmailButton` in
+   `components/layout.jsx`.
 2. Add a sending function in `#/emails/index.server` that passes
    `template: YourEmail, props: { … }` to `deliver`.
 3. Style with inline `style` strings: mail clients ignore stylesheets. Reuse
    the constants in `components/styles.js`; the `className`s only hook the
-   dark-mode rules in `components/head.jsx`.
+   dark-mode rules in `components/layout.jsx`.
 4. Add a fixture to `render.test.server.js` and record its snapshot with
    `npx vitest run app/emails -u`. Review the snapshot diff of every template
    change: it is what mail clients receive.

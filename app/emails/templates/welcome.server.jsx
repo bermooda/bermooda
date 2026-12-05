@@ -1,17 +1,10 @@
 import { PLATFORM_NAME } from '#/libs/config';
-import EmailButton from '#/emails/components/button';
-import EmailFooterLink from '#/emails/components/footer-link';
-import EmailHeading from '#/emails/components/heading';
-import EmailLayout from '#/emails/components/layout';
-import { Section } from '#/emails/components/primitives';
-import {
-  BUTTON_ROW,
-  CARD_COMPACT,
-  LIST,
-  LIST_ITEM,
-  TEXT,
-} from '#/emails/components/styles';
-import EmailSubheading from '#/emails/components/subheading';
+import EmailLayout, {
+  Card,
+  EmailButton,
+  Text,
+} from '#/emails/components/layout';
+import { CARD_COMPACT, LIST, LIST_ITEM } from '#/emails/components/styles';
 import { emailT } from '#/emails/i18n.server';
 
 /**
@@ -30,27 +23,21 @@ export default function WelcomeEmail(handle) {
     const platformName = PLATFORM_NAME;
 
     return (
-      <EmailLayout preview={t('authWelcome.preview', { name })}>
-        <EmailHeading>
-          {t('authWelcome.heading', { platformName })}
-        </EmailHeading>
-        <EmailSubheading>
-          {t('authWelcome.subheading', { name })}
-        </EmailSubheading>
-        <Section className="dark-mode-bg" style={CARD_COMPACT}>
-          <p className="dark-mode-text" style={TEXT}>
-            {t('authWelcome.body')}
-          </p>
+      <EmailLayout
+        preview={t('authWelcome.preview', { name })}
+        heading={t('authWelcome.heading', { platformName })}
+        subheading={t('authWelcome.subheading', { name })}
+        linkUrl={getStartedUrl}
+      >
+        <Card style={CARD_COMPACT}>
+          <Text>{t('authWelcome.body')}</Text>
           <ul className="dark-mode-text" style={LIST}>
             <li style={LIST_ITEM}>{t('authWelcome.list.profile')}</li>
             <li style={LIST_ITEM}>{t('authWelcome.list.dashboard')}</li>
             <li style={LIST_ITEM}>{t('authWelcome.list.build')}</li>
           </ul>
-        </Section>
-        <Section style={BUTTON_ROW}>
-          <EmailButton url={getStartedUrl}>{t('authWelcome.cta')}</EmailButton>
-        </Section>
-        <EmailFooterLink url={getStartedUrl} />
+        </Card>
+        <EmailButton url={getStartedUrl}>{t('authWelcome.cta')}</EmailButton>
       </EmailLayout>
     );
   };

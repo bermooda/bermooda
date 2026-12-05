@@ -1,10 +1,10 @@
 import config from '#/libs/config';
-import EmailButton from '#/emails/components/button';
-import EmailFooterLink from '#/emails/components/footer-link';
-import EmailHeading from '#/emails/components/heading';
-import EmailLayout from '#/emails/components/layout';
-import { Section } from '#/emails/components/primitives';
-import { BUTTON_ROW_TOP, CARD, TEXT } from '#/emails/components/styles';
+import EmailLayout, {
+  Card,
+  EmailButton,
+  Text,
+} from '#/emails/components/layout';
+import { BUTTON_ROW_TOP } from '#/emails/components/styles';
 import { emailT } from '#/emails/i18n.server';
 
 /**
@@ -25,17 +25,15 @@ export default function BackInStockEmail(handle) {
       <EmailLayout
         brandName={brandName}
         preview={t('backInStock.preview', { sku })}
+        heading={t('backInStock.heading')}
+        linkUrl={shopUrl}
       >
-        <EmailHeading>{t('backInStock.heading')}</EmailHeading>
-        <Section className="dark-mode-bg" style={CARD}>
-          <p className="dark-mode-text" style={TEXT}>
-            {t('backInStock.body', { sku })}
-          </p>
-          <Section style={BUTTON_ROW_TOP}>
-            <EmailButton url={shopUrl}>{t('backInStock.cta')}</EmailButton>
-          </Section>
-        </Section>
-        <EmailFooterLink url={shopUrl} />
+        <Card>
+          <Text>{t('backInStock.body', { sku })}</Text>
+          <EmailButton url={shopUrl} rowStyle={BUTTON_ROW_TOP}>
+            {t('backInStock.cta')}
+          </EmailButton>
+        </Card>
       </EmailLayout>
     );
   };

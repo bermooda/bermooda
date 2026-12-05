@@ -1,21 +1,20 @@
 import config from '#/libs/config';
 import { cartLineTotal } from '#/core/cart/lines';
 import { formatPrice } from '#/core/currency/format';
-import EmailButton from '#/emails/components/button';
-import EmailFooterLink from '#/emails/components/footer-link';
-import EmailHeading from '#/emails/components/heading';
-import EmailLayout from '#/emails/components/layout';
-import { Column, Row, Section } from '#/emails/components/primitives';
+import EmailLayout, {
+  Card,
+  EmailButton,
+  Text,
+} from '#/emails/components/layout';
+import { Column, Row } from '#/emails/components/primitives';
 import {
   BUTTON_ROW_TOP,
-  CARD,
   CELL_AMOUNT,
   CELL_TITLE,
   LINE_ROW_TIGHT,
   TEXT_MB_2,
   TEXT_SM_LABEL,
 } from '#/emails/components/styles';
-import EmailSubheading from '#/emails/components/subheading';
 import { emailT } from '#/emails/i18n.server';
 
 /**
@@ -42,21 +41,19 @@ export default function AbandonedCartEmail(handle) {
     const url = cartUrl ?? `${config.baseUrl}/cart`;
 
     return (
-      <EmailLayout brandName={brandName} preview={t('abandonedCart.preview')}>
-        <EmailHeading>{t('abandonedCart.heading')}</EmailHeading>
-        <EmailSubheading>
-          {t('abandonedCart.subheading', { name })}
-        </EmailSubheading>
-        <Section className="dark-mode-bg" style={CARD}>
-          <p className="dark-mode-text" style={TEXT_MB_2}>
-            {t('abandonedCart.body')}
-          </p>
+      <EmailLayout
+        brandName={brandName}
+        preview={t('abandonedCart.preview')}
+        heading={t('abandonedCart.heading')}
+        subheading={t('abandonedCart.subheading', { name })}
+        linkUrl={url}
+      >
+        <Card>
+          <Text style={TEXT_MB_2}>{t('abandonedCart.body')}</Text>
 
           {lines.length > 0 && (
             <>
-              <p className="dark-mode-text" style={TEXT_SM_LABEL}>
-                {t('abandonedCart.items')}
-              </p>
+              <Text style={TEXT_SM_LABEL}>{t('abandonedCart.items')}</Text>
               {lines.map((line, i) => (
                 <Row key={i} style={LINE_ROW_TIGHT}>
                   <Column className="dark-mode-text" style={CELL_TITLE}>
@@ -70,11 +67,10 @@ export default function AbandonedCartEmail(handle) {
             </>
           )}
 
-          <Section style={BUTTON_ROW_TOP}>
-            <EmailButton url={url}>{t('abandonedCart.cta')}</EmailButton>
-          </Section>
-        </Section>
-        <EmailFooterLink url={url} />
+          <EmailButton url={url} rowStyle={BUTTON_ROW_TOP}>
+            {t('abandonedCart.cta')}
+          </EmailButton>
+        </Card>
       </EmailLayout>
     );
   };

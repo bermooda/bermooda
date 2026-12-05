@@ -1,17 +1,14 @@
 import { PLATFORM_NAME } from '#/libs/config';
-import EmailButton from '#/emails/components/button';
-import EmailFooterLink from '#/emails/components/footer-link';
-import EmailHeading from '#/emails/components/heading';
-import EmailLayout from '#/emails/components/layout';
-import { Section } from '#/emails/components/primitives';
+import EmailLayout, {
+  Card,
+  EmailButton,
+  Text,
+} from '#/emails/components/layout';
 import {
-  BUTTON_ROW,
   CARD_COMPACT,
-  TEXT,
   TEXT_LEAD,
   TEXT_SPACED,
 } from '#/emails/components/styles';
-import EmailSubheading from '#/emails/components/subheading';
 import { emailT } from '#/emails/i18n.server';
 
 /**
@@ -30,28 +27,18 @@ export default function ResetPasswordTemplate(handle) {
     const platformName = PLATFORM_NAME;
 
     return (
-      <EmailLayout preview={t('authResetPassword.preview', { platformName })}>
-        <EmailHeading>{t('authResetPassword.heading')}</EmailHeading>
-        <EmailSubheading>
-          {t('authResetPassword.subheading', { name })}
-        </EmailSubheading>
-        <Section className="dark-mode-bg" style={CARD_COMPACT}>
-          <p className="dark-mode-text" style={TEXT_LEAD}>
-            {t('authResetPassword.body')}
-          </p>
-          <Section style={BUTTON_ROW}>
-            <EmailButton url={resetUrl}>
-              {t('authResetPassword.cta')}
-            </EmailButton>
-          </Section>
-          <p className="dark-mode-text" style={TEXT_SPACED}>
-            {t('authResetPassword.expiry')}
-          </p>
-          <p className="dark-mode-text" style={TEXT}>
-            {t('authResetPassword.ignore')}
-          </p>
-        </Section>
-        <EmailFooterLink url={resetUrl} />
+      <EmailLayout
+        preview={t('authResetPassword.preview', { platformName })}
+        heading={t('authResetPassword.heading')}
+        subheading={t('authResetPassword.subheading', { name })}
+        linkUrl={resetUrl}
+      >
+        <Card style={CARD_COMPACT}>
+          <Text style={TEXT_LEAD}>{t('authResetPassword.body')}</Text>
+          <EmailButton url={resetUrl}>{t('authResetPassword.cta')}</EmailButton>
+          <Text style={TEXT_SPACED}>{t('authResetPassword.expiry')}</Text>
+          <Text>{t('authResetPassword.ignore')}</Text>
+        </Card>
       </EmailLayout>
     );
   };

@@ -1,15 +1,9 @@
-import EmailButton from '#/emails/components/button';
-import EmailFooterLink from '#/emails/components/footer-link';
-import EmailHeading from '#/emails/components/heading';
-import EmailLayout from '#/emails/components/layout';
-import { Section } from '#/emails/components/primitives';
-import {
-  BUTTON_ROW,
-  CARD,
-  TEXT,
-  TEXT_SM_MUTED,
-} from '#/emails/components/styles';
-import EmailSubheading from '#/emails/components/subheading';
+import EmailLayout, {
+  Card,
+  EmailButton,
+  Text,
+} from '#/emails/components/layout';
+import { TEXT_SM_MUTED } from '#/emails/components/styles';
 import { emailT } from '#/emails/i18n.server';
 
 /**
@@ -29,25 +23,19 @@ export default function PasswordResetCustomerEmail(handle) {
       <EmailLayout
         brandName={brandName}
         preview={t('passwordResetCustomer.preview')}
+        heading={t('passwordResetCustomer.heading')}
+        subheading={t('passwordResetCustomer.subheading', { name })}
+        linkUrl={resetUrl}
       >
-        <EmailHeading>{t('passwordResetCustomer.heading')}</EmailHeading>
-        <EmailSubheading>
-          {t('passwordResetCustomer.subheading', { name })}
-        </EmailSubheading>
-        <Section className="dark-mode-bg" style={CARD}>
-          <p className="dark-mode-text" style={TEXT}>
-            {t('passwordResetCustomer.body')}
-          </p>
-          <Section style={BUTTON_ROW}>
-            <EmailButton url={resetUrl}>
-              {t('passwordResetCustomer.cta')}
-            </EmailButton>
-          </Section>
-          <p className="dark-mode-text" style={TEXT_SM_MUTED}>
+        <Card>
+          <Text>{t('passwordResetCustomer.body')}</Text>
+          <EmailButton url={resetUrl}>
+            {t('passwordResetCustomer.cta')}
+          </EmailButton>
+          <Text style={TEXT_SM_MUTED}>
             {t('passwordResetCustomer.warning')}
-          </p>
-        </Section>
-        <EmailFooterLink url={resetUrl} />
+          </Text>
+        </Card>
       </EmailLayout>
     );
   };

@@ -1,13 +1,12 @@
 import config from '#/libs/config';
 import { formatPrice } from '#/core/currency/format';
-import EmailButton from '#/emails/components/button';
-import EmailFooterLink from '#/emails/components/footer-link';
-import EmailHeading from '#/emails/components/heading';
-import EmailLayout from '#/emails/components/layout';
-import { Column, Row, Section } from '#/emails/components/primitives';
+import EmailLayout, {
+  Card,
+  EmailButton,
+  Text,
+} from '#/emails/components/layout';
+import { Column, Row } from '#/emails/components/primitives';
 import {
-  BUTTON_ROW,
-  CARD,
   CELL_AMOUNT,
   CELL_AMOUNT_DISCOUNT,
   CELL_LABEL,
@@ -20,7 +19,6 @@ import {
   TEXT_SM_MUTED,
   TOTAL_ROW,
 } from '#/emails/components/styles';
-import EmailSubheading from '#/emails/components/subheading';
 import { emailT } from '#/emails/i18n.server';
 
 /**
@@ -65,17 +63,15 @@ export default function OrderConfirmationEmail(handle) {
       <EmailLayout
         brandName={brandName}
         preview={`${heading} — ${orderNumber}`}
+        heading={heading}
+        subheading={t('orderConfirmation.subheading', { name })}
+        linkUrl={url}
       >
-        <EmailHeading>{heading}</EmailHeading>
-        <EmailSubheading>
-          {t('orderConfirmation.subheading', { name })}
-        </EmailSubheading>
-
-        <Section className="dark-mode-bg" style={CARD}>
-          <p className="dark-mode-text" style={TEXT_SM_MUTED}>
+        <Card>
+          <Text style={TEXT_SM_MUTED}>
             {t('orderConfirmation.orderNumber')}:{' '}
             <strong style={STRONG}>{orderNumber}</strong>
-          </p>
+          </Text>
 
           {lines.map((line, i) => (
             <Row key={i} style={LINE_ROW}>
@@ -134,12 +130,9 @@ export default function OrderConfirmationEmail(handle) {
               {price(totalCents)}
             </Column>
           </Row>
-        </Section>
+        </Card>
 
-        <Section style={BUTTON_ROW}>
-          <EmailButton url={url}>{t('orderConfirmation.cta')}</EmailButton>
-        </Section>
-        <EmailFooterLink url={url} />
+        <EmailButton url={url}>{t('orderConfirmation.cta')}</EmailButton>
       </EmailLayout>
     );
   };

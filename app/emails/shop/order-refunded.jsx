@@ -1,11 +1,7 @@
 import config from '#/libs/config';
 import { formatPrice } from '#/core/currency/format';
-import EmailFooterLink from '#/emails/components/footer-link';
-import EmailHeading from '#/emails/components/heading';
-import EmailLayout from '#/emails/components/layout';
-import { Section } from '#/emails/components/primitives';
-import { CARD, TEXT_SM } from '#/emails/components/styles';
-import EmailSubheading from '#/emails/components/subheading';
+import EmailLayout, { Card, Text } from '#/emails/components/layout';
+import { TEXT_SM } from '#/emails/components/styles';
 import { emailT } from '#/emails/i18n.server';
 
 /**
@@ -36,20 +32,16 @@ export default function OrderRefundedEmail(handle) {
       <EmailLayout
         brandName={brandName}
         preview={`${heading} — ${orderNumber}`}
+        heading={heading}
+        subheading={t('orderRefunded.subheading', { orderNumber })}
+        linkUrl={url}
       >
-        <EmailHeading>{heading}</EmailHeading>
-        <EmailSubheading>
-          {t('orderRefunded.subheading', { orderNumber })}
-        </EmailSubheading>
-
-        <Section className="dark-mode-bg" style={CARD}>
-          <p className="dark-mode-text" style={TEXT_SM}>
+        <Card>
+          <Text style={TEXT_SM}>
             {t('orderRefunded.amount')}:{' '}
             <strong>{formatPrice(amountCents, currency, locale)}</strong>
-          </p>
-        </Section>
-
-        <EmailFooterLink url={url} />
+          </Text>
+        </Card>
       </EmailLayout>
     );
   };

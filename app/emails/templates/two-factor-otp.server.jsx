@@ -1,13 +1,11 @@
 import { PLATFORM_NAME } from '#/libs/config';
-import EmailHeading from '#/emails/components/heading';
-import EmailLayout from '#/emails/components/layout';
+import EmailLayout, { Card, Text } from '#/emails/components/layout';
 import { Section } from '#/emails/components/primitives';
 import {
   CARD_COMPACT,
   TEXT_LEAD,
   TEXT_SPACED,
 } from '#/emails/components/styles';
-import EmailSubheading from '#/emails/components/subheading';
 import { emailT } from '#/emails/i18n.server';
 
 /** `m-0 rounded-lg bg-white px-4 py-6 font-mono text-4xl font-bold tracking-widest text-cyan-600` */
@@ -39,32 +37,28 @@ export default function TwoFactorOtpTemplate(handle) {
     const platformName = PLATFORM_NAME;
 
     return (
-      <EmailLayout preview={t('authTwoFactor.preview', { platformName, otp })}>
-        <EmailHeading>{t('authTwoFactor.heading')}</EmailHeading>
-        <EmailSubheading>
-          {t('authTwoFactor.subheading', { name })}
-        </EmailSubheading>
-        <Section className="dark-mode-bg" style={CARD_COMPACT}>
-          <p className="dark-mode-text" style={TEXT_LEAD}>
+      <EmailLayout
+        preview={t('authTwoFactor.preview', { platformName, otp })}
+        heading={t('authTwoFactor.heading')}
+        subheading={t('authTwoFactor.subheading', { name })}
+      >
+        <Card style={CARD_COMPACT}>
+          <Text style={TEXT_LEAD}>
             {t('authTwoFactor.body', { platformName })}
-          </p>
+          </Text>
           <Section style="text-align:center">
             <p className="dark-mode dark-text-cyan-400" style={OTP}>
               {otp}
             </p>
           </Section>
-          <p className="dark-mode-text" style={TEXT_SPACED}>
-            {t('authTwoFactor.expiry')}
-          </p>
-          <Section className="dark-mode-bg" style={NOTICE}>
-            <p className="dark-mode-text" style={NOTICE_TITLE}>
-              {t('authTwoFactor.securityTitle')}
-            </p>
-            <p className="dark-mode-text" style={NOTICE_BODY}>
+          <Text style={TEXT_SPACED}>{t('authTwoFactor.expiry')}</Text>
+          <Card style={NOTICE}>
+            <Text style={NOTICE_TITLE}>{t('authTwoFactor.securityTitle')}</Text>
+            <Text style={NOTICE_BODY}>
               {t('authTwoFactor.securityBody', { platformName })}
-            </p>
-          </Section>
-        </Section>
+            </Text>
+          </Card>
+        </Card>
       </EmailLayout>
     );
   };

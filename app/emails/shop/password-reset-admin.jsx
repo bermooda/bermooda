@@ -1,16 +1,10 @@
 import { PLATFORM_NAME } from '#/libs/config';
-import EmailButton from '#/emails/components/button';
-import EmailFooterLink from '#/emails/components/footer-link';
-import EmailHeading from '#/emails/components/heading';
-import EmailLayout from '#/emails/components/layout';
-import { Section } from '#/emails/components/primitives';
-import {
-  BUTTON_ROW,
-  CARD,
-  TEXT,
-  TEXT_SM_MUTED,
-} from '#/emails/components/styles';
-import EmailSubheading from '#/emails/components/subheading';
+import EmailLayout, {
+  Card,
+  EmailButton,
+  Text,
+} from '#/emails/components/layout';
+import { TEXT_SM_MUTED } from '#/emails/components/styles';
 import { emailT } from '#/emails/i18n.server';
 
 /**
@@ -27,25 +21,19 @@ export default function PasswordResetAdminEmail(handle) {
     const platformName = PLATFORM_NAME;
 
     return (
-      <EmailLayout preview={t('passwordResetAdmin.preview', { platformName })}>
-        <EmailHeading>{t('passwordResetAdmin.heading')}</EmailHeading>
-        <EmailSubheading>
-          {t('passwordResetAdmin.subheading', { name })}
-        </EmailSubheading>
-        <Section className="dark-mode-bg" style={CARD}>
-          <p className="dark-mode-text" style={TEXT}>
-            {t('passwordResetAdmin.body')}
-          </p>
-          <Section style={BUTTON_ROW}>
-            <EmailButton url={resetUrl}>
-              {t('passwordResetAdmin.cta')}
-            </EmailButton>
-          </Section>
-          <p className="dark-mode-text" style={TEXT_SM_MUTED}>
-            {t('passwordResetAdmin.warning')}
-          </p>
-        </Section>
-        <EmailFooterLink url={resetUrl} />
+      <EmailLayout
+        preview={t('passwordResetAdmin.preview', { platformName })}
+        heading={t('passwordResetAdmin.heading')}
+        subheading={t('passwordResetAdmin.subheading', { name })}
+        linkUrl={resetUrl}
+      >
+        <Card>
+          <Text>{t('passwordResetAdmin.body')}</Text>
+          <EmailButton url={resetUrl}>
+            {t('passwordResetAdmin.cta')}
+          </EmailButton>
+          <Text style={TEXT_SM_MUTED}>{t('passwordResetAdmin.warning')}</Text>
+        </Card>
       </EmailLayout>
     );
   };

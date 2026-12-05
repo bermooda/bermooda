@@ -1,11 +1,10 @@
 import config from '#/libs/config';
-import EmailButton from '#/emails/components/button';
-import EmailFooterLink from '#/emails/components/footer-link';
-import EmailHeading from '#/emails/components/heading';
-import EmailLayout from '#/emails/components/layout';
-import { Section } from '#/emails/components/primitives';
-import { BUTTON_ROW, CARD, TEXT_SM } from '#/emails/components/styles';
-import EmailSubheading from '#/emails/components/subheading';
+import EmailLayout, {
+  Card,
+  EmailButton,
+  Text,
+} from '#/emails/components/layout';
+import { TEXT_SM } from '#/emails/components/styles';
 import { emailT } from '#/emails/i18n.server';
 
 /**
@@ -38,29 +37,24 @@ export default function OrderShippedEmail(handle) {
       <EmailLayout
         brandName={brandName}
         preview={`${heading} — ${orderNumber}`}
+        heading={heading}
+        subheading={t('orderShipped.subheading', { orderNumber })}
+        linkUrl={orderUrl ?? `${config.baseUrl}/account/orders`}
       >
-        <EmailHeading>{heading}</EmailHeading>
-        <EmailSubheading>
-          {t('orderShipped.subheading', { orderNumber })}
-        </EmailSubheading>
-
-        <Section className="dark-mode-bg" style={CARD}>
+        <Card>
           {carrier && (
-            <p className="dark-mode-text" style={TEXT_SM}>
+            <Text style={TEXT_SM}>
               {t('orderShipped.carrier')}: <strong>{carrier}</strong>
-            </p>
+            </Text>
           )}
           {trackingNumber && (
-            <p className="dark-mode-text" style={TEXT_SM}>
+            <Text style={TEXT_SM}>
               {t('orderShipped.tracking')}: <strong>{trackingNumber}</strong>
-            </p>
+            </Text>
           )}
-        </Section>
+        </Card>
 
-        <Section style={BUTTON_ROW}>
-          <EmailButton url={url}>{t('orderShipped.cta')}</EmailButton>
-        </Section>
-        <EmailFooterLink url={orderUrl ?? `${config.baseUrl}/account/orders`} />
+        <EmailButton url={url}>{t('orderShipped.cta')}</EmailButton>
       </EmailLayout>
     );
   };
