@@ -35,7 +35,12 @@ export const assets = createAssetServer({
   mounts: { app: 'app', npm: 'node_modules', styles: 'build/styles' },
   allowFiles: ['app/**/public/**', STYLESHEET],
   allowPackages: ['remix', '@remix-run/ui'],
-  denyFiles: ['app/**/*.test.*', 'app/**/*.server.*'],
+  denyFiles: [
+    'app/**/*.test.*',
+    'app/**/*.server.*',
+    // The UI kit fixtures (/dev/ui) are not mapped in production.
+    ...(isProduction ? ['app/ui/fixtures/**'] : []),
+  ],
   watch: isDevelopment,
   fingerprint: isProduction,
   minify: !isDevelopment,

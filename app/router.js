@@ -27,6 +27,7 @@ import setupApiKey from '#/routes/api/admin/v1/setup/api-key';
 import * as storefrontApi from '#/routes/api/v1/_layout';
 import adminAuth from '#/routes/auth/admin';
 import customerAuth from '#/routes/auth/customer';
+import devUi from '#/routes/dev/ui';
 import health from '#/routes/health';
 import robots from '#/routes/robots';
 import sitemap from '#/routes/sitemap';
@@ -111,6 +112,9 @@ export function createAppRouter({ fallback = null, clientDir = null } = {}) {
   mapController(router, routes.api.admin.v1.setup.admin, setupAdmin);
   mapController(router, routes.api.admin.v1.setup.apiKey, setupApiKey);
   mapGroup(router, adminApi);
+  if (process.env.NODE_ENV !== 'production') {
+    mapController(router, routes.dev.ui, devUi);
+  }
 
   return router;
 }

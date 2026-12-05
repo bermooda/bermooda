@@ -93,6 +93,8 @@ A `.env` file must exist in the repo root (see `.env.example`). `npm run setup` 
 | Format                 | `npm run fmt`                                      |
 | Build                  | `npm run build`                                    |
 | Remix page stylesheet  | `npm run build:css` (also run by `build`)          |
+| UI kit visual tests    | `npm run visual:ui -- check` (dev server running)  |
+| UI kit icons           | `npm run icons:generate`                           |
 | Tests                  | `npm run test`                                     |
 | New migration          | `npm run prisma:migrate -- --name <name>`          |
 | Set extension settings | `npm run cli:set-extensions`                       |

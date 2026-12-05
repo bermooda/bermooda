@@ -27,6 +27,15 @@ export const routes = remixRoute({
   // Browser modules and styles of Remix pages (app/assets.server.js)
   assets: get('/_assets/*path'),
 
+  // UI kit fixture pages (app/ui/fixtures), outside production only
+  dev: {
+    ui: {
+      index: get('/dev/ui'),
+      show: get('/dev/ui/:fixture'),
+      action: post('/dev/ui/:fixture'),
+    },
+  },
+
   // Better Auth APIs, every method (admin staff, shop customers)
   auth: {
     admin: { index: '/admin/auth/*' },
