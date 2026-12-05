@@ -1,5 +1,43 @@
 # Changelog
 
+## [0.14.0](https://github.com/bermooda/bermooda/compare/bermooda-v0.13.0...bermooda-v0.14.0) (2026-12-05)
+
+
+### ⚠ BREAKING CHANGES
+
+* before v1.0.
+
+### Features
+
+* add the form islands and the sortable list ([61b84e9](https://github.com/bermooda/bermooda/commit/61b84e98a4050fafa52aaac36793332f30a8ba44))
+* add the Headless UI class-variant codemod ([b8eb1bf](https://github.com/bermooda/bermooda/commit/b8eb1bf220294aecdbdd3f22ea46a31de40a2afa))
+* add the rendering foundation for Remix pages ([5984f05](https://github.com/bermooda/bermooda/commit/5984f05239c7389eb07e8d9a22366bad87da292f))
+* add the UI kit primitives for Remix pages ([7a792de](https://github.com/bermooda/bermooda/commit/7a792de02de5f44095cd741b9d92b14f4da5d921))
+* add UI kit fixture pages and visual tests ([4d81eef](https://github.com/bermooda/bermooda/commit/4d81eefcd6a74450d0ef44e1c12ff06e5e27873e))
+* generate the Heroicons of the Remix UI kit ([84c7fc1](https://github.com/bermooda/bermooda/commit/84c7fc178b59e2310f9d6099dd4a730dae960ee5))
+* serve the app from a Remix v3 server with React Router as fallback ([744ee51](https://github.com/bermooda/bermooda/commit/744ee51017e471da7481936fdd9000d8f2770b18))
+* show browsers an HTML error page for unhandled errors ([41820c3](https://github.com/bermooda/bermooda/commit/41820c344e9f616a5bded45808f8d98bf92867c8))
+
+
+### Bug Fixes
+
+* answer 404 for an unknown cart line in /api/v1/cart/:token/lines/:lineId ([cb48651](https://github.com/bermooda/bermooda/commit/cb48651a04155b6cfca399509dd1aa6660e153f4))
+* answer 405 with Allow: POST to non-POST requests on /webhooks/:provider ([376fd76](https://github.com/bermooda/bermooda/commit/376fd76983672f8c035155d5018ce4945d50197c))
+* answer wrong methods on the REST APIs with 405 and Allow ([87284ec](https://github.com/bermooda/bermooda/commit/87284ecfb91b93f200c325d5782973c1fecc49c0))
+* clamp invalid page and limit params in /api/v1/catalog and /search ([309f254](https://github.com/bermooda/bermooda/commit/309f25476451415108d0087700f7b6e7e5251f2b))
+* compress with Brotli quality 4 like react-router-serve ([4242f4f](https://github.com/bermooda/bermooda/commit/4242f4ff75b92624f1ed154bf9c9bb88c15aca24))
+* key rate limits on the client socket address ([b1899c8](https://github.com/bermooda/bermooda/commit/b1899c8afd66843027b6e864e9dd4981a9ed60b7))
+* listen on HOST like react-router-serve did ([09b23ad](https://github.com/bermooda/bermooda/commit/09b23adee208c380ecf32c8730a3fa5262fc95f1))
+* log /health failures with the logger, not in the response body ([cf041a2](https://github.com/bermooda/bermooda/commit/cf041a216172bd840f47c4bbb8b8382bcf436b22))
+* reject POST /api/admin/v1/products without a title ([364797a](https://github.com/bermooda/bermooda/commit/364797a92585848bc18569d952d512cc894d99dc))
+* require SETUP_TOKEN on /api/admin/v1/setup/admin once onboarding is closed ([8c09cc0](https://github.com/bermooda/bermooda/commit/8c09cc0e9cf504a13b35808554269f7ae5385aa9))
+* **security:** audit app/utils — forged proxy headers, rate-limit store, cache races, email validation ([#248](https://github.com/bermooda/bermooda/issues/248)) ([573a9e5](https://github.com/bermooda/bermooda/commit/573a9e545c43be4a4a13d9ec09d5ac61de2c4289))
+
+
+### Continuous Integration
+
+* keep releases below 1.0 (bump-minor-pre-major, no breaking markers) ([a95dfba](https://github.com/bermooda/bermooda/commit/a95dfba2e51000a3cc18b13559a15455b7548b54))
+
 ## [0.13.0](https://github.com/bermooda/bermooda/compare/bermooda-v0.12.0...bermooda-v0.13.0) (2026-10-10)
 
 
