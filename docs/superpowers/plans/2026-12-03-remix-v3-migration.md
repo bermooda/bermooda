@@ -256,16 +256,29 @@ Phase 2 findings:
 
 ### Phase 3: Rendering foundation and emails
 
-- [ ] `Document`, `render()`, the error page, `NotFoundPage` fallback, the i18n/currency/color-mode component context, and island conventions.
-- [ ] The UI kit (§2.4): generated icons (from [`spikes/remix-v3/admin-shell/generate-icons.mjs`](https://github.com/bermooda/bermooda/blob/bddf40db844b6f76469f08edfe75bd77ed509658/spikes/remix-v3/admin-shell/generate-icons.mjs)), `cx`, native-`<dialog>` Dialog, and Menu, Toast, Popover, Combobox, Tabs wrappers over `@remix-run/ui`. Also the `data-focus:`/`data-active:` class-variant codemod, the sortable list, and the form islands. Each primitive gets a fixture page in dev and visual tests. **Include an editor form fixture** (inputs, validation errors, pending state, locale tabs), which Spike C did not cover.
-- [ ] Emails: port the 25 `@react-email` templates and components to `remix/component` + `renderToString`. Keep the markup and inline styles. Snapshot the rendered HTML of every template before and after and diff it, since email clients are unforgiving. This step is independent and can run in parallel with Phase 2.
+- [x] `Document`, `render()`, the error page, `NotFoundPage` fallback, the i18n/currency/color-mode component context, and island conventions.
+- [x] The UI kit (§2.4): generated icons (from [`spikes/remix-v3/admin-shell/generate-icons.mjs`](https://github.com/bermooda/bermooda/blob/bddf40db844b6f76469f08edfe75bd77ed509658/spikes/remix-v3/admin-shell/generate-icons.mjs)), `cx`, native-`<dialog>` Dialog, and Menu, Toast, Popover, Combobox, Tabs wrappers over `@remix-run/ui`. Also the `data-focus:`/`data-active:` class-variant codemod, the sortable list, and the form islands. Each primitive gets a fixture page in dev and visual tests. **Include an editor form fixture** (inputs, validation errors, pending state, locale tabs), which Spike C did not cover.
+- [x] Emails: port the 25 `@react-email` templates and components to `remix/component` + `renderToString`. Keep the markup and inline styles. Snapshot the rendered HTML of every template before and after and diff it, since email clients are unforgiving. This step is independent and can run in parallel with Phase 2.
 - [ ] Runtime theme and plugin discovery (§3, §4). It replaces `import.meta.glob` for server-side discovery. The React side keeps its globs until Phase 4.
 
 Cleanup (§1.2):
 
 - [ ] Replace the 8 `import.meta.glob` call sites with one runtime discovery module for themes, plugins, and i18n catalogs. Merge the three parallel plugin route registries (`admin-routes.js`, `storefront-routes.js`, `registry.server.js`) into one, and drop the `*.client.js` naming workaround.
-- [ ] Emails: merge duplicated layout and footer markup across the 25 templates while porting. Diff the rendered HTML snapshots to prove nothing changed.
-- [ ] Add `with { type: 'json' }` to the remaining JSON imports.
+- [x] Emails: merge duplicated layout and footer markup across the 25 templates while porting. Diff the rendered HTML snapshots to prove nothing changed.
+- [x] Add `with { type: 'json' }` to the remaining JSON imports.
+
+Phase 3 findings:
+
+- **Remix UI lives in `app/ui/`, not `app/components/ui/`.** The JSX runtime is chosen per folder by the nearest `tsconfig.json` (`"jsxImportSource": "remix/component"`, plus `"allowJs": true` or Vitest renders nothing), and `app/components/ui/` still holds React files. `app/ui/tsconfig.json` also maps `#/*` (`baseUrl` + `paths`): the asset server resolves the alias only through tsconfig paths, so browser modules can import the kit as `#/ui/public/…`. A `#/core/*` import from `public/` is refused, as it should be.
+- **Assets are served at `/_assets`, not `/assets`**, which the Vite build owns until Phase 6. The asset server (`app/assets.server.js`) serves `app/**/public/**`, the `remix` and `@remix-run/ui` packages and the stylesheet, and denies `*.server.*`, tests and (in production) `app/ui/fixtures/**`.
+- **The stylesheet of Remix pages is built by the Tailwind CLI** (`npm run build:css`, run by `build` and watched by `dev:server`) into `build/styles/app.css` and served through an asset-server mount.
+- **An island inside another island's props loses its behavior.** Server markup passed to an island (`children`, `panels`) is serialized as plain elements; a nested `clientEntry` becomes its bare markup, and its `on()` mixins break hydration. `FetcherForm` therefore renders its own `PendingButton`, and the `ui:pending` event it used is gone.
+- **The variant mapping is `data-focus:` → `data-[highlighted=true]:`, not `data-highlighted:`.** Listbox and combobox options always set `data-highlighted="true"` or `"false"` (menu items set `"true"` or nothing), so the bare attribute variant matches every option. `scripts/codemods/headless-variants.mjs` applies the mapping (also `selected`, `disabled`, `checked`, `hover`, and the `group-`/`peer-` forms) and reports Transition variants it cannot map.
+- **`@remix-run/ui` 0.14 behavior to know:** menu Enter dispatches a select event without clicking, so `MenuItem` follows its `href` on select; arrow keys do not wrap in menus, and focus returns to the menu button a moment after a selection; the combobox starts its input text at the raw `defaultValue` (the kit shows the label) and filters by prefix of the label or `searchValue`, not by substring like the React admin comboboxes.
+- **The React admin renders no toasts:** `useToaster` and `sonner` are installed but no `<Toaster>` is mounted. The kit's `Toaster` is new UI, not a port.
+- **`ButtonSubmit` needs `useNavigation`**, so the editor form's React reference uses `Button` + `Spinner`. `npm run visual:ui -- fidelity` renders that reference from the admin components into the same document and finds no differing pixels (desktop and mobile, light and dark, default, errors, pending and a second locale).
+- **Emails:** the canonical-tree snapshots did not change; the raw HTML differs only in `<img/>` self-closing, lowercase `cellpadding` and React's comment markers. Merging the layout and footer left the HTML byte-identical.
+- **Runtime discovery and the glob/registry cleanup are not in the first Phase 3 PR**; they follow in their own PR.
 
 ### Phase 4: Storefront and theme contract v2 (`feat`, next 0.x minor; no breaking marker, see §1.1)
 
