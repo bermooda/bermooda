@@ -105,6 +105,48 @@ describe('createAppRouter', () => {
     );
   });
 
+  it('answers unknown URLs with the 404 page when there is no fallback', async () => {
+    const router = createAppRouter();
+
+    const response = await router.fetch(
+      new Request('http://shop.test/nowhere', {
+        headers: { Cookie: 'theme=dark' },
+      })
+    );
+
+    expect(response.status).toBe(404);
+    expect(response.headers.get('content-type')).toMatch(/^text\/html/);
+    const html = await response.text();
+    expect(html).toMatch(/^<!DOCTYPE html><html lang="en" class="[^"]* dark">/);
+    expect(html).toContain(
+      '<main class="container mx-auto p-4 pt-16"><h1>404</h1><p>The requested page could not be found.</p></main>'
+    );
+  });
+
+  it('serves browser modules from /_assets, never server or test files', async () => {
+    const fallback = vi.fn(() => new Response('fallback', { status: 404 }));
+    const router = createAppRouter({ fallback });
+
+    const entry = await router.fetch(
+      'http://shop.test/_assets/app/ui/public/entry.js'
+    );
+    expect(entry.status).toBe(200);
+    expect(entry.headers.get('content-type')).toMatch(/javascript/);
+    expect(await entry.text()).toContain('/_assets/npm/');
+    expect(fallback).not.toHaveBeenCalled();
+
+    for (const path of [
+      '/_assets/app/assets.server.js',
+      '/_assets/app/ui/page.server.jsx',
+      '/_assets/app/ui/public/cx.test.js',
+      '/_assets/app/core/settings/index.server.js',
+    ]) {
+      const denied = await router.fetch(`http://shop.test${path}`);
+      expect(denied.status, path).toBe(404);
+    }
+    expect(fallback).toHaveBeenCalledTimes(4);
+  });
+
   it('compresses large text responses', async () => {
     const router = createAppRouter({
       fallback: () =>

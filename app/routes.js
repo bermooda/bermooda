@@ -24,6 +24,9 @@ export const routes = remixRoute({
   robots: { index: get('/robots.txt') },
   sitemap: { index: get('/sitemap.xml') },
 
+  // Browser modules and styles of Remix pages (app/assets.server.js)
+  assets: get('/_assets/*path'),
+
   // Better Auth APIs, every method (admin staff, shop customers)
   auth: {
     admin: { index: '/admin/auth/*' },

@@ -10,7 +10,8 @@
     "node": ">=24.3"
   },
   "scripts": {
-    "build": "react-router build",
+    "build": "react-router build && npm run build:css",
+    "build:css": "tailwindcss --input app/styles/app.css --output build/styles/app.css --minify",
     "prebuild": "node scripts/ensure-bermooda-config.mjs && node scripts/install-extension-deps.mjs --omit=dev && node scripts/sync-extension-tw-sources.mjs",
     "dev": "op run --env-file=.env -- npm run dev:server",
     "dev:server": "node --env-file-if-exists=.env scripts/dev.mjs",
