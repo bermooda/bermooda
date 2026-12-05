@@ -36,7 +36,7 @@ export const SETS = {
  * @type {Record<string, string[]>}
  */
 const EXTRA = {
-  '24/outline': ['Bars3Icon', 'XMarkIcon'],
+  '24/outline': ['Bars3Icon', 'ExclamationCircleIcon', 'XMarkIcon'],
 };
 
 const IMPORT =
