@@ -2,6 +2,7 @@
 // Renders Remix pages: the page inside `AppContext` and `Document`, as an HTML
 // response through `context.render` (the `render({ assets })` middleware).
 
+import { renderToString } from 'remix/component/server';
 import { createContextKey } from 'remix/router';
 
 import { getThemeFromRequest } from '#/utils/theme.server';
@@ -9,7 +10,7 @@ import { getThemeFromRequest } from '#/utils/theme.server';
 import { getDocumentAssets } from '#/assets.server';
 import { AppContext, createAppContextValue } from '#/ui/app-context';
 import { Document } from '#/ui/document';
-import { NotFoundPage } from '#/ui/error-page';
+import { ErrorPage, NotFoundPage } from '#/ui/error-page';
 
 /**
  * Request context key for the page's `AppContextValue`. Surface middleware
@@ -73,4 +74,34 @@ export async function renderPage(context, page, options = {}) {
  */
 export function renderNotFoundPage(context) {
   return renderPage(context, <NotFoundPage />, { status: 404 });
+}
+
+/**
+ * Renders the 500 page for `errorMiddleware`, without `context.render`: the
+ * error may have come from the render middleware itself. Development shows
+ * the error message and stack, like the React Router ErrorBoundary.
+ *
+ * @param {import('remix/router').RequestContext} context
+ * @param {unknown} error
+ * @returns {Promise<Response>}
+ */
+export async function renderErrorPage(context, error) {
+  const showError =
+    process.env.NODE_ENV === 'development' && error instanceof Error;
+  const assets = await getDocumentAssets();
+  const html = await renderToString(
+    <AppContext value={getRequestAppContext(context)}>
+      <Document assets={assets}>
+        <ErrorPage
+          message="Oops!"
+          details={showError ? error.message : 'An unexpected error occurred.'}
+          stack={showError ? error.stack : undefined}
+        />
+      </Document>
+    </AppContext>
+  );
+  return new Response(`<!DOCTYPE html>${html}`, {
+    status: 500,
+    headers: { 'Content-Type': 'text/html; charset=utf-8' },
+  });
 }

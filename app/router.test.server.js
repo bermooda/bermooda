@@ -147,6 +147,76 @@ describe('createAppRouter', () => {
     expect(fallback).toHaveBeenCalledTimes(4);
   });
 
+  it('shows browsers the error page instead of the plain-text 500', async () => {
+    const router = createAppRouter({
+      fallback: () => {
+        throw new Error('secret database detail');
+      },
+    });
+
+    const response = await router.fetch(
+      new Request('http://shop.test/admin', {
+        headers: { Accept: 'text/html,application/xhtml+xml,*/*;q=0.8' },
+      })
+    );
+
+    expect(response.status).toBe(500);
+    expect(response.headers.get('content-type')).toMatch(/^text\/html/);
+    const html = await response.text();
+    expect(html).toMatch(/^<!DOCTYPE html><html lang="en"/);
+    expect(html).toContain(
+      '<main class="container mx-auto p-4 pt-16"><h1>Oops!</h1><p>An unexpected error occurred.</p></main>'
+    );
+    expect(html).not.toContain('secret database detail');
+    expect(sendErrorAlert).toHaveBeenCalledOnce();
+  });
+
+  it('shows the error message and stack in development', async () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    try {
+      const router = createAppRouter({
+        fallback: () => {
+          throw new Error('broken <loader>');
+        },
+      });
+
+      const response = await router.fetch(
+        new Request('http://shop.test/admin', {
+          headers: { Accept: 'text/html' },
+        })
+      );
+
+      const html = await response.text();
+      expect(html).toContain('<h1>Oops!</h1><p>broken &lt;loader&gt;</p>');
+      expect(html).toContain('<pre class="w-full overflow-x-auto p-4"><code>');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('falls back to plain text when the error page itself fails', async () => {
+    const page = await import('#/ui/page.server');
+    const spy = vi
+      .spyOn(page, 'renderErrorPage')
+      .mockRejectedValue(new Error('render failed'));
+    try {
+      const router = createAppRouter({
+        fallback: () => {
+          throw new Error('boom');
+        },
+      });
+      const response = await router.fetch(
+        new Request('http://shop.test/admin', {
+          headers: { Accept: 'text/html' },
+        })
+      );
+      expect(response.status).toBe(500);
+      expect(await response.text()).toBe('Internal Server Error');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('compresses large text responses', async () => {
     const router = createAppRouter({
       fallback: () =>

@@ -33,7 +33,7 @@ import sitemap from '#/routes/sitemap';
 import setCurrency from '#/routes/storefront/api/set-currency';
 import setLocale from '#/routes/storefront/api/set-locale';
 import webhook from '#/routes/webhooks/$provider';
-import { renderNotFoundPage } from '#/ui/page.server';
+import { renderErrorPage, renderNotFoundPage } from '#/ui/page.server';
 
 /** Vite fingerprints everything under `build/client/assets/`. */
 const IMMUTABLE = 'public, max-age=31536000, immutable';
@@ -69,7 +69,7 @@ export function createAppRouter({ fallback = null, clientDir = null } = {}) {
     compression({
       brotli: { params: { [zlib.BROTLI_PARAM_QUALITY]: BROTLI_QUALITY } },
     }),
-    errorMiddleware(),
+    errorMiddleware({ renderHtml: renderErrorPage }),
   ];
   if (clientDir) {
     middleware.push(

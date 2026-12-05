@@ -65,4 +65,5 @@ These helpers changed with the move to Remix handlers. Only code that imports th
 ### Shop owners
 
 - **`npm run build` also builds `build/styles/app.css`** with the Tailwind CLI (`npm run build:css`), the stylesheet of pages rendered by Remix. If your deployment runs `react-router build` directly instead of `npm run build`, add `npm run build:css` after it.
+- **Unhandled errors show an error page to browsers.** A request that accepts HTML now gets the same "Oops!" page the React app shows (with the message and stack in development) instead of a plain-text `Internal Server Error`. API clients that do not ask for `text/html` still get the plain text. The status stays `500`, and the error is logged and alerted as before.
 - **`/_assets/*` is reserved** for the browser modules and styles of Remix pages. A page, redirect or proxy rule of your own on that path no longer reaches the shop.
