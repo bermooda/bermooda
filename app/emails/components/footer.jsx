@@ -1,17 +1,20 @@
-import { Text } from '@react-email/components';
-
 import { PLATFORM_NAME } from '#/libs/config';
 
 /**
- * Email template for footer
+ * Copyright line.
  *
- * @param {Object} props
- * @param {string} [props.brandName]
+ * @param {import('remix/component').Handle<{ brandName?: string }>} handle
  */
-export default function EmailFooter({ brandName = PLATFORM_NAME }) {
-  return (
-    <Text className="dark-mode-text-secondary text-center text-sm text-slate-500">
-      © {new Date().getFullYear()} {brandName}. All rights reserved.
-    </Text>
-  );
+export default function EmailFooter(handle) {
+  return () => {
+    const { brandName = PLATFORM_NAME } = handle.props;
+    return (
+      <p
+        className="dark-mode-text-secondary"
+        style="font-size:0.875rem;line-height:1.4285714285714286;text-align:center;color:rgb(98,116,142);margin-top:16px;margin-bottom:16px"
+      >
+        © {new Date().getFullYear()} {brandName}. All rights reserved.
+      </p>
+    );
+  };
 }

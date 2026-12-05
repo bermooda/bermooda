@@ -1,15 +1,7 @@
-import { Head } from '@react-email/components';
+import { unsafeHTML } from 'remix/component';
 
-/**
- * Email template for head
- */
-export default function EmailHead() {
-  return (
-    <Head>
-      <meta name="color-scheme" content="light dark" />
-      <meta name="supported-color-schemes" content="light dark" />
-      <style>
-        {`
+/** Dark-mode overrides for clients that support `prefers-color-scheme`. */
+const DARK_MODE_CSS = `
             @media (prefers-color-scheme: dark) {
               .dark-mode { background-color: #16161e !important; color: #F9FAFB !important; }
               .dark-mode-text { color: #F9FAFB !important; }
@@ -21,8 +13,19 @@ export default function EmailHead() {
               .dark-mode-logo { display: none !important; }
               .dark-mode-logo-dark { display: block !important; }
             }
-          `}
-      </style>
-    </Head>
+          `;
+
+/**
+ * Document head: content type, Apple reformatting opt-out, color schemes.
+ */
+export default function EmailHead() {
+  return () => (
+    <head>
+      <meta content="text/html; charset=UTF-8" httpEquiv="Content-Type" />
+      <meta name="x-apple-disable-message-reformatting" />
+      <meta name="color-scheme" content="light dark" />
+      <meta name="supported-color-schemes" content="light dark" />
+      <style innerHTML={unsafeHTML(DARK_MODE_CSS)} />
+    </head>
   );
 }

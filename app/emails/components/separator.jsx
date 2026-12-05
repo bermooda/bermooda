@@ -1,8 +1,11 @@
-import { Hr } from '@react-email/components';
-
 /**
- * Email template for resetting password
+ * Horizontal rule above the footer.
  */
 export default function EmailSeparator() {
-  return <Hr className="dark-mode-border my-6 border-slate-100" />;
+  return () => (
+    <hr
+      className="dark-mode-border"
+      style="width:100%;border:none;border-top:1px solid #eaeaea;margin-bottom:1.5rem;margin-top:1.5rem;border-color:rgb(241,245,249)"
+    />
+  );
 }

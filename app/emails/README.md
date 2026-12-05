@@ -1,13 +1,16 @@
 # Email Templates
 
-This directory contains React Email templates and send helpers for the application.
+This directory contains the email templates and send helpers for the application.
+Templates are `remix/component` components (this directory's `tsconfig.json`
+sets the JSX runtime), rendered to HTML by `renderEmail` in
+`#/emails/render.server`.
 
 Transport defaults to the **built-in Nodemailer (SMTP)** provider, configured via
 `email.smtp` in `bermooda.config.js`. When `email.smtp` is omitted, Nodemailer
 uses its defaults (`localhost:587`, no auth). You can optionally enable **one**
 email provider plugin under **Admin → Plugins** (Resend, SendGrid, Amazon SES,
 or a custom plugin) to replace Nodemailer as the active transport. Templates
-render to HTML via `@react-email/render`, then call `#/libs/email`.
+render to HTML via `renderEmail`, then call `#/libs/email`.
 
 ## Choosing a provider
 
@@ -58,7 +61,15 @@ async function handleSignUp(userData) {
 
 ## How to Create a New Email Template
 
-1. Create a new React component in this directory
-2. Export your component and add a sending function in `#/emails/index.server`
-3. Use Tailwind CSS classes for styling
-4. Format money with `formatPrice(cents, currency, locale)` from `#/core/currency/format`, passing the email's `locale` and the order's `currency`. Amounts are integer cents (1/100 of the major unit). See [Prices and currency](../../docs/themes.md#prices-and-currency).
+1. Create a component in `shop/` (or `templates/` for auth mail): a setup
+   function that reads `handle.props` and returns a render function. Wrap the
+   content in `EmailLayout` and build it from the helpers in `components/`.
+2. Add a sending function in `#/emails/index.server` that passes
+   `template: YourEmail, props: { … }` to `deliver`.
+3. Style with inline `style` strings: mail clients ignore stylesheets. Reuse
+   the constants in `components/styles.js`; the `className`s only hook the
+   dark-mode rules in `components/head.jsx`.
+4. Add a fixture to `render.test.server.js` and record its snapshot with
+   `npx vitest run app/emails -u`. Review the snapshot diff of every template
+   change: it is what mail clients receive.
+5. Format money with `formatPrice(cents, currency, locale)` from `#/core/currency/format`, passing the email's `locale` and the order's `currency`. Amounts are integer cents (1/100 of the major unit). See [Prices and currency](../../docs/themes.md#prices-and-currency).

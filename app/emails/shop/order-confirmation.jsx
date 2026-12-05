@@ -1,123 +1,146 @@
-import { Column, Row, Section, Text } from '@react-email/components';
-
 import config from '#/libs/config';
 import { formatPrice } from '#/core/currency/format';
 import EmailButton from '#/emails/components/button';
 import EmailFooterLink from '#/emails/components/footer-link';
 import EmailHeading from '#/emails/components/heading';
 import EmailLayout from '#/emails/components/layout';
+import { Column, Row, Section } from '#/emails/components/primitives';
+import {
+  BUTTON_ROW,
+  CARD,
+  CELL_AMOUNT,
+  CELL_AMOUNT_DISCOUNT,
+  CELL_LABEL,
+  CELL_TITLE,
+  CELL_TOTAL,
+  CELL_TOTAL_LABEL,
+  LINE_ROW,
+  STRONG,
+  SUBTOTAL_ROW,
+  TEXT_SM_MUTED,
+  TOTAL_ROW,
+} from '#/emails/components/styles';
 import EmailSubheading from '#/emails/components/subheading';
 import { emailT } from '#/emails/i18n.server';
 
 /**
- * @param {Object} props
- * @param {string} [props.locale]
- * @param {string} [props.brandName]
- * @param {string} props.name - Customer name
- * @param {string} props.orderNumber
- * @param {string} props.orderUrl
- * @param {Array<{title: string, quantity: number, priceCents: number, totalCents: number}>} props.lines
- * @param {number} props.subtotalCents
- * @param {number} props.shippingCents
- * @param {number} props.taxCents
- * @param {number} props.discountCents
- * @param {number} props.totalCents
- * @param {string} props.currency
+ * @param {import('remix/component').Handle<{
+ *   locale?: string,
+ *   brandName?: string,
+ *   name?: string,
+ *   orderNumber: string,
+ *   orderUrl?: string,
+ *   lines?: Array<{ title: string, quantity: number, priceCents: number, totalCents: number }>,
+ *   subtotalCents?: number,
+ *   shippingCents?: number,
+ *   taxCents?: number,
+ *   discountCents?: number,
+ *   totalCents?: number,
+ *   currency?: string,
+ * }>} handle
  */
-export default function OrderConfirmationEmail({
-  locale = 'en',
-  name = 'there',
-  orderNumber,
-  orderUrl,
-  lines = [],
-  subtotalCents = 0,
-  shippingCents = 0,
-  taxCents = 0,
-  discountCents = 0,
-  totalCents = 0,
-  currency = 'USD',
-  brandName,
-}) {
-  const t = emailT(locale);
-  const url = orderUrl ?? `${config.baseUrl}/account/orders`;
-  const heading = t('orderConfirmation.heading');
+export default function OrderConfirmationEmail(handle) {
+  return () => {
+    const {
+      locale = 'en',
+      name = 'there',
+      orderNumber,
+      orderUrl,
+      lines = [],
+      subtotalCents = 0,
+      shippingCents = 0,
+      taxCents = 0,
+      discountCents = 0,
+      totalCents = 0,
+      currency = 'USD',
+      brandName,
+    } = handle.props;
+    const t = emailT(locale);
+    const url = orderUrl ?? `${config.baseUrl}/account/orders`;
+    const heading = t('orderConfirmation.heading');
+    const price = (/** @type {number} */ cents) =>
+      formatPrice(cents, currency, locale);
 
-  return (
-    <EmailLayout brandName={brandName} preview={`${heading} — ${orderNumber}`}>
-      <EmailHeading>{heading}</EmailHeading>
-      <EmailSubheading>
-        {t('orderConfirmation.subheading', { name })}
-      </EmailSubheading>
+    return (
+      <EmailLayout
+        brandName={brandName}
+        preview={`${heading} — ${orderNumber}`}
+      >
+        <EmailHeading>{heading}</EmailHeading>
+        <EmailSubheading>
+          {t('orderConfirmation.subheading', { name })}
+        </EmailSubheading>
 
-      <Section className="dark-mode-bg rounded-xl bg-indigo-50 px-6 py-4">
-        <Text className="dark-mode-text text-sm text-slate-500">
-          {t('orderConfirmation.orderNumber')}:{' '}
-          <strong className="text-slate-800">{orderNumber}</strong>
-        </Text>
+        <Section className="dark-mode-bg" style={CARD}>
+          <p className="dark-mode-text" style={TEXT_SM_MUTED}>
+            {t('orderConfirmation.orderNumber')}:{' '}
+            <strong style={STRONG}>{orderNumber}</strong>
+          </p>
 
-        {lines.map((line, i) => (
-          <Row key={i} className="border-b border-slate-200 py-2">
-            <Column className="dark-mode-text flex-1 text-sm text-slate-700">
-              {line.title} × {line.quantity}
+          {lines.map((line, i) => (
+            <Row key={i} style={LINE_ROW}>
+              <Column className="dark-mode-text" style={CELL_TITLE}>
+                {line.title} × {line.quantity}
+              </Column>
+              <Column className="dark-mode-text" style={CELL_AMOUNT}>
+                {price(line.totalCents)}
+              </Column>
+            </Row>
+          ))}
+
+          <Row style={SUBTOTAL_ROW}>
+            <Column className="dark-mode-text" style={CELL_LABEL}>
+              {t('orderConfirmation.subtotal')}
             </Column>
-            <Column className="dark-mode-text text-right text-sm text-slate-700">
-              {formatPrice(line.totalCents, currency, locale)}
+            <Column className="dark-mode-text" style={CELL_AMOUNT}>
+              {price(subtotalCents)}
             </Column>
           </Row>
-        ))}
+          {shippingCents > 0 && (
+            <Row>
+              <Column className="dark-mode-text" style={CELL_LABEL}>
+                {t('orderConfirmation.shipping')}
+              </Column>
+              <Column className="dark-mode-text" style={CELL_AMOUNT}>
+                {price(shippingCents)}
+              </Column>
+            </Row>
+          )}
+          {taxCents > 0 && (
+            <Row>
+              <Column className="dark-mode-text" style={CELL_LABEL}>
+                {t('orderConfirmation.tax')}
+              </Column>
+              <Column className="dark-mode-text" style={CELL_AMOUNT}>
+                {price(taxCents)}
+              </Column>
+            </Row>
+          )}
+          {discountCents > 0 && (
+            <Row>
+              <Column className="dark-mode-text" style={CELL_LABEL}>
+                {t('orderConfirmation.discount')}
+              </Column>
+              <Column className="dark-mode-text" style={CELL_AMOUNT_DISCOUNT}>
+                -{price(discountCents)}
+              </Column>
+            </Row>
+          )}
+          <Row style={TOTAL_ROW}>
+            <Column className="dark-mode-text" style={CELL_TOTAL_LABEL}>
+              {t('orderConfirmation.total')}
+            </Column>
+            <Column className="dark-mode-text" style={CELL_TOTAL}>
+              {price(totalCents)}
+            </Column>
+          </Row>
+        </Section>
 
-        <Row className="pt-2">
-          <Column className="dark-mode-text text-sm text-slate-500">
-            {t('orderConfirmation.subtotal')}
-          </Column>
-          <Column className="dark-mode-text text-right text-sm text-slate-700">
-            {formatPrice(subtotalCents, currency, locale)}
-          </Column>
-        </Row>
-        {shippingCents > 0 && (
-          <Row>
-            <Column className="dark-mode-text text-sm text-slate-500">
-              {t('orderConfirmation.shipping')}
-            </Column>
-            <Column className="dark-mode-text text-right text-sm text-slate-700">
-              {formatPrice(shippingCents, currency, locale)}
-            </Column>
-          </Row>
-        )}
-        {taxCents > 0 && (
-          <Row>
-            <Column className="dark-mode-text text-sm text-slate-500">
-              {t('orderConfirmation.tax')}
-            </Column>
-            <Column className="dark-mode-text text-right text-sm text-slate-700">
-              {formatPrice(taxCents, currency, locale)}
-            </Column>
-          </Row>
-        )}
-        {discountCents > 0 && (
-          <Row>
-            <Column className="dark-mode-text text-sm text-slate-500">
-              {t('orderConfirmation.discount')}
-            </Column>
-            <Column className="dark-mode-text text-right text-sm text-green-600">
-              -{formatPrice(discountCents, currency, locale)}
-            </Column>
-          </Row>
-        )}
-        <Row className="border-t border-slate-200 pt-2">
-          <Column className="dark-mode-text font-semibold text-slate-800">
-            {t('orderConfirmation.total')}
-          </Column>
-          <Column className="dark-mode-text text-right font-semibold text-slate-800">
-            {formatPrice(totalCents, currency, locale)}
-          </Column>
-        </Row>
-      </Section>
-
-      <Section className="my-4 text-center">
-        <EmailButton url={url}>{t('orderConfirmation.cta')}</EmailButton>
-      </Section>
-      <EmailFooterLink url={url} />
-    </EmailLayout>
-  );
+        <Section style={BUTTON_ROW}>
+          <EmailButton url={url}>{t('orderConfirmation.cta')}</EmailButton>
+        </Section>
+        <EmailFooterLink url={url} />
+      </EmailLayout>
+    );
+  };
 }

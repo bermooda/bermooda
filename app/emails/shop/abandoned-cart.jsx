@@ -1,5 +1,3 @@
-import { Column, Row, Section, Text } from '@react-email/components';
-
 import config from '#/libs/config';
 import { cartLineTotal } from '#/core/cart/lines';
 import { formatPrice } from '#/core/currency/format';
@@ -7,63 +5,77 @@ import EmailButton from '#/emails/components/button';
 import EmailFooterLink from '#/emails/components/footer-link';
 import EmailHeading from '#/emails/components/heading';
 import EmailLayout from '#/emails/components/layout';
+import { Column, Row, Section } from '#/emails/components/primitives';
+import {
+  BUTTON_ROW_TOP,
+  CARD,
+  CELL_AMOUNT,
+  CELL_TITLE,
+  LINE_ROW_TIGHT,
+  TEXT_MB_2,
+  TEXT_SM_LABEL,
+} from '#/emails/components/styles';
 import EmailSubheading from '#/emails/components/subheading';
 import { emailT } from '#/emails/i18n.server';
 
 /**
- * @param {Object} props
- * @param {string} [props.locale]
- * @param {string} [props.brandName]
- * @param {string} props.name
- * @param {string} [props.cartUrl]
- * @param {Array<{title: string, quantity: number, priceCentsSnapshot: number}>} [props.lines]
- * @param {string} [props.currency]
+ * @param {import('remix/component').Handle<{
+ *   locale?: string,
+ *   brandName?: string,
+ *   name?: string,
+ *   cartUrl?: string,
+ *   lines?: Array<{ title: string, quantity: number, priceCentsSnapshot: number }>,
+ *   currency?: string,
+ * }>} handle
  */
-export default function AbandonedCartEmail({
-  locale = 'en',
-  name = 'there',
-  cartUrl,
-  lines = [],
-  currency = 'USD',
-  brandName,
-}) {
-  const t = emailT(locale);
-  const url = cartUrl ?? `${config.baseUrl}/cart`;
+export default function AbandonedCartEmail(handle) {
+  return () => {
+    const {
+      locale = 'en',
+      name = 'there',
+      cartUrl,
+      lines = [],
+      currency = 'USD',
+      brandName,
+    } = handle.props;
+    const t = emailT(locale);
+    const url = cartUrl ?? `${config.baseUrl}/cart`;
 
-  return (
-    <EmailLayout brandName={brandName} preview={t('abandonedCart.preview')}>
-      <EmailHeading>{t('abandonedCart.heading')}</EmailHeading>
-      <EmailSubheading>
-        {t('abandonedCart.subheading', { name })}
-      </EmailSubheading>
-      <Section className="dark-mode-bg rounded-xl bg-indigo-50 px-6 py-4">
-        <Text className="dark-mode-text mb-2 text-base text-slate-700">
-          {t('abandonedCart.body')}
-        </Text>
+    return (
+      <EmailLayout brandName={brandName} preview={t('abandonedCart.preview')}>
+        <EmailHeading>{t('abandonedCart.heading')}</EmailHeading>
+        <EmailSubheading>
+          {t('abandonedCart.subheading', { name })}
+        </EmailSubheading>
+        <Section className="dark-mode-bg" style={CARD}>
+          <p className="dark-mode-text" style={TEXT_MB_2}>
+            {t('abandonedCart.body')}
+          </p>
 
-        {lines.length > 0 && (
-          <>
-            <Text className="dark-mode-text mb-1 text-sm font-semibold text-slate-600">
-              {t('abandonedCart.items')}
-            </Text>
-            {lines.map((line, i) => (
-              <Row key={i} className="border-b border-slate-200 py-1">
-                <Column className="dark-mode-text flex-1 text-sm text-slate-700">
-                  {line.title} × {line.quantity}
-                </Column>
-                <Column className="dark-mode-text text-right text-sm text-slate-700">
-                  {formatPrice(cartLineTotal(line), currency, locale)}
-                </Column>
-              </Row>
-            ))}
-          </>
-        )}
+          {lines.length > 0 && (
+            <>
+              <p className="dark-mode-text" style={TEXT_SM_LABEL}>
+                {t('abandonedCart.items')}
+              </p>
+              {lines.map((line, i) => (
+                <Row key={i} style={LINE_ROW_TIGHT}>
+                  <Column className="dark-mode-text" style={CELL_TITLE}>
+                    {line.title} × {line.quantity}
+                  </Column>
+                  <Column className="dark-mode-text" style={CELL_AMOUNT}>
+                    {formatPrice(cartLineTotal(line), currency, locale)}
+                  </Column>
+                </Row>
+              ))}
+            </>
+          )}
 
-        <Section className="mt-4 text-center">
-          <EmailButton url={url}>{t('abandonedCart.cta')}</EmailButton>
+          <Section style={BUTTON_ROW_TOP}>
+            <EmailButton url={url}>{t('abandonedCart.cta')}</EmailButton>
+          </Section>
         </Section>
-      </Section>
-      <EmailFooterLink url={url} />
-    </EmailLayout>
-  );
+        <EmailFooterLink url={url} />
+      </EmailLayout>
+    );
+  };
 }

@@ -1,19 +1,17 @@
-import { Button } from '@react-email/components';
+import { Button } from '#/emails/components/primitives';
 
 /**
- * Email template for resetting password
+ * Call-to-action button.
  *
- * @param {Object} props - Component props
- * @param {React.ReactNode} props.children - Button content
- * @param {string} props.url - URL for button
+ * @param {import('remix/component').Handle<{ url: string, children?: import('remix/component').RemixNode }>} handle
  */
-export default function EmailButton({ children, url }) {
-  return (
+export default function EmailButton(handle) {
+  return () => (
     <Button
-      href={url}
-      className="block rounded-md bg-indigo-600 px-5 py-3 font-medium text-white no-underline"
+      href={handle.props.url}
+      style="line-height:100%;text-decoration:none;display:block;max-width:100%;mso-padding-alt:0px;border-radius:0.375rem;background-color:rgb(79,57,246);padding-right:20px;padding-left:20px;padding-bottom:12px;padding-top:12px;font-weight:500;color:rgb(255,255,255);text-decoration-line:none"
     >
-      {children}
+      {handle.props.children}
     </Button>
   );
 }
