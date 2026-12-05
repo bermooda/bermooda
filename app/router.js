@@ -11,12 +11,14 @@ import { constants as zlib } from 'node:zlib';
 
 import { compression } from 'remix/middleware/compression';
 import { logger as accessLog } from 'remix/middleware/logger';
+import { render } from 'remix/middleware/render';
 import { staticFiles } from 'remix/middleware/static';
 import { createRouter, RequestMethods } from 'remix/router';
 
 import logger from '#/utils/logger.server';
 import { errorMiddleware } from '#/libs/error/middleware.server';
 
+import { assets } from '#/assets.server';
 import { routes } from '#/routes';
 import * as adminApi from '#/routes/api/admin/v1/_layout';
 import setupStatus from '#/routes/api/admin/v1/setup';
@@ -25,12 +27,14 @@ import setupApiKey from '#/routes/api/admin/v1/setup/api-key';
 import * as storefrontApi from '#/routes/api/v1/_layout';
 import adminAuth from '#/routes/auth/admin';
 import customerAuth from '#/routes/auth/customer';
+import devUi from '#/routes/dev/ui';
 import health from '#/routes/health';
 import robots from '#/routes/robots';
 import sitemap from '#/routes/sitemap';
 import setCurrency from '#/routes/storefront/api/set-currency';
 import setLocale from '#/routes/storefront/api/set-locale';
 import webhook from '#/routes/webhooks/$provider';
+import { renderErrorPage, renderNotFoundPage } from '#/ui/page.server';
 
 /** Vite fingerprints everything under `build/client/assets/`. */
 const IMMUTABLE = 'public, max-age=31536000, immutable';
@@ -47,15 +51,15 @@ export const BROTLI_QUALITY = 4;
 /**
  * Creates the app router.
  *
- * @param {object} options
- * @param {(request: Request) => Response | Promise<Response>} options.fallback
+ * @param {object} [options]
+ * @param {((request: Request) => Response | Promise<Response>) | null} [options.fallback]
  *   Handles every request no Remix route or static file answered (the React
- *   Router request handler).
+ *   Router request handler). Without it, those get the 404 page.
  * @param {string | null} [options.clientDir] Built browser files to serve
  *   (`build/client`). Null in development, where Vite serves them.
  * @returns {import('remix/router').Router}
  */
-export function createAppRouter({ fallback, clientDir = null }) {
+export function createAppRouter({ fallback = null, clientDir = null } = {}) {
   /** @type {import('remix/router').Middleware[]} */
   const middleware = [
     accessLog({
@@ -66,7 +70,7 @@ export function createAppRouter({ fallback, clientDir = null }) {
     compression({
       brotli: { params: { [zlib.BROTLI_PARAM_QUALITY]: BROTLI_QUALITY } },
     }),
-    errorMiddleware(),
+    errorMiddleware({ renderHtml: renderErrorPage }),
   ];
   if (clientDir) {
     middleware.push(
@@ -79,9 +83,20 @@ export function createAppRouter({ fallback, clientDir = null }) {
     );
   }
 
+  // After the static files: `context.render` for Remix pages, resolving
+  // islands (`clientEntry`) to script URLs through the asset server.
+  middleware.push(render({ assets }));
+
   const router = createRouter({
     middleware,
-    defaultHandler: ({ request }) => fallback(request),
+    defaultHandler: (context) =>
+      fallback ? fallback(context.request) : renderNotFoundPage(context),
+  });
+
+  router.get(routes.assets, async (context) => {
+    const response = await assets.fetch(context.request);
+    if (response) return response;
+    return fallback ? fallback(context.request) : renderNotFoundPage(context);
   });
 
   mapController(router, routes.health, health);
@@ -97,6 +112,9 @@ export function createAppRouter({ fallback, clientDir = null }) {
   mapController(router, routes.api.admin.v1.setup.admin, setupAdmin);
   mapController(router, routes.api.admin.v1.setup.apiKey, setupApiKey);
   mapGroup(router, adminApi);
+  if (process.env.NODE_ENV !== 'production') {
+    mapController(router, routes.dev.ui, devUi);
+  }
 
   return router;
 }

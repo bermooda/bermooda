@@ -1,11 +1,10 @@
-import { render } from '@react-email/render';
-
 import config, { PLATFORM_NAME } from '#/libs/config';
 import logger from '#/utils/logger.server';
 import { sendEmail } from '#/libs/email/index.server';
 import { get as settingsGet, SETTING_KEYS } from '#/core/settings/index.server';
 import { emailT } from '#/emails/i18n.server';
 import { resolveAuthEmailLocale } from '#/emails/locale.server';
+import { renderEmail } from '#/emails/render.server';
 import AbandonedCartEmail from '#/emails/shop/abandoned-cart';
 import BackInStockEmail from '#/emails/shop/back-in-stock';
 import CustomerWelcomeEmail from '#/emails/shop/customer-welcome';
@@ -34,21 +33,31 @@ async function resolveShopBrandName() {
 }
 
 /**
- * Render a React Email element (when present) and send via the active provider.
+ * Renders an email template (when given) and sends it via the active provider.
  *
  * @param {Object} options
  * @param {string} options.to
  * @param {string} options.subject
- * @param {import('react').ReactElement} [options.react]
- * @param {string} [options.html]
+ * @param {import('remix/component').Component<any>} [options.template]
+ * @param {Record<string, unknown>} [options.props] props of `template`
+ * @param {string} [options.html] ready-made HTML, instead of a template
  * @param {string} [options.text]
  * @param {string} [options.logMessage]
  * @returns {Promise<{ success: true, data: import('#/libs/email-types.server').EmailSendResult }>}
  */
-async function deliver({ to, subject, react, html, text, logMessage }) {
-  const renderedHtml = html ?? (react ? await render(react) : null);
+async function deliver({
+  to,
+  subject,
+  template,
+  props = {},
+  html,
+  text,
+  logMessage,
+}) {
+  const renderedHtml =
+    html ?? (template ? await renderEmail(template, props) : null);
   if (!renderedHtml) {
-    throw new Error('Email requires either react or html content');
+    throw new Error('Email requires either a template or html content');
   }
 
   /** @type {import('#/libs/email-types.server').EmailMessage} */
@@ -90,13 +99,12 @@ export async function sendWelcomeEmail({ email, name, locale }) {
     return await deliver({
       to: email,
       subject: t('authWelcome.subject', { platformName: PLATFORM_NAME }),
-      react: (
-        <WelcomeEmail
-          locale={resolvedLocale}
-          name={name}
-          getStartedUrl={`${config.baseUrl}${config.auth.customerCallbackUrl}`}
-        />
-      ),
+      template: WelcomeEmail,
+      props: {
+        locale: resolvedLocale,
+        name,
+        getStartedUrl: `${config.baseUrl}${config.auth.customerCallbackUrl}`,
+      },
       logMessage: 'Welcome email sent successfully',
     });
   } catch (error) {
@@ -132,13 +140,8 @@ export async function sendVerificationEmail({
     return await deliver({
       to: email,
       subject: t('authVerify.subject'),
-      react: (
-        <VerifyEmailTemplate
-          locale={resolvedLocale}
-          name={name}
-          verificationUrl={verificationUrl}
-        />
-      ),
+      template: VerifyEmailTemplate,
+      props: { locale: resolvedLocale, name, verificationUrl },
       logMessage: 'Verification email sent successfully',
     });
   } catch (error) {
@@ -174,13 +177,8 @@ export async function sendPasswordResetEmail({
     return await deliver({
       to: email,
       subject: t('authResetPassword.subject'),
-      react: (
-        <ResetPasswordTemplate
-          locale={resolvedLocale}
-          name={name}
-          resetUrl={resetUrl}
-        />
-      ),
+      template: ResetPasswordTemplate,
+      props: { locale: resolvedLocale, name, resetUrl },
       logMessage: 'Password reset email sent successfully',
     });
   } catch (error) {
@@ -213,13 +211,8 @@ export async function sendTwoFactorOtpEmail({ email, name, otp, locale }) {
     return await deliver({
       to: email,
       subject: t('authTwoFactor.subject'),
-      react: (
-        <TwoFactorOtpTemplate
-          locale={resolvedLocale}
-          name={firstName}
-          otp={otp}
-        />
-      ),
+      template: TwoFactorOtpTemplate,
+      props: { locale: resolvedLocale, name: firstName, otp },
       logMessage: 'Two-factor OTP email sent successfully',
     });
   } catch (error) {
@@ -247,13 +240,8 @@ export async function sendOrderConfirmationEmail({
     return await deliver({
       to: email,
       subject: t('orderConfirmation.subject'),
-      react: (
-        <OrderConfirmationEmail
-          locale={locale}
-          brandName={brandName}
-          {...props}
-        />
-      ),
+      template: OrderConfirmationEmail,
+      props: { locale, brandName, ...props },
       logMessage: 'Order confirmation email sent successfully',
     });
   } catch (error) {
@@ -279,9 +267,8 @@ export async function sendOrderShippedEmail({
     return await deliver({
       to: email,
       subject: t('orderShipped.subject'),
-      react: (
-        <OrderShippedEmail locale={locale} brandName={brandName} {...props} />
-      ),
+      template: OrderShippedEmail,
+      props: { locale, brandName, ...props },
       logMessage: 'Order shipped email sent successfully',
     });
   } catch (error) {
@@ -307,9 +294,8 @@ export async function sendOrderDeliveredEmail({
     return await deliver({
       to: email,
       subject: t('orderDelivered.subject'),
-      react: (
-        <OrderDeliveredEmail locale={locale} brandName={brandName} {...props} />
-      ),
+      template: OrderDeliveredEmail,
+      props: { locale, brandName, ...props },
       logMessage: 'Order delivered email sent successfully',
     });
   } catch (error) {
@@ -335,9 +321,8 @@ export async function sendOrderRefundedEmail({
     return await deliver({
       to: email,
       subject: t('orderRefunded.subject'),
-      react: (
-        <OrderRefundedEmail locale={locale} brandName={brandName} {...props} />
-      ),
+      template: OrderRefundedEmail,
+      props: { locale, brandName, ...props },
       logMessage: 'Order refunded email sent successfully',
     });
   } catch (error) {
@@ -363,9 +348,8 @@ export async function sendReturnReceivedEmail({
     return await deliver({
       to: email,
       subject: t('returnReceived.subject'),
-      react: (
-        <ReturnReceivedEmail locale={locale} brandName={brandName} {...props} />
-      ),
+      template: ReturnReceivedEmail,
+      props: { locale, brandName, ...props },
       logMessage: 'Return received email sent successfully',
     });
   } catch (error) {
@@ -393,13 +377,8 @@ export async function sendPasswordResetAdminEmail({
     return await deliver({
       to: email,
       subject: t('passwordResetAdmin.subject'),
-      react: (
-        <PasswordResetAdminEmail
-          locale={locale}
-          name={name}
-          resetUrl={resetUrl}
-        />
-      ),
+      template: PasswordResetAdminEmail,
+      props: { locale, name, resetUrl },
       logMessage: 'Admin password reset email sent successfully',
     });
   } catch (error) {
@@ -429,9 +408,8 @@ export async function sendStaffInviteEmail({
     return await deliver({
       to: email,
       subject: t('staffInvite.subject', { platformName: PLATFORM_NAME }),
-      react: (
-        <StaffInviteEmail locale={locale} name={name} inviteUrl={inviteUrl} />
-      ),
+      template: StaffInviteEmail,
+      props: { locale, name, inviteUrl },
       logMessage: 'Staff invite email sent successfully',
     });
   } catch (error) {
@@ -460,14 +438,8 @@ export async function sendPasswordResetCustomerEmail({
     return await deliver({
       to: email,
       subject: t('passwordResetCustomer.subject'),
-      react: (
-        <PasswordResetCustomerEmail
-          locale={locale}
-          name={name}
-          resetUrl={resetUrl}
-          brandName={brandName}
-        />
-      ),
+      template: PasswordResetCustomerEmail,
+      props: { locale, name, resetUrl, brandName },
       logMessage: 'Customer password reset email sent successfully',
     });
   } catch (error) {
@@ -496,14 +468,8 @@ export async function sendCustomerWelcomeEmail({
     return await deliver({
       to: email,
       subject: t('customerWelcome.subject', { shopName }),
-      react: (
-        <CustomerWelcomeEmail
-          locale={locale}
-          name={name}
-          accountUrl={accountUrl}
-          shopName={shopName}
-        />
-      ),
+      template: CustomerWelcomeEmail,
+      props: { locale, name, accountUrl, shopName },
       logMessage: 'Customer welcome email sent successfully',
     });
   } catch (error) {
@@ -529,9 +495,8 @@ export async function sendAbandonedCartEmail({
     return await deliver({
       to: email,
       subject: t('abandonedCart.subject'),
-      react: (
-        <AbandonedCartEmail locale={locale} brandName={brandName} {...props} />
-      ),
+      template: AbandonedCartEmail,
+      props: { locale, brandName, ...props },
       logMessage: 'Abandoned cart email sent successfully',
     });
   } catch (error) {
@@ -554,13 +519,8 @@ export async function sendBackInStockEmail({ to, variant, locale = 'en' }) {
     return await deliver({
       to,
       subject: t('backInStock.subject'),
-      react: (
-        <BackInStockEmail
-          locale={locale}
-          brandName={brandName}
-          variant={variant}
-        />
-      ),
+      template: BackInStockEmail,
+      props: { locale, brandName, variant },
       logMessage: 'Back-in-stock email sent successfully',
     });
   } catch (error) {

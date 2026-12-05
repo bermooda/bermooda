@@ -92,6 +92,9 @@ A `.env` file must exist in the repo root (see `.env.example`). `npm run setup` 
 | Lint                   | `npm run lint` (oxlint + oxfmt --check)            |
 | Format                 | `npm run fmt`                                      |
 | Build                  | `npm run build`                                    |
+| Remix page stylesheet  | `npm run build:css` (also run by `build`)          |
+| UI kit visual tests    | `npm run visual:ui -- check` (dev server running)  |
+| UI kit icons           | `npm run icons:generate`                           |
 | Tests                  | `npm run test`                                     |
 | New migration          | `npm run prisma:migrate -- --name <name>`          |
 | Set extension settings | `npm run cli:set-extensions`                       |
@@ -109,3 +112,4 @@ A `.env` file must exist in the repo root (see `.env.example`). `npm run setup` 
 - **Emails:** shop transactional templates in `app/emails/shop/`; auth templates in `app/emails/templates/`. Optional email transports are external plugins (`@bermooda/plugin-resend`, `@bermooda/plugin-sendgrid`, `@bermooda/plugin-aws-ses`) activated under Admin → Plugins — see [.cursor/rules/email-providers.mdc](.cursor/rules/email-providers.mdc).
 - **Extensions:** `app/themes/` and `app/plugins/` are empty in the repo and gitignored. `npm run setup` (or `npm run extensions:install`) installs the default theme from a sibling checkout or npm — not plugins. `npm run build` runs `prebuild` → `extensions:install-deps` so nested deps exist. Extensions run from source at runtime with their own nested `node_modules`, so every theme and plugin `package.json` must set `"type": "module"`.
 - **Locale:** storefront locale is cookie-driven, not in URL paths.
+- **Styles of Remix pages:** Tailwind v4 is not supported by `remix/assets`, so the Tailwind CLI builds `app/styles/app.css` into `build/styles/app.css` (`npm run build:css`; `npm run dev:server` keeps it in `--watch`). The asset server serves it at `/_assets/styles/app.css`. React pages still get the stylesheet from Vite.

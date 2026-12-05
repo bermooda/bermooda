@@ -1,0 +1,72 @@
+<!DOCTYPE html "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html class="white dark-mode" dir="ltr" lang="en">
+  <head>
+    <meta content="text/html; charset=UTF-8" http-equiv="Content-Type">
+    <meta name="x-apple-disable-message-reformatting">
+    <meta content="light dark" name="color-scheme">
+    <meta content="light dark" name="supported-color-schemes">
+    <style>
+      "\n            @media (prefers-color-scheme: dark) {\n              .dark-mode { background-color: #16161e !important; color: #F9FAFB !important; }\n              .dark-mode-text { color: #F9FAFB !important; }\n              .dark-mode-text-secondary { color: #A1A1AA !important; }\n              .dark-mode-heading { color: #F3F4F6 !important; }\n              .dark-mode-bg { background-color: #242534 !important; }\n              .dark-mode-border { border-color: #242534 !important; }\n              .dark-mode-link { color: #93C5FD !important; }\n              .dark-mode-logo { display: none !important; }\n              .dark-mode-logo-dark { display: block !important; }\n            }\n          "
+  <body class="dark-mode">
+    <div data-skip-in-text="true" style="display:none;overflow:hidden;line-height:1px;opacity:0;max-height:0;max-width:0">
+      "You left something behind"
+      <div>
+        " ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿ ‌​‍‎‏﻿"
+    <table align="center" border="0" cellpadding="0" cellspacing="0" role="presentation" width="100%">
+      <tbody>
+        <tr>
+          <td style="font-family:ui-sans-serif,system-ui,sans-serif,\"Apple Color Emoji\",\"Segoe UI Emoji\",\"Segoe UI Symbol\",\"Noto Color Emoji\"">
+            <table align="center" border="0" cellpadding="0" cellspacing="0" role="presentation" style="max-width:600px;border-radius:0.375rem;padding-right:1rem;padding-left:1rem;padding-bottom:2rem;padding-top:2rem" width="100%">
+              <tbody>
+                <tr style="width:100%">
+                  <td>
+                    <table align="center" border="0" cellpadding="0" cellspacing="0" role="presentation" style="margin-top:1.25rem" width="100%">
+                      <tbody>
+                        <tr>
+                          <td>
+                            <img alt="Shop & Co Logo" class="dark-mode-logo" height="50" src="https://shop.example/assets/images/logo.svg" style="display:block;outline:none;border:none;text-decoration:none;margin-right:auto;margin-left:auto;margin-bottom:0px;margin-top:0px" width="50">
+                            <img alt="Shop & Co Logo" class="dark-mode-logo-dark" height="50" src="https://shop.example/assets/images/logo-dark.svg" style="display:none;outline:none;border:none;text-decoration:none;margin-right:auto;margin-left:auto;margin-bottom:0px;margin-top:0px" width="50">
+                    <h1 class="dark-mode-heading" style="margin-top:2.5rem;margin-bottom:1.5rem;text-align:center;font-size:1.5rem;line-height:1.3333333333333333;font-weight:700;color:rgb(29,41,61)">
+                      "You left something in your cart"
+                    <p class="dark-mode-text" style="font-size:1rem;line-height:1.5;margin-bottom:1rem;padding-bottom:1rem;padding-top:1rem;text-align:center;color:rgb(49,65,88);margin-top:16px">
+                      "Hey Ada, still thinking it over?"
+                    <table align="center" border="0" cellpadding="0" cellspacing="0" class="dark-mode-bg" role="presentation" style="border-radius:0.75rem;background-color:rgb(238,242,255);padding-right:1.5rem;padding-left:1.5rem;padding-bottom:1rem;padding-top:1rem" width="100%">
+                      <tbody>
+                        <tr>
+                          <td>
+                            <p class="dark-mode-text" style="font-size:1rem;line-height:1.5;margin-bottom:0.5rem;color:rgb(49,65,88);margin-top:16px">
+                              "Your cart is saved and ready when you are. Don't let these items sell out!"
+                            <p class="dark-mode-text" style="font-size:0.875rem;line-height:1.4285714285714286;margin-bottom:0.25rem;font-weight:600;color:rgb(69,85,108);margin-top:16px">
+                              "Items in your cart"
+                            <table align="center" border="0" cellpadding="0" cellspacing="0" role="presentation" style="border-bottom-style:solid;border-bottom-width:1px;border-color:rgb(226,232,240);padding-bottom:0.25rem;padding-top:0.25rem" width="100%">
+                              <tbody style="width:100%">
+                                <tr style="width:100%">
+                                  <td class="dark-mode-text" data-id="__react-email-column" style="flex:1;font-size:0.875rem;line-height:1.4285714285714286;color:rgb(49,65,88)">
+                                    "Linen shirt × 2"
+                                  <td class="dark-mode-text" data-id="__react-email-column" style="text-align:right;font-size:0.875rem;line-height:1.4285714285714286;color:rgb(49,65,88)">
+                                    "€90.00"
+                            <table align="center" border="0" cellpadding="0" cellspacing="0" role="presentation" style="border-bottom-style:solid;border-bottom-width:1px;border-color:rgb(226,232,240);padding-bottom:0.25rem;padding-top:0.25rem" width="100%">
+                              <tbody style="width:100%">
+                                <tr style="width:100%">
+                                  <td class="dark-mode-text" data-id="__react-email-column" style="flex:1;font-size:0.875rem;line-height:1.4285714285714286;color:rgb(49,65,88)">
+                                    "Mug × 1"
+                                  <td class="dark-mode-text" data-id="__react-email-column" style="text-align:right;font-size:0.875rem;line-height:1.4285714285714286;color:rgb(49,65,88)">
+                                    "€12.50"
+                            <table align="center" border="0" cellpadding="0" cellspacing="0" role="presentation" style="margin-top:1rem;text-align:center" width="100%">
+                              <tbody>
+                                <tr>
+                                  <td>
+                                    <a href="https://shop.example/cart?token=abc&x=1" style="line-height:100%;text-decoration:none;display:block;max-width:100%;mso-padding-alt:0px;border-radius:0.375rem;background-color:rgb(79,57,246);padding-right:20px;padding-left:20px;padding-bottom:12px;padding-top:12px;font-weight:500;color:rgb(255,255,255);text-decoration-line:none" target="_blank">
+                                      <span>
+                                        <!--[if mso]><i style="mso-font-width:500%;mso-text-raise:18" hidden>  </i><![endif]-->
+                                      <span style="max-width:100%;display:inline-block;line-height:120%;mso-padding-alt:0px;mso-text-raise:9px">
+                                        "Complete Your Purchase"
+                                      <span>
+                                        <!--[if mso]><i style="mso-font-width:500%" hidden>  ​</i><![endif]-->
+                    <p class="dark-mode-text" style="font-size:0.875rem;line-height:1.4285714285714286;margin-top:1.5rem;padding-bottom:1rem;padding-top:1rem;color:rgb(49,65,88);margin-bottom:16px">
+                      "If the button above doesn't work, you can also use this link: "
+                      <a class="dark-mode-link" href="https://shop.example/cart?token=abc&x=1" style="color:rgb(79,57,246);text-decoration-line:none" target="_blank">
+                        "https://shop.example/cart?token=abc&x=1"
+                    <hr class="dark-mode-border" style="width:100%;border:none;border-top:1px solid #eaeaea;margin-bottom:1.5rem;margin-top:1.5rem;border-color:rgb(241,245,249)">
+                    <p class="dark-mode-text-secondary" style="font-size:0.875rem;line-height:1.4285714285714286;text-align:center;color:rgb(98,116,142);margin-top:16px;margin-bottom:16px">
+                      "© 2026 Shop & Co. All rights reserved."

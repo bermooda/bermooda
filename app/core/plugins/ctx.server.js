@@ -5,8 +5,8 @@ import logger from '#/utils/logger.server';
 import prisma from '#/libs/prisma.server';
 import queue from '#/libs/queue.server';
 import { queueEmit } from '#/core/events/job.server';
-import { translate } from '#/core/i18n';
 import { DEFAULT_LOCALE } from '#/core/i18n/locales';
+import { translate } from '#/core/i18n/translate';
 import { pluginSettingStorageKey } from '#/core/plugins/settings.server';
 import {
   get as settingsGet,

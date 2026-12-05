@@ -59,3 +59,13 @@ These helpers changed with the move to Remix handlers. Only code that imports th
 - `requireAdminApiScope(scope)` returns action middleware that answers `403`; it used to be called as `requireAdminApiScope(context, scope)` inside a loader or action and threw.
 - `adminAuthHandlerMiddleware` and `customerAuthHandlerMiddleware` are now `adminAuthHandler` and `customerAuthHandler`.
 - `requireMethod`, `requireOneOfMethods` and `methodNotAllowedResponse` (`#/libs/api/…`) are gone: the router answers methods a route does not define.
+
+## Phase 3: Rendering foundation and emails
+
+### Shop owners
+
+- **`npm run build` also builds `build/styles/app.css`** with the Tailwind CLI (`npm run build:css`), the stylesheet of pages rendered by Remix. If your deployment runs `react-router build` directly instead of `npm run build`, add `npm run build:css` after it.
+- **Unhandled errors show an error page to browsers.** A request that accepts HTML now gets the same "Oops!" page the React app shows (with the message and stack in development) instead of a plain-text `Internal Server Error`. API clients that do not ask for `text/html` still get the plain text. The status stays `500`, and the error is logged and alerted as before.
+- **`/_assets/*` is reserved** for the browser modules and styles of Remix pages. A page, redirect or proxy rule of your own on that path no longer reaches the shop.
+- **Email templates are `remix/component` now** (`app/emails/`), rendered with `renderToString`; the `@react-email/*` packages are gone. The emails themselves are unchanged (their HTML was snapshotted before and after). If you edited a template, port your change: components are setup functions that return a render function (`function Footer(handle) { return () => <p>{handle.props.text}</p>; }`), the shared layout is `EmailLayout` in `app/emails/components/layout.jsx`, and `deliver()` takes `template` and `props` instead of a `react` element. See `app/emails/README.md`.
+- **`/dev/ui` is reserved outside production** for the UI kit's fixture pages. Production does not serve it.

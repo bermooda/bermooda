@@ -1,60 +1,61 @@
-import { Section, Text } from '@react-email/components';
-
 import config from '#/libs/config';
-import EmailButton from '#/emails/components/button';
-import EmailFooterLink from '#/emails/components/footer-link';
-import EmailHeading from '#/emails/components/heading';
-import EmailLayout from '#/emails/components/layout';
-import EmailSubheading from '#/emails/components/subheading';
+import EmailLayout, {
+  Card,
+  EmailButton,
+  Text,
+} from '#/emails/components/layout';
+import { TEXT_SM } from '#/emails/components/styles';
 import { emailT } from '#/emails/i18n.server';
 
 /**
- * @param {Object} props
- * @param {string} [props.locale]
- * @param {string} [props.brandName]
- * @param {string} props.orderNumber
- * @param {string} [props.orderUrl]
- * @param {string} [props.carrier]
- * @param {string} [props.trackingNumber]
- * @param {string} [props.trackingUrl]
+ * @param {import('remix/component').Handle<{
+ *   locale?: string,
+ *   brandName?: string,
+ *   orderNumber: string,
+ *   orderUrl?: string,
+ *   carrier?: string,
+ *   trackingNumber?: string,
+ *   trackingUrl?: string,
+ * }>} handle
  */
-export default function OrderShippedEmail({
-  locale = 'en',
-  orderNumber,
-  orderUrl,
-  carrier,
-  trackingNumber,
-  trackingUrl,
-  brandName,
-}) {
-  const t = emailT(locale);
-  const url = trackingUrl ?? orderUrl ?? `${config.baseUrl}/account/orders`;
-  const heading = t('orderShipped.heading');
+export default function OrderShippedEmail(handle) {
+  return () => {
+    const {
+      locale = 'en',
+      orderNumber,
+      orderUrl,
+      carrier,
+      trackingNumber,
+      trackingUrl,
+      brandName,
+    } = handle.props;
+    const t = emailT(locale);
+    const url = trackingUrl ?? orderUrl ?? `${config.baseUrl}/account/orders`;
+    const heading = t('orderShipped.heading');
 
-  return (
-    <EmailLayout brandName={brandName} preview={`${heading} — ${orderNumber}`}>
-      <EmailHeading>{heading}</EmailHeading>
-      <EmailSubheading>
-        {t('orderShipped.subheading', { orderNumber })}
-      </EmailSubheading>
+    return (
+      <EmailLayout
+        brandName={brandName}
+        preview={`${heading} — ${orderNumber}`}
+        heading={heading}
+        subheading={t('orderShipped.subheading', { orderNumber })}
+        linkUrl={orderUrl ?? `${config.baseUrl}/account/orders`}
+      >
+        <Card>
+          {carrier && (
+            <Text style={TEXT_SM}>
+              {t('orderShipped.carrier')}: <strong>{carrier}</strong>
+            </Text>
+          )}
+          {trackingNumber && (
+            <Text style={TEXT_SM}>
+              {t('orderShipped.tracking')}: <strong>{trackingNumber}</strong>
+            </Text>
+          )}
+        </Card>
 
-      <Section className="dark-mode-bg rounded-xl bg-indigo-50 px-6 py-4">
-        {carrier && (
-          <Text className="dark-mode-text text-sm text-slate-700">
-            {t('orderShipped.carrier')}: <strong>{carrier}</strong>
-          </Text>
-        )}
-        {trackingNumber && (
-          <Text className="dark-mode-text text-sm text-slate-700">
-            {t('orderShipped.tracking')}: <strong>{trackingNumber}</strong>
-          </Text>
-        )}
-      </Section>
-
-      <Section className="my-4 text-center">
         <EmailButton url={url}>{t('orderShipped.cta')}</EmailButton>
-      </Section>
-      <EmailFooterLink url={orderUrl ?? `${config.baseUrl}/account/orders`} />
-    </EmailLayout>
-  );
+      </EmailLayout>
+    );
+  };
 }

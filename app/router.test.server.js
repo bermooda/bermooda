@@ -105,6 +105,118 @@ describe('createAppRouter', () => {
     );
   });
 
+  it('answers unknown URLs with the 404 page when there is no fallback', async () => {
+    const router = createAppRouter();
+
+    const response = await router.fetch(
+      new Request('http://shop.test/nowhere', {
+        headers: { Cookie: 'theme=dark' },
+      })
+    );
+
+    expect(response.status).toBe(404);
+    expect(response.headers.get('content-type')).toMatch(/^text\/html/);
+    const html = await response.text();
+    expect(html).toMatch(/^<!DOCTYPE html><html lang="en" class="[^"]* dark">/);
+    expect(html).toContain(
+      '<main class="container mx-auto p-4 pt-16"><h1>404</h1><p>The requested page could not be found.</p></main>'
+    );
+  });
+
+  it('serves browser modules from /_assets, never server or test files', async () => {
+    const fallback = vi.fn(() => new Response('fallback', { status: 404 }));
+    const router = createAppRouter({ fallback });
+
+    const entry = await router.fetch(
+      'http://shop.test/_assets/app/ui/public/entry.js'
+    );
+    expect(entry.status).toBe(200);
+    expect(entry.headers.get('content-type')).toMatch(/javascript/);
+    expect(await entry.text()).toContain('/_assets/npm/');
+    expect(fallback).not.toHaveBeenCalled();
+
+    for (const path of [
+      '/_assets/app/assets.server.js',
+      '/_assets/app/ui/page.server.jsx',
+      '/_assets/app/ui/public/cx.test.js',
+      '/_assets/app/core/settings/index.server.js',
+    ]) {
+      const denied = await router.fetch(`http://shop.test${path}`);
+      expect(denied.status, path).toBe(404);
+    }
+    expect(fallback).toHaveBeenCalledTimes(4);
+  });
+
+  it('shows browsers the error page instead of the plain-text 500', async () => {
+    const router = createAppRouter({
+      fallback: () => {
+        throw new Error('secret database detail');
+      },
+    });
+
+    const response = await router.fetch(
+      new Request('http://shop.test/admin', {
+        headers: { Accept: 'text/html,application/xhtml+xml,*/*;q=0.8' },
+      })
+    );
+
+    expect(response.status).toBe(500);
+    expect(response.headers.get('content-type')).toMatch(/^text\/html/);
+    const html = await response.text();
+    expect(html).toMatch(/^<!DOCTYPE html><html lang="en"/);
+    expect(html).toContain(
+      '<main class="container mx-auto p-4 pt-16"><h1>Oops!</h1><p>An unexpected error occurred.</p></main>'
+    );
+    expect(html).not.toContain('secret database detail');
+    expect(sendErrorAlert).toHaveBeenCalledOnce();
+  });
+
+  it('shows the error message and stack in development', async () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    try {
+      const router = createAppRouter({
+        fallback: () => {
+          throw new Error('broken <loader>');
+        },
+      });
+
+      const response = await router.fetch(
+        new Request('http://shop.test/admin', {
+          headers: { Accept: 'text/html' },
+        })
+      );
+
+      const html = await response.text();
+      expect(html).toContain('<h1>Oops!</h1><p>broken &lt;loader&gt;</p>');
+      expect(html).toContain('<pre class="w-full overflow-x-auto p-4"><code>');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('falls back to plain text when the error page itself fails', async () => {
+    const page = await import('#/ui/page.server');
+    const spy = vi
+      .spyOn(page, 'renderErrorPage')
+      .mockRejectedValue(new Error('render failed'));
+    try {
+      const router = createAppRouter({
+        fallback: () => {
+          throw new Error('boom');
+        },
+      });
+      const response = await router.fetch(
+        new Request('http://shop.test/admin', {
+          headers: { Accept: 'text/html' },
+        })
+      );
+      expect(response.status).toBe(500);
+      expect(await response.text()).toBe('Internal Server Error');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('compresses large text responses', async () => {
     const router = createAppRouter({
       fallback: () =>

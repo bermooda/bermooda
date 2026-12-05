@@ -1,50 +1,45 @@
-import { Section, Text } from '@react-email/components';
-
 import { PLATFORM_NAME } from '#/libs/config';
-import EmailButton from '#/emails/components/button';
-import EmailFooterLink from '#/emails/components/footer-link';
-import EmailHeading from '#/emails/components/heading';
-import EmailLayout from '#/emails/components/layout';
-import EmailSubheading from '#/emails/components/subheading';
+import EmailLayout, {
+  Card,
+  EmailButton,
+  Text,
+} from '#/emails/components/layout';
+import {
+  CARD_COMPACT,
+  TEXT_LEAD,
+  TEXT_SPACED,
+} from '#/emails/components/styles';
 import { emailT } from '#/emails/i18n.server';
 
 /**
  * Email template for resetting password
  *
- * @param {Object} props
- * @param {string} [props.locale]
- * @param {string} [props.name]
- * @param {string} props.resetUrl
+ * @param {import('remix/component').Handle<{
+ *   locale?: string,
+ *   name?: string,
+ *   resetUrl: string,
+ * }>} handle
  */
-export default function ResetPasswordTemplate({
-  locale = 'en',
-  name = 'there',
-  resetUrl,
-}) {
-  const t = emailT(locale);
-  const platformName = PLATFORM_NAME;
+export default function ResetPasswordTemplate(handle) {
+  return () => {
+    const { locale = 'en', name = 'there', resetUrl } = handle.props;
+    const t = emailT(locale);
+    const platformName = PLATFORM_NAME;
 
-  return (
-    <EmailLayout preview={t('authResetPassword.preview', { platformName })}>
-      <EmailHeading>{t('authResetPassword.heading')}</EmailHeading>
-      <EmailSubheading>
-        {t('authResetPassword.subheading', { name })}
-      </EmailSubheading>
-      <Section className="dark-mode-bg rounded-xl bg-indigo-50 px-6 py-2">
-        <Text className="dark-mode-text mb-4 pb-4 text-base text-slate-700">
-          {t('authResetPassword.body')}
-        </Text>
-        <Section className="my-4 text-center">
+    return (
+      <EmailLayout
+        preview={t('authResetPassword.preview', { platformName })}
+        heading={t('authResetPassword.heading')}
+        subheading={t('authResetPassword.subheading', { name })}
+        linkUrl={resetUrl}
+      >
+        <Card style={CARD_COMPACT}>
+          <Text style={TEXT_LEAD}>{t('authResetPassword.body')}</Text>
           <EmailButton url={resetUrl}>{t('authResetPassword.cta')}</EmailButton>
-        </Section>
-        <Text className="dark-mode-text mb-4 py-4 text-base text-slate-700">
-          {t('authResetPassword.expiry')}
-        </Text>
-        <Text className="dark-mode-text text-base text-slate-700">
-          {t('authResetPassword.ignore')}
-        </Text>
-      </Section>
-      <EmailFooterLink url={resetUrl} />
-    </EmailLayout>
-  );
+          <Text style={TEXT_SPACED}>{t('authResetPassword.expiry')}</Text>
+          <Text>{t('authResetPassword.ignore')}</Text>
+        </Card>
+      </EmailLayout>
+    );
+  };
 }

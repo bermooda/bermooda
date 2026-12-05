@@ -6,9 +6,9 @@ import {
   emailT,
   loadEmailMessages,
 } from '#/emails/i18n.server';
-import deCatalog from '#/emails/i18n/de.json';
-import enCatalog from '#/emails/i18n/en.json';
-import frCatalog from '#/emails/i18n/fr.json';
+import deCatalog from '#/emails/i18n/de.json' with { type: 'json' };
+import enCatalog from '#/emails/i18n/en.json' with { type: 'json' };
+import frCatalog from '#/emails/i18n/fr.json' with { type: 'json' };
 
 describe('email i18n catalogs', () => {
   beforeEach(() => {

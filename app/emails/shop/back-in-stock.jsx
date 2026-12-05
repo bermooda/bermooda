@@ -1,42 +1,40 @@
-import { Section, Text } from '@react-email/components';
-
 import config from '#/libs/config';
-import EmailButton from '#/emails/components/button';
-import EmailFooterLink from '#/emails/components/footer-link';
-import EmailHeading from '#/emails/components/heading';
-import EmailLayout from '#/emails/components/layout';
+import EmailLayout, {
+  Card,
+  EmailButton,
+  Text,
+} from '#/emails/components/layout';
+import { BUTTON_ROW_TOP } from '#/emails/components/styles';
 import { emailT } from '#/emails/i18n.server';
 
 /**
- * @param {Object} props
- * @param {string} [props.locale]
- * @param {string} [props.brandName]
- * @param {{ sku?: string|null }} [props.variant]
+ * @param {import('remix/component').Handle<{
+ *   locale?: string,
+ *   brandName?: string,
+ *   variant?: { sku?: string | null },
+ * }>} handle
  */
-export default function BackInStockEmail({
-  locale = 'en',
-  brandName,
-  variant,
-}) {
-  const t = emailT(locale);
-  const sku = variant?.sku ?? 'this item';
-  const shopUrl = `${config.baseUrl}/search?q=${encodeURIComponent(sku)}`;
+export default function BackInStockEmail(handle) {
+  return () => {
+    const { locale = 'en', brandName, variant } = handle.props;
+    const t = emailT(locale);
+    const sku = variant?.sku ?? 'this item';
+    const shopUrl = `${config.baseUrl}/search?q=${encodeURIComponent(sku)}`;
 
-  return (
-    <EmailLayout
-      brandName={brandName}
-      preview={t('backInStock.preview', { sku })}
-    >
-      <EmailHeading>{t('backInStock.heading')}</EmailHeading>
-      <Section className="dark-mode-bg rounded-xl bg-indigo-50 px-6 py-4">
-        <Text className="dark-mode-text text-base text-slate-700">
-          {t('backInStock.body', { sku })}
-        </Text>
-        <Section className="mt-4 text-center">
-          <EmailButton url={shopUrl}>{t('backInStock.cta')}</EmailButton>
-        </Section>
-      </Section>
-      <EmailFooterLink url={shopUrl} />
-    </EmailLayout>
-  );
+    return (
+      <EmailLayout
+        brandName={brandName}
+        preview={t('backInStock.preview', { sku })}
+        heading={t('backInStock.heading')}
+        linkUrl={shopUrl}
+      >
+        <Card>
+          <Text>{t('backInStock.body', { sku })}</Text>
+          <EmailButton url={shopUrl} rowStyle={BUTTON_ROW_TOP}>
+            {t('backInStock.cta')}
+          </EmailButton>
+        </Card>
+      </EmailLayout>
+    );
+  };
 }

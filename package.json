@@ -10,7 +10,8 @@
     "node": ">=24.3"
   },
   "scripts": {
-    "build": "react-router build",
+    "build": "react-router build && npm run build:css",
+    "build:css": "tailwindcss --input app/styles/app.css --output build/styles/app.css --minify",
     "prebuild": "node scripts/ensure-bermooda-config.mjs && node scripts/install-extension-deps.mjs --omit=dev && node scripts/sync-extension-tw-sources.mjs",
     "dev": "op run --env-file=.env -- npm run dev:server",
     "dev:server": "node --env-file-if-exists=.env scripts/dev.mjs",
@@ -36,6 +37,8 @@
     "extensions:install": "node scripts/install-default-extensions.mjs",
     "extensions:install-deps": "node scripts/install-extension-deps.mjs",
     "visual:admin": "node scripts/admin-visual-baseline.mjs",
+    "visual:ui": "node --import ./scripts/node-loader/register.mjs scripts/ui-kit-visual.mjs",
+    "icons:generate": "node scripts/generate-icons.mjs && oxfmt app/ui/public/icons",
     "contract:record": "node --env-file-if-exists=.env scripts/http-contract.mjs record",
     "contract:verify": "node --env-file-if-exists=.env scripts/http-contract.mjs verify"
   },
@@ -49,9 +52,6 @@
     "@prisma/adapter-better-sqlite3": "^7.9.1",
     "@prisma/adapter-pg": "^7.9.1",
     "@prisma/client": "^7.9.1",
-    "@react-email/body": "^0.3.0",
-    "@react-email/components": "^1.0.12",
-    "@react-email/render": "^2.1.0",
     "@react-router/dev": "^8.3.0",
     "@react-router/node": "^8.3.0",
     "@remix-run/ui": "0.14.0",

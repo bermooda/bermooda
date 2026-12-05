@@ -1,47 +1,41 @@
-import { Section, Text } from '@react-email/components';
-
 import config from '#/libs/config';
-import EmailButton from '#/emails/components/button';
-import EmailFooterLink from '#/emails/components/footer-link';
-import EmailHeading from '#/emails/components/heading';
-import EmailLayout from '#/emails/components/layout';
-import EmailSubheading from '#/emails/components/subheading';
+import EmailLayout, {
+  Card,
+  EmailButton,
+  Text,
+} from '#/emails/components/layout';
+import { CARD_SUCCESS, TEXT_SM } from '#/emails/components/styles';
 import { emailT } from '#/emails/i18n.server';
 
 /**
- * @param {Object} props
- * @param {string} [props.locale]
- * @param {string} [props.brandName]
- * @param {string} props.orderNumber
- * @param {string} [props.orderUrl]
+ * @param {import('remix/component').Handle<{
+ *   locale?: string,
+ *   brandName?: string,
+ *   orderNumber: string,
+ *   orderUrl?: string,
+ * }>} handle
  */
-export default function OrderDeliveredEmail({
-  locale = 'en',
-  orderNumber,
-  orderUrl,
-  brandName,
-}) {
-  const t = emailT(locale);
-  const url = orderUrl ?? `${config.baseUrl}/account/orders`;
-  const heading = t('orderDelivered.heading');
+export default function OrderDeliveredEmail(handle) {
+  return () => {
+    const { locale = 'en', orderNumber, orderUrl, brandName } = handle.props;
+    const t = emailT(locale);
+    const url = orderUrl ?? `${config.baseUrl}/account/orders`;
+    const heading = t('orderDelivered.heading');
 
-  return (
-    <EmailLayout brandName={brandName} preview={`${heading} — ${orderNumber}`}>
-      <EmailHeading>{heading}</EmailHeading>
-      <EmailSubheading>
-        {t('orderDelivered.subheading', { orderNumber })}
-      </EmailSubheading>
+    return (
+      <EmailLayout
+        brandName={brandName}
+        preview={`${heading} — ${orderNumber}`}
+        heading={heading}
+        subheading={t('orderDelivered.subheading', { orderNumber })}
+        linkUrl={url}
+      >
+        <Card style={CARD_SUCCESS}>
+          <Text style={TEXT_SM}>{t('orderDelivered.body')}</Text>
+        </Card>
 
-      <Section className="dark-mode-bg rounded-xl bg-green-50 px-6 py-4">
-        <Text className="dark-mode-text text-sm text-slate-700">
-          {t('orderDelivered.body')}
-        </Text>
-      </Section>
-
-      <Section className="my-4 text-center">
         <EmailButton url={url}>{t('orderDelivered.cta')}</EmailButton>
-      </Section>
-      <EmailFooterLink url={url} />
-    </EmailLayout>
-  );
+      </EmailLayout>
+    );
+  };
 }

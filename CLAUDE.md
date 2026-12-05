@@ -13,6 +13,7 @@ bermooda is moving fully to Remix v3 and dropping React and React Router. See th
 - `server.js` runs the Remix v3 server. Its router (`app/router.js`, `remix/router`) answers what it can and forwards every other request to the React Router app.
 - **React and React Router code is legacy:** `app/root.jsx`, `app/entry.server.jsx`, the React Router route modules in `app/routes/**` and the config (default export) in `app/routes.js`, React components and hooks. Fix bugs in it and keep it working, but do not extend it. Do not add React Router route modules, React components, or React-only dependencies. If a task needs a new page before its surface has moved to Remix (plan Phases 3–5), ask the user first.
 - New server code (routes, handlers, middleware) uses Remix v3 APIs and goes in the Remix router. New UI uses `remix/component`.
+- **Remix UI lives in `app/ui/`** ([README](app/ui/README.md)): `renderPage` (`#/ui/page.server`), `Document`, the per-request `AppContext` (`getT(handle)`, `getFormatPrice(handle)`, …), and in `app/ui/public/` the browser entry, islands and UI kit. A folder with Remix JSX needs a `tsconfig.json` with `"jsxImportSource": "remix/component"` and `"allowJs": true` (like `app/ui/`, `app/emails/`); never put one where React files live. Browser code goes in `public/` folders: the asset server (`#/assets.server`, mounted at `/_assets`) serves nothing else, never `*.server.*` or tests.
 - **Native Remix handlers** live in `app/routes/**` next to the legacy modules. The named export `routes` of `app/routes.js` is the Remix route map; it mirrors the file tree, and a node's leaves are its methods (`index`/`show` GET, `create`/`action` POST, `update` PATCH, `replace` PUT, `destroy` DELETE). Each handler module (`.js`) default-exports `createController(routes.<node>, { middleware?, actions })`; a group's `_layout.js` exports its `middleware` and `controllers`; `app/router.js` maps them (`mapController` answers missing methods with `405` + `Allow`). Return error responses, never throw them. Route tests use `fetchApp` from `#/test/helpers/router`. A URL that moves leaves the React Router config in the same change.
 - For Remix v3 APIs, read the docs of the installed version: `node_modules/remix/INDEX.md` and `node_modules/remix/guides/`. Do not rely on memory or web results: Remix v3 differs from Remix 1/2 and from React Router.
 - A change that affects shops, themes or plugins adds a note to [docs/upgrading/remix-v3.md](docs/upgrading/remix-v3.md).
@@ -51,7 +52,7 @@ Keep component rules short and practical. Favor existing patterns in nearby file
 
 **Placement**
 
-- Reusable primitives in `app/components/ui/`.
+- Reusable primitives in `app/components/ui/` (React, legacy) and `app/ui/public/` (Remix).
 - Admin back-office UI in `app/components/admin/`.
 - Shared auth chrome in `app/components/auth/`.
 - Marketing/landing pages in `app/components/landing/`.
