@@ -1,7 +1,7 @@
 // app/emails/i18n.server.js
 // Flat-key message catalogs for shop transactional emails.
 
-import { translate } from '#/core/i18n';
+import { translate } from '#/core/i18n/translate';
 
 /**
  * Email catalogs, eager-imported (Vite glob; at runtime, scripts/node-loader).
