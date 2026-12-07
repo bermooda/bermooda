@@ -60,6 +60,10 @@ These helpers changed with the move to Remix handlers. Only code that imports th
 - `adminAuthHandlerMiddleware` and `customerAuthHandlerMiddleware` are now `adminAuthHandler` and `customerAuthHandler`.
 - `requireMethod`, `requireOneOfMethods` and `methodNotAllowedResponse` (`#/libs/api/…`) are gone: the router answers methods a route does not define.
 
+### Theme authors
+
+- **Post to `/api/set-locale` and `/api/set-currency` with a plain `<form method="post">`**, not a React Router fetcher (`useFetcher`, `fetcher.Form`). The Remix handlers save the choice and redirect to the form's `returnTo` field; they do not answer the `.data` requests a fetcher sends, so a fetcher-based switcher does nothing. To submit when the select changes, call `event.currentTarget.form.requestSubmit()`. A plain form works with bermooda 0.13 as well. `@bermooda/theme-default` 0.2.1 and earlier use a fetcher; its next release fixes the switchers.
+
 ## Phase 3: Rendering foundation and emails
 
 ### Shop owners
