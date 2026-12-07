@@ -1,6 +1,7 @@
 // app/core/admin/slots/index.server.js
 // Admin slot catalog and plugin block resolution for admin views.
 
+import { renderSlotBlocksHtml } from '#/core/plugins/html.server';
 import { getPluginBlocksForSlot } from '#/core/plugins/index.server';
 
 /**
@@ -15,26 +16,34 @@ export const ADMIN_SLOT_NAMES = [
 ];
 
 /**
- * Returns the ordered list of plugin blocks for a given admin slot.
+ * The plugin blocks of an admin slot, rendered on the server with
+ * `slotProps` to static HTML (`{ pluginId, html }`): blocks are
+ * `remix/component` components, which the React admin cannot render.
  *
  * @param {string} slotName
- * @returns {Promise<Array<{ pluginId: string, component: unknown }>>}
+ * @param {Record<string, unknown>} [slotProps]
+ * @returns {Promise<Array<{ pluginId: string, html: string }>>}
  */
-export async function getAdminSlotBlocks(slotName) {
-  return getPluginBlocksForSlot(slotName);
+export async function getAdminSlotBlocks(slotName, slotProps = {}) {
+  return renderSlotBlocksHtml(
+    await getPluginBlocksForSlot(slotName),
+    slotProps
+  );
 }
 
 /**
- * Returns a slot-keyed map of plugin blocks for the requested admin slot names.
+ * A slot-keyed map of `getAdminSlotBlocks` for the given slots, all rendered
+ * with the same `slotProps`.
  *
  * @param {string[]} slotNames
- * @returns {Promise<Record<string, Array<{ pluginId: string, component: unknown }>>>}
+ * @param {Record<string, unknown>} [slotProps]
+ * @returns {Promise<Record<string, Array<{ pluginId: string, html: string }>>>}
  */
-export async function getAdminSlotBlocksMap(slotNames = []) {
+export async function getAdminSlotBlocksMap(slotNames = [], slotProps = {}) {
   const entries = await Promise.all(
     slotNames.map(async (slotName) => [
       slotName,
-      await getAdminSlotBlocks(slotName),
+      await getAdminSlotBlocks(slotName, slotProps),
     ])
   );
 

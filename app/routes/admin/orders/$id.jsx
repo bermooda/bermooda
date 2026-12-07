@@ -77,14 +77,13 @@ function returnResolutionLabel(t, resolution) {
 export async function loader({ params }) {
   const { id } = params;
 
-  const [order, slotBlocks] = await Promise.all([
-    loadOrderAdminDetailData(id),
-    getAdminSlotBlocksMap(['order.detail']),
-  ]);
+  const order = await loadOrderAdminDetailData(id);
 
   if (!order) {
     throw new Response('Not Found', { status: 404 });
   }
+
+  const slotBlocks = await getAdminSlotBlocksMap(['order.detail'], { order });
 
   return { slotBlocks, order };
 }

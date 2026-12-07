@@ -1,4 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server';
+import { jsx } from 'remix/component/jsx-runtime';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const {
@@ -197,6 +198,30 @@ describe('admin plugin dispatcher', () => {
       pluginLoaderData,
       pluginSettings: {},
     });
+  });
+
+  it('renders the route Component (remix/component) to HTML with loader data and params', async () => {
+    function EventsPage(handle) {
+      return () =>
+        jsx('p', {
+          children: `${handle.props.params.id}: ${handle.props.loaderData.events.length}`,
+        });
+    }
+    mockResolve.mockImplementation(() => ({
+      path: 'orders/:id',
+      params: { id: 'order_1' },
+      loader: async () => ({ events: [{ orderId: 'order_1' }] }),
+      Component: EventsPage,
+    }));
+
+    const result = await loader({
+      request: new Request(
+        'http://localhost/admin/plugins/demo-plugin/orders/order_1'
+      ),
+      params: { 'pluginId': 'demo-plugin', '*': 'orders/order_1' },
+    });
+
+    expect(result.pluginHtml).toBe('<p>order_1: 1</p>');
   });
 
   it('saves settings via intent=save-settings without requiring a plugin action', async () => {
@@ -400,33 +425,22 @@ describe('admin plugin dispatcher', () => {
     }
   });
 
-  it('renders the resolved admin component with loader data', () => {
-    function MockPluginPage({ loaderData }) {
-      return <div>Events: {loaderData.events.length}</div>;
-    }
-
+  it('renders the plugin page HTML the loader rendered', () => {
     mockUseLoaderData.mockReturnValue({
       status: 'ok',
       pluginId: 'demo-plugin',
       manifest: { title: 'Demo Plugin' },
       splatPath: '',
       pluginLoaderData: { events: [{ orderId: 'order_1' }] },
-    });
-    mockResolve.mockReturnValue({
-      path: '',
-      Component: MockPluginPage,
+      pluginHtml: '<div>Events: 1</div>',
     });
 
     const html = renderToStaticMarkup(<AdminPluginDispatcher />);
 
-    expect(html).toContain('Events: 1');
+    expect(html).toContain('<div>Events: 1</div>');
   });
 
   it('renders settings form above the plugin component on root', () => {
-    function MockPluginPage() {
-      return <div>Custom Admin</div>;
-    }
-
     mockUseLoaderData.mockReturnValue({
       status: 'ok',
       pluginId: 'demo-plugin',
@@ -438,11 +452,8 @@ describe('admin plugin dispatcher', () => {
       },
       splatPath: '',
       pluginLoaderData: null,
+      pluginHtml: '<div>Custom Admin</div>',
       pluginSettings: { host: 'localhost' },
-    });
-    mockResolve.mockReturnValue({
-      path: '',
-      Component: MockPluginPage,
     });
 
     const html = renderToStaticMarkup(<AdminPluginDispatcher />);
@@ -456,10 +467,6 @@ describe('admin plugin dispatcher', () => {
   });
 
   it('does not render settings form on nested splat paths', () => {
-    function MockPluginPage() {
-      return <div>Nested Page</div>;
-    }
-
     mockUseLoaderData.mockReturnValue({
       status: 'ok',
       pluginId: 'demo-plugin',
@@ -471,11 +478,8 @@ describe('admin plugin dispatcher', () => {
       },
       splatPath: 'reports',
       pluginLoaderData: {},
+      pluginHtml: '<div>Nested Page</div>',
       pluginSettings: {},
-    });
-    mockResolve.mockReturnValue({
-      path: 'reports',
-      Component: MockPluginPage,
     });
 
     const html = renderToStaticMarkup(<AdminPluginDispatcher />);

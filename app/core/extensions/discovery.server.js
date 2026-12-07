@@ -4,9 +4,6 @@
 // `import()`, and reads JSON message catalogs from a directory. It replaces
 // Vite's `import.meta.glob`, so discovery needs no build step and Node loads
 // each extension from source with its own `node_modules`.
-//
-// The React storefront and plugin dispatchers still find browser modules
-// with `import.meta.glob` (`#/core/extensions/glob`) until they move to Remix.
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';

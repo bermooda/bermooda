@@ -4,6 +4,7 @@
 import { useLoaderData } from 'react-router';
 
 import { useT } from '#/core/i18n';
+import { renderPluginHtml } from '#/core/plugins/html.server';
 import {
   getRegisteredPluginBySlug,
   loadPluginSettings,
@@ -31,7 +32,7 @@ export function meta({ params }) {
  *   | { status: 'not-found', pluginId: string }
  *   | { status: 'no-admin-routes', pluginId: string, manifest: import('#/core/plugins/registry.server').PluginManifest }
  *   | { status: 'no-match', pluginId: string, manifest: import('#/core/plugins/registry.server').PluginManifest, splatPath: string }
- *   | { status: 'ok', pluginId: string, manifest: import('#/core/plugins/registry.server').PluginManifest, splatPath: string, pluginLoaderData: unknown, pluginSettings: Record<string, string> }
+ *   | { status: 'ok', pluginId: string, manifest: import('#/core/plugins/registry.server').PluginManifest, splatPath: string, pluginLoaderData: unknown, pluginHtml: string | null, pluginSettings: Record<string, string> }
  * >} Settings-only plugins (settings schema, no admin routes) resolve as `ok` on
  * the root path with `pluginSettings` loaded and `pluginLoaderData` null.
  */
@@ -58,13 +59,23 @@ export async function loader({ params, request }) {
     return { status: 'no-match', pluginId: pluginSlug, manifest, splatPath };
   }
 
+  const pluginParams = { ...params, ...descriptor?.params };
   let pluginLoaderData = null;
   if (descriptor && typeof descriptor.loader === 'function') {
     pluginLoaderData = await descriptor.loader({
       request,
-      params: { ...params, ...descriptor.params },
+      params: pluginParams,
     });
   }
+  // The page's `Component` is `remix/component` (extension contract 2):
+  // rendered here to static HTML until the admin moves to Remix.
+  const pluginHtml = descriptor?.Component
+    ? await renderPluginHtml(
+        descriptor.Component,
+        { loaderData: pluginLoaderData, params: pluginParams },
+        manifest.id
+      )
+    : null;
 
   const pluginSettings =
     hasSettings && isRoot ? await loadPluginSettings(manifest) : {};
@@ -75,6 +86,7 @@ export async function loader({ params, request }) {
     manifest,
     splatPath,
     pluginLoaderData,
+    pluginHtml,
     pluginSettings,
   };
 }
@@ -202,8 +214,7 @@ export default function AdminPluginDispatcher() {
 
   const isRoot = data.splatPath === '';
   const hasSettings = Boolean(data.manifest.settings?.length);
-  const descriptor = resolvePluginAdminRoute(data.pluginId, data.splatPath);
-  const PluginComponent = descriptor?.Component;
+  const hasPage = data.pluginHtml != null;
 
   return (
     <div className="mx-auto max-w-5xl">
@@ -231,11 +242,11 @@ export default function AdminPluginDispatcher() {
         />
       ) : null}
 
-      {PluginComponent ? (
-        <PluginComponent loaderData={data.pluginLoaderData} />
+      {hasPage ? (
+        <div dangerouslySetInnerHTML={{ __html: data.pluginHtml }} />
       ) : null}
 
-      {!PluginComponent && !(isRoot && hasSettings) ? (
+      {!hasPage && !(isRoot && hasSettings) ? (
         <p className="text-text-muted text-sm">
           {t('admin.plugins.detail.noAdminPagesForPath')}
         </p>

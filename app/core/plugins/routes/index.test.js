@@ -4,7 +4,6 @@ import {
   __resetPluginRoutes,
   mergePluginRoutes,
   normalizePluginRoutePath,
-  registerClientRouteModules,
   registerPluginRoutes,
   resolvePluginAdminRoute,
   resolvePluginRouteDescriptor,
@@ -146,28 +145,6 @@ describe('plugin route registry', () => {
     registerPluginRoutes('admin', 'demo', [{ path: 'b' }]);
     expect(resolvePluginAdminRoute('demo', 'a')).toBeNull();
   });
-
-  it('registers routes.client.js modules from a Vite glob result', () => {
-    const Page = () => null;
-    registerClientRouteModules({
-      '/app/plugins/demo/admin/routes.client.js': {
-        routes: [{ path: '', Component: Page }],
-      },
-      '/app/plugins/demo/storefront/routes.client.js': {
-        default: [{ path: 'shop', Component: Page }],
-      },
-      '/app/plugins/demo/other/routes.client.js': { routes: [{ path: 'x' }] },
-    });
-
-    expect(resolvePluginAdminRoute('demo', '')).toEqual({
-      path: '',
-      Component: Page,
-      params: {},
-    });
-    expect(resolvePluginStorefrontRoute('demo', 'shop')).toMatchObject({
-      Component: Page,
-    });
-  });
 });
 
 describe('mergePluginRoutes', () => {
@@ -175,7 +152,7 @@ describe('mergePluginRoutes', () => {
   const Order = () => null;
   const loader = async () => null;
 
-  it('adds the Component of the client route with the same path', () => {
+  it('takes the Component of the client route with the same path, else its own', () => {
     expect(
       mergePluginRoutes(
         [
@@ -192,7 +169,7 @@ describe('mergePluginRoutes', () => {
     ).toEqual([
       { path: '/events/', loader, Component: Events },
       { path: 'orders/:id', Component: Order },
-      { path: 'raw', Component: undefined },
+      { path: 'raw', Component: Order },
     ]);
   });
 
@@ -202,9 +179,12 @@ describe('mergePluginRoutes', () => {
     ).toBeUndefined();
   });
 
-  it('keeps server routes, without a Component, when there is no client module', () => {
+  it('keeps server routes and their Components when there is no client module', () => {
     expect(
       mergePluginRoutes([{ path: '', loader, Component: Events }], undefined)
-    ).toStrictEqual([{ path: '', loader, Component: undefined }]);
+    ).toStrictEqual([{ path: '', loader, Component: Events }]);
+    expect(mergePluginRoutes([{ path: '', loader }], undefined)).toStrictEqual([
+      { path: '', loader, Component: undefined },
+    ]);
   });
 });

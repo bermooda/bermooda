@@ -56,14 +56,12 @@ export async function loader({ params }) {
   const [
     customer,
     consentSummary,
-    slotBlocks,
     storeCreditSummary,
     storeCreditLedger,
     shopCurrency,
   ] = await Promise.all([
     getCustomerAdminDetail(id),
     getCustomerConsentSummary(id),
-    getAdminSlotBlocksMap(['customer.detail']),
     getCustomerStoreCreditSummary(id),
     listLedgerEntries(id, { limit: 20 }),
     getSetting(SETTING_KEYS.DEFAULT_CURRENCY),
@@ -73,8 +71,7 @@ export async function loader({ params }) {
     throw new Response('Not Found', { status: 404 });
   }
 
-  return {
-    slotBlocks,
+  const data = {
     customer: {
       id: customer.id,
       email: customer.email,
@@ -123,6 +120,11 @@ export async function loader({ params }) {
       total: storeCreditLedger.total,
     },
   };
+  const slotBlocks = await getAdminSlotBlocksMap(['customer.detail'], {
+    customer: data.customer,
+  });
+
+  return { slotBlocks, ...data };
 }
 
 // ---------------------------------------------------------------------------
