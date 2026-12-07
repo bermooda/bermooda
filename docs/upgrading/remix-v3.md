@@ -133,7 +133,7 @@ Every storefront page is now a native Remix handler that renders the active them
 
 #### Shop owners
 
-- **Install `@bermooda/theme-default` 0.3 (or another contract-2 theme) together with this release.** `bermooda update` does it for the default theme. A React theme is skipped at startup and listed on Admin → Themes; until a contract-2 theme is active, storefront pages answer `503 Storefront unavailable`.
+- **Install `@bermooda/theme-default` 0.3 (or another contract-2 theme) together with this release**: after `bermooda update`, run `bermooda theme update @bermooda/theme-default`. `bermooda update` (CLI 1.5 and later) lists every installed theme and plugin the shop will skip. A React theme is skipped at startup and listed on Admin → Themes; until a contract-2 theme is active, storefront pages answer `503 Storefront unavailable`.
 - **Plugins with storefront or admin UI must be contract 2**: a React plugin with blocks or pages is skipped at startup (logged as "Skipping incompatible plugin"). Server-only plugins such as `@bermooda/plugin-resend` keep working.
 - Customer sign-in, sign-up and password reset now post to the storefront pages (`/account/login`, …), which call the auth API on the server; they work without JavaScript. Signing out now also clears the session cookie in the browser.
 - Unknown URLs, including ones with several path segments, get the theme's 404 page with status 404 (before, multi-segment URLs got the generic React Router 404). A product, category, collection or CMS page that does not exist also renders the theme's 404 page now, instead of the generic error page.
