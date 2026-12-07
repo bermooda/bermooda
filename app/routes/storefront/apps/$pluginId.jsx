@@ -3,9 +3,8 @@ import { useLoaderData } from 'react-router';
 import {
   getRegisteredPluginBySlug,
   isPluginEnabled,
-  resolvePluginStorefrontRoute as resolveServerRoute,
 } from '#/core/plugins/index.server';
-import { resolvePluginStorefrontRoute as resolveClientRoute } from '#/core/plugins/storefront-routes';
+import { resolvePluginStorefrontRoute } from '#/core/plugins/routes';
 import { loadStorefrontPageContext } from '#/core/storefront/page-context.server';
 import { getStorefrontComponent } from '#/core/themes/storefront-components';
 
@@ -68,8 +67,8 @@ export async function loader({ request, params }) {
     return { status: 'disabled', pluginId: pluginSlug, manifest, themeId };
   }
 
-  const rootDescriptor = resolveServerRoute(pluginSlug, '');
-  const descriptor = resolveServerRoute(pluginSlug, splatPath);
+  const rootDescriptor = resolvePluginStorefrontRoute(pluginSlug, '');
+  const descriptor = resolvePluginStorefrontRoute(pluginSlug, splatPath);
 
   if (!rootDescriptor && !descriptor) {
     return {
@@ -121,7 +120,7 @@ export async function action({ request, params }) {
   if (!manifest || !(await isPluginEnabled(manifest.id))) {
     throw new Response('Not Found', { status: 404 });
   }
-  const descriptor = resolveServerRoute(pluginSlug, splatPath);
+  const descriptor = resolvePluginStorefrontRoute(pluginSlug, splatPath);
   if (!descriptor || typeof descriptor.action !== 'function') {
     throw new Response('Method Not Allowed', { status: 405 });
   }
@@ -172,7 +171,10 @@ export default function StorefrontPluginDispatcher() {
     );
   }
 
-  const descriptor = resolveClientRoute(data.pluginId, data.splatPath);
+  const descriptor = resolvePluginStorefrontRoute(
+    data.pluginId,
+    data.splatPath
+  );
   const PluginComponent = descriptor?.Component;
 
   if (!PluginComponent) {

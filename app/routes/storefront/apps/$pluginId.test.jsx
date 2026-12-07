@@ -2,18 +2,16 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const {
-  mockClientResolve,
   mockGetRegisteredPluginBySlug,
   mockIsPluginEnabled,
   mockLoadStorefrontPageContext,
-  mockServerResolve,
+  mockResolve,
   mockUseLoaderData,
 } = vi.hoisted(() => ({
-  mockClientResolve: vi.fn(),
   mockGetRegisteredPluginBySlug: vi.fn(),
   mockIsPluginEnabled: vi.fn(),
   mockLoadStorefrontPageContext: vi.fn(),
-  mockServerResolve: vi.fn(),
+  mockResolve: vi.fn(),
   mockUseLoaderData: vi.fn(),
 }));
 
@@ -21,14 +19,13 @@ vi.mock('react-router', () => ({
   useLoaderData: mockUseLoaderData,
 }));
 
-vi.mock('#/core/plugins/storefront-routes', () => ({
-  resolvePluginStorefrontRoute: mockClientResolve,
+vi.mock('#/core/plugins/routes', () => ({
+  resolvePluginStorefrontRoute: mockResolve,
 }));
 
 vi.mock('#/core/plugins/index.server', () => ({
   getRegisteredPluginBySlug: mockGetRegisteredPluginBySlug,
   isPluginEnabled: mockIsPluginEnabled,
-  resolvePluginStorefrontRoute: mockServerResolve,
 }));
 
 vi.mock('#/core/storefront/page-context.server', () => ({
@@ -98,7 +95,7 @@ describe('storefront plugin dispatcher', () => {
     const pluginLoaderData = { eventCount: 3 };
     const pluginLoader = vi.fn().mockResolvedValue(pluginLoaderData);
 
-    mockServerResolve.mockImplementation((_pluginSlug, path) => ({
+    mockResolve.mockImplementation((_pluginSlug, path) => ({
       path,
       params: path === 'reports/daily' ? { report: 'daily' } : {},
       loader: pluginLoader,
@@ -115,10 +112,7 @@ describe('storefront plugin dispatcher', () => {
     expect(mockLoadStorefrontPageContext).toHaveBeenCalledOnce();
     expect(mockGetRegisteredPluginBySlug).toHaveBeenCalledWith('demo-plugin');
     expect(mockIsPluginEnabled).toHaveBeenCalledWith('@acme/demo-plugin');
-    expect(mockServerResolve).toHaveBeenCalledWith(
-      'demo-plugin',
-      'reports/daily'
-    );
+    expect(mockResolve).toHaveBeenCalledWith('demo-plugin', 'reports/daily');
     expect(pluginLoader).toHaveBeenCalledWith({
       request,
       params: {
@@ -154,7 +148,7 @@ describe('storefront plugin dispatcher', () => {
 
   it('invokes the matched descriptor action on POST', async () => {
     const pluginAction = vi.fn().mockResolvedValue({ ok: true });
-    mockServerResolve.mockReturnValue({
+    mockResolve.mockReturnValue({
       path: 'orders/:id',
       params: { id: 'abc' },
       action: pluginAction,
@@ -173,7 +167,7 @@ describe('storefront plugin dispatcher', () => {
 
     expect(mockGetRegisteredPluginBySlug).toHaveBeenCalledWith('demo-plugin');
     expect(mockIsPluginEnabled).toHaveBeenCalledWith('@acme/demo-plugin');
-    expect(mockServerResolve).toHaveBeenCalledWith('demo-plugin', 'orders/abc');
+    expect(mockResolve).toHaveBeenCalledWith('demo-plugin', 'orders/abc');
     expect(pluginAction).toHaveBeenCalledWith({
       request,
       params: {
@@ -218,11 +212,11 @@ describe('storefront plugin dispatcher', () => {
       expect(error.status).toBe(404);
     }
 
-    expect(mockServerResolve).not.toHaveBeenCalled();
+    expect(mockResolve).not.toHaveBeenCalled();
   });
 
   it('throws 405 when the matched route has no action', async () => {
-    mockServerResolve.mockReturnValue({
+    mockResolve.mockReturnValue({
       path: '',
       loader: vi.fn(),
     });
@@ -242,7 +236,7 @@ describe('storefront plugin dispatcher', () => {
   });
 
   it('throws 405 when no route descriptor matches on action', async () => {
-    mockServerResolve.mockReturnValue(null);
+    mockResolve.mockReturnValue(null);
 
     try {
       await action({
@@ -271,7 +265,7 @@ describe('storefront plugin dispatcher', () => {
       pluginLoaderData: { eventCount: 7 },
       themeId: 'default',
     });
-    mockClientResolve.mockReturnValue({
+    mockResolve.mockReturnValue({
       path: '',
       Component: MockPluginPage,
     });

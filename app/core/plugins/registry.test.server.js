@@ -130,4 +130,30 @@ describe('__discoverPluginsFrom', () => {
     });
     expect(resolvePluginAdminRoute('other', '')).toBeNull();
   });
+
+  it('adds the Components of routes.client.js to the server routes', async () => {
+    const Page = () => null;
+    await __discoverPluginsFrom([
+      ext(
+        'search',
+        pkg('search'),
+        {},
+        {
+          'admin/routes/index.server.js': { routes: [{ path: '' }] },
+          'admin/routes.client.js': { routes: [{ path: '', Component: Page }] },
+          'storefront/routes.client.js': {
+            routes: [{ path: '', Component: Page }],
+          },
+        }
+      ),
+    ]);
+
+    expect(resolvePluginAdminRoute('search', '')).toEqual({
+      path: '',
+      Component: Page,
+      params: {},
+    });
+    // Client routes alone register nothing (no loader side to serve them).
+    expect(resolvePluginStorefrontRoute('search', '')).toBeNull();
+  });
 });

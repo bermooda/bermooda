@@ -19,9 +19,16 @@ import {
   defineProviders,
 } from '#/core/plugins/define.server';
 import { REQUIRED_MANIFEST_FIELDS } from '#/core/plugins/manifest';
-import { resolvePluginRouteDescriptor } from '#/core/plugins/routes';
+import {
+  __resetPluginRoutes,
+  mergePluginRoutes,
+  registerPluginRoutes,
+  resolvePluginAdminRoute,
+  resolvePluginStorefrontRoute,
+} from '#/core/plugins/routes';
 
 export { definePlugin, defineHooks, defineProvider, defineProviders };
+export { resolvePluginAdminRoute, resolvePluginStorefrontRoute };
 
 /**
  * @typedef {Object} PluginManifest
@@ -124,30 +131,39 @@ export function register(manifest) {
 // Discovery
 // ---------------------------------------------------------------------------
 
-/** @type {Map<string, Array<{ path?: string }>>} plugin folder → admin routes */
-const adminRoutesByPlugin = new Map();
-/** @type {Map<string, Array<{ path?: string }>>} plugin folder → storefront routes */
-const storefrontRoutesByPlugin = new Map();
-
-/** Server route modules of a plugin, relative to its folder. */
+/** The route surfaces of a plugin and their modules, relative to its folder. */
 const ROUTE_MODULES = /** @type {const} */ ([
-  ['admin/routes/index.server.js', adminRoutesByPlugin],
-  ['storefront/routes/index.server.js', storefrontRoutesByPlugin],
+  ['admin', 'admin/routes/index.server.js', 'admin/routes.client.js'],
+  [
+    'storefront',
+    'storefront/routes/index.server.js',
+    'storefront/routes.client.js',
+  ],
 ]);
 
 /**
- * Indexes the server route descriptors a plugin exports (`routes` or the
- * default export) from `admin/routes/index.server.js` and
- * `storefront/routes/index.server.js`.
+ * Registers a plugin's admin and storefront routes (`#/core/plugins/routes`):
+ * the descriptors of `<surface>/routes/index.server.js` (the `routes` or
+ * default export), each with the `Component` of the same path from
+ * `<surface>/routes.client.js`.
  *
  * @param {import('#/core/extensions/discovery.server').DiscoveredExtension} extension
  * @returns {Promise<void>}
  */
-async function loadPluginRouteModules({ folder, load }) {
-  for (const [file, routesByPlugin] of ROUTE_MODULES) {
-    const mod = await load(file);
-    const routes = mod?.routes ?? mod?.default;
-    if (Array.isArray(routes)) routesByPlugin.set(folder, routes);
+async function loadPluginRoutes({ folder, load }) {
+  for (const [surface, serverFile, clientFile] of ROUTE_MODULES) {
+    const [serverMod, clientMod] = await Promise.all([
+      load(serverFile),
+      load(clientFile),
+    ]);
+    registerPluginRoutes(
+      surface,
+      folder,
+      mergePluginRoutes(
+        serverMod?.routes ?? serverMod?.default,
+        clientMod?.routes ?? clientMod?.default
+      )
+    );
   }
 }
 
@@ -166,7 +182,7 @@ export async function __discoverPluginsFrom(extensions) {
   for (const extension of extensions) {
     const { folder, pkg, load } = extension;
     const mod = await load();
-    await loadPluginRouteModules(extension);
+    await loadPluginRoutes(extension);
     if (!pkg) {
       throw new Error(`Missing package.json for plugin folder "${folder}"`);
     }
@@ -222,32 +238,6 @@ export async function discoverPlugins() {
   await __discoverPluginsFrom(listExtensions('plugins'));
 }
 
-// ---------------------------------------------------------------------------
-// Plugin route modules
-// ---------------------------------------------------------------------------
-
-/**
- * Resolves an admin route descriptor for a plugin path.
- *
- * @param {string} pluginId
- * @param {string} path - splat path without leading slash
- * @returns {{ path: string, loader?: Function, Component: Function } | null}
- */
-export function resolvePluginAdminRoute(pluginId, path) {
-  return resolvePluginRouteDescriptor(adminRoutesByPlugin, pluginId, path);
-}
-
-/**
- * Resolves a storefront route descriptor for a plugin path.
- *
- * @param {string} pluginId
- * @param {string} path - splat path without leading slash
- * @returns {{ path: string, loader?: Function, Component: Function } | null}
- */
-export function resolvePluginStorefrontRoute(pluginId, path) {
-  return resolvePluginRouteDescriptor(storefrontRoutesByPlugin, pluginId, path);
-}
-
 /**
  * Clears the in-memory plugin registry (tests only).
  *
@@ -256,6 +246,5 @@ export function resolvePluginStorefrontRoute(pluginId, path) {
 export function __resetRegistry() {
   registry.clear();
   slugIndex.clear();
-  adminRoutesByPlugin.clear();
-  storefrontRoutesByPlugin.clear();
+  __resetPluginRoutes();
 }

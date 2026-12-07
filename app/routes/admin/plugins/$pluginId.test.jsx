@@ -2,18 +2,16 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const {
-  mockClientResolve,
   mockGetRegisteredPluginBySlug,
   mockLoadPluginSettings,
   mockSavePluginSettings,
-  mockServerResolve,
+  mockResolve,
   mockUseLoaderData,
 } = vi.hoisted(() => ({
-  mockClientResolve: vi.fn(),
   mockGetRegisteredPluginBySlug: vi.fn(),
   mockLoadPluginSettings: vi.fn(),
   mockSavePluginSettings: vi.fn(),
-  mockServerResolve: vi.fn(),
+  mockResolve: vi.fn(),
   mockUseLoaderData: vi.fn(),
 }));
 
@@ -33,14 +31,13 @@ vi.mock('#/core/i18n', () => ({
   useT: () => (key) => key,
 }));
 
-vi.mock('#/core/plugins/admin-routes', () => ({
-  resolvePluginAdminRoute: mockClientResolve,
+vi.mock('#/core/plugins/routes', () => ({
+  resolvePluginAdminRoute: mockResolve,
 }));
 
 vi.mock('#/core/plugins/index.server', () => ({
   getRegisteredPluginBySlug: mockGetRegisteredPluginBySlug,
   loadPluginSettings: mockLoadPluginSettings,
-  resolvePluginAdminRoute: mockServerResolve,
   savePluginSettings: mockSavePluginSettings,
 }));
 
@@ -105,7 +102,7 @@ describe('admin plugin dispatcher', () => {
       title: 'Hold Check',
       slug: 'hold-check',
     });
-    mockServerResolve.mockReturnValue(null);
+    mockResolve.mockReturnValue(null);
 
     const result = await loader({
       request: new Request('http://localhost/admin/plugins/hold-check'),
@@ -127,7 +124,7 @@ describe('admin plugin dispatcher', () => {
       settings: [{ key: 'host', label: 'Host', type: 'text' }],
     };
     mockGetRegisteredPluginBySlug.mockReturnValue(manifest);
-    mockServerResolve.mockReturnValue(null);
+    mockResolve.mockReturnValue(null);
     mockLoadPluginSettings.mockResolvedValue({ host: 'localhost' });
 
     const result = await loader({
@@ -147,7 +144,7 @@ describe('admin plugin dispatcher', () => {
   });
 
   it('returns no-match when the splat path does not resolve', async () => {
-    mockServerResolve.mockImplementation((_pluginSlug, path) =>
+    mockResolve.mockImplementation((_pluginSlug, path) =>
       path === '' ? { path: '' } : null
     );
 
@@ -169,7 +166,7 @@ describe('admin plugin dispatcher', () => {
     const pluginLoaderData = { events: [{ orderId: 'order_1' }] };
     const pluginLoader = vi.fn().mockResolvedValue(pluginLoaderData);
 
-    mockServerResolve.mockImplementation(() => ({
+    mockResolve.mockImplementation(() => ({
       path: 'orders/:id',
       params: { id: 'order_1' },
       loader: pluginLoader,
@@ -183,10 +180,7 @@ describe('admin plugin dispatcher', () => {
     const result = await loader({ request, params });
 
     expect(mockGetRegisteredPluginBySlug).toHaveBeenCalledWith('demo-plugin');
-    expect(mockServerResolve).toHaveBeenCalledWith(
-      'demo-plugin',
-      'orders/order_1'
-    );
+    expect(mockResolve).toHaveBeenCalledWith('demo-plugin', 'orders/order_1');
     expect(pluginLoader).toHaveBeenCalledWith({
       request,
       params: {
@@ -238,7 +232,7 @@ describe('admin plugin dispatcher', () => {
       intent: 'save-settings',
       savedSettings: '@acme/demo-plugin',
     });
-    expect(mockServerResolve).not.toHaveBeenCalled();
+    expect(mockResolve).not.toHaveBeenCalled();
   });
 
   it('returns Missing pluginId when pluginId is absent on save-settings', async () => {
@@ -322,7 +316,7 @@ describe('admin plugin dispatcher', () => {
 
   it('invokes the matched descriptor action on POST', async () => {
     const pluginAction = vi.fn().mockResolvedValue({ saved: true });
-    mockServerResolve.mockReturnValue({
+    mockResolve.mockReturnValue({
       path: 'files/*',
       params: { splat: 'a/b' },
       action: pluginAction,
@@ -337,7 +331,7 @@ describe('admin plugin dispatcher', () => {
     const result = await action({ request, params });
 
     expect(mockGetRegisteredPluginBySlug).toHaveBeenCalledWith('demo-plugin');
-    expect(mockServerResolve).toHaveBeenCalledWith('demo-plugin', 'files/a/b');
+    expect(mockResolve).toHaveBeenCalledWith('demo-plugin', 'files/a/b');
     expect(pluginAction).toHaveBeenCalledWith({
       request,
       params: {
@@ -365,11 +359,11 @@ describe('admin plugin dispatcher', () => {
       expect(error.status).toBe(404);
     }
 
-    expect(mockServerResolve).not.toHaveBeenCalled();
+    expect(mockResolve).not.toHaveBeenCalled();
   });
 
   it('throws 405 when the matched route has no action', async () => {
-    mockServerResolve.mockReturnValue({
+    mockResolve.mockReturnValue({
       path: '',
       loader: vi.fn(),
     });
@@ -389,7 +383,7 @@ describe('admin plugin dispatcher', () => {
   });
 
   it('throws 405 when no route descriptor matches on action', async () => {
-    mockServerResolve.mockReturnValue(null);
+    mockResolve.mockReturnValue(null);
 
     try {
       await action({
@@ -418,7 +412,7 @@ describe('admin plugin dispatcher', () => {
       splatPath: '',
       pluginLoaderData: { events: [{ orderId: 'order_1' }] },
     });
-    mockClientResolve.mockReturnValue({
+    mockResolve.mockReturnValue({
       path: '',
       Component: MockPluginPage,
     });
@@ -446,7 +440,7 @@ describe('admin plugin dispatcher', () => {
       pluginLoaderData: null,
       pluginSettings: { host: 'localhost' },
     });
-    mockClientResolve.mockReturnValue({
+    mockResolve.mockReturnValue({
       path: '',
       Component: MockPluginPage,
     });
@@ -479,7 +473,7 @@ describe('admin plugin dispatcher', () => {
       pluginLoaderData: {},
       pluginSettings: {},
     });
-    mockClientResolve.mockReturnValue({
+    mockResolve.mockReturnValue({
       path: 'reports',
       Component: MockPluginPage,
     });
@@ -504,7 +498,7 @@ describe('admin plugin dispatcher', () => {
       pluginLoaderData: null,
       pluginSettings: { host: 'localhost' },
     });
-    mockClientResolve.mockReturnValue(null);
+    mockResolve.mockReturnValue(null);
 
     const html = renderToStaticMarkup(<AdminPluginDispatcher />);
 
