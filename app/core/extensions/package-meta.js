@@ -3,9 +3,42 @@
 // Node-only and heavy deps. Semver range checks live in `engine.server.js` and
 // run in server discovery before packages are merged.
 
-/** @typedef {{ id: string, title: string, version: string, description?: string, slug: string, engine: string, settings?: unknown }} ExtensionPackageMeta */
+/** @typedef {{ id: string, title: string, version: string, description?: string, slug: string, engine: string, contract: ExtensionContract, settings?: unknown }} ExtensionPackageMeta */
 
 export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/**
+ * The extension contracts, declared in `package.json` `bermooda.contract`:
+ * `1` for React components (the default when the field is missing), `2` for
+ * `remix/component` components. The semver `bermooda.engine` check cannot
+ * tell them apart while bermooda is below 1.0
+ * (docs/superpowers/plans/2026-12-03-remix-v3-migration.md §3).
+ *
+ * @typedef {1 | 2} ExtensionContract
+ */
+
+/** @type {readonly ExtensionContract[]} */
+export const EXTENSION_CONTRACTS = Object.freeze([1, 2]);
+
+/** The contract of an extension that does not declare one (React). */
+export const DEFAULT_EXTENSION_CONTRACT = 1;
+
+/**
+ * Reads `bermooda.contract`: missing means {@link DEFAULT_EXTENSION_CONTRACT}.
+ *
+ * @param {unknown} value
+ * @returns {ExtensionContract}
+ * @throws {Error} when the value is not a known contract
+ */
+export function parseExtensionContract(value) {
+  if (value === undefined) return DEFAULT_EXTENSION_CONTRACT;
+  if (EXTENSION_CONTRACTS.includes(/** @type {ExtensionContract} */ (value))) {
+    return /** @type {ExtensionContract} */ (value);
+  }
+  throw new Error(
+    `Extension package bermooda.contract must be one of ${EXTENSION_CONTRACTS.join(', ')}, got ${JSON.stringify(value)}`
+  );
+}
 
 /**
  * @param {unknown} value
@@ -29,7 +62,7 @@ export function parseExtensionPackage(pkg) {
   }
 
   const bermooda =
-    /** @type {{ title?: unknown, slug?: unknown, engine?: unknown, settings?: unknown }} */ (
+    /** @type {{ title?: unknown, slug?: unknown, engine?: unknown, contract?: unknown, settings?: unknown }} */ (
       /** @type {Record<string, unknown>} */ (pkg).bermooda
     );
   if (!bermooda || typeof bermooda !== 'object') {
@@ -56,9 +89,10 @@ export function parseExtensionPackage(pkg) {
   }
 
   const engine = requireNonEmptyString(bermooda.engine, 'bermooda.engine');
+  const contract = parseExtensionContract(bermooda.contract);
 
   /** @type {ExtensionPackageMeta} */
-  const meta = { id, version, title, slug, engine };
+  const meta = { id, version, title, slug, engine, contract };
 
   const description = /** @type {Record<string, unknown>} */ (pkg).description;
   if (typeof description === 'string' && description.trim()) {

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   assertSlugMatchesFolder,
   mergeExtensionPackage,
+  parseExtensionContract,
   parseExtensionPackage,
 } from '#/core/extensions/package-meta';
 
@@ -19,7 +20,7 @@ const validPkg = {
 };
 
 describe('parseExtensionPackage', () => {
-  it('maps name/version/description/title/slug/engine', () => {
+  it('maps name/version/description/title/slug/engine/contract', () => {
     expect(parseExtensionPackage(validPkg)).toEqual({
       id: '@acme/demo-plugin',
       version: '1.0.0',
@@ -27,7 +28,28 @@ describe('parseExtensionPackage', () => {
       title: 'Demo Plugin',
       slug: 'demo-plugin',
       engine: '>=1.0.0',
+      contract: 1,
     });
+  });
+
+  it('reads bermooda.contract', () => {
+    expect(
+      parseExtensionPackage({
+        ...validPkg,
+        bermooda: { ...validPkg.bermooda, contract: 2 },
+      }).contract
+    ).toBe(2);
+  });
+
+  it('throws when bermooda.contract is not a known contract', () => {
+    for (const contract of [3, '2', 0, null]) {
+      expect(() =>
+        parseExtensionPackage({
+          ...validPkg,
+          bermooda: { ...validPkg.bermooda, contract },
+        })
+      ).toThrow(/bermooda\.contract/);
+    }
   });
 
   it('includes bermooda.settings when present', () => {
@@ -89,5 +111,16 @@ describe('assertSlugMatchesFolder', () => {
     expect(() =>
       assertSlugMatchesFolder('demo-plugin', 'other', 'plugin')
     ).toThrow(/demo-plugin/);
+  });
+});
+
+describe('parseExtensionContract', () => {
+  it('defaults to contract 1 (React) when the field is missing', () => {
+    expect(parseExtensionContract(undefined)).toBe(1);
+  });
+
+  it('accepts 1 and 2', () => {
+    expect(parseExtensionContract(1)).toBe(1);
+    expect(parseExtensionContract(2)).toBe(2);
   });
 });
