@@ -34,7 +34,6 @@ Existing users enable it from **Admin → Security**.
 | Property      | Value                                                                    |
 | ------------- | ------------------------------------------------------------------------ |
 | File          | `app/libs/auth/customer/index.server.js`                                 |
-| Client file   | `app/libs/auth/customer-client.js`                                       |
 | Base path     | `/account/auth`                                                          |
 | Cookie prefix | `bermooda_customer_`                                                     |
 | Prisma models | `Customer`, `CustomerSession`, `CustomerAccount`, `CustomerVerification` |
@@ -146,25 +145,30 @@ controller's or action's `middleware`.
   verifies the session and redirects to `/account/login` without one. On
   success it sets `customerAuthContext`.
 
-### Loader-based (current default in layouts)
+### Loader-based (legacy admin)
 
 - **Admin** — call `authenticate(request)` from `admin.server.js` in
   `app/routes/admin/_layout.jsx` (or per-route loaders).
 
-- **Customer account** — call `getCustomerSession(request)` from
-  `customer.server.js` in `app/routes/storefront/account/_layout.jsx`.
+- **Customer account** — the account middleware in
+  `app/routes/storefront/account/_layout.js` calls `loadAccountLayout`
+  (`#/core/storefront/layout.server`), which reads `getCustomerSession(request)`
+  and redirects to `/account/login` without a session. Storefront sign-in,
+  sign-up and password reset are server form actions
+  (`#/core/storefront/account-auth.server`); no customer auth code runs in the
+  browser.
 
 ---
 
 ## Client-side
 
-| Import               | basePath        | Plugins           |
-| -------------------- | --------------- | ----------------- |
-| `adminAuthClient`    | `/admin/auth`   | `twoFactorClient` |
-| `customerAuthClient` | `/account/auth` | none              |
+| Import            | basePath      | Plugins           |
+| ----------------- | ------------- | ----------------- |
+| `adminAuthClient` | `/admin/auth` | `twoFactorClient` |
 
-Both clients derive `baseURL` from `window.location.origin` in the browser and
-fall back to `config.baseUrl` on the server.
+The client derives `baseURL` from `window.location.origin` in the browser and
+falls back to `config.baseUrl` on the server. Customers have no browser client:
+the storefront signs them in with server actions.
 
 ---
 

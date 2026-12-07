@@ -22,9 +22,9 @@ Theme registry code lives in `app/core/themes/index.server.js`. The module is se
 
 ## Discovery
 
-At startup the server lists the `app/themes/<slug>/` folders that have an `index.js` and reads their `package.json` (runtime discovery with `fs` and `import()`, `#/core/extensions/discovery.server`; no build step). It checks `bermooda.engine` before it imports anything, so an incompatible theme is logged and skipped without loading its code; then it imports `index.js` and registers the theme. Discovery finishes before `whenReady()` resolves; a duplicate slug or a folder without `package.json` stops the server. `registerTheme` also fills the client-safe component registry (`#/core/themes/storefront-components`), so SSR resolves components synchronously.
+At startup the server lists the `app/themes/<slug>/` folders that have an `index.js` and reads their `package.json` (runtime discovery with `fs` and `import()`, `#/core/extensions/discovery.server`; no build step). It checks `bermooda.engine` before it imports anything, so an incompatible theme is logged and skipped without loading its code; then it imports `index.js` and registers the theme. Discovery finishes before `whenReady()` resolves; a duplicate slug or a folder without `package.json` stops the server. `registerTheme` also fills the component registry (`#/core/themes/storefront-components`), which storefront pages read synchronously when they render.
 
-In the browser, the component registry lazy-globs the same files with Vite's `import.meta.glob` (until the storefront moves to Remix in Phase 4): each theme's `index.js` is its own chunk, and only the active theme's chunk is downloaded. The first `getStorefrontComponent` call for a theme that hasn't loaded yet suspends (React `use`) until its chunk arrives. On first load that happens during hydration, and React keeps the server HTML until then. On a client-side navigation to a newly activated theme, React Router keeps the previous page until then. Installed but inactive themes add nothing to what shoppers download. The active theme's chunk is fetched after the route modules start, so it adds one request to the critical path.
+Themes render on the server only. Nothing of a theme reaches the browser except its islands (see [Contract 2](#contract-2-remixcomponent)): the modules under `components/public/` that a page actually renders, which the asset server serves at `/_assets/…`. Installed but inactive themes add nothing to what shoppers download.
 
 Shared pure helpers live in `app/core/themes/discover-shared.js`:
 
@@ -33,10 +33,9 @@ Shared pure helpers live in `app/core/themes/discover-shared.js`:
 
 Failure modes for **malformed** packages (bad `package.json` identity, merge errors, invalid manifests):
 
-| Surface                          | Behavior                                                              |
-| -------------------------------- | --------------------------------------------------------------------- |
-| Server (`discoverThemes`)        | Log via `#/utils/logger.server` and skip (`Skipping malformed theme`) |
-| Client (`storefront-components`) | Silent skip (no logger in the browser)                                |
+| Surface                   | Behavior                                                              |
+| ------------------------- | --------------------------------------------------------------------- |
+| Server (`discoverThemes`) | Log via `#/utils/logger.server` and skip (`Skipping malformed theme`) |
 
 Incompatible `bermooda.engine` ranges are soft-skipped on the server with a log (`Skipping incompatible theme`). Folder/slug mismatches (`assertSlugMatchesFolder`) are also soft-skipped as malformed packages. Missing `package.json` for a theme folder and duplicate slugs still throw on the server.
 
@@ -68,17 +67,18 @@ Every theme has a `package.json` for identity and display metadata:
 
 ### Field reference
 
-| Runtime field | Source              | Required | Description                                                                  |
-| ------------- | ------------------- | -------- | ---------------------------------------------------------------------------- |
-| `id`          | `name`              | yes      | Full package name, including scope. This is the registry and activeTheme id. |
-| `version`     | `version`           | yes      | Theme version. Semver recommended.                                           |
-| `description` | `description`       | no       | Short description shown in admin.                                            |
-| `title`       | `bermooda.title`    | yes      | Human-readable display title shown in admin.                                 |
-| `slug`        | `bermooda.slug`     | yes      | Lowercase hyphenated folder and i18n key.                                    |
-| `engine`      | `bermooda.engine`   | yes      | Semver range of compatible bermooda app versions (e.g. `>=1.0.0`).           |
-| `contract`    | `bermooda.contract` | no       | Component contract: `1` (React, the default) or `2` (`remix/component`).     |
-| `settings`    | `bermooda.settings` | no       | Package-driven admin settings schema.                                        |
-| `components`  | `index.js` runtime  | yes      | Map of component names to React components.                                  |
+| Runtime field     | Source                     | Required | Description                                                                        |
+| ----------------- | -------------------------- | -------- | ---------------------------------------------------------------------------------- |
+| `id`              | `name`                     | yes      | Full package name, including scope. This is the registry and activeTheme id.       |
+| `version`         | `version`                  | yes      | Theme version. Semver recommended.                                                 |
+| `description`     | `description`              | no       | Short description shown in admin.                                                  |
+| `title`           | `bermooda.title`           | yes      | Human-readable display title shown in admin.                                       |
+| `slug`            | `bermooda.slug`            | yes      | Lowercase hyphenated folder and i18n key.                                          |
+| `engine`          | `bermooda.engine`          | yes      | Semver range of compatible bermooda app versions (e.g. `>=1.0.0`).                 |
+| `contract`        | `bermooda.contract`        | yes      | Component contract: `2` (`remix/component`). `1` (React) is skipped.               |
+| `settings`        | `bermooda.settings`        | no       | Package-driven admin settings schema.                                              |
+| `browserPackages` | `bermooda.browserPackages` | no       | npm packages the theme's islands import in the browser (e.g. `@stripe/stripe-js`). |
+| `components`      | `index.js` runtime         | yes      | Map of component names to `remix/component` components.                            |
 
 Rules:
 
@@ -88,7 +88,8 @@ Rules:
 - Bundled folders use `app/themes/<slug>/`; the folder name must equal `bermooda.slug`.
 - `activeTheme` stores the full package id.
 - `bermooda.engine` is checked against the shop root `package.json` `version`. The bermooda CLI rejects install/update when incompatible; at runtime, discovery logs and soft-skips incompatible themes instead of failing startup. Admin → Themes lists the themes it skipped, and why.
-- `bermooda.contract` says how the theme's components are written: `1` for React (what a theme without the field is), `2` for `remix/component`. Any other value makes the package malformed. Semver `engine` ranges cannot tell the two apart while bermooda is below 1.0, so the storefront's move to Remix (Phase 4 of the [Remix v3 migration](upgrading/remix-v3.md)) skips contract-1 themes by this field. Until then the field is read but nothing depends on it, and the storefront renders React themes.
+- `bermooda.contract` says how the theme's components are written: `1` for React (what a theme without the field is), `2` for `remix/component`. Any other value makes the package malformed. The storefront renders contract-2 themes only: discovery skips a contract-1 theme without importing it, and Admin → Themes lists it with the reason. Semver `engine` ranges cannot tell the two apart while bermooda is below 1.0, which is why the field exists. See [Porting a React theme](#porting-a-react-theme).
+- `bermooda.browserPackages` lists the npm packages (installed in the theme's `node_modules`) that its islands import in the browser. The asset server serves only the shop's own browser packages and these; an island that imports anything else fails to load.
 - Filesystem and i18n resolution use slug, such as `app/themes/default/i18n/en.json`.
 
 ### Runtime entry
@@ -124,7 +125,7 @@ export default defineTheme({
 Inside a theme package (`app/themes/<slug>/`):
 
 - Import **sibling theme modules** with **relative** paths (for example `./components/home-page`, `../storefront-chrome`).
-- Import **core app modules** with the `#/…` alias (for example `#/core/themes/define`, `#/core`, `#/components/slot-blocks`).
+- Import **core app modules** with the `#/…` alias. Theme components import the storefront SDK, `#/core/storefront/sdk` (see [Contract 2](#contract-2-remixcomponent)), and `#/core/themes/define` in `index.js`. Shared UI from `#/ui/…` (such as the icons in `#/ui/public/icons/…`) is fine too. Never import `*.server` modules.
 - Outside themes, the core app and routes continue to load themes via `#/themes/<slug>/…`.
 
 Oxlint enforces the sibling-import rule with `no-restricted-imports` on `app/themes/**`.
@@ -134,9 +135,11 @@ Oxlint enforces the sibling-import rule with `no-restricted-imports` on `app/the
 ```
 app/themes/
   <slug>/
-    package.json        Identity — name/id, version, description, bermooda.title, bermooda.slug, settings.
+    package.json        Identity — name/id, version, description, bermooda.title, bermooda.slug, bermooda.contract, settings.
+    tsconfig.json       "jsxImportSource": "remix/component" for the theme's JSX.
     index.js            Runtime entry. Calls defineTheme({ components }).
     components/
+      public/           Islands: the only theme modules the browser loads.
       layout.jsx
       home-page.jsx
       product-page.jsx
@@ -160,11 +163,11 @@ Every theme must supply these components in its `components` map. `defineTheme` 
 | `CategoryPage`   | `/categories/:slug` — product listing for a category          |
 | `CartPage`       | `/cart` — shopping cart                                       |
 | `CheckoutLayout` | `/checkout` — multi-step checkout shell (used as the page)    |
-| `NotFoundPage`   | Catch-all 404 (`routes/404.jsx`)                              |
+| `NotFoundPage`   | Any URL nothing else answers, and pages that return 404       |
 
 ### Route-required components
 
-Storefront routes resolve these via `getStorefrontComponent` and **throw** if missing. Ship them in a complete theme even though `defineTheme` does not enforce them.
+Storefront pages resolve these via `getStorefrontComponent` and answer `503 Storefront unavailable` if one is missing. Ship them in a complete theme even though `defineTheme` does not enforce them.
 
 | Component name           | Where it renders / purpose                             |
 | ------------------------ | ------------------------------------------------------ |
@@ -198,13 +201,13 @@ Theme-internal helpers used by other theme components. Routes do not throw if th
 
 ### Layout ownership
 
-Storefront `_layout.jsx` does **not** render the theme `Layout`. It provides i18n context, menus, locale/currency, and layout slot blocks to child routes via the loader.
+The storefront middleware (`app/routes/storefront/_layout.js`) does **not** render the theme `Layout`. It loads i18n, menus, locale/currency and the layout slot blocks into the request; components read them with `getStorefront(handle)`.
 
-Theme page components **self-wrap** with `Layout` (nav/footer chrome). Route modules must **not** wrap `Layout` around theme pages — including `routes/404.jsx`, which renders only `NotFoundPage` (the page owns chrome). Themes must wrap `NotFoundPage` the same way as other pages (e.g. `StorefrontShell` in `@bermooda/theme-default`). Companion agent prompt for that theme change: `docs/superpowers/prompts/2026-08-04-theme-default-notfound-self-wrap.md`.
+Theme page components **self-wrap** with `Layout` (nav/footer chrome), `NotFoundPage` included (e.g. `StorefrontShell` in `@bermooda/theme-default`). Storefront pages must **not** wrap `Layout` around theme pages.
 
-The sole route-owned Layout exception is the plugin apps host (`storefront/apps/$pluginId.jsx` / `/apps/:pluginId/*`). Plugin storefront pages are not theme pages and cannot import theme `Layout` without coupling, so that dispatcher resolves `Layout` once and wraps plugin content (and status messages).
+The sole page-owned Layout exception is the plugin apps host (`app/routes/storefront/apps/$pluginId.js`, `/apps/:pluginId/*`). Plugin storefront pages are not theme pages and cannot import theme `Layout` without coupling, so that dispatcher resolves `Layout` once and wraps plugin content (and status messages).
 
-Account routes use optional-but-route-required `AccountLayout` from `account/_layout.jsx`. The checkout page **is** `CheckoutLayout` (not a nested layout wrapper around other theme pages).
+The account area wraps each page in the theme's `AccountLayout`, which receives `customer`. The checkout page **is** `CheckoutLayout` (not a nested layout wrapper around other theme pages).
 
 ### Theme settings
 
@@ -218,7 +221,92 @@ The optional `bermooda.settings` array lets themes declare admin-configurable op
 | `options` | `string[] \| {value,label}[]`    | Choices for `select` type                                                                           |
 | `default` | `any`                            | Fallback value when nothing is saved                                                                |
 
-Admin loads and saves values with `loadThemeSettings` / `saveThemeSettings` (and the Admin API equivalent). Storefront loaders receive the same values as `themeSettings` from `loadStorefrontPageContext(request)`. Pass `themeSettings` as props into theme page components when they need settings (the home loader does this today; other routes should adopt the same pattern as needed).
+Admin loads and saves values with `loadThemeSettings` / `saveThemeSettings` (and the Admin API equivalent). Storefront page functions receive the same values as `themeSettings` from `loadStorefrontPageContext(request)` and pass them to theme page components as props (the home page does this today; other pages should adopt the same pattern as needed).
+
+---
+
+## Contract 2 (`remix/component`)
+
+A contract-2 theme is written in `remix/component`, Remix v3's component model. It is not React: a component is a function of a `handle` that returns a render function, and it renders on the server. Only islands run in the browser.
+
+```jsx
+import { getFormatPrice, getStorefront, getT } from '#/core/storefront/sdk';
+
+import StorefrontShell from './storefront-chrome';
+
+/** @param {import('remix/component').Handle<{ product: object }>} handle */
+export default function ProductPage(handle) {
+  return () => {
+    const { product } = handle.props;
+    const t = getT(handle);
+    const formatPrice = getFormatPrice(handle);
+    const { currency } = getStorefront(handle);
+    return (
+      <StorefrontShell>
+        <h1>{product.title}</h1>
+        <p>{formatPrice(product.priceCents, currency)}</p>
+        <a href="/cart">{t('cart.title')}</a>
+      </StorefrontShell>
+    );
+  };
+}
+```
+
+**Props.** A page component gets what its page function returns (see [Page context](#page-context)), minus `themeId`. After a form post it also gets `actionData`, the action's result: errors to show, or the values to put back in the form. Pages in the account area and `AccountLayout` get `customer`, the signed-in customer.
+
+**The SDK.** `#/core/storefront/sdk` is the theme's one import from the shop:
+
+| Export                                                                                                                                                                                         | Purpose                                                                                                                                           |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `getStorefront(handle)`                                                                                                                                                                        | Request data: `locale`, `currency`, `channel`, `availableLocales`, `availableCurrencies`, `menus`, `slotBlocks`, `customer`, `pathname`, `search` |
+| `getT(handle)`, `getLocale(handle)`, `getFormatPrice(handle)`, `getColorMode(handle)`                                                                                                          | Translations, locale, price formatting, the color mode                                                                                            |
+| `SlotBlocks`                                                                                                                                                                                   | Renders plugin slot blocks (see [Slot Names](#slot-names))                                                                                        |
+| `routes`                                                                                                                                                                                       | The route map, for links: `routes.storefront.products.$slug.show.href({ slug })`                                                                  |
+| `customerAccountHome`                                                                                                                                                                          | Where sign-in sends a customer by default                                                                                                         |
+| `cx`, `formatPrice`, `cartLineTotal`, `summarizeCartLines`, catalog display helpers, `resolveCatalogMediaUrl`, `parseShippingAddressSnapshot`, `LOCALE_LABELS`, `STOREFRONT_CATALOG_PAGE_SIZE` | Pure helpers                                                                                                                                      |
+
+**Links and forms.** Use plain `<a href>` and `<form method="post">`. A form posts to its own page by default; the page's action handles it and the page re-renders (or redirects). Cart, wishlist, locale and currency forms post to their API routes, which redirect back to `returnTo`. Everything that changes data works without JavaScript.
+
+**Islands.** Put a component the browser must run (a select that submits on change, the Stripe payment form, a gallery) in `components/public/` and wrap it with `clientEntry`:
+
+```jsx
+// components/public/quantity-stepper.jsx
+import { clientEntry, on } from 'remix/component';
+
+export const QuantityStepper = clientEntry(
+  import.meta.url,
+  function QuantityStepper(handle) {
+    let quantity = 1;
+    return () => (
+      <button
+        type="button"
+        mix={on('click', () => {
+          quantity += 1;
+          handle.update();
+        })}
+      >
+        {quantity}
+      </button>
+    );
+  }
+);
+```
+
+The server renders an island like any component and the browser hydrates it from `/_assets/…`. Its props travel as JSON, so pass plain data (strings, numbers, arrays, plain objects), not functions, `Date`s or Prisma records, and translate labels on the server. Islands import only `remix/*`, other `public/` modules, and the packages in `bermooda.browserPackages`.
+
+**Config.** Add a `tsconfig.json` with `"jsxImportSource": "remix/component"` and `"allowJs": true` (the shop's build reads it), set `"bermooda": { "contract": 2 }`, and list `remix` in `peerDependencies`.
+
+---
+
+## Porting a React theme
+
+1. In `package.json`, set `bermooda.contract` to `2`, raise `bermooda.engine` to the first shop version with the Remix storefront (`>=0.14.0`), replace the `react`/`react-router` peer dependencies with `remix`, and drop React-only dependencies (e.g. `@stripe/react-stripe-js`, `clsx`: use `cx` from the SDK). Add `tsconfig.json` (above). Delete `routes.js` if the theme has one.
+2. Rewrite each component as `(handle) => () => jsx`. Read props in the render function from `handle.props`. Replace hooks: `useT()` → `getT(handle)`, `useFormatPrice()` → `getFormatPrice(handle)`, `useLocale()` → `getLocale(handle)`, `useRouteLoaderData('storefront')` and `useLocation()` → `getStorefront(handle)`. `useState` becomes a variable in the setup function plus `handle.update()`, and only in an island.
+3. Replace React Router: `<Link to>` → `<a href>`, `<Form>` → `<form>`, `useFetcher` submissions → plain forms (or an island), `useActionData()` → the `actionData` prop, `useNavigation()` pending states → an island if you need them.
+4. Replace `className={clsx(…)}` with `cx(…)`, `dangerouslySetInnerHTML` with `innerHTML={unsafeHTML(html)}` (`remix/component`), and `onClick`/`onChange` with `mix={on('click', …)}` (islands only).
+5. Move everything that runs in the browser into `components/public/` islands, and list the npm packages they import in `bermooda.browserPackages`.
+6. Render slot blocks with `SlotBlocks` from `#/core/storefront/sdk` instead of `#/components/slot-blocks`.
+7. Check every page on a dev shop (`npm run dev:server`), with JavaScript on and off. `@bermooda/theme-default` is the reference port.
 
 ---
 
@@ -226,25 +314,21 @@ Admin loads and saves values with `loadThemeSettings` / `saveThemeSettings` (and
 
 Prefer `loadStorefrontPageContext(request)` from `#/core/storefront/page-context.server`. It returns `{ themeId, locale, currency, themeSettings }` by resolving the active theme (`preloadStorefrontTheme`), request locale, and request currency in parallel, then loading persisted settings for the active theme manifest (`loadThemeSettings`). When the theme has no settings schema (or is unregistered), `themeSettings` is `{}`.
 
-Pass `themeId` into `getStorefrontComponent(name, themeId)`. Pass `themeSettings` (and other loader fields) as props to the theme page component. Do not resolve the active theme again in the route component.
+Storefront pages are Remix controllers in `app/routes/storefront/**`. `storefrontPage(name, { load, action, title, metaTags, account })` from `#/ui/storefront/page.server` builds one: `load` returns the props of the theme component `name` (with `themeId`, which picks the theme and is not passed on), or a `Response` (a redirect, or a 404 that renders `NotFoundPage`). The page functions live in `app/core/storefront/*.server.js`.
 
 ```js
-import { loadStorefrontPageContext } from '#/core/storefront/page-context.server';
-import { getStorefrontComponent } from '#/core/themes/storefront-components';
+import { createController } from 'remix/router';
 
-export async function loader({ request }) {
-  const { themeId, locale, currency, themeSettings } =
-    await loadStorefrontPageContext(request);
-  return { themeId, locale, currency, themeSettings /* … */ };
-}
+import { loadHomePage } from '#/core/storefront/catalog.server';
+import { routes } from '#/routes';
+import { storefrontPage } from '#/ui/storefront/page.server';
 
-export default function SomeRoute() {
-  const { themeId, ...data } = useLoaderData();
-  const HomePage = getStorefrontComponent('HomePage', themeId);
-  if (!HomePage) throw new Error('HomePage theme component not found');
-  return <HomePage {...data} />;
-}
+export default createController(routes.storefront.index, {
+  actions: { index: storefrontPage('HomePage', { load: loadHomePage }).get },
+});
 ```
+
+A page with an `action` re-renders after a form post with the action's result as the `actionData` prop (or follows the `Response` it returns). Theme components never call loaders themselves.
 
 ---
 
@@ -252,7 +336,7 @@ export default function SomeRoute() {
 
 **Money model.** Every amount (`priceCents`, `totalCents`, `balanceCents`, …) is an integer in _cents_: 1/100 of the currency's major unit, for **every** currency. `1999` USD is $19.99, and ¥1,000 is stored as `100000`. Zero-decimal currencies only hold whole units, so stored JPY cents are always a multiple of 100. Admin inputs and the gift-card and discount validators enforce this. Payment providers convert to ISO 4217 minor units themselves (`centsToMinorUnits` / `centsToMajorUnitString` in `#/core/currency/format`). Themes never convert.
 
-**Formatting.** Use `formatPrice(cents, currency, locale)` from `#/core` (client-safe). It formats at the currency's own precision (`$19.99`, `¥1,000`, `KWD 12.340`) and falls back to a plain decimal instead of throwing on a bad currency or locale. Inside the storefront layout, `useFormatPrice()` from `#/hooks/use-format-price` binds the active locale for you.
+**Formatting.** Use `formatPrice(cents, currency, locale)` from `#/core` (client-safe). It formats at the currency's own precision (`$19.99`, `¥1,000`, `KWD 12.340`) and falls back to a plain decimal instead of throwing on a bad currency or locale. In a theme component, `getFormatPrice(handle)` from `#/core/storefront/sdk` binds the active locale for you.
 
 **Which currency.** `currency` from `loadStorefrontPageContext` is the first match in this order, using each only when it's in the shop's enabled currencies:
 
@@ -281,14 +365,14 @@ Slots are named injection points in the storefront layout where plugins can cont
 | `layout.header`            | Inside the global site header (rendered by theme `Layout`) |
 | `layout.footer`            | Inside the global site footer (rendered by theme `Layout`) |
 
-The default theme renders all 10 of these slots. Route loaders fetch blocks server-side and pass a `slotBlocks` map into the theme component or shell that owns the slot. Storefront `_layout.jsx` loads `layout.header` / `layout.footer` for theme chrome; page-owned slots are loaded in the corresponding page loaders.
+The default theme renders all 10 of these slots. Page functions fetch blocks on the server and pass a `slotBlocks` map into the theme component or shell that owns the slot. The storefront middleware loads `layout.header` / `layout.footer` for theme chrome (`getStorefront(handle).slotBlocks`); page-owned slots are loaded by the corresponding page functions.
 
-Themes render slots by calling `getSlotBlocks(slotName)` or `getSlotBlocksMap(slotNames)` and mounting each returned `{ pluginId, component }` entry. The shared `SlotBlocks` component in `app/components/slot-blocks/index.jsx` accepts optional `slotProps`, which are spread into every plugin block so blocks can receive page-specific data like `product`, `cart`, `category`, or checkout state.
+Blocks are `remix/component` components and render on the server with the page. `SlotBlocks` from the SDK mounts each `{ pluginId, component }` entry and spreads optional `slotProps` into every block, so blocks can receive page-specific data like `product`, `cart`, `category`, or checkout state.
 
 Example:
 
 ```jsx
-import SlotBlocks from '#/components/slot-blocks';
+import { SlotBlocks } from '#/core/storefront/sdk';
 
 <SlotBlocks
   blocks={slotBlocks['product.afterDescription']}
@@ -300,7 +384,7 @@ import SlotBlocks from '#/components/slot-blocks';
 
 ## API Reference
 
-Server functions are exported from `app/core/themes/index.server.js`. Client-safe helpers: `defineTheme` from `#/core/themes/define`, and `getStorefrontComponent` from `#/core/themes/storefront-components`.
+Server functions are exported from `app/core/themes/index.server.js`. Theme-facing helpers: `defineTheme` from `#/core/themes/define`, and the storefront SDK `#/core/storefront/sdk`. `getStorefrontComponent` (`#/core/themes/storefront-components`) is for storefront pages, not themes.
 
 ---
 
@@ -384,9 +468,9 @@ Async. Resolves the active theme id (via `resolveActiveTheme`) and caches it in-
 
 ### `getStorefrontComponent(name, themeId)`
 
-**Sync once the theme is loaded.** Client-safe. Resolves a single component by name from a registered theme. Import from `#/core/themes/storefront-components` (not from the server registry). Call it during render: in the browser, the first lookup for a theme whose chunk hasn't loaded suspends until it has (see [Discovery](#discovery)).
+**Synchronous.** Resolves a single component by name from a registered theme. Import from `#/core/themes/storefront-components` (not from the server registry). `renderStorefrontPage` calls it; pages rarely need to.
 
-- Callers **must** pass `themeId` from loader data (`loadStorefrontPageContext` or `preloadStorefrontTheme`).
+- Callers **must** pass `themeId` (from `loadStorefrontPageContext` or `preloadStorefrontTheme`).
 - Returns `null` if `themeId` is missing/unknown or the component is not in `manifest.components`.
 - There is **no** silent fallback to “first registered theme”.
 
@@ -400,15 +484,12 @@ const Layout = getStorefrontComponent('Layout', themeId);
 
 ### `getSlotBlocks(slotName)`
 
-Async. Returns an ordered array of `{ pluginId: string, component: unknown }` objects for the given slot, ordered by `Setting.pluginOrder`. The plugin order setting is TTL-cached (5 minutes, key `setting:pluginOrder`).
+Async. Returns an ordered array of `{ pluginId: string, component: unknown }` objects for the given slot, ordered by `Setting.pluginOrder`. The plugin order setting is TTL-cached (5 minutes, key `setting:pluginOrder`). Pass the array to the theme, which renders it with the SDK's `SlotBlocks`.
 
 ```js
 import { getSlotBlocks } from '#/core/themes/index.server';
 
 const blocks = await getSlotBlocks('home.hero');
-for (const { pluginId, component: Block } of blocks) {
-  // render <Block key={pluginId} />
-}
 ```
 
 ---
@@ -563,9 +644,9 @@ The TTL / preload caches will expire within their windows, or restart the dev se
 ## Notes and Constraints
 
 - **Relative sibling imports.** Theme files must not import each other via `#/themes/…`; use relative paths. Keep `#/…` for core app modules.
-- **Client-safe runtime entry.** Theme `index.js` imports `defineTheme` from `#/core/themes/define`, not from the server-only registry. Component lookup uses `#/core/themes/storefront-components`.
-- **Server-only registry.** `app/core/themes/index.server.js` must never be imported in client code. The `.server.js` suffix enforces this in React Router / Vite builds.
-- **Own npm dependencies.** Themes may list packages in `package.json` `dependencies`. Install them into the theme folder (`npm install` in that directory — the CLI and `npm run extensions:install` / `extensions:install-deps` do this). Prefer `peerDependencies` for shared shop libraries (`react`, `react-dom`, `react-router`). Themes run from source at runtime and resolve their own packages from `app/themes/<slug>/node_modules`, so those nested installs must exist wherever the shop runs (the Docker image keeps them). `extensions:install-deps` uses `npm ci` when the theme ships a `package-lock.json` and skips dependency lifecycle scripts (`--ignore-scripts`) unless the shop operator sets `BERMOODA_EXTENSION_INSTALL_SCRIPTS` (`1` / `true` / `all`, or a comma list such as `themes/default`; Docker: `--build-arg`). A theme cannot opt itself in. See [Plugin npm dependencies](plugins.md#plugin-npm-dependencies).
+- **Runtime entry.** Theme `index.js` imports `defineTheme` from `#/core/themes/define`, not from the server-only registry.
+- **Server-only registry.** Theme code never imports `app/core/themes/index.server.js` or any other `*.server` module; the asset server refuses to send them to the browser.
+- **Own npm dependencies.** Themes may list packages in `package.json` `dependencies`. Install them into the theme folder (`npm install` in that directory — the CLI and `npm run extensions:install` / `extensions:install-deps` do this). Prefer `peerDependencies` for shared shop libraries (`remix`). Packages an island imports in the browser also go in `bermooda.browserPackages`. Themes run from source at runtime and resolve their own packages from `app/themes/<slug>/node_modules`, so those nested installs must exist wherever the shop runs (the Docker image keeps them). `extensions:install-deps` uses `npm ci` when the theme ships a `package-lock.json` and skips dependency lifecycle scripts (`--ignore-scripts`) unless the shop operator sets `BERMOODA_EXTENSION_INSTALL_SCRIPTS` (`1` / `true` / `all`, or a comma list such as `themes/default`; Docker: `--build-arg`). A theme cannot opt itself in. See [Plugin npm dependencies](plugins.md#plugin-npm-dependencies).
 - **In-memory registry.** The registry is process-local. In a multi-process deployment (e.g. multiple Node workers) every process registers themes independently at startup from the same source files, so the registry is consistent across processes without any shared state.
 - **Single-process activeTheme caches.** `resolveActiveTheme` / `preloadStorefrontTheme` use in-process TTL caches. Multi-instance deploys may lag until each process’s TTL expires (or restart), even though the activating process busts its own cache immediately.
 - **i18n catalogs.** `loadMessages` merges core + active theme slug + plugins in `pluginOrder ∩ enabledPlugins`. `setActiveTheme` and plugin enable/order changes bust the `i18n:` cache prefix. The storefront layout sends `loadStorefrontMessages(locale)`, which is the same catalog minus the `admin.*` namespace (flat `admin.x` keys or a nested `admin` object), so theme strings must not use `admin.` keys. Locale resolution and the `<html lang>` attribute follow the storefront layout's resolved `locale`; see [docs/i18n.md](i18n.md).
