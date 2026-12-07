@@ -255,4 +255,42 @@ describe('bootstrap.server', () => {
     await first;
     expect(plugins.enablePersistedPlugins).toHaveBeenCalledOnce();
   });
+
+  it('whenReady waits for theme and plugin discovery before enabling plugins', async () => {
+    const bootstrap = await import('#/core/bootstrap/index.server');
+    const plugins = await import('#/core/plugins/index.server');
+    const themes = await import('#/core/themes/index.server');
+    /** @type {string[]} */
+    const calls = [];
+    themes.discoverThemes.mockImplementation(async () => {
+      await Promise.resolve();
+      calls.push('themes');
+    });
+    plugins.discoverPlugins.mockImplementation(async () => {
+      calls.push('plugins');
+    });
+    plugins.enablePersistedPlugins.mockImplementation(async () => {
+      calls.push('enable');
+    });
+
+    bootstrap.registerBuiltins();
+    await bootstrap.whenReady();
+
+    expect(calls).toEqual(['themes', 'plugins', 'enable']);
+  });
+
+  it('whenReady rejects when discovery fails', async () => {
+    const bootstrap = await import('#/core/bootstrap/index.server');
+    const plugins = await import('#/core/plugins/index.server');
+    plugins.discoverPlugins.mockRejectedValueOnce(
+      new Error('Duplicate plugin slug "dup"')
+    );
+
+    bootstrap.registerBuiltins();
+
+    await expect(bootstrap.whenReady()).rejects.toThrow(
+      /Duplicate plugin slug/
+    );
+    expect(plugins.enablePersistedPlugins).not.toHaveBeenCalled();
+  });
 });

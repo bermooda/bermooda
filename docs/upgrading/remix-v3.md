@@ -69,3 +69,26 @@ These helpers changed with the move to Remix handlers. Only code that imports th
 - **`/_assets/*` is reserved** for the browser modules and styles of Remix pages. A page, redirect or proxy rule of your own on that path no longer reaches the shop.
 - **Email templates are `remix/component` now** (`app/emails/`), rendered with `renderToString`; the `@react-email/*` packages are gone. The emails themselves are unchanged (their HTML was snapshotted before and after). If you edited a template, port your change: components are setup functions that return a render function (`function Footer(handle) { return () => <p>{handle.props.text}</p>; }`), the shared layout is `EmailLayout` in `app/emails/components/layout.jsx`, and `deliver()` takes `template` and `props` instead of a `react` element. See `app/emails/README.md`.
 - **`/dev/ui` is reserved outside production** for the UI kit's fixture pages. Production does not serve it.
+
+### Runtime discovery of themes and plugins
+
+The server finds themes, plugins and message catalogs at startup by reading `app/themes/*/`, `app/plugins/*/` and the catalog folders with `fs`, and loads extension modules with `import()`. It no longer uses Vite's `import.meta.glob`. The folder layout, `package.json` fields, slug checks and skip rules stay the same.
+
+#### Shop owners
+
+- **An incompatible theme or plugin is no longer imported.** Discovery reads `package.json` first and skips an extension whose `bermooda.engine` does not match this version before loading any of its code. Before, it imported the extension and then skipped it, so an incompatible extension that failed to import stopped the server.
+- **A theme or plugin that fails to import still stops the server**, as do a duplicate slug and a folder without `package.json`. The error now comes from `whenReady()` in `server.js`.
+- **Symlinked extension folders** under `app/themes/` and `app/plugins/` are discovered like copied ones.
+
+#### Theme and plugin authors
+
+- **`import.meta.glob` is not available to server code.** The Node loader supported it since Phase 1 for the platform's own discovery; that is gone. Read files with `fs` or import them by name instead. Browser code bundled by Vite (React components) can still use it until Phase 6.
+- **Plugin route files are merged by path at startup.** The dispatchers use one registry: each descriptor of `admin/routes/index.server.js` (and `storefront/routes/index.server.js`) gets the `Component` of the descriptor with the same path in `admin/routes.client.js` (and `storefront/routes.client.js`). List the same paths in both files, as before. A `Component` in `index.server.js` is ignored, and a path only `routes.client.js` lists is not served, both as before; they change when the dispatchers move to Remix (Phase 4 and 5).
+
+#### Custom code
+
+Only code that imports these modules directly is affected; no bundled theme or plugin does.
+
+- `discoverThemes()` (`#/core/themes/index.server`) and `discoverPlugins()` (`#/core/plugins/index.server`) are async. `registerBuiltins()` starts them and `whenReady()` waits for them, so a script that calls `registerBuiltins()` must `await whenReady()` before it reads the theme or plugin registry.
+- `#/core/plugins/admin-routes` and `#/core/plugins/storefront-routes` are gone. Import `resolvePluginAdminRoute` and `resolvePluginStorefrontRoute` from `#/core/plugins/routes` (on the server, `#/core/plugins/index.server` still re-exports them).
+- `#/core/extensions/discovery` (the glob pairing helpers) is now `#/core/extensions/glob`. Server discovery is `#/core/extensions/discovery.server` (`listExtensions`, `readJsonCatalogs`).

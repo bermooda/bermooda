@@ -1,6 +1,6 @@
 // app/core/plugins/define.test.server.js
-// Keeps define* helpers free of registry/plugin discovery so barrel imports
-// stay safe during eager import.meta.glob of plugins.
+// Keeps define* helpers free of registry/plugin discovery, so a plugin can
+// import them from the barrel while discovery imports the plugin.
 
 import { describe, expect, it } from 'vitest';
 

@@ -92,9 +92,6 @@ export function registerBuiltins() {
   // Search providers — W1: built-in DB provider (SQLite LIKE; Postgres ilike via W8)
   registerSearch('db', dbSearchProvider);
 
-  // Discover installed themes from app/themes/
-  discoverThemes();
-
   // Domain-event subscribers
   // W0-4: payment events → order status transitions
   // W0-5: payment.refunded → inventory restoration (see orders module)
@@ -116,10 +113,25 @@ export function registerBuiltins() {
     queueEmit('customer.registered', payload);
   });
 
-  // Discover installed plugins from app/plugins/
-  discoverPlugins();
+  // Discover installed themes and plugins (app/themes/, app/plugins/).
+  // whenReady() waits for it; a discovery error rejects whenReady().
+  _discovery = discoverExtensions();
 
-  logger.info('Bootstrap complete: built-in providers + extensions discovered');
+  logger.info('Bootstrap complete: built-in providers registered');
+}
+
+/** @type {Promise<void> | null} */
+let _discovery = null;
+
+/**
+ * Imports and registers the installed themes, then the installed plugins.
+ *
+ * @returns {Promise<void>}
+ */
+async function discoverExtensions() {
+  await discoverThemes();
+  await discoverPlugins();
+  logger.info('Extensions discovered');
 }
 
 /** Interval between abandoned-cart sequence job runs (15 minutes). */
@@ -171,14 +183,17 @@ export async function initializeAsync() {
 let _readyPromise = null;
 
 /**
- * Returns a shared promise that resolves when `initializeAsync` finishes.
- * Call from the server entry before handling the first request.
+ * Returns a shared promise that resolves when extension discovery (started
+ * by `registerBuiltins`) and then `initializeAsync` finish. Call from the
+ * server entry before handling the first request. It rejects when discovery
+ * fails (a duplicate slug, a missing package.json, a module that throws on
+ * import), so the server does not start without its extensions.
  *
  * @returns {Promise<void>}
  */
 export function whenReady() {
   if (!_readyPromise) {
-    _readyPromise = initializeAsync();
+    _readyPromise = (_discovery ?? Promise.resolve()).then(initializeAsync);
   }
   return _readyPromise;
 }
@@ -189,6 +204,7 @@ export { _bootstrapped as _isBootstrapped };
 /** Reset bootstrap state. Test use only — never call in production. */
 export function __resetBootstrap() {
   _bootstrapped = false;
+  _discovery = null;
   _readyPromise = null;
   if (_abandonedCartSequenceTimer) {
     clearInterval(_abandonedCartSequenceTimer);

@@ -8,7 +8,7 @@ import {
 } from '#/utils/cache/index.server';
 import logger from '#/utils/logger.server';
 import prisma from '#/libs/prisma.server';
-import { pairExtensionModules } from '#/core/extensions/discovery';
+import { listExtensions } from '#/core/extensions/discovery.server';
 import {
   checkExtensionEngine,
   getAppVersion,
@@ -350,31 +350,20 @@ export async function getSlotBlocksMap(slotNames = []) {
 // Discovery
 // ---------------------------------------------------------------------------
 
-const themeModules = import.meta.glob('#/themes/*/index.js', { eager: true });
-const themePackages = import.meta.glob('#/themes/*/package.json', {
-  eager: true,
-  import: 'default',
-});
-
 /**
- * Discover and register themes from glob-like module/package maps.
- * Malformed packages (merge, slug/folder assert, registerTheme validation)
- * are logged and skipped; incompatible engines are soft-skipped; duplicate
- * slugs and missing package.json still throw.
+ * Discover and register themes. Malformed packages (merge, slug/folder
+ * assert, registerTheme validation) are logged and skipped; incompatible
+ * engines are soft-skipped before their module is imported; duplicate slugs
+ * and missing package.json still throw.
  *
- * @param {Record<string, { default?: object }>} modules
- * @param {Record<string, object>} packages
- * @returns {void}
+ * @param {import('#/core/extensions/discovery.server').DiscoveredExtension[]} extensions
+ * @returns {Promise<void>}
  */
-export function __discoverThemesFrom(modules, packages) {
+export async function __discoverThemesFrom(extensions) {
   const seenSlugs = new Set();
   const shopVersion = getAppVersion();
 
-  for (const { folder, mod, pkg } of pairExtensionModules(
-    modules,
-    packages,
-    'themes'
-  )) {
+  for (const { folder, pkg, load } of extensions) {
     if (!pkg) {
       throw new Error(`Missing package.json for theme folder "${folder}"`);
     }
@@ -393,13 +382,16 @@ export function __discoverThemesFrom(modules, packages) {
       continue;
     }
 
+    // Import only themes this shop can run.
+    const mod = await load();
+
     /** @type {Record<string, unknown>} */
     let manifest;
     /** @type {string} */
     let slug;
     try {
       const runtime =
-        /** @type {Record<string, unknown>} */ (mod.default) ?? {};
+        /** @type {Record<string, unknown>} */ (mod?.default) ?? {};
       manifest = buildMergedThemeManifest(pkg, runtime);
       slug = /** @type {string} */ (manifest.slug);
       assertSlugMatchesFolder(slug, folder, 'theme');
@@ -423,14 +415,15 @@ export function __discoverThemesFrom(modules, packages) {
 }
 
 /**
- * Register all installed themes from app/themes/*.
- * Malformed packages are logged and skipped; incompatible engines are
- * soft-skipped; duplicate slugs and missing package.json still throw.
+ * Register all installed themes from `app/themes/*` (runtime discovery, see
+ * `#/core/extensions/discovery.server`). Malformed packages are logged and
+ * skipped; incompatible engines are soft-skipped; duplicate slugs and missing
+ * package.json still throw.
  *
- * @returns {void}
+ * @returns {Promise<void>}
  */
-export function discoverThemes() {
-  __discoverThemesFrom(themeModules, themePackages);
+export async function discoverThemes() {
+  await __discoverThemesFrom(listExtensions('themes'));
 }
 
 // ---------------------------------------------------------------------------

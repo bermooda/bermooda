@@ -1,10 +1,10 @@
-// app/core/extensions/discovery.test.js
+// app/core/extensions/glob.test.js
 import { describe, expect, it } from 'vitest';
 
 import {
   extensionFolderFromPath,
   pairExtensionModules,
-} from '#/core/extensions/discovery';
+} from '#/core/extensions/glob';
 
 describe('extensionFolderFromPath', () => {
   it('returns the folder under the kind dir', () => {

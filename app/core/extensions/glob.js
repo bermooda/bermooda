@@ -1,7 +1,9 @@
-// app/core/extensions/discovery.js
-// Client-safe helpers for pairing `import.meta.glob` extension modules with
-// their package.json. Shared by server theme/plugin discovery and the
-// storefront theme registry.
+// app/core/extensions/glob.js
+// Browser helpers for pairing `import.meta.glob` extension modules with their
+// package.json. Only the React storefront theme registry and the React plugin
+// dispatchers use them, to load extension modules in the browser; they go
+// away with those in Phase 4 and 5 of the Remix v3 migration. The server
+// discovers extensions at runtime (`#/core/extensions/discovery.server`).
 
 /**
  * @typedef {'themes' | 'plugins'} ExtensionKindDir

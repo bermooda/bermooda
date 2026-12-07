@@ -34,9 +34,23 @@ vi.mock('#/libs/prisma.server', () => ({
   },
 }));
 
+// Theme and plugin catalogs are read from disk with `fs`; the core catalogs
+// come from the discovery module, which the mocked `fs` would break.
 vi.mock('fs', () => ({
   readFileSync: vi.fn(),
 }));
+
+vi.mock('#/core/extensions/discovery.server', async () => {
+  const catalogs = {};
+  for (const locale of ['de', 'en', 'fr']) {
+    catalogs[locale] = (
+      await import(`#/core/i18n/messages/${locale}.json`, {
+        with: { type: 'json' },
+      })
+    ).default;
+  }
+  return { readJsonCatalogs: () => catalogs };
+});
 
 vi.mock('#/core/themes/index.server', () => ({
   getRegisteredTheme: vi.fn(),

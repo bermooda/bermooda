@@ -7,11 +7,15 @@
 //   1. `#/…` aliases (Vite `resolve.alias`)
 //   2. extensionless and directory-index specifiers
 //   3. JSON imports without `with { type: 'json' }`
-//   4. `import.meta.glob` and `import.meta.env.{SSR,DEV,PROD}`
+//   4. `import.meta.env.{SSR,DEV,PROD}`
+//
+// `import.meta.glob` is not supported: the server discovers themes, plugins
+// and catalogs at runtime (`#/core/extensions/discovery.server`). The globs
+// left in `app/` feed the browser and sit behind `import.meta.env.SSR`.
 //
 // Temporary: Phase 6 of the Remix v3 migration codemods imports to explicit
-// extensions, maps `#/*` through package.json "imports" and replaces the globs
-// with runtime discovery, then deletes this folder
+// extensions and maps `#/*` through package.json "imports", then deletes
+// this folder
 // (docs/superpowers/plans/2026-12-03-remix-v3-migration.md).
 
 import { readFileSync, statSync } from 'node:fs';
@@ -20,8 +24,6 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 /** Suffixes tried, in order, for a specifier without an extension. */
 export const EXTENSIONS = ['.js', '.jsx', '.mjs', '.ts', '.tsx'];
-
-const IMPORT_GLOB_URL = new URL('./import-glob.mjs', import.meta.url).href;
 
 /** Absolute path of the shop's `app/` directory. */
 let appDir = fileURLToPath(new URL('../../app/', import.meta.url));
@@ -111,39 +113,26 @@ export function resolve(specifier, context, nextResolve) {
   return result;
 }
 
-const GLOB_CALL = /\bimport\.meta\.glob\(/g;
 const ENV_FLAG = /\bimport\.meta\.env\.(SSR|DEV|PROD)\b/g;
 
 /**
- * Rewrites Vite's compile-time `import.meta` features into plain JavaScript:
- * `import.meta.glob(…)` becomes an awaited call of {@link importGlob} (all call
- * sites are top-level, so top-level await is fine), and the
- * `import.meta.env` flags become literals. The helper import is put on the
- * first line so stack-trace line numbers do not move.
+ * Rewrites Vite's compile-time `import.meta.env` flags into literals, so a
+ * browser-only branch (`if (!import.meta.env.SSR)`) is dead code on Node.
  *
  * @param {string} source module source
- * @param {{ production: boolean, importGlobUrl?: string }} options
+ * @param {{ production: boolean }} options
  * @returns {string} the rewritten source, or `source` when nothing matched
  */
-export function rewriteViteMeta(
-  source,
-  { production, importGlobUrl = IMPORT_GLOB_URL }
-) {
+export function rewriteViteMeta(source, { production }) {
   const flags = {
     SSR: 'true',
     DEV: String(!production),
     PROD: String(production),
   };
-  let rewritten = source.replace(
+  return source.replace(
     ENV_FLAG,
     (_, key) => flags[/** @type {'SSR' | 'DEV' | 'PROD'} */ (key)]
   );
-  if (rewritten.includes('import.meta.glob(')) {
-    rewritten =
-      `import { importGlob as __importGlob } from ${JSON.stringify(importGlobUrl)};` +
-      rewritten.replace(GLOB_CALL, 'await __importGlob(import.meta.url, ');
-  }
-  return rewritten;
 }
 
 const EXTENSION_SOURCE = /^(themes|plugins)\/([^/]+)\/.*\.[cm]?[jt]sx?$/;
@@ -211,10 +200,7 @@ export function load(url, context, nextLoad) {
     typeof result.source === 'string'
       ? result.source
       : utf8.decode(/** @type {Uint8Array} */ (result.source));
-  if (
-    inApp &&
-    (source.includes('import.meta.glob') || source.includes('import.meta.env'))
-  ) {
+  if (inApp && source.includes('import.meta.env')) {
     source = rewriteViteMeta(source, {
       production: process.env.NODE_ENV === 'production',
     });

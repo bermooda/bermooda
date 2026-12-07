@@ -17,7 +17,7 @@ bermooda is moving fully to Remix v3 and dropping React and React Router. See th
 - **Native Remix handlers** live in `app/routes/**` next to the legacy modules. The named export `routes` of `app/routes.js` is the Remix route map; it mirrors the file tree, and a node's leaves are its methods (`index`/`show` GET, `create`/`action` POST, `update` PATCH, `replace` PUT, `destroy` DELETE). Each handler module (`.js`) default-exports `createController(routes.<node>, { middleware?, actions })`; a group's `_layout.js` exports its `middleware` and `controllers`; `app/router.js` maps them (`mapController` answers missing methods with `405` + `Allow`). Return error responses, never throw them. Route tests use `fetchApp` from `#/test/helpers/router`. A URL that moves leaves the React Router config in the same change.
 - For Remix v3 APIs, read the docs of the installed version: `node_modules/remix/INDEX.md` and `node_modules/remix/guides/`. Do not rely on memory or web results: Remix v3 differs from Remix 1/2 and from React Router.
 - A change that affects shops, themes or plugins adds a note to [docs/upgrading/remix-v3.md](docs/upgrading/remix-v3.md).
-- Node ≥ 24.3. `npm start` and `npm run dev:server` run `server.js` from source under the Node loader hooks in `scripts/node-loader/` (which resolve `#/…`, extensionless imports and `import.meta.glob`).
+- Node ≥ 24.3. `npm start` and `npm run dev:server` run `server.js` from source under the Node loader hooks in `scripts/node-loader/` (which resolve `#/…` and extensionless imports). Server code finds themes, plugins and catalogs at runtime with `#/core/extensions/discovery.server`; do not add `import.meta.glob` on the server.
 
 ## Core
 

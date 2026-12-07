@@ -4,13 +4,12 @@
 import { useLoaderData } from 'react-router';
 
 import { useT } from '#/core/i18n';
-import { resolvePluginAdminRoute } from '#/core/plugins/admin-routes';
 import {
   getRegisteredPluginBySlug,
   loadPluginSettings,
-  resolvePluginAdminRoute as resolveAdminRoute,
   savePluginSettings,
 } from '#/core/plugins/index.server';
+import { resolvePluginAdminRoute } from '#/core/plugins/routes';
 import Breadcrumbs from '#/components/admin/breadcrumbs';
 import PageHeader from '#/components/admin/page-header';
 import PluginSettingsForm from '#/components/admin/plugin-settings-form';
@@ -46,8 +45,8 @@ export async function loader({ params, request }) {
     return { status: 'not-found', pluginId: pluginSlug };
   }
 
-  const rootDescriptor = resolveAdminRoute(pluginSlug, '');
-  const descriptor = resolveAdminRoute(pluginSlug, splatPath);
+  const rootDescriptor = resolvePluginAdminRoute(pluginSlug, '');
+  const descriptor = resolvePluginAdminRoute(pluginSlug, splatPath);
   const hasSettings = Boolean(manifest.settings?.length);
   const isRoot = splatPath === '';
 
@@ -126,7 +125,7 @@ export async function action({ request, params }) {
     }
   }
 
-  const descriptor = resolveAdminRoute(pluginSlug, splatPath);
+  const descriptor = resolvePluginAdminRoute(pluginSlug, splatPath);
   if (!descriptor || typeof descriptor.action !== 'function') {
     throw new Response('Method Not Allowed', { status: 405 });
   }

@@ -33,7 +33,7 @@ The registered plugin `id` is always the full package name from `package.json` `
 The plugin lifecycle is:
 
 1. **Define runtime** — the plugin calls `definePlugin({ hooks, providers, blocks, ... })` at module load time to validate runtime behavior only.
-2. **Discover** — the plugin engine globs `app/plugins/*/index.server.js` and sibling `package.json` files, verifies `app/plugins/<slug>/` matches `bermooda.slug`, and merges package identity with the runtime export.
+2. **Discover** — at startup, the plugin engine lists the `app/plugins/<slug>/` folders that have an `index.server.js` and reads their `package.json` (runtime discovery with `fs` and `import()`, `#/core/extensions/discovery.server`; no build step). It checks `bermooda.engine` before it imports anything, so an incompatible plugin is logged and skipped without loading its code. It then imports `index.server.js`, verifies that the folder matches `bermooda.slug`, and merges package identity with the runtime export. Discovery finishes before `whenReady()` resolves; a duplicate slug, a folder without `package.json`, or a module that throws on import stops the server.
 3. **Register** — `register(manifest)` adds the merged plugin manifest to the in-memory registry by full package id and indexes it by slug for URL dispatch.
 4. **Enable** — `enable(pluginId)` wires hook handlers onto the event bus, registers providers from `manifest.providers`, and calls `onEnable(ctx)`. If `onEnable` throws, hooks/providers are unwound and `isEnabled` stays `false`. Admin toggles persist the `enabledPlugins` array using full package ids via `setPluginEnabledState()` and call `enable()` immediately; if live wiring fails, the Setting is rolled back.
 5. **Disable** — `disable(pluginId)` calls `onDisable(ctx)`, unregisters providers, and removes hook handlers. Admin toggles use `setPluginEnabledState()` to update `enabledPlugins` and call `disable()` immediately.
@@ -704,14 +704,14 @@ Admin routes are defined as a server/client pair:
 - `admin/routes/index.server.js` — exports route descriptors with optional `loader` and `action`
 - `admin/routes.client.js` — exports route descriptors with the client `Component`
 
-Both files must export the same `routes` array shape. Each route entry follows React Router conventions and must have the shape:
+Both files list the same paths. At startup the registry (`#/core/plugins/routes`) keeps the server descriptors in their order and gives each the `Component` of the client descriptor with the same path. A path that only `routes.client.js` lists is not served, and a `Component` in `index.server.js` is ignored: the page is also rendered in the browser, which loads only `routes.client.js`. The merged descriptor has the shape:
 
 ```js
 {
   path: '',              // string — path relative to /admin/plugins/<slug>/
-  loader: async () => { /* return data */ },  // optional
-  action: async ({ request, params }) => { /* mutate */ },  // optional
-  Component: MyComponent,                     // required — React component
+  loader: async () => { /* return data */ },  // optional, index.server.js
+  action: async ({ request, params }) => { /* mutate */ },  // optional, index.server.js
+  Component: MyComponent,                     // React component, routes.client.js
 }
 ```
 
@@ -734,11 +734,21 @@ export const routes = [
       // persist mutation…
       return { ok: true };
     },
-    Component: MyAdminPage,
   },
 ];
+```
 
-function MyAdminPage({ loaderData }) {
+And the client routes file (`admin/routes.client.js`):
+
+```js
+import { MyAdminPage } from './my-admin-page';
+
+export const routes = [{ path: '', Component: MyAdminPage }];
+```
+
+```jsx
+// admin/my-admin-page.jsx
+export function MyAdminPage({ loaderData }) {
   const { items } = loaderData ?? { items: [] };
   return <div>{/* render items */}</div>;
 }
@@ -746,7 +756,7 @@ function MyAdminPage({ loaderData }) {
 
 The `loader` function runs on the server before the component renders, matching standard React Router loader behavior. Components receive loader data via the `loaderData` prop. The dispatcher `action` resolves the same route descriptor and invokes `descriptor.action` when present; otherwise it responds with `405 Method Not Allowed`.
 
-The dispatcher resolves admin pages with `resolvePluginAdminRoute(pluginSlug, params['*'])`. Route presence is glob-driven; do not add `adminRoutes` to package metadata.
+The dispatcher resolves admin pages with `resolvePluginAdminRoute(pluginSlug, params['*'])`. Route presence comes from the files, found at startup; do not add `adminRoutes` to package metadata.
 
 ---
 
@@ -778,10 +788,10 @@ The storefront dispatcher:
 
 - uses `params['*']` as the splat path
 - requires the plugin to be registered **and enabled** (loader and action)
-- resolves the server descriptor with `resolvePluginStorefrontRoute(pluginSlug, params['*'])`
+- resolves the route with `resolvePluginStorefrontRoute(pluginSlug, params['*'])` (`#/core/plugins/routes`)
 - runs the descriptor `loader` on the server when present
 - runs the descriptor `action` on POST/mutations when present; otherwise `405 Method Not Allowed`
-- resolves the client component from `storefront/routes.client.js`
+- renders the `Component` the route got from `storefront/routes.client.js` (merged by path, as for admin routes)
 - wraps the rendered page in the active theme `Layout` when available
 
 Example client routes file (`storefront/routes.client.js`):

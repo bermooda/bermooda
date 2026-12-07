@@ -1,9 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import {
-  buildPluginRouteRegistry,
+  __resetPluginRoutes,
+  mergePluginRoutes,
   normalizePluginRoutePath,
+  registerClientRouteModules,
+  registerPluginRoutes,
+  resolvePluginAdminRoute,
   resolvePluginRouteDescriptor,
+  resolvePluginStorefrontRoute,
 } from '#/core/plugins/routes';
 
 describe('normalizePluginRoutePath', () => {
@@ -112,17 +117,94 @@ describe('resolvePluginRouteDescriptor', () => {
   });
 });
 
-describe('buildPluginRouteRegistry', () => {
-  it('indexes routes by plugin id extracted from module paths', () => {
-    const registry = buildPluginRouteRegistry(
-      {
-        '/app/plugins/demo-plugin/admin/routes.client.js': {
-          routes: [{ path: '' }],
-        },
-      },
-      /\/plugins\/([^/]+)\/admin\/routes\.client\.js$/
-    );
+describe('plugin route registry', () => {
+  beforeEach(() => {
+    __resetPluginRoutes();
+  });
 
-    expect(registry.get('demo-plugin')).toEqual([{ path: '' }]);
+  it('resolves registered routes per surface', () => {
+    registerPluginRoutes('admin', 'demo', [{ path: 'events' }]);
+    registerPluginRoutes('storefront', 'demo', [{ path: 'orders/:id' }]);
+
+    expect(resolvePluginAdminRoute('demo', 'events')).toEqual({
+      path: 'events',
+      params: {},
+    });
+    expect(resolvePluginAdminRoute('demo', 'orders/1')).toBeNull();
+    expect(resolvePluginStorefrontRoute('demo', 'orders/1')).toEqual({
+      path: 'orders/:id',
+      params: { id: '1' },
+    });
+    expect(resolvePluginStorefrontRoute('other', '')).toBeNull();
+  });
+
+  it('ignores non-array routes and replaces earlier registrations', () => {
+    registerPluginRoutes('admin', 'demo', [{ path: 'a' }]);
+    registerPluginRoutes('admin', 'demo', undefined);
+    expect(resolvePluginAdminRoute('demo', 'a')).toMatchObject({ path: 'a' });
+
+    registerPluginRoutes('admin', 'demo', [{ path: 'b' }]);
+    expect(resolvePluginAdminRoute('demo', 'a')).toBeNull();
+  });
+
+  it('registers routes.client.js modules from a Vite glob result', () => {
+    const Page = () => null;
+    registerClientRouteModules({
+      '/app/plugins/demo/admin/routes.client.js': {
+        routes: [{ path: '', Component: Page }],
+      },
+      '/app/plugins/demo/storefront/routes.client.js': {
+        default: [{ path: 'shop', Component: Page }],
+      },
+      '/app/plugins/demo/other/routes.client.js': { routes: [{ path: 'x' }] },
+    });
+
+    expect(resolvePluginAdminRoute('demo', '')).toEqual({
+      path: '',
+      Component: Page,
+      params: {},
+    });
+    expect(resolvePluginStorefrontRoute('demo', 'shop')).toMatchObject({
+      Component: Page,
+    });
+  });
+});
+
+describe('mergePluginRoutes', () => {
+  const Events = () => null;
+  const Order = () => null;
+  const loader = async () => null;
+
+  it('adds the Component of the client route with the same path', () => {
+    expect(
+      mergePluginRoutes(
+        [
+          { path: '/events/', loader },
+          { path: 'orders/:id' },
+          { path: 'raw', Component: Order },
+        ],
+        [
+          { path: 'orders/:id', Component: Order },
+          { path: 'events', Component: Events },
+          { path: 'client-only', Component: Events },
+        ]
+      )
+    ).toEqual([
+      { path: '/events/', loader, Component: Events },
+      { path: 'orders/:id', Component: Order },
+      { path: 'raw', Component: undefined },
+    ]);
+  });
+
+  it('returns undefined without server routes', () => {
+    expect(
+      mergePluginRoutes(undefined, [{ path: '', Component: Events }])
+    ).toBeUndefined();
+  });
+
+  it('keeps server routes, without a Component, when there is no client module', () => {
+    expect(
+      mergePluginRoutes([{ path: '', loader, Component: Events }], undefined)
+    ).toStrictEqual([{ path: '', loader, Component: undefined }]);
   });
 });
