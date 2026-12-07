@@ -12,6 +12,7 @@
   "bermooda": {
     "title": "Extension smoke",
     "slug": "extension-smoke",
-    "engine": ">=0.11.0"
+    "engine": ">=0.11.0",
+    "contract": 2
   }
 }

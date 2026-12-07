@@ -25,9 +25,10 @@ describe('/api/v1/*', () => {
     expect(response.status).toBe(429);
   });
 
-  it('leaves unknown /api/v1 paths to React Router', async () => {
+  it('answers unknown /api/v1 paths with the 404 page', async () => {
     const response = await fetchApp('/api/v1/nope');
 
-    expect(response.headers.get('X-Fallback')).toBe('react-router');
+    expect(response.status).toBe(404);
+    expect(response.headers.get('X-Not-Found')).toBe('storefront');
   });
 });

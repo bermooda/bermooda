@@ -15,8 +15,8 @@
  *   `ERR_MODULE_NOT_FOUND`), server discovery registers the fixture theme,
  *   and the theme renders with its own nested `clsx@1`, not the shop
  *   root's `clsx@2`.
- * - The client `storefront-components-*.js` chunk does not bundle `semver`
- *   (engine checks are server-only).
+ * - The client build carries no theme code and no `semver`: themes render on
+ *   the server, and engine checks are server-only.
  *
  * Usage:
  *   node scripts/check-extension-smoke-build.mjs
@@ -155,25 +155,19 @@ function checkServerLoadsExtension() {
   }
 }
 
-function checkClientChunkHasNoSemver() {
+function checkClientBuildHasNoThemeOrSemver() {
   const assetsDir = join(BUILD_DIR, 'client', 'assets');
-  const chunks = readdirSync(assetsDir).filter(
-    (name) => name.startsWith('storefront-components-') && name.endsWith('.js')
-  );
-  if (chunks.length === 0) {
-    failures.push(
-      'no build/client/assets/storefront-components-*.js chunk found'
-    );
-    return;
-  }
+  const chunks = readdirSync(assetsDir).filter((name) => name.endsWith('.js'));
   for (const name of chunks) {
-    if (
-      readFileSync(join(assetsDir, name), 'utf8').includes(
-        'SEMVER_SPEC_VERSION'
-      )
-    ) {
+    const code = readFileSync(join(assetsDir, name), 'utf8');
+    if (code.includes('SEMVER_SPEC_VERSION')) {
       failures.push(
         `client chunk ${name} bundles semver (SEMVER_SPEC_VERSION); engine checks must stay server-only`
+      );
+    }
+    if (code.includes('concurrency-')) {
+      failures.push(
+        `client chunk ${name} bundles the fixture theme; themes render on the server only`
       );
     }
   }
@@ -181,7 +175,7 @@ function checkClientChunkHasNoSemver() {
 
 checkServerBundleSharesGraph();
 checkServerLoadsExtension();
-checkClientChunkHasNoSemver();
+checkClientBuildHasNoThemeOrSemver();
 
 if (failures.length > 0) {
   console.error('extension-smoke: FAILED');
@@ -189,5 +183,5 @@ if (failures.length > 0) {
   process.exit(1);
 }
 console.log(
-  `extension-smoke: ok (${THEME_ID} registered from source with its own ${THEME_DEPS.join(', ')}; app/core shared; client chunk has no semver)`
+  `extension-smoke: ok (${THEME_ID} registered from source with its own ${THEME_DEPS.join(', ')}; app/core shared; client build has no theme code or semver)`
 );

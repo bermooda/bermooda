@@ -3,9 +3,10 @@
 //
 // Native Remix routes are added here phase by phase: `routes` (app/routes.js)
 // names the URLs, and each handler module under app/routes/ default-exports
-// the controller for its node. Until a URL has moved, it falls through to the
-// legacy React Router app via `fallback`
-// (docs/superpowers/plans/2026-12-03-remix-v3-migration.md).
+// the controller for its node. The admin (`/admin/*`) has not moved yet: it
+// goes to the legacy React Router app via `fallback`
+// (docs/superpowers/plans/2026-12-03-remix-v3-migration.md). Every other URL
+// nothing handles gets the storefront theme's 404 page.
 
 import { constants as zlib } from 'node:zlib';
 
@@ -31,10 +32,12 @@ import devUi from '#/routes/dev/ui';
 import health from '#/routes/health';
 import robots from '#/routes/robots';
 import sitemap from '#/routes/sitemap';
+import * as storefront from '#/routes/storefront/_layout';
 import setCurrency from '#/routes/storefront/api/set-currency';
 import setLocale from '#/routes/storefront/api/set-locale';
 import webhook from '#/routes/webhooks/$provider';
 import { renderErrorPage, renderNotFoundPage } from '#/ui/page.server';
+import { renderStorefrontNotFound } from '#/ui/storefront/page.server';
 
 /** Vite fingerprints everything under `build/client/assets/`. */
 const IMMUTABLE = 'public, max-age=31536000, immutable';
@@ -49,17 +52,35 @@ const ONE_HOUR = 'public, max-age=3600';
 export const BROTLI_QUALITY = 4;
 
 /**
+ * URL patterns still served by the React Router app: the admin, its
+ * single-fetch data requests (`/admin.data`, `/admin/….data`) and the lazy
+ * route discovery endpoint.
+ */
+const FALLBACK_PATTERNS = [
+  '/admin',
+  '/admin.data',
+  '/admin/*path',
+  '/__manifest',
+];
+
+/**
  * Creates the app router.
  *
  * @param {object} [options]
  * @param {((request: Request) => Response | Promise<Response>) | null} [options.fallback]
- *   Handles every request no Remix route or static file answered (the React
- *   Router request handler). Without it, those get the 404 page.
+ *   The React Router request handler, for `FALLBACK_PATTERNS`. Without it,
+ *   those get the 404 page.
  * @param {string | null} [options.clientDir] Built browser files to serve
  *   (`build/client`). Null in development, where Vite serves them.
+ * @param {import('remix/router').RequestHandler} [options.notFound] Answers
+ *   the URLs nothing handles. Defaults to the storefront theme's 404 page.
  * @returns {import('remix/router').Router}
  */
-export function createAppRouter({ fallback = null, clientDir = null } = {}) {
+export function createAppRouter({
+  fallback = null,
+  clientDir = null,
+  notFound = renderStorefrontNotFoundPage,
+} = {}) {
   /** @type {import('remix/router').Middleware[]} */
   const middleware = [
     accessLog({
@@ -87,21 +108,25 @@ export function createAppRouter({ fallback = null, clientDir = null } = {}) {
   // islands (`clientEntry`) to script URLs through the asset server.
   middleware.push(render({ assets }));
 
-  const router = createRouter({
-    middleware,
-    defaultHandler: (context) =>
-      fallback ? fallback(context.request) : renderNotFoundPage(context),
-  });
+  const router = createRouter({ middleware, defaultHandler: notFound });
+
+  /** @param {import('remix/router').RequestContext} context */
+  const legacy = (context) =>
+    fallback ? fallback(context.request) : renderNotFoundPage(context);
+  for (const pattern of FALLBACK_PATTERNS) {
+    router.route('ANY', pattern, legacy);
+  }
 
   router.get(routes.assets, async (context) => {
     const response = await assets.fetch(context.request);
     if (response) return response;
-    return fallback ? fallback(context.request) : renderNotFoundPage(context);
+    return renderNotFoundPage(context);
   });
 
   mapController(router, routes.health, health);
   mapController(router, routes.robots, robots);
   mapController(router, routes.sitemap, sitemap);
+  mapGroup(router, storefront);
   mapController(router, routes.storefront.api.setLocale, setLocale);
   mapController(router, routes.storefront.api.setCurrency, setCurrency);
   mapController(router, routes.webhooks.$provider, webhook);
@@ -117,6 +142,17 @@ export function createAppRouter({ fallback = null, clientDir = null } = {}) {
   }
 
   return router;
+}
+
+/**
+ * The theme's 404 page, with the storefront layout data it renders with.
+ *
+ * @param {import('remix/router').RequestContext} context
+ */
+function renderStorefrontNotFoundPage(context) {
+  return storefront.storefrontMiddleware(context, () =>
+    renderStorefrontNotFound(context)
+  );
 }
 
 /**

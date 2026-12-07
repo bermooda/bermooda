@@ -83,9 +83,9 @@ describe('/dev/ui', () => {
   it('is not served in production', async () => {
     vi.stubEnv('NODE_ENV', 'production');
     const router = createAppRouter({
-      fallback: () => new Response('fallback', { status: 404 }),
+      notFound: () => new Response('not found', { status: 404 }),
     });
     const response = await router.fetch('http://shop.test/dev/ui/buttons');
-    expect(await response.text()).toBe('fallback');
+    expect(await response.text()).toBe('not found');
   });
 });
