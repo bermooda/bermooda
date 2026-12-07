@@ -76,6 +76,7 @@ Every plugin has a `package.json` for identity and display metadata:
 | `title`       | `bermooda.title`    | yes      | Human-readable display title shown in admin.                                 |
 | `slug`        | `bermooda.slug`     | yes      | Lowercase hyphenated URL and folder key.                                     |
 | `engine`      | `bermooda.engine`   | yes      | Semver range of compatible bermooda app versions (e.g. `>=1.0.0`).           |
+| `contract`    | `bermooda.contract` | no       | Component contract: `1` (React, the default) or `2` (`remix/component`).     |
 | `settings`    | `bermooda.settings` | no       | Package-driven admin settings schema.                                        |
 
 Rules:
@@ -87,6 +88,7 @@ Rules:
 - Bundled folders use `app/plugins/<slug>/`; the folder name must equal `bermooda.slug`.
 - `enabledPlugins` and plugin data namespaces store full package ids.
 - `bermooda.engine` is checked against the shop root `package.json` `version`. The bermooda CLI rejects install/update when incompatible; at runtime, discovery logs and soft-skips incompatible plugins instead of failing startup.
+- `bermooda.contract` says how the plugin's UI (`blocks`, admin and storefront route `Component`s) is written: `1` for React (what a plugin without the field is), `2` for `remix/component`. Any other value makes the package malformed. It only matters for plugins with UI: **server-only plugins** (hooks, providers, settings, such as `@bermooda/plugin-resend`) **need no field** and keep working through the [Remix v3 migration](upgrading/remix-v3.md). When the storefront moves to Remix (Phase 4), discovery skips contract-1 plugins that have UI; until then the field is read but nothing depends on it.
 - Malformed packages (bad `package.json` identity, folder/slug mismatch, invalid runtime manifest) are logged (`Skipping malformed plugin`) and skipped, same as themes. A plugin folder without `package.json` and duplicate slugs still throw at startup.
 - `adminRoutes` and `storefrontRoutes` do not belong in package metadata. Route presence is discovered from `admin/routes` and `storefront/routes` files.
 

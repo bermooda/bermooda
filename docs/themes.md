@@ -40,6 +40,8 @@ Failure modes for **malformed** packages (bad `package.json` identity, merge err
 
 Incompatible `bermooda.engine` ranges are soft-skipped on the server with a log (`Skipping incompatible theme`). Folder/slug mismatches (`assertSlugMatchesFolder`) are also soft-skipped as malformed packages. Missing `package.json` for a theme folder and duplicate slugs still throw on the server.
 
+Every soft-skipped theme is listed by `listSkippedThemes()` (`app/core/themes/index.server.js`) with its folder, package identity, `reason` (`incompatible` or `malformed`) and message. Admin → Themes shows them in a notice, so merchants see why a theme they installed is missing.
+
 ---
 
 ## Theme package contract
@@ -74,6 +76,7 @@ Every theme has a `package.json` for identity and display metadata:
 | `title`       | `bermooda.title`    | yes      | Human-readable display title shown in admin.                                 |
 | `slug`        | `bermooda.slug`     | yes      | Lowercase hyphenated folder and i18n key.                                    |
 | `engine`      | `bermooda.engine`   | yes      | Semver range of compatible bermooda app versions (e.g. `>=1.0.0`).           |
+| `contract`    | `bermooda.contract` | no       | Component contract: `1` (React, the default) or `2` (`remix/component`).     |
 | `settings`    | `bermooda.settings` | no       | Package-driven admin settings schema.                                        |
 | `components`  | `index.js` runtime  | yes      | Map of component names to React components.                                  |
 
@@ -84,7 +87,8 @@ Rules:
 - `bermooda.slug` must match `^[a-z0-9]+(?:-[a-z0-9]+)*$`.
 - Bundled folders use `app/themes/<slug>/`; the folder name must equal `bermooda.slug`.
 - `activeTheme` stores the full package id.
-- `bermooda.engine` is checked against the shop root `package.json` `version`. The bermooda CLI rejects install/update when incompatible; at runtime, discovery logs and soft-skips incompatible themes instead of failing startup.
+- `bermooda.engine` is checked against the shop root `package.json` `version`. The bermooda CLI rejects install/update when incompatible; at runtime, discovery logs and soft-skips incompatible themes instead of failing startup. Admin → Themes lists the themes it skipped, and why.
+- `bermooda.contract` says how the theme's components are written: `1` for React (what a theme without the field is), `2` for `remix/component`. Any other value makes the package malformed. Semver `engine` ranges cannot tell the two apart while bermooda is below 1.0, so the storefront's move to Remix (Phase 4 of the [Remix v3 migration](upgrading/remix-v3.md)) skips contract-1 themes by this field. Until then the field is read but nothing depends on it, and the storefront renders React themes.
 - Filesystem and i18n resolution use slug, such as `app/themes/default/i18n/en.json`.
 
 ### Runtime entry
@@ -337,6 +341,20 @@ import runtime from '#/themes/aurora/index';
 import pkg from '#/themes/aurora/package.json';
 
 registerTheme(mergeExtensionPackage(pkg, runtime));
+```
+
+---
+
+### `listSkippedThemes()`
+
+Returns the installed themes the last discovery skipped, in folder order: `{ folder, id, title, version, reason, message }`, where `reason` is `'incompatible'` (its `bermooda.engine` does not match this shop) or `'malformed'` (a bad `package.json` or runtime export). `id`, `title` and `version` are `null` when the package does not have them. Admin → Themes renders them as a notice.
+
+```js
+import { listSkippedThemes } from '#/core/themes/index.server';
+
+for (const { folder, reason, message } of listSkippedThemes()) {
+  // e.g. 'aurora', 'incompatible', 'theme "aurora" requires bermooda >=0.20.0 (shop is 0.14.0)'
+}
 ```
 
 ---

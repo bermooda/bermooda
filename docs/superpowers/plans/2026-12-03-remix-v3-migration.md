@@ -289,11 +289,23 @@ Phase 3 findings:
 
 ### Phase 4: Storefront and theme contract v2 (`feat`, next 0.x minor; no breaking marker, see §1.1)
 
+**PR split (2026-12-07).** Themes are all-or-nothing, so the storefront move, contract enforcement, server-side slot blocks, the `/apps` dispatcher and the `theme-default` port land together (PR 3 + 3′). Everything that can ship without them goes first:
+
+1. `bermooda`: the `bermooda.contract` field (read, not enforced), discovery records the themes it skips, the admin "incompatible theme" notice, and the `@bermooda/plugin-resend` compatibility test.
+2. `bermooda`: storefront loader and action bodies (and the `_layout` loader) move into `app/core/storefront` functions that the React route modules call. A pure move, so PR 3 becomes mostly a view swap.
+3. `bermooda`: storefront routes on Remix, theme SDK, contract-1 soft-skip, server-rendered `SlotBlocks`, the `/apps` dispatcher, the `browserPackages` asset allowlist, deletion of the lazy theme chunks and storefront globs, and the Phase 4 docs.
+   3′. `theme-default`: the port, `"contract": 2`, `engine` `>=0.N.0` (N from the pending release-please version at merge time), released in lockstep.
+4. `cli`: `bermooda update` and `theme add` warn about contract-1 themes and UI plugins; README documents `bermooda.contract`. Backward compatible; merges before or with PR 3.
+
 - [ ] Move all storefront routes at once: home, catalog, search, cart, checkout, thank-you, account (public and protected), CMS pages, and the `/apps/:pluginId/*` dispatcher. Layout loaders become middleware.
 - [ ] Theme SDK (`#/core/storefront/sdk`). `getStorefrontComponent` becomes a synchronous server lookup.
 - [ ] `bermooda/theme-default`: port all 32 components. Use islands for the cart, checkout steps, Stripe payment element, account address editor, catalog filters, and locale/currency switchers. Set `bermooda.contract: 2` and bump `engine` to `>=0.N.0`. Release in lockstep with this phase (as a `feat`, not `feat!`).
 - [ ] Slot blocks render on the server. The plugin storefront dispatcher keeps the descriptor shape (§4).
 - [ ] Update `docs/themes.md` and `docs/plugins.md` (contract v2 sections, the `bermooda.contract` field, plus a short "porting a React theme or plugin" guide), and add the Phase 4 section to `docs/upgrading/remix-v3.md`. Add the admin "incompatible theme" notice.
+  - [x] The `bermooda.contract` field (PR 1): parsed into every theme and plugin manifest as `contract` (`1` when missing, only `1` or `2` accepted), documented in both docs, Phase 4 section started in `docs/upgrading/remix-v3.md`. Not enforced yet.
+  - [x] Admin "incompatible theme" notice (PR 1): theme discovery records what it skips (`listSkippedThemes()`), and Admin → Themes lists them with the reason.
+  - [ ] Contract v2 sections and the porting guide (PR 3).
+- [x] A test loads `@bermooda/plugin-resend` under the Node loader and runtime discovery, enables it the admin's way and from the persisted setting, and calls its provider (`app/core/plugins/plugin-resend.test.server.js`).
 - [ ] Storefront end-to-end checks: browse, add to cart, currency switch, checkout with Stripe test mode and manual payment, register, login, reset password, return request, wishlist, and a plugin `/apps` page with a slot block.
 
 Cleanup (§1.2):
@@ -301,6 +313,12 @@ Cleanup (§1.2):
 - [ ] Delete the lazy theme-chunk machinery in `#/core/themes/storefront-components` (`use()`, `LOADERS`, browser globs). Lookup becomes a plain server-side map.
 - [ ] Stop passing component references through loader data for slot blocks. `SlotBlocks` resolves them on the server.
 - [ ] `theme-default`: delete the unused `routes.js` (`routeComponents` is not imported anywhere), and drop `@stripe/react-stripe-js` and `clsx`.
+
+Phase 4 findings:
+
+- **The Phase 1 `"type": "module"` fixes of `plugin-resend` and `theme-default` were never released.** npm has `@bermooda/plugin-resend@0.2.0` and `@bermooda/theme-default@0.2.1`, both without the field, and their release-please PRs (plugin-resend #6 → 0.2.1, theme-default #9 → 0.2.2) are open. A shop that installs either from npm on bermooda ≥ 0.13 stops at startup with the loader's "must set type: module" error. The compatibility test therefore pins `plugin-resend` to the fixed `main` commit (codeload tarball); switch it to `0.2.1` from npm once that is published.
+- **The admin cannot render contract-2 plugin UI until Phase 5.** A contract-2 plugin's admin pages and admin slot blocks are `remix/component`, but the admin dispatcher and admin pages stay React until their Phase 5 group. Plan for PR 3: render them on the server into the React admin as static HTML (no islands) until then. No first-party plugin has UI today.
+- **Blocks are declared in the manifest, not discovered from folders**, so "a plugin with UI" cannot be fully decided before import. PR 3 checks the files first (`admin/` or `storefront/` routes, `blocks/`) to skip most contract-1 UI plugins without loading them, and `manifest.blocks` after import for the rest.
 
 ### Phase 5: Admin, one nav group at a time (design frozen)
 
