@@ -1,79 +1,12 @@
 import { useLoaderData } from 'react-router';
 
-import { parseCatalogSearchParams } from '#/core/catalog/filter-params';
-import { getCategoryBySlug } from '#/core/catalog/index.server';
-import { resolveChannelFromRequest } from '#/core/channels/index.server';
-import { attachReviewSummaries } from '#/core/reviews/index.server';
-import { search } from '#/core/search/index.server';
-import {
-  buildBreadcrumbJsonLd,
-  buildCategoryMeta,
-} from '#/core/seo/index.server';
-import { loadStorefrontPageContext } from '#/core/storefront/page-context.server';
-import { getSlotBlocksMap } from '#/core/themes/index.server';
+import { loadCategoryPage } from '#/core/storefront/catalog.server';
+import { toReactRouterResult } from '#/core/storefront/react-router.server';
 import { getStorefrontComponent } from '#/core/themes/storefront-components';
 import { JsonLd } from '#/components/seo/json-ld';
 
 export async function loader({ request, params }) {
-  const { themeId, locale, currency } =
-    await loadStorefrontPageContext(request);
-  const channel = await resolveChannelFromRequest(request);
-  const category = await getCategoryBySlug(params.slug, { locale });
-
-  if (!category) {
-    throw new Response('Category not found', { status: 404 });
-  }
-
-  const url = new URL(request.url);
-  const { sort, page, filters } = parseCatalogSearchParams(url);
-
-  const {
-    products: rawProducts,
-    total,
-    facets,
-  } = await search({
-    query: '',
-    filters: {
-      ...filters,
-      categoryId: category.id,
-      channelId: channel.id,
-    },
-    sort,
-    page,
-    limit: 24,
-    locale,
-    currency,
-  });
-
-  const [products, slotBlocks] = await Promise.all([
-    attachReviewSummaries(rawProducts),
-    getSlotBlocksMap(['category.top']),
-  ]);
-  const path = `/categories/${params.slug}`;
-  const breadcrumb = buildBreadcrumbJsonLd(
-    [
-      { name: 'Home', url: '/' },
-      { name: category.title, url: path },
-    ],
-    request
-  );
-
-  return {
-    themeId,
-    category,
-    products,
-    total,
-    page,
-    sort,
-    filters: { ...filters, categoryId: category.id },
-    facets,
-    locale,
-    currency,
-    slotBlocks,
-    path,
-    jsonLd: breadcrumb,
-    metaTags: await buildCategoryMeta({ category, request, path }),
-  };
+  return toReactRouterResult(await loadCategoryPage({ request, params }));
 }
 
 export function meta({ loaderData }) {
