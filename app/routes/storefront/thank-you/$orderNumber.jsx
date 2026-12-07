@@ -1,23 +1,11 @@
 import { useLoaderData } from 'react-router';
 
-import { clearCheckoutSessionCookie } from '#/utils/checkout-cookie.server';
-import { getOrderByOrderNumber } from '#/core/orders/index.server';
-import { loadStorefrontPageContext } from '#/core/storefront/page-context.server';
+import { loadThankYouPage } from '#/core/storefront/checkout.server';
+import { toReactRouterJson } from '#/core/storefront/react-router.server';
 import { getStorefrontComponent } from '#/core/themes/storefront-components';
 
 export async function loader({ request, params }) {
-  const { themeId, locale, currency } =
-    await loadStorefrontPageContext(request);
-  const order = await getOrderByOrderNumber(params.orderNumber);
-
-  if (!order) {
-    throw new Response('Order not found', { status: 404 });
-  }
-
-  const headers = new Headers();
-  clearCheckoutSessionCookie(headers);
-
-  return Response.json({ order, locale, currency, themeId }, { headers });
+  return toReactRouterJson(loadThankYouPage, { request, params });
 }
 
 export function meta({ loaderData }) {
