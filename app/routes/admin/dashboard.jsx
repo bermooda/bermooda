@@ -44,11 +44,24 @@ export function meta() {
  * is already authenticated.
  */
 export async function loader() {
-  const [dashboard, slotBlocks, shopCurrency] = await Promise.all([
+  const [dashboard, shopCurrency] = await Promise.all([
     loadAdminDashboardData(),
-    getAdminSlotBlocksMap(['dashboard.widgets']),
     getSetting(SETTING_KEYS.DEFAULT_CURRENCY),
   ]);
+  const {
+    totalOrders,
+    totalRevenueCents,
+    abandonedCheckouts,
+    lowStockCount,
+    recentOrders,
+  } = dashboard;
+  const slotBlocks = await getAdminSlotBlocksMap(['dashboard.widgets'], {
+    totalOrders,
+    totalRevenueCents,
+    abandonedCheckouts,
+    lowStockCount,
+    recentOrders,
+  });
 
   return {
     ...dashboard,

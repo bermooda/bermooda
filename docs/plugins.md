@@ -21,6 +21,8 @@ This document describes the bermooda plugin architecture and serves as the refer
 13. [i18n](#i18n)
 14. [Single-process enable state](#single-process-enable-state)
 15. [Plugin npm dependencies](#plugin-npm-dependencies)
+16. [Contract 2 (`remix/component`)](#contract-2-remixcomponent)
+17. [Porting a React plugin](#porting-a-react-plugin)
 
 ---
 
@@ -68,16 +70,17 @@ Every plugin has a `package.json` for identity and display metadata:
 
 ### Field Reference
 
-| Runtime field | Source              | Required | Description                                                                  |
-| ------------- | ------------------- | -------- | ---------------------------------------------------------------------------- |
-| `id`          | `name`              | yes      | Full package name, including scope. This is the registry and persistence id. |
-| `version`     | `version`           | yes      | Plugin version. Semver recommended.                                          |
-| `description` | `description`       | no       | Short description shown in admin.                                            |
-| `title`       | `bermooda.title`    | yes      | Human-readable display title shown in admin.                                 |
-| `slug`        | `bermooda.slug`     | yes      | Lowercase hyphenated URL and folder key.                                     |
-| `engine`      | `bermooda.engine`   | yes      | Semver range of compatible bermooda app versions (e.g. `>=1.0.0`).           |
-| `contract`    | `bermooda.contract` | no       | Component contract: `1` (React, the default) or `2` (`remix/component`).     |
-| `settings`    | `bermooda.settings` | no       | Package-driven admin settings schema.                                        |
+| Runtime field     | Source                     | Required | Description                                                                  |
+| ----------------- | -------------------------- | -------- | ---------------------------------------------------------------------------- |
+| `id`              | `name`                     | yes      | Full package name, including scope. This is the registry and persistence id. |
+| `version`         | `version`                  | yes      | Plugin version. Semver recommended.                                          |
+| `description`     | `description`              | no       | Short description shown in admin.                                            |
+| `title`           | `bermooda.title`           | yes      | Human-readable display title shown in admin.                                 |
+| `slug`            | `bermooda.slug`            | yes      | Lowercase hyphenated URL and folder key.                                     |
+| `engine`          | `bermooda.engine`          | yes      | Semver range of compatible bermooda app versions (e.g. `>=1.0.0`).           |
+| `contract`        | `bermooda.contract`        | UI only  | Component contract: `2` (`remix/component`). `1` (React) UI is skipped.      |
+| `settings`        | `bermooda.settings`        | no       | Package-driven admin settings schema.                                        |
+| `browserPackages` | `bermooda.browserPackages` | no       | npm packages the plugin's islands import in the browser.                     |
 
 Rules:
 
@@ -88,7 +91,8 @@ Rules:
 - Bundled folders use `app/plugins/<slug>/`; the folder name must equal `bermooda.slug`.
 - `enabledPlugins` and plugin data namespaces store full package ids.
 - `bermooda.engine` is checked against the shop root `package.json` `version`. The bermooda CLI rejects install/update when incompatible; at runtime, discovery logs and soft-skips incompatible plugins instead of failing startup.
-- `bermooda.contract` says how the plugin's UI (`blocks`, admin and storefront route `Component`s) is written: `1` for React (what a plugin without the field is), `2` for `remix/component`. Any other value makes the package malformed. It only matters for plugins with UI: **server-only plugins** (hooks, providers, settings, such as `@bermooda/plugin-resend`) **need no field** and keep working through the [Remix v3 migration](upgrading/remix-v3.md). When the storefront moves to Remix (Phase 4), discovery skips contract-1 plugins that have UI; until then the field is read but nothing depends on it.
+- `bermooda.contract` says how the plugin's UI (`blocks`, admin and storefront route `Component`s) is written: `1` for React (what a plugin without the field is), `2` for `remix/component`. Any other value makes the package malformed. It only matters for plugins with UI: **server-only plugins** (hooks, providers, settings, such as `@bermooda/plugin-resend`) **need no field** and keep working through the [Remix v3 migration](upgrading/remix-v3.md). Discovery skips a contract-1 plugin that has UI (route files under `admin/` or `storefront/`, or `blocks`) and logs why. See [Porting a React plugin](#porting-a-react-plugin).
+- `bermooda.browserPackages` lists the npm packages (installed in the plugin's `node_modules`) that its storefront islands import in the browser; the asset server serves no others.
 - Malformed packages (bad `package.json` identity, folder/slug mismatch, invalid runtime manifest) are logged (`Skipping malformed plugin`) and skipped, same as themes. A plugin folder without `package.json` and duplicate slugs still throw at startup.
 - `adminRoutes` and `storefrontRoutes` do not belong in package metadata. Route presence is discovered from `admin/routes` and `storefront/routes` files.
 
@@ -697,36 +701,38 @@ In v1, `PluginData` is the only storage mechanism plugins have. Plugins cannot d
 
 ## Admin Routes
 
-A plugin that includes `admin/routes/index.server.js` and `admin/routes.client.js` gets a dedicated admin page mounted at `/admin/plugins/<slug>/*`. The `<slug>` segment is `bermooda.slug`, not the full package id.
+A plugin that includes `admin/routes/index.server.js` gets a dedicated admin page mounted at `/admin/plugins/<slug>/*`. The `<slug>` segment is `bermooda.slug`, not the full package id.
 
 **Enable policy:** the admin dispatcher does **not** check whether the plugin is enabled. Admin UI stays reachable for configuration even when the plugin is disabled.
 
-Admin routes are defined as a server/client pair:
-
-- `admin/routes/index.server.js` — exports route descriptors with optional `loader` and `action`
-- `admin/routes.client.js` — exports route descriptors with the client `Component`
-
-Both files list the same paths. At startup the registry (`#/core/plugins/routes`) keeps the server descriptors in their order and gives each the `Component` of the client descriptor with the same path. A path that only `routes.client.js` lists is not served, and a `Component` in `index.server.js` is ignored: the page is also rendered in the browser, which loads only `routes.client.js`. The merged descriptor has the shape:
+`admin/routes/index.server.js` exports the route descriptors, each with its `Component` and optional `loader` and `action`:
 
 ```js
 {
   path: '',              // string — path relative to /admin/plugins/<slug>/
-  loader: async () => { /* return data */ },  // optional, index.server.js
-  action: async ({ request, params }) => { /* mutate */ },  // optional, index.server.js
-  Component: MyComponent,                     // React component, routes.client.js
+  loader: async () => { /* return data */ },  // optional
+  action: async ({ request, params }) => { /* mutate */ },  // optional
+  Component: MyAdminPage,                     // remix/component component
 }
 ```
 
-Paths may use `:param` segments and a trailing `*` splat (captured as `params.splat`). Exact paths win over patterns; otherwise the first registered matching pattern wins. Matched params are merged into React Router `params` when the dispatcher calls `loader` / `action`.
+A plugin may still keep its components in `admin/routes.client.js` (descriptors with `path` and `Component`): at startup the registry (`#/core/plugins/routes`) gives each server descriptor the `Component` of the client descriptor with the same path, which wins over one in `index.server.js`. A path that only `routes.client.js` lists is not served.
 
-Example server routes file (`admin/routes/index.server.js`):
+Paths may use `:param` segments and a trailing `*` splat (captured as `params.splat`). Exact paths win over patterns; otherwise the first registered matching pattern wins. Matched params are merged into `params` when the dispatcher calls `loader` / `action`.
+
+**Static HTML until the admin moves.** The admin is still React (it moves to Remix in Phase 5 of the [Remix v3 migration](upgrading/remix-v3.md)). The dispatcher renders the `Component` to HTML on the server with `{ loaderData, params }` and the admin shows that HTML as is: islands are not hydrated, and after a form post the page re-renders from `loader` (there is no `actionData` yet). Use plain `<form method="post">` and links, and keep feedback in the data the loader returns.
+
+Example routes file (`admin/routes/index.server.js`):
 
 ```js
 import prisma from '#/libs/prisma.server';
 
+import { MyAdminPage } from '../my-admin-page';
+
 export const routes = [
   {
     path: '',
+    Component: MyAdminPage,
     async loader() {
       const data = await prisma.pluginData.findUnique({/* ... */});
       return { items: data ? JSON.parse(data.value) : [] };
@@ -740,23 +746,18 @@ export const routes = [
 ];
 ```
 
-And the client routes file (`admin/routes.client.js`):
-
-```js
-import { MyAdminPage } from './my-admin-page';
-
-export const routes = [{ path: '', Component: MyAdminPage }];
-```
-
 ```jsx
 // admin/my-admin-page.jsx
-export function MyAdminPage({ loaderData }) {
-  const { items } = loaderData ?? { items: [] };
-  return <div>{/* render items */}</div>;
+/** @param {import('remix/component').Handle<{ loaderData: { items: object[] } }>} handle */
+export function MyAdminPage(handle) {
+  return () => {
+    const { items } = handle.props.loaderData ?? { items: [] };
+    return <div>{/* render items */}</div>;
+  };
 }
 ```
 
-The `loader` function runs on the server before the component renders, matching standard React Router loader behavior. Components receive loader data via the `loaderData` prop. The dispatcher `action` resolves the same route descriptor and invokes `descriptor.action` when present; otherwise it responds with `405 Method Not Allowed`.
+The `loader` function runs on the server before the component renders. Components receive loader data via the `loaderData` prop. The dispatcher `action` resolves the same route descriptor and invokes `descriptor.action` when present; otherwise it responds with `405 Method Not Allowed`.
 
 The dispatcher resolves admin pages with `resolvePluginAdminRoute(pluginSlug, params['*'])`. Route presence comes from the files, found at startup; do not add `adminRoutes` to package metadata.
 
@@ -764,16 +765,11 @@ The dispatcher resolves admin pages with `resolvePluginAdminRoute(pluginSlug, pa
 
 ## Storefront Routes
 
-A plugin that includes `storefront/routes/index.server.js` and `storefront/routes.client.js` gets a dedicated storefront page mounted at `/apps/<slug>/*`. The `<slug>` segment is `bermooda.slug`.
+A plugin that includes `storefront/routes/index.server.js` gets a dedicated storefront page mounted at `/apps/<slug>/*`. The `<slug>` segment is `bermooda.slug`.
 
 **Enable policy:** `/apps/:pluginId/*` requires the plugin to be **enabled** (loader and action). Disabled or unknown plugins return 404. This differs from the admin dispatcher, which stays reachable for config while disabled.
 
-Storefront routes follow the same split-module pattern as admin routes:
-
-- `storefront/routes/index.server.js` — exports route descriptors with optional `loader` and `action`
-- `storefront/routes.client.js` — exports route descriptors with the client `Component`
-
-Each route entry has the same shape:
+Storefront routes have the same descriptors as admin routes (a `Component` from `storefront/routes.client.js`, merged by path, still wins):
 
 ```js
 {
@@ -784,22 +780,24 @@ Each route entry has the same shape:
 }
 ```
 
-Paths may use `:param` segments and a trailing `*` splat (captured as `params.splat`). Exact paths win over patterns; otherwise the first registered matching pattern wins. Matched params are merged into React Router `params` when the dispatcher calls `loader` / `action`.
+Paths may use `:param` segments and a trailing `*` splat (captured as `params.splat`). Exact paths win over patterns; otherwise the first registered matching pattern wins. Matched params are merged into `params` when the dispatcher calls `loader` / `action`.
 
-The storefront dispatcher:
+The storefront dispatcher (`app/routes/storefront/apps/$pluginId.js`):
 
 - uses `params['*']` as the splat path
 - requires the plugin to be registered **and enabled** (loader and action)
 - resolves the route with `resolvePluginStorefrontRoute(pluginSlug, params['*'])` (`#/core/plugins/routes`)
 - runs the descriptor `loader` on the server when present
 - runs the descriptor `action` on POST/mutations when present; otherwise `405 Method Not Allowed`
-- renders the `Component` the route got from `storefront/routes.client.js` (merged by path, as for admin routes)
+- renders `Component` on the server with `{ loaderData, actionData, params }`: after a POST whose `action` returns data (not a `Response`), the page re-renders with it as `actionData`
 - wraps the rendered page in the active theme `Layout` when available
 
-Example client routes file (`storefront/routes.client.js`):
+The page is a storefront page: islands (`clientEntry` modules in a `public/` folder) hydrate, and components can read the request with the storefront SDK (`getStorefront(handle)`, `getT(handle)`, … from `#/core/storefront/sdk`).
+
+Example routes file (`storefront/routes/index.server.js`):
 
 ```js
-import { AnalyticsPage } from './analytics-page';
+import { AnalyticsPage } from '../analytics-page';
 
 export const routes = [{ path: '', Component: AnalyticsPage }];
 ```
@@ -853,16 +851,20 @@ export const pluginManifest = definePlugin({
 });
 ```
 
-The file must have a default export that is a React component. The component receives slot-specific props (for example `product` on product page slots):
+The file must have a default export that is a `remix/component` component. The component receives slot-specific props (for example `product` on product page slots):
 
 ```jsx
-export default function ProductAfterDescriptionBlock({ product }) {
-  if (!product) return null;
-  return <div>{/* rendered below the product description */}</div>;
+/** @param {import('remix/component').Handle<{ product?: object }>} handle */
+export default function ProductAfterDescriptionBlock(handle) {
+  return () => {
+    const { product } = handle.props;
+    if (!product) return null;
+    return <div>{/* rendered below the product description */}</div>;
+  };
 }
 ```
 
-The theme renders slot blocks via `getSlotBlocks(slotName)` from `app/core/themes/index.server.js`. Blocks only render when the plugin is enabled; order follows `pluginOrder ∩ enabledPlugins`.
+Blocks render on the server with the page; an island inside a block hydrates like any storefront island. Pages load blocks with `getSlotBlocks(slotName)` from `app/core/themes/index.server.js` and the theme renders them with `SlotBlocks` from the storefront SDK. Blocks only render when the plugin is enabled; order follows `pluginOrder ∩ enabledPlugins`.
 
 ---
 
@@ -901,7 +903,7 @@ export const pluginManifest = definePlugin({
 });
 ```
 
-Admin route loaders resolve blocks server-side with `getAdminSlotBlocksMap()` from `app/core/admin/slots/index.server.js` and pass them to the shared `SlotBlocks` component in `app/components/slot-blocks/index.jsx`.
+Admin route loaders render blocks to HTML on the server with `getAdminSlotBlocksMap(slotNames, slotProps)` from `app/core/admin/slots/index.server.js` and pass the HTML to the shared `SlotBlocks` component in `app/components/slot-blocks/index.jsx`. As with plugin admin pages, admin blocks are static HTML until the admin moves to Remix: no islands. A block that throws renders nothing and is logged (`Plugin UI failed to render`).
 
 ### Slot props
 
@@ -973,18 +975,18 @@ Translation keys should be prefixed with a camelCase version of the plugin slug 
 ```
 app/plugins/
   <slug>/
-    package.json             Identity — name/id, version, description, bermooda.title, bermooda.slug, settings.
+    package.json             Identity — name/id, version, description, bermooda.title, bermooda.slug, bermooda.contract, settings.
+    tsconfig.json            "jsxImportSource": "remix/component" (plugins with UI).
     index.server.js          Runtime entry. Calls definePlugin() and exports pluginManifest (including blocks).
     admin/
       routes/
-        index.server.js      Server route descriptors with optional loaders/actions.
+        index.server.js      Route descriptors: Component, optional loader/action.
         index.test.server.js Colocated server route tests (optional).
-      routes.client.js       Client route descriptors with Components.
     storefront/
       routes/
-        index.server.js      Server route descriptors with optional loaders/actions.
+        index.server.js      Route descriptors: Component, optional loader/action.
         index.test.server.js Colocated server route tests (optional).
-      routes.client.js       Client route descriptors with Components.
+      public/                Islands (optional): the only plugin modules the browser loads.
     blocks/
       <area>/
         <leaf>.jsx           Convention only — import into index.server.js and list in manifest.blocks.
@@ -1017,9 +1019,31 @@ Enable/disable and theme activation update only the process that handled the adm
 
 Plugins may declare their own packages in `package.json` `dependencies` / `optionalDependencies`. The bermooda CLI installs those into `app/plugins/<slug>/node_modules` on `plugin add`. Contributors install plugins with the CLI (`bermooda plugin add`); use `npm run extensions:install-deps` to refresh nested deps for extensions already on disk.
 
-- Prefer `peerDependencies` for shared shop libraries (`react`, `react-dom`, `react-router`, etc.) so they resolve from the shop root.
+- Prefer `peerDependencies` for shared shop libraries (`remix`, etc.) so they resolve from the shop root.
 - `npm run build` runs `prebuild` → `extensions:install-deps` so nested `node_modules` exist before Vite resolves imports.
 - `extensions:install-deps` runs `npm ci` for extensions that ship a `package-lock.json` (reproducible, never rewrites the lockfile) and `npm install` otherwise. Ship a lockfile with published plugins. An extension `package.json` that is not valid JSON fails the install/build with its path.
 - npm lifecycle scripts (`preinstall`, `install`, `postinstall`, `prepare`) of extension dependencies do **not** run: `extensions:install-deps` passes `--ignore-scripts`, because they would execute third-party code with full access to the build environment (env vars, registry tokens). Only the shop operator can opt in, with `BERMOODA_EXTENSION_INSTALL_SCRIPTS`: `1` / `true` / `all` for every extension, or a comma list of `<kind>/<slug>` (for example `plugins/resend,themes/default`). A plugin cannot opt itself in from its own `package.json`. For Docker, pass it as a build arg: `docker build --build-arg BERMOODA_EXTENSION_INSTALL_SCRIPTS=plugins/resend .`
 - Plugins run from source at runtime and resolve their own packages from `app/plugins/<slug>/node_modules`, so those nested installs must exist wherever the shop runs. The Docker image keeps them.
 - Native addons that cannot be bundled should be shop-root dependencies (or peers installed at the shop root), not extension-only nested installs.
+
+---
+
+## Contract 2 (`remix/component`)
+
+Plugin UI (route `Component`s and `blocks`) is written in `remix/component`, Remix v3's component model, the same as themes: see [Contract 2 in the theme guide](themes.md#contract-2-remixcomponent) for components, props, the storefront SDK and islands. A plugin with UI:
+
+- sets `"bermooda": { "contract": 2 }` in `package.json` and lists `remix` in `peerDependencies`;
+- adds a `tsconfig.json` with `"jsxImportSource": "remix/component"` and `"allowJs": true`;
+- puts islands in a `public/` folder (for example `storefront/public/`) and lists the npm packages they import in `bermooda.browserPackages`.
+
+Server-only plugins change nothing.
+
+---
+
+## Porting a React plugin
+
+1. In `package.json`, set `bermooda.contract` to `2`, raise `bermooda.engine` to `>=0.14.0`, replace the `react`/`react-router` peer dependencies with `remix`, and add `tsconfig.json` (above).
+2. Rewrite each block and route component as `(handle) => () => jsx`, reading props from `handle.props` in the render function. Replace `<Link>` with `<a href>`, `<Form>` with `<form>`, and `useActionData()` with the `actionData` prop (storefront pages).
+3. Move each route's `Component` into its descriptor in `admin/routes/index.server.js` or `storefront/routes/index.server.js`, and delete `routes.client.js` (or keep it: it is still merged by path).
+4. Move browser behavior into islands in a `public/` folder. Admin pages and admin blocks are static HTML until the admin moves to Remix: give them forms and links that work without JavaScript.
+5. Check the plugin's pages and slots on a dev shop (`npm run dev:server`).

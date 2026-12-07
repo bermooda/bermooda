@@ -26,11 +26,14 @@ import ProductEditor from '#/components/admin/product-editor';
 export async function loader({ params }) {
   const { id } = params;
 
-  const [editorData, context, slotBlocks] = await Promise.all([
+  const [editorData, context] = await Promise.all([
     loadAdminProductEditorData(id),
     loadAdminProductEditorContext(),
-    getAdminSlotBlocksMap(['product.editor']),
   ]);
+  const slotBlocks = await getAdminSlotBlocksMap(['product.editor'], {
+    product: editorData?.product,
+    mode: 'edit',
+  });
 
   return {
     ...context,

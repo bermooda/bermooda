@@ -463,7 +463,90 @@ export const routes = remixRoute({
     },
   },
 
+  // Storefront pages (app/routes/storefront/_layout.js). Static segments
+  // outrank `/:slug`, the CMS pages.
   storefront: {
+    index: get('/'),
+    products: {
+      $slug: {
+        show: get('/products/:slug'),
+        action: post('/products/:slug'),
+      },
+    },
+    categories: {
+      $slug: { show: get('/categories/:slug') },
+    },
+    collections: {
+      $handle: { show: get('/collections/:handle') },
+    },
+    search: { index: get('/search') },
+    cart: {
+      index: get('/cart'),
+      action: post('/cart'),
+    },
+    checkout: {
+      index: get('/checkout'),
+      action: post('/checkout'),
+    },
+    thankYou: {
+      $orderNumber: { show: get('/thank-you/:orderNumber') },
+    },
+    account: {
+      index: get('/account'),
+      login: {
+        index: get('/account/login'),
+        action: post('/account/login'),
+      },
+      register: {
+        index: get('/account/register'),
+        action: post('/account/register'),
+      },
+      forgotPassword: {
+        index: get('/account/forgot-password'),
+        action: post('/account/forgot-password'),
+      },
+      resetPassword: {
+        index: get('/account/reset-password'),
+        action: post('/account/reset-password'),
+      },
+      logout: {
+        index: get('/account/logout'),
+        action: post('/account/logout'),
+      },
+      orders: {
+        index: get('/account/orders'),
+        $id: {
+          show: get('/account/orders/:id'),
+          return: {
+            index: get('/account/orders/:id/return'),
+            action: post('/account/orders/:id/return'),
+          },
+        },
+      },
+      addresses: {
+        index: get('/account/addresses'),
+        action: post('/account/addresses'),
+      },
+      profile: {
+        index: get('/account/profile'),
+        action: post('/account/profile'),
+      },
+      wishlist: {
+        index: get('/account/wishlist'),
+        action: post('/account/wishlist'),
+      },
+      loyalty: { index: get('/account/loyalty') },
+    },
+    // Plugin storefront pages (`storefront/routes` of each plugin)
+    apps: {
+      $pluginId: {
+        index: get('/apps/:pluginId(/*path)'),
+        action: post('/apps/:pluginId(/*path)'),
+      },
+    },
+    pages: {
+      $slug: { show: get('/:slug') },
+    },
     api: {
       // Locale and currency switchers (POST, then redirect back)
       setLocale: {
@@ -485,67 +568,6 @@ export const routes = remixRoute({
  * @type {import('@react-router/dev/routes').RouteConfigEntry[]}
  */
 export default [
-  // ---------------------------------------------------------------------------
-  // Storefront — all wrapped in the i18n/currency layout
-  // ---------------------------------------------------------------------------
-
-  layout('routes/storefront/_layout.jsx', [
-    // Home
-    index('routes/storefront/index.jsx'),
-
-    // Product catalog
-    route('products/:slug', 'routes/storefront/products/$slug.jsx'),
-    route('categories/:slug', 'routes/storefront/categories/$slug.jsx'),
-    route('collections/:handle', 'routes/storefront/collections/$handle.jsx'),
-
-    // Search
-    route('search', 'routes/storefront/search.jsx'),
-
-    // Cart
-    route('cart', 'routes/storefront/cart/index.jsx'),
-
-    // Checkout — single-page flow
-    route('checkout', 'routes/storefront/checkout/index.jsx'),
-    route(
-      'thank-you/:orderNumber',
-      'routes/storefront/thank-you/$orderNumber.jsx'
-    ),
-
-    // Customer account — public auth pages (no authentication required)
-    route('account/login', 'routes/storefront/account/login.jsx'),
-    route('account/register', 'routes/storefront/account/register.jsx'),
-    route(
-      'account/forgot-password',
-      'routes/storefront/account/forgot-password.jsx'
-    ),
-    route(
-      'account/reset-password',
-      'routes/storefront/account/reset-password.jsx'
-    ),
-    route('account/logout', 'routes/storefront/account/logout.jsx'),
-
-    // Customer account — protected area (auth verified in inner layout loader)
-    layout('routes/storefront/account/_layout.jsx', [
-      route('account', 'routes/storefront/account/index.jsx'),
-      route('account/orders', 'routes/storefront/account/orders.jsx'),
-      route('account/orders/:id', 'routes/storefront/account/orders/$id.jsx'),
-      route(
-        'account/orders/:id/return',
-        'routes/storefront/account/orders/$id/return.jsx'
-      ),
-      route('account/addresses', 'routes/storefront/account/addresses.jsx'),
-      route('account/profile', 'routes/storefront/account/profile.jsx'),
-      route('account/wishlist', 'routes/storefront/account/wishlist.jsx'),
-      route('account/loyalty', 'routes/storefront/account/loyalty.jsx'),
-    ]),
-
-    // Plugin storefront dispatcher — static route, descriptor resolved at request time
-    route('apps/:pluginId/*', 'routes/storefront/apps/$pluginId.jsx'),
-
-    // CMS pages — catch-all slug route (after reserved prefixes)
-    route(':slug', 'routes/storefront/pages/$slug.jsx'),
-  ]),
-
   // Admin panel
   ...prefix('admin', [
     // Public admin routes (no auth required)
@@ -661,9 +683,6 @@ export default [
       route('settings/users/new', 'routes/admin/settings/users/new.jsx'),
     ]),
   ]),
-
-  // 404 catch-all — must be last
-  route('*', 'routes/404.jsx'),
 ];
 
 /**

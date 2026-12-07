@@ -297,24 +297,24 @@ Phase 3 findings:
    3′. `theme-default`: the port, `"contract": 2`, `engine` `>=0.N.0` (N from the pending release-please version at merge time), released in lockstep.
 4. `cli`: `bermooda update` and `theme add` warn about contract-1 themes and UI plugins; README documents `bermooda.contract`. Backward compatible; merges before or with PR 3.
 
-Progress: PR 1 merged (#255, with theme-default #10). PR 2 moved every storefront loader and action except the `/apps` dispatcher into page functions in `app/core/storefront/` (`layout`, `home`, `catalog`, `product`, `content`, `cart`, `checkout`, `account-auth`, `account`). They take `{ request, params }` (plus `headers` where they set cookies) and return page data or a `Response`, so PR 3's handlers can call them unchanged.
+Progress: PR 1 merged (#255, with theme-default #10). PR 2 (#256) moved every storefront loader and action except the `/apps` dispatcher into page functions in `app/core/storefront/` (`layout`, `home`, `catalog`, `product`, `content`, `cart`, `checkout`, `account-auth`, `account`). They take `{ request, params }` (plus `headers` where they set cookies) and return page data or a `Response`, so PR 3's handlers can call them unchanged.
 
-- [ ] Move all storefront routes at once: home, catalog, search, cart, checkout, thank-you, account (public and protected), CMS pages, and the `/apps/:pluginId/*` dispatcher. Layout loaders become middleware.
-- [ ] Theme SDK (`#/core/storefront/sdk`). `getStorefrontComponent` becomes a synchronous server lookup.
-- [ ] `bermooda/theme-default`: port all 32 components. Use islands for the cart, checkout steps, Stripe payment element, account address editor, catalog filters, and locale/currency switchers. Set `bermooda.contract: 2` and bump `engine` to `>=0.N.0`. Release in lockstep with this phase (as a `feat`, not `feat!`).
-- [ ] Slot blocks render on the server. The plugin storefront dispatcher keeps the descriptor shape (§4).
-- [ ] Update `docs/themes.md` and `docs/plugins.md` (contract v2 sections, the `bermooda.contract` field, plus a short "porting a React theme or plugin" guide), and add the Phase 4 section to `docs/upgrading/remix-v3.md`. Add the admin "incompatible theme" notice.
+- [x] Move all storefront routes at once: home, catalog, search, cart, checkout, thank-you, account (public and protected), CMS pages, and the `/apps/:pluginId/*` dispatcher. Layout loaders become middleware.
+- [x] Theme SDK (`#/core/storefront/sdk`). `getStorefrontComponent` becomes a synchronous server lookup.
+- [x] `bermooda/theme-default`: port all 32 components. Use islands for the cart, checkout steps, Stripe payment element, account address editor, catalog filters, and locale/currency switchers. Set `bermooda.contract: 2` and bump `engine` to `>=0.N.0`. Release in lockstep with this phase (as a `feat`, not `feat!`).
+- [x] Slot blocks render on the server. The plugin storefront dispatcher keeps the descriptor shape (§4).
+- [x] Update `docs/themes.md` and `docs/plugins.md` (contract v2 sections, the `bermooda.contract` field, plus a short "porting a React theme or plugin" guide), and add the Phase 4 section to `docs/upgrading/remix-v3.md`. Add the admin "incompatible theme" notice.
   - [x] The `bermooda.contract` field (PR 1): parsed into every theme and plugin manifest as `contract` (`1` when missing, only `1` or `2` accepted), documented in both docs, Phase 4 section started in `docs/upgrading/remix-v3.md`. Not enforced yet.
   - [x] Admin "incompatible theme" notice (PR 1): theme discovery records what it skips (`listSkippedThemes()`), and Admin → Themes lists them with the reason.
-  - [ ] Contract v2 sections and the porting guide (PR 3).
+  - [x] Contract v2 sections and the porting guide (PR 3).
 - [x] A test loads `@bermooda/plugin-resend` under the Node loader and runtime discovery, enables it the admin's way and from the persisted setting, and calls its provider (`app/core/plugins/plugin-resend.test.server.js`).
-- [ ] Storefront end-to-end checks: browse, add to cart, currency switch, checkout with Stripe test mode and manual payment, register, login, reset password, return request, wishlist, and a plugin `/apps` page with a slot block.
+- [ ] Storefront end-to-end checks (all but Stripe pass on PR 3, see findings): browse, add to cart, currency switch, checkout with Stripe test mode and manual payment, register, login, reset password, return request, wishlist, and a plugin `/apps` page with a slot block.
 
 Cleanup (§1.2):
 
-- [ ] Delete the lazy theme-chunk machinery in `#/core/themes/storefront-components` (`use()`, `LOADERS`, browser globs). Lookup becomes a plain server-side map.
-- [ ] Stop passing component references through loader data for slot blocks. `SlotBlocks` resolves them on the server.
-- [ ] `theme-default`: delete the unused `routes.js` (`routeComponents` is not imported anywhere), and drop `@stripe/react-stripe-js` and `clsx`.
+- [x] Delete the lazy theme-chunk machinery in `#/core/themes/storefront-components` (`use()`, `LOADERS`, browser globs). Lookup becomes a plain server-side map.
+- [x] Stop passing component references through loader data for slot blocks. `SlotBlocks` resolves them on the server.
+- [x] `theme-default`: delete the unused `routes.js` (`routeComponents` is not imported anywhere), and drop `@stripe/react-stripe-js` and `clsx`.
 
 Phase 4 findings:
 
@@ -328,6 +328,10 @@ Phase 4 findings:
 - **Plugin slot blocks disappear on hydration** (React error #418), also on `master`: `getPluginBlocksForSlot` puts component functions into loader data, the server renders them, and the client receives nothing to render. PR 3 fixes this by rendering slot blocks on the server; until then the storefront check for a slot block passes in the server HTML only.
 - **`handleError` returns React Router's `data()`**, not a `Response`. The moved cart, checkout and account actions return it, which React Router accepts. PR 3 must turn it into the re-rendered page with status 400 (the plan's mapping for validation errors) before Remix handlers return it.
 - **The `/apps` dispatcher stayed in its route module in PR 2.** A plugin action may return its own error `Response`, and the PR 2 adapter would have started throwing it. PR 3 rewrites the dispatcher anyway.
+- **PR 3 (storefront on Remix) results.** Storefront pages are `storefrontPage(name, { load, action })` controllers (`#/ui/storefront/page.server`) over the PR 2 page functions; the storefront and account layouts are middleware; `createAppRouter` gained a `notFound` option (the theme 404). HTTP contracts 124/124 unchanged, admin visuals 268/268 within 0.1 %, storefront end-to-end 17 of 18 steps (all but Stripe, blocked on keys). The checkout island re-quotes shipping by re-posting the form (`intent=update`), as React's fetcher did.
+- **`allowPackages` cannot serve an extension's own copy of a package.** The asset server resolves `allowPackages` names from the shop root only (and refuses to start when one is missing), while a theme island's bare import resolves to the theme's nested `node_modules`. `#/assets.server` therefore puts a declared browser package in `allowPackages` when it resolves from the shop and otherwise allows its folder (and its dependencies') through `allowFiles`, as an escaped `…/**` glob: `@` in a scoped package path counts as glob syntax, so a plain directory path would not match its files. The import map scope comes from the island's own `getScriptEntry`, which the render middleware merges into the page.
+- **Bugs found by the port, fixed in PR 3:** order pages read cart field names (`titleSnapshot`, `priceCentsSnapshot`) and `shippingAddressSnapshot`, so the thank-you and order detail pages showed blank titles, `$NaN` and no address (`parseShippingAddressSnapshot` now reads `shippingAddressJson`); the cart page never showed action errors; sign-out never cleared the browser cookie.
+- **Known gaps carried to later work:** the cart's currency-mismatch notice can never show (`loadCartPage` passes the cart's own currency); category facets show category ids instead of names; the price filter needs JavaScript (the server only reads cents); `/apps` status pages (unknown or disabled plugin, no matching route) answer 200, as before.
 - **Stripe test mode cannot be checked in the agent container**: it needs a `pk_test_` publishable key and a secret key for `api.stripe.com`. Run that check with test keys before merging PR 3, which ports the Stripe payment element.
 
 ### Phase 5: Admin, one nav group at a time (design frozen)

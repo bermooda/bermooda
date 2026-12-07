@@ -290,6 +290,12 @@ function SettingField({ setting, value }) {
  *
  * @param {{ themes: import('#/core/themes/index.server').SkippedTheme[] }} props
  */
+const SKIPPED_REASON_KEYS = {
+  incompatible: 'admin.themes.index.skippedIncompatible',
+  contract: 'admin.themes.index.skippedContract',
+  malformed: 'admin.themes.index.skippedMalformed',
+};
+
 function SkippedThemesNotice({ themes }) {
   const t = useT();
 
@@ -303,9 +309,8 @@ function SkippedThemesNotice({ themes }) {
         {themes.map((theme) => (
           <li key={theme.folder}>
             {t(
-              theme.reason === 'incompatible'
-                ? 'admin.themes.index.skippedIncompatible'
-                : 'admin.themes.index.skippedMalformed',
+              SKIPPED_REASON_KEYS[theme.reason] ??
+                'admin.themes.index.skippedMalformed',
               { title: theme.title ?? theme.folder, folder: theme.folder }
             )}
             <span className="mt-0.5 block font-mono text-xs">

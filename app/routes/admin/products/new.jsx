@@ -20,32 +20,34 @@ import ProductEditor from '#/components/admin/product-editor';
 // ---------------------------------------------------------------------------
 
 export async function loader() {
-  const [context, slotBlocks] = await Promise.all([
-    loadAdminProductEditorContext(),
-    getAdminSlotBlocksMap(['product.editor']),
-  ]);
+  const context = await loadAdminProductEditorContext();
+  const product = {
+    id: null,
+    publishedAt: null,
+    createdAt: new Date().toISOString(),
+    variants: [
+      {
+        id: NEW_VARIANT_ID,
+        sku: '',
+        inventoryCount: 0,
+        inventoryTracked: true,
+        position: 0,
+        prices: {},
+      },
+    ],
+    options: [],
+    selectedCategoryIds: [],
+    media: [],
+  };
+  const slotBlocks = await getAdminSlotBlocksMap(['product.editor'], {
+    product,
+    mode: 'create',
+  });
 
   return {
     ...context,
     slotBlocks,
-    product: {
-      id: null,
-      publishedAt: null,
-      createdAt: new Date().toISOString(),
-      variants: [
-        {
-          id: NEW_VARIANT_ID,
-          sku: '',
-          inventoryCount: 0,
-          inventoryTracked: true,
-          position: 0,
-          prices: {},
-        },
-      ],
-      options: [],
-      selectedCategoryIds: [],
-      media: [],
-    },
+    product,
     translationMap: {},
     slugMap: {},
   };

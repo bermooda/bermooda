@@ -95,7 +95,7 @@ Only code that imports these modules directly is affected; no bundled theme or p
 
 - `discoverThemes()` (`#/core/themes/index.server`) and `discoverPlugins()` (`#/core/plugins/index.server`) are async. `registerBuiltins()` starts them and `whenReady()` waits for them, so a script that calls `registerBuiltins()` must `await whenReady()` before it reads the theme or plugin registry.
 - `#/core/plugins/admin-routes` and `#/core/plugins/storefront-routes` are gone. Import `resolvePluginAdminRoute` and `resolvePluginStorefrontRoute` from `#/core/plugins/routes` (on the server, `#/core/plugins/index.server` still re-exports them).
-- `#/core/extensions/discovery` (the glob pairing helpers) is now `#/core/extensions/glob`. Server discovery is `#/core/extensions/discovery.server` (`listExtensions`, `readJsonCatalogs`).
+- `#/core/extensions/discovery` (the glob pairing helpers) is now `#/core/extensions/glob` (removed in Phase 4). Server discovery is `#/core/extensions/discovery.server` (`listExtensions`, `readJsonCatalogs`).
 
 ## Phase 4: Storefront and theme contract v2
 
@@ -119,10 +119,49 @@ Themes and plugins can now declare which component model they are written for, i
 
 #### Theme and plugin authors
 
-- **Nothing changes yet.** The field is read, but the storefront still renders React themes, and plugin blocks and pages are still React. Do not declare `2` until your package is ported: the porting guide comes with the storefront move.
-- **When the storefront moves to Remix, contract-1 themes and contract-1 plugins with UI (`blocks`, admin or storefront routes) are skipped** at startup, before any of their code is imported. Server-only plugins (hooks, providers, settings) need no field and keep working, `@bermooda/plugin-resend` included.
+- **The storefront move (below) enforces the field.** Declare `2` once your package is ported ([themes](../themes.md#porting-a-react-theme), [plugins](../plugins.md#porting-a-react-plugin)).
+- **From the storefront move on, contract-1 themes and contract-1 plugins with UI (`blocks`, admin or storefront routes) are skipped** at startup, before any of their code is imported. Server-only plugins (hooks, providers, settings) need no field and keep working, `@bermooda/plugin-resend` included.
 - A `bermooda.contract` other than `1` or `2` makes the package malformed: it is logged and skipped like other malformed packages.
 
 #### Shop owners
 
 - **Admin → Themes lists the installed themes that were not loaded**, and why: a `bermooda.engine` range this shop does not satisfy, or a malformed package. Before, only the server log said so. After the storefront move, React (contract 1) themes show up there too.
+
+### The storefront on Remix (0.14)
+
+Every storefront page is now a native Remix handler that renders the active theme on the server with `remix/component`. React Router serves only the admin (`/admin/*`) until Phase 5. Themes and plugin UI must be contract 2.
+
+#### Shop owners
+
+- **Install `@bermooda/theme-default` 0.3 (or another contract-2 theme) together with this release**: after `bermooda update`, run `bermooda theme update @bermooda/theme-default`. `bermooda update` (CLI 1.5 and later) lists every installed theme and plugin the shop will skip. A React theme is skipped at startup and listed on Admin → Themes; until a contract-2 theme is active, storefront pages answer `503 Storefront unavailable`.
+- **Plugins with storefront or admin UI must be contract 2**: a React plugin with blocks or pages is skipped at startup (logged as "Skipping incompatible plugin"). Server-only plugins such as `@bermooda/plugin-resend` keep working.
+- Customer sign-in, sign-up and password reset now post to the storefront pages (`/account/login`, …), which call the auth API on the server; they work without JavaScript. Signing out now also clears the session cookie in the browser.
+- Unknown URLs, including ones with several path segments, get the theme's 404 page with status 404 (before, multi-segment URLs got the generic React Router 404). A product, category, collection or CMS page that does not exist also renders the theme's 404 page now, instead of the generic error page.
+- Plugin slot blocks no longer disappear after the page loads: they render on the server.
+
+#### Theme authors
+
+The [theme guide](../themes.md#contract-2-remixcomponent) has the contract and a [porting checklist](../themes.md#porting-a-react-theme). In short:
+
+- Declare `"contract": 2` and `"engine": ">=0.14.0"`, add a `tsconfig.json` with `"jsxImportSource": "remix/component"`, and list npm packages your islands load in `bermooda.browserPackages` (installed in the theme's own `node_modules`, or in the shop's).
+- Components are `remix/component` components and render on the server. Everything they need from bermooda comes from `#/core/storefront/sdk` (`getT`, `getFormatPrice`, `getStorefront`, `SlotBlocks`, `routes`, the display helpers). Interactive parts are islands (`clientEntry`) in `public/` folders.
+- **Props are unchanged** (page data, `themeSettings`, `slotBlocks`), with two additions: after a form POST the page gets the action's result as `actionData`, and account pages get `customer`. Layout data (menus, locale and currency choices, the layout slot blocks, the current URL) comes from `getStorefront(handle)` instead of `useRouteLoaderData('routes/storefront/_layout')`.
+- The auth pages post `email`/`password` (sign-in, with `returnTo`), `name`/`email`/`password` (sign-up), `email` (forgot password) and `token`/`password`/`confirmPassword` (reset) to their own URL; the browser auth client is not available to themes.
+- `getStorefrontComponent(name, themeId)` is synchronous and server-only; the lazy theme chunks are gone.
+
+#### Plugin authors
+
+The [plugin guide](../plugins.md#contract-2-remixcomponent) has the details and a [porting checklist](../plugins.md#porting-a-react-plugin):
+
+- Plugins with `blocks` or admin or storefront routes declare `"contract": 2`. Blocks and pages are `remix/component` components rendered on the server.
+- A route descriptor may now carry its `Component` itself (`routes/index.server.js`); `routes.client.js` is still read and merged by path. Storefront pages receive `{ loaderData, actionData, params }`; `params` keeps `pluginId` and `*` (the rest of the path).
+- **The admin renders plugin pages and admin slot blocks as static HTML** until it moves to Remix (Phase 5): no islands or event handlers there, and admin pages receive `{ loaderData, params }` (no `actionData`). Storefront pages and blocks support islands.
+
+#### Custom code
+
+- The React Router storefront route modules, `app/routes/404.jsx` and `#/core/storefront/react-router.server` are gone; storefront handlers are in `app/routes/storefront/**.js`, page rendering in `#/ui/storefront/page.server`.
+- `#/core/extensions/glob` is gone, and so is the browser glob over plugin `routes.client.js` files.
+- `getAdminSlotBlocks(slotName, slotProps)` and `getAdminSlotBlocksMap(slotNames, slotProps)` (`#/core/admin/slots/index.server`) return `{ pluginId, html }`, rendered with the slot props; `#/components/slot-blocks` renders that HTML.
+- `createAppRouter` takes a `notFound` handler (the storefront 404 page by default).
+- `#/libs/auth/customer-client` (the browser customer auth client) is gone, and the shop no longer depends on `@stripe/react-stripe-js` or `@stripe/stripe-js`: the Stripe island ships with the theme.
+- `parseShippingAddressSnapshot` also reads the order field `shippingAddressJson`, so order pages show the shipping address.

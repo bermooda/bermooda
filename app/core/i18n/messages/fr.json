@@ -1204,6 +1204,7 @@
   "admin.themes.index.missingTheme": "L'ID du thème actif est défini sur {id}, mais aucun thème correspondant n'est enregistré. Enregistrez le thème au démarrage pour l'activer.",
   "admin.themes.index.skippedTitle": "Certains thèmes installés n'ont pas été chargés",
   "admin.themes.index.skippedIncompatible": "{title} (app/themes/{folder}) ne prend pas en charge cette version de bermooda.",
+  "admin.themes.index.skippedContract": "{title} (app/themes/{folder}) est un thème React, que cette version de bermooda n'exécute plus.",
   "admin.themes.index.skippedMalformed": "{title} (app/themes/{folder}) a un paquet invalide.",
   "admin.themes.index.skippedHint": "Mettez à jour ou supprimez ces thèmes, puis redémarrez la boutique. D'ici là, ils ne peuvent pas être activés.",
   "admin.themes.index.registeredHeading": "Thèmes enregistrés",

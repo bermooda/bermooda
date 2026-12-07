@@ -1204,6 +1204,7 @@
   "admin.themes.index.missingTheme": "Aktive Theme-ID ist auf {id} gesetzt, aber kein passendes Theme ist registriert. Registrieren Sie das Theme beim Start, um es zu aktivieren.",
   "admin.themes.index.skippedTitle": "Einige installierte Themes wurden nicht geladen",
   "admin.themes.index.skippedIncompatible": "{title} (app/themes/{folder}) unterstützt diese bermooda-Version nicht.",
+  "admin.themes.index.skippedContract": "{title} (app/themes/{folder}) ist ein React-Theme, das diese bermooda-Version nicht mehr ausführt.",
   "admin.themes.index.skippedMalformed": "{title} (app/themes/{folder}) hat ein ungültiges Paket.",
   "admin.themes.index.skippedHint": "Aktualisieren oder entfernen Sie diese Themes und starten Sie den Shop neu. Bis dahin können sie nicht aktiviert werden.",
   "admin.themes.index.registeredHeading": "Registrierte Themes",
