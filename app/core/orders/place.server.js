@@ -5,6 +5,7 @@ import logger from '#/utils/logger.server';
 import prisma from '#/libs/prisma.server';
 import { cartLineTotal } from '#/core/cart/lines';
 import { expandBundleInventoryItems } from '#/core/catalog/types/index.server';
+import { CHECKOUT_STEP } from '#/core/checkout/session';
 import {
   buildComputeTotalsParams,
   CHECKOUT_CART_INCLUDE,
@@ -44,7 +45,8 @@ function buildOrderEventPayload(order, checkoutSessionId) {
 }
 
 /**
- * Transactionally place an order from a CheckoutSession at the 'review' step.
+ * Transactionally place an order from a CheckoutSession that the checkout
+ * form has saved (step `CHECKOUT_STEP`).
  *
  * Tax is recomputed from the session's shippingAddressJson + the checkout
  * totals engine (W0-2 fix — replaces the previous taxCents = 0 stub).
@@ -76,7 +78,7 @@ export async function placeOrder(
     throw new Error('CHECKOUT_SESSION_NOT_FOUND');
   }
 
-  if (preSession.step !== 'review') {
+  if (preSession.step !== CHECKOUT_STEP) {
     throw new Error('CHECKOUT_SESSION_NOT_AT_REVIEW');
   }
 
@@ -115,7 +117,7 @@ export async function placeOrder(
       throw new Error('CHECKOUT_SESSION_NOT_FOUND');
     }
 
-    if (session.step !== 'review') {
+    if (session.step !== CHECKOUT_STEP) {
       throw new Error('CHECKOUT_SESSION_NOT_AT_REVIEW');
     }
 

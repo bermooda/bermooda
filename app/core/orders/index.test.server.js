@@ -112,6 +112,7 @@ vi.mock('#/utils/logger.server', () => ({
 
 import prisma from '#/libs/prisma.server';
 import { expandBundleInventoryItems } from '#/core/catalog/types/index.server';
+import { CHECKOUT_STEP } from '#/core/checkout/session';
 import { computeTotals } from '#/core/checkout/totals.server';
 import { persistOrderDiscounts } from '#/core/discounts/index.server';
 import { emitBefore } from '#/core/events/index.server';
@@ -149,7 +150,8 @@ function makeCheckoutSession(overrides = {}) {
     cartId: 'cart_1',
     customerId: 'cust_1',
     email: 'test@example.com',
-    step: 'review',
+    // The step `updateCheckoutSession` writes when the checkout form is saved.
+    step: CHECKOUT_STEP,
     couponCode: null,
     shippingAddressJson: '{"country":"US"}',
     billingAddressJson: null,
@@ -387,10 +389,10 @@ describe('placeOrder', () => {
     );
   });
 
-  it('throws CHECKOUT_SESSION_NOT_AT_REVIEW when step is not review', async () => {
+  it('throws CHECKOUT_SESSION_NOT_AT_REVIEW before the checkout form was saved', async () => {
     setupTransaction();
     prisma.checkoutSession.findUnique.mockResolvedValue(
-      makeCheckoutSession({ step: 'payment' })
+      makeCheckoutSession({ step: 'address' })
     );
 
     await expect(placeOrder('sess_1', {})).rejects.toThrow(
