@@ -8,7 +8,7 @@
 
 import { use } from 'react';
 
-import { pairExtensionModules } from '#/core/extensions/discovery';
+import { pairExtensionModules } from '#/core/extensions/glob';
 import {
   buildMergedThemeManifest,
   indexThemeManifest,

@@ -80,7 +80,7 @@ function checkServerLoadsExtension() {
     import { createRequire } from 'node:module';
     await import('./build/server/index.js');
     const { discoverThemes } = await import('#/core/themes/index.server');
-    discoverThemes();
+    await discoverThemes();
     const theme = await import('./app/themes/${fixturePkg.bermooda.slug}/index.js');
     const require = createRequire(${JSON.stringify(join(THEME_DIR, 'index.js'))});
     console.log(JSON.stringify({

@@ -2,7 +2,7 @@
 // In-memory plugin registry, define* helpers, discovery, and route resolution.
 
 import logger from '#/utils/logger.server';
-import { pairExtensionModules } from '#/core/extensions/discovery';
+import { listExtensions } from '#/core/extensions/discovery.server';
 import {
   checkExtensionEngine,
   getAppVersion,
@@ -19,10 +19,7 @@ import {
   defineProviders,
 } from '#/core/plugins/define.server';
 import { REQUIRED_MANIFEST_FIELDS } from '#/core/plugins/manifest';
-import {
-  buildPluginRouteRegistry,
-  resolvePluginRouteDescriptor,
-} from '#/core/plugins/routes';
+import { resolvePluginRouteDescriptor } from '#/core/plugins/routes';
 
 export { definePlugin, defineHooks, defineProvider, defineProviders };
 
@@ -127,33 +124,49 @@ export function register(manifest) {
 // Discovery
 // ---------------------------------------------------------------------------
 
-const pluginModules = import.meta.glob('#/plugins/*/index.server.js', {
-  eager: true,
-});
-const pluginPackages = import.meta.glob('#/plugins/*/package.json', {
-  eager: true,
-  import: 'default',
-});
+/** @type {Map<string, Array<{ path?: string }>>} plugin folder → admin routes */
+const adminRoutesByPlugin = new Map();
+/** @type {Map<string, Array<{ path?: string }>>} plugin folder → storefront routes */
+const storefrontRoutesByPlugin = new Map();
+
+/** Server route modules of a plugin, relative to its folder. */
+const ROUTE_MODULES = /** @type {const} */ ([
+  ['admin/routes/index.server.js', adminRoutesByPlugin],
+  ['storefront/routes/index.server.js', storefrontRoutesByPlugin],
+]);
 
 /**
- * Discover and register plugins from glob-like module/package maps.
- * Malformed packages (merge, slug/folder assert, manifest validation) and
- * incompatible engines are logged and skipped; duplicate slugs and missing
- * package.json still throw.
+ * Indexes the server route descriptors a plugin exports (`routes` or the
+ * default export) from `admin/routes/index.server.js` and
+ * `storefront/routes/index.server.js`.
  *
- * @param {Record<string, { pluginManifest?: object, default?: object }>} modules
- * @param {Record<string, object>} packages
- * @returns {void}
+ * @param {import('#/core/extensions/discovery.server').DiscoveredExtension} extension
+ * @returns {Promise<void>}
  */
-export function __discoverPluginsFrom(modules, packages) {
+async function loadPluginRouteModules({ folder, load }) {
+  for (const [file, routesByPlugin] of ROUTE_MODULES) {
+    const mod = await load(file);
+    const routes = mod?.routes ?? mod?.default;
+    if (Array.isArray(routes)) routesByPlugin.set(folder, routes);
+  }
+}
+
+/**
+ * Discover and register plugins. Malformed packages (merge, slug/folder
+ * assert, manifest validation) and incompatible engines are logged and
+ * skipped; duplicate slugs and missing package.json still throw.
+ *
+ * @param {import('#/core/extensions/discovery.server').DiscoveredExtension[]} extensions
+ * @returns {Promise<void>}
+ */
+export async function __discoverPluginsFrom(extensions) {
   const seenSlugs = new Set();
   const shopVersion = getAppVersion();
 
-  for (const { folder, mod, pkg } of pairExtensionModules(
-    modules,
-    packages,
-    'plugins'
-  )) {
+  for (const extension of extensions) {
+    const { folder, pkg, load } = extension;
+    const mod = await load();
+    await loadPluginRouteModules(extension);
     if (!pkg) {
       throw new Error(`Missing package.json for plugin folder "${folder}"`);
     }
@@ -175,7 +188,7 @@ export function __discoverPluginsFrom(modules, packages) {
     /** @type {PluginManifest} */
     let manifest;
     try {
-      const runtime = mod.pluginManifest ?? mod.default ?? {};
+      const runtime = mod?.pluginManifest ?? mod?.default ?? {};
       manifest = /** @type {PluginManifest} */ (
         mergeExtensionPackage(pkg, runtime)
       );
@@ -200,31 +213,18 @@ export function __discoverPluginsFrom(modules, packages) {
 }
 
 /**
- * Register all bundled plugins from app/plugins/*.
+ * Register all installed plugins from `app/plugins/*` (runtime discovery,
+ * see `#/core/extensions/discovery.server`), with their route modules.
  *
- * @returns {void}
+ * @returns {Promise<void>}
  */
-export function discoverPlugins() {
-  __discoverPluginsFrom(pluginModules, pluginPackages);
+export async function discoverPlugins() {
+  await __discoverPluginsFrom(listExtensions('plugins'));
 }
 
 // ---------------------------------------------------------------------------
 // Plugin route modules
 // ---------------------------------------------------------------------------
-
-const adminRoutesByPlugin = buildPluginRouteRegistry(
-  import.meta.glob('#/plugins/*/admin/routes/index.server.js', {
-    eager: true,
-  }),
-  /\/plugins\/([^/]+)\/admin\/routes\/index\.server\.js$/
-);
-
-const storefrontRoutesByPlugin = buildPluginRouteRegistry(
-  import.meta.glob('#/plugins/*/storefront/routes/index.server.js', {
-    eager: true,
-  }),
-  /\/plugins\/([^/]+)\/storefront\/routes\/index\.server\.js$/
-);
 
 /**
  * Resolves an admin route descriptor for a plugin path.
@@ -256,4 +256,6 @@ export function resolvePluginStorefrontRoute(pluginId, path) {
 export function __resetRegistry() {
   registry.clear();
   slugIndex.clear();
+  adminRoutesByPlugin.clear();
+  storefrontRoutesByPlugin.clear();
 }

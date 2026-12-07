@@ -445,16 +445,30 @@ describe('discoverThemes soft-skip behavior', () => {
     return { default: validRuntime(overrides) };
   }
 
+  /**
+   * A discovered theme folder (see `listExtensions`).
+   *
+   * @param {string} folder
+   * @param {object | undefined} pkg
+   * @param {object} [mod]
+   */
+  function ext(folder, pkg, mod = discoveryMod()) {
+    return {
+      kind: 'themes',
+      folder,
+      dir: `/app/themes/${folder}`,
+      pkg,
+      load: async () => mod,
+    };
+  }
+
   beforeEach(() => {
     __resetRegistry();
     vi.clearAllMocks();
   });
 
-  it('registers a valid theme from glob-like maps', () => {
-    __discoverThemesFrom(
-      { '/app/themes/aurora/index.js': discoveryMod() },
-      { '/app/themes/aurora/package.json': discoveryPkg('aurora') }
-    );
+  it('registers a valid theme', async () => {
+    await __discoverThemesFrom([ext('aurora', discoveryPkg('aurora'))]);
 
     expect(getRegisteredThemeBySlug('aurora')).toMatchObject({
       id: '@bermooda/theme-aurora',
@@ -466,17 +480,11 @@ describe('discoverThemes soft-skip behavior', () => {
     );
   });
 
-  it('soft-skips merge/validation failures and logs', () => {
-    __discoverThemesFrom(
-      {
-        '/app/themes/broken/index.js': { default: { components: {} } },
-        '/app/themes/good/index.js': discoveryMod(),
-      },
-      {
-        '/app/themes/broken/package.json': discoveryPkg('broken'),
-        '/app/themes/good/package.json': discoveryPkg('good'),
-      }
-    );
+  it('soft-skips merge/validation failures and logs', async () => {
+    await __discoverThemesFrom([
+      ext('broken', discoveryPkg('broken'), { default: { components: {} } }),
+      ext('good', discoveryPkg('good')),
+    ]);
 
     expect(listRegisteredThemes()).toHaveLength(1);
     expect(getRegisteredThemeBySlug('good')).toBeTruthy();
@@ -487,11 +495,8 @@ describe('discoverThemes soft-skip behavior', () => {
     );
   });
 
-  it('soft-skips folder/slug mismatch and logs', () => {
-    __discoverThemesFrom(
-      { '/app/themes/folder-a/index.js': discoveryMod() },
-      { '/app/themes/folder-a/package.json': discoveryPkg('other-slug') }
-    );
+  it('soft-skips folder/slug mismatch and logs', async () => {
+    await __discoverThemesFrom([ext('folder-a', discoveryPkg('other-slug'))]);
 
     expect(listRegisteredThemes()).toEqual([]);
     expect(logger.error).toHaveBeenCalledWith(
@@ -500,18 +505,15 @@ describe('discoverThemes soft-skip behavior', () => {
     );
   });
 
-  it('soft-skips packages that fail merge and logs', () => {
-    __discoverThemesFrom(
-      { '/app/themes/nometas/index.js': discoveryMod() },
-      {
-        '/app/themes/nometas/package.json': {
-          name: '@bermooda/theme-nometas',
-          version: '1.0.0',
-          // engine present so engine check passes; title/slug missing → merge fails
-          bermooda: { engine: '>=0.1.0' },
-        },
-      }
-    );
+  it('soft-skips packages that fail merge and logs', async () => {
+    await __discoverThemesFrom([
+      ext('nometas', {
+        name: '@bermooda/theme-nometas',
+        version: '1.0.0',
+        // engine present so engine check passes; title/slug missing → merge fails
+        bermooda: { engine: '>=0.1.0' },
+      }),
+    ]);
 
     expect(listRegisteredThemes()).toEqual([]);
     expect(logger.error).toHaveBeenCalledWith(
@@ -520,17 +522,14 @@ describe('discoverThemes soft-skip behavior', () => {
     );
   });
 
-  it('throws on duplicate theme slug (outside soft-skip)', () => {
-    // Two module paths resolve to the same folder/slug — second must hard-fail.
-    expect(() =>
-      __discoverThemesFrom(
-        {
-          '/workspace/app/themes/dup/index.js': discoveryMod(),
-          '/vendor/app/themes/dup/index.js': discoveryMod(),
-        },
-        { '/workspace/app/themes/dup/package.json': discoveryPkg('dup') }
-      )
-    ).toThrow(/Duplicate theme slug "dup"/);
+  it('throws on duplicate theme slug (outside soft-skip)', async () => {
+    // Two entries resolve to the same folder/slug — second must hard-fail.
+    await expect(
+      __discoverThemesFrom([
+        ext('dup', discoveryPkg('dup')),
+        ext('dup', discoveryPkg('dup')),
+      ])
+    ).rejects.toThrow(/Duplicate theme slug "dup"/);
 
     expect(getRegisteredThemeBySlug('dup')).toBeTruthy();
     expect(logger.error).not.toHaveBeenCalledWith(
@@ -539,12 +538,9 @@ describe('discoverThemes soft-skip behavior', () => {
     );
   });
 
-  it('throws when package.json is missing for a theme folder', () => {
-    expect(() =>
-      __discoverThemesFrom(
-        { '/app/themes/orphan/index.js': discoveryMod() },
-        {}
-      )
-    ).toThrow(/Missing package.json for theme folder "orphan"/);
+  it('throws when package.json is missing for a theme folder', async () => {
+    await expect(
+      __discoverThemesFrom([ext('orphan', undefined)])
+    ).rejects.toThrow(/Missing package.json for theme folder "orphan"/);
   });
 });
