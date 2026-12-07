@@ -1,44 +1,11 @@
-import { redirect, useLoaderData, useRouteLoaderData } from 'react-router';
+import { useLoaderData, useRouteLoaderData } from 'react-router';
 
-import { getCustomerSession } from '#/libs/auth/customer/index.server';
-import { buildLoginRedirectUrl } from '#/libs/auth/shared/index.server';
-import {
-  getCustomerLoyaltySummary,
-  getOrCreateReferralCode,
-  listLoyaltyTransactions,
-} from '#/core/loyalty/index.server';
-import { loadStorefrontPageContext } from '#/core/storefront/page-context.server';
+import { loadAccountLoyaltyPage } from '#/core/storefront/account.server';
+import { toReactRouterResult } from '#/core/storefront/react-router.server';
 import { getStorefrontComponent } from '#/core/themes/storefront-components';
 
 export async function loader({ request }) {
-  const session = await getCustomerSession(request);
-  if (!session?.user) {
-    throw redirect(buildLoginRedirectUrl('/account/login', request), 302);
-  }
-
-  const customerId = session.user.id;
-  const [
-    { themeId, locale, currency },
-    loyalty,
-    { transactions },
-    referralCode,
-  ] = await Promise.all([
-    loadStorefrontPageContext(request),
-    getCustomerLoyaltySummary(customerId),
-    listLoyaltyTransactions(customerId, { limit: 20 }),
-    getOrCreateReferralCode(customerId),
-  ]);
-
-  return {
-    themeId,
-    locale,
-    currency,
-    config: loyalty.config,
-    balance: loyalty.balance,
-    valueCents: loyalty.valueCents,
-    transactions,
-    referralCode: referralCode.code,
-  };
+  return toReactRouterResult(await loadAccountLoyaltyPage({ request }));
 }
 
 export function meta() {

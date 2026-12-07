@@ -1,42 +1,18 @@
 import { useLoaderData, useRouteLoaderData } from 'react-router';
 
-import { getCustomerSession } from '#/libs/auth/customer/index.server';
-import { handleError } from '#/libs/error/index.server';
-import { updateCustomer } from '#/core/customers/index.server';
-import { loadStorefrontPageContext } from '#/core/storefront/page-context.server';
+import {
+  accountProfileAction,
+  loadAccountProfilePage,
+} from '#/core/storefront/account.server';
+import { toReactRouterResult } from '#/core/storefront/react-router.server';
 import { getStorefrontComponent } from '#/core/themes/storefront-components';
 
 export async function loader({ request }) {
-  const { themeId, locale } = await loadStorefrontPageContext(request);
-  return {
-    themeId,
-    locale,
-  };
+  return toReactRouterResult(await loadAccountProfilePage({ request }));
 }
 
 export async function action({ request }) {
-  const session = await getCustomerSession(request);
-  const customer = session?.user ?? null;
-  if (!customer) return { error: 'Not authenticated' };
-
-  const formData = await request.formData();
-  const intent = formData.get('intent');
-
-  try {
-    if (intent === 'updateName') {
-      const name = formData.get('name');
-      if (name) {
-        await updateCustomer(customer.id, { name });
-      }
-    }
-  } catch (err) {
-    return handleError(err, {
-      source: 'storefront.account.profile',
-      userMessage: 'Could not update profile.',
-    });
-  }
-
-  return { success: true };
+  return toReactRouterResult(await accountProfileAction({ request }));
 }
 
 export function meta() {

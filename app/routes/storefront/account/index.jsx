@@ -1,27 +1,11 @@
 import { useLoaderData, useRouteLoaderData } from 'react-router';
 
-import { getCustomerSession } from '#/libs/auth/customer/index.server';
-import { listOrders } from '#/core/customers/index.server';
-import { loadStorefrontPageContext } from '#/core/storefront/page-context.server';
-import { getSlotBlocksMap } from '#/core/themes/index.server';
+import { loadAccountDashboard } from '#/core/storefront/account.server';
+import { toReactRouterResult } from '#/core/storefront/react-router.server';
 import { getStorefrontComponent } from '#/core/themes/storefront-components';
 
 export async function loader({ request }) {
-  const { themeId, locale } = await loadStorefrontPageContext(request);
-  const session = await getCustomerSession(request);
-  const customer = session?.user ?? null;
-
-  const recentOrdersResult = customer
-    ? await listOrders(customer.id, { page: 1, limit: 5 })
-    : { orders: [] };
-  const slotBlocks = await getSlotBlocksMap(['account.dashboard']);
-
-  return {
-    themeId,
-    recentOrders: recentOrdersResult.orders,
-    locale,
-    slotBlocks,
-  };
+  return toReactRouterResult(await loadAccountDashboard({ request }));
 }
 
 export function meta() {

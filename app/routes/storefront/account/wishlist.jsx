@@ -2,59 +2,19 @@
 
 import { useLoaderData, useActionData, useRouteLoaderData } from 'react-router';
 
-import { getCustomerSession } from '#/libs/auth/customer/index.server';
-import { loadStorefrontPageContext } from '#/core/storefront/page-context.server';
-import { getStorefrontComponent } from '#/core/themes/storefront-components';
 import {
-  addToWishlist,
-  listWishlistItems,
-  mapWishlistActionError,
-  parseWishlistFromForm,
-  removeFromWishlist,
-} from '#/core/wishlists/index.server';
+  accountWishlistAction,
+  loadAccountWishlistPage,
+} from '#/core/storefront/account.server';
+import { toReactRouterResult } from '#/core/storefront/react-router.server';
+import { getStorefrontComponent } from '#/core/themes/storefront-components';
 
 export async function loader({ request }) {
-  const { themeId, locale } = await loadStorefrontPageContext(request);
-  const session = await getCustomerSession(request);
-  const customer = session?.user ?? null;
-
-  const itemsData = customer
-    ? await listWishlistItems({
-        customerId: customer.id,
-        limit: 100,
-        locale,
-      })
-    : { items: [], total: 0 };
-
-  return {
-    themeId,
-    itemsData,
-    locale,
-  };
+  return toReactRouterResult(await loadAccountWishlistPage({ request }));
 }
 
 export async function action({ request }) {
-  const session = await getCustomerSession(request);
-  const customer = session?.user ?? null;
-  if (!customer) return { ok: false, error: 'Not authenticated' };
-
-  const formData = await request.formData();
-
-  try {
-    const { variantId, intent } = parseWishlistFromForm(formData, {
-      customerId: customer.id,
-    });
-
-    if (intent === 'add') {
-      await addToWishlist(customer.id, variantId);
-      return { ok: true };
-    }
-
-    await removeFromWishlist(customer.id, variantId);
-    return { ok: true };
-  } catch (err) {
-    return mapWishlistActionError(err, { style: 'account' });
-  }
+  return toReactRouterResult(await accountWishlistAction({ request }));
 }
 
 export function meta() {
