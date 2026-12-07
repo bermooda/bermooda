@@ -14,7 +14,6 @@ import {
   rewriteViteMeta,
   setAppDir,
 } from './hooks.mjs';
-import { importGlob } from './import-glob.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -142,22 +141,16 @@ describe('rewriteViteMeta', () => {
     );
   });
 
-  it('turns glob calls into awaited importGlob calls on the same lines', () => {
+  it('leaves a browser-only glob behind a dead branch', () => {
     const src =
-      "// header\nconst m = import.meta.glob('./i18n/*.json', { eager: true });\n";
-    const out = rewriteViteMeta(src, {
-      production: true,
-      importGlobUrl: 'file:///glob.mjs',
-    });
-    expect(out.split('\n')).toHaveLength(src.split('\n').length);
-    expect(out).toBe(
-      'import { importGlob as __importGlob } from "file:///glob.mjs";// header\n' +
-        "const m = await __importGlob(import.meta.url, './i18n/*.json', { eager: true });\n"
+      'const m = import.meta.env.SSR ? {} : import.meta.glob("#/x/*.js");';
+    expect(rewriteViteMeta(src, { production: true })).toBe(
+      'const m = true ? {} : import.meta.glob("#/x/*.js");'
     );
   });
 
   it('returns the source unchanged when nothing matches', () => {
-    const src = '// mentions import.meta.glob in a comment only\n';
+    const src = '// mentions import.meta.env in a comment only\n';
     expect(rewriteViteMeta(src, { production: true })).toBe(src);
   });
 });
@@ -219,46 +212,18 @@ describe('assertExtensionIsModule', () => {
   });
 });
 
-describe('importGlob', () => {
-  it('keys aliased patterns by /app/ path and imports eagerly', async () => {
-    write('app/themes/b/index.js', 'export default "b";');
-    write('app/themes/a/index.js', 'export default "a";');
-    const modules = await importGlob(
-      url('app/core/x.js'),
-      '#/themes/*/index.js',
-      { eager: true, import: 'default' },
-      appDir
-    );
-    expect(modules).toEqual({
-      '/app/themes/a/index.js': 'a',
-      '/app/themes/b/index.js': 'b',
-    });
-  });
-
-  it('keys relative patterns by ./ path, returns loaders when lazy, reads JSON', async () => {
-    write('app/core/i18n/en.json', '{"hi":"Hello"}');
-    const modules = await importGlob(
-      url('app/core/index.js'),
-      './i18n/*.json',
-      {},
-      appDir
-    );
-    expect(Object.keys(modules)).toEqual(['./i18n/en.json']);
-    const loadEn = /** @type {() => Promise<any>} */ (
-      modules['./i18n/en.json']
-    );
-    expect((await loadEn()).default).toEqual({ hi: 'Hello' });
-  });
-});
-
 describe('register (end to end)', () => {
   it('lets Node import app/ source that relies on Vite features', () => {
     const script = `
       const engine = await import('#/core/extensions/engine.server');
       const emails = await import('#/emails/i18n.server');
+      // Browser-only globs behind import.meta.env.SSR must not run on Node.
+      const routes = await import('#/core/plugins/routes');
+      await import('#/core/themes/storefront-components');
       console.log(JSON.stringify({
         version: engine.getAppVersion(),
-        emails: Object.keys(emails).length > 0,
+        emails: emails.loadEmailMessages('en')['orderConfirmation.subject'] === 'Your order confirmation',
+        routes: routes.resolvePluginAdminRoute('x', ''),
       }));
     `;
     const result = spawnSync(
@@ -276,5 +241,6 @@ describe('register (end to end)', () => {
     const out = JSON.parse(result.stdout.trim().split('\n').at(-1) ?? '{}');
     expect(out.version).toMatch(/^\d+\.\d+\.\d+/);
     expect(out.emails).toBe(true);
+    expect(out.routes).toBeNull();
   });
 });
