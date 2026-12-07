@@ -10,6 +10,7 @@ import { get } from '#/core/settings/index.server';
 import {
   getRegisteredTheme,
   listRegisteredThemes,
+  listSkippedThemes,
   loadThemeSettings,
   resolveActiveTheme,
   saveThemeSettings,
@@ -41,7 +42,8 @@ export function meta() {
 // ---------------------------------------------------------------------------
 
 /**
- * Loads all registered themes and the active theme manifest + settings.
+ * Loads all registered themes, the installed themes discovery skipped, and
+ * the active theme manifest + settings.
  */
 export async function loader() {
   const [themes, activeThemeRaw, activeTheme] = await Promise.all([
@@ -53,7 +55,13 @@ export async function loader() {
     typeof activeThemeRaw === 'string' ? activeThemeRaw : null;
   const themeSettings = await loadThemeSettings(activeTheme);
 
-  return { themes, activeThemeId, activeTheme, themeSettings };
+  return {
+    themes,
+    skippedThemes: listSkippedThemes(),
+    activeThemeId,
+    activeTheme,
+    themeSettings,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -276,6 +284,41 @@ function SettingField({ setting, value }) {
   return null;
 }
 
+/**
+ * Installed themes that discovery skipped, and why: an incompatible
+ * `bermooda.engine` or a malformed package.
+ *
+ * @param {{ themes: import('#/core/themes/index.server').SkippedTheme[] }} props
+ */
+function SkippedThemesNotice({ themes }) {
+  const t = useT();
+
+  return (
+    <div
+      role="status"
+      className="border-warn/40 bg-warn/10 text-warn rounded-lg border px-4 py-3 text-sm"
+    >
+      <p className="font-semibold">{t('admin.themes.index.skippedTitle')}</p>
+      <ul className="mt-1.5 list-disc space-y-1.5 pl-5">
+        {themes.map((theme) => (
+          <li key={theme.folder}>
+            {t(
+              theme.reason === 'incompatible'
+                ? 'admin.themes.index.skippedIncompatible'
+                : 'admin.themes.index.skippedMalformed',
+              { title: theme.title ?? theme.folder, folder: theme.folder }
+            )}
+            <span className="mt-0.5 block font-mono text-xs">
+              {theme.message}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2">{t('admin.themes.index.skippedHint')}</p>
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Route component
 // ---------------------------------------------------------------------------
@@ -287,7 +330,8 @@ function SettingField({ setting, value }) {
  */
 export default function AdminThemesRoute() {
   const t = useT();
-  const { themes, activeThemeId, activeTheme, themeSettings } = useLoaderData();
+  const { themes, skippedThemes, activeThemeId, activeTheme, themeSettings } =
+    useLoaderData();
 
   return (
     <div className="space-y-8">
@@ -312,6 +356,11 @@ export default function AdminThemesRoute() {
         <div className="border-warn/40 bg-warn/10 text-warn rounded-lg border px-4 py-3 text-sm">
           {t('admin.themes.index.missingTheme', { id: activeThemeId })}
         </div>
+      )}
+
+      {/* Installed themes that were not loaded */}
+      {skippedThemes.length > 0 && (
+        <SkippedThemesNotice themes={skippedThemes} />
       )}
 
       {/* Theme list */}

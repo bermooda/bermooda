@@ -35,6 +35,21 @@ const _registry = new Map();
 /** @type {Map<string, string>} theme slug → theme id */
 const _slugIndex = new Map();
 
+/**
+ * A theme that discovery found but did not register.
+ *
+ * @typedef {Object} SkippedTheme
+ * @property {string} folder - Folder name under `app/themes/`
+ * @property {string | null} id - `package.json` `name`, when it has one
+ * @property {string | null} title - `bermooda.title`, when it has one
+ * @property {string | null} version - `package.json` `version`, when it has one
+ * @property {'incompatible' | 'malformed'} reason - why it was skipped
+ * @property {string} message - details for the merchant and the log
+ */
+
+/** @type {SkippedTheme[]} themes skipped by the last discovery, in folder order */
+const _skipped = [];
+
 let cachedThemeId = null;
 let cachedAt = 0;
 const PRELOAD_CACHE_TTL_MS = 60_000;
@@ -132,6 +147,42 @@ export function getRegisteredTheme(themeId) {
 export function getRegisteredThemeBySlug(slug) {
   const themeId = _slugIndex.get(slug);
   return themeId ? getRegisteredTheme(themeId) : null;
+}
+
+/**
+ * Returns the installed themes that discovery skipped (an incompatible
+ * `bermooda.engine`, or a malformed package or runtime export), so the admin
+ * can tell merchants why a theme they installed is missing.
+ *
+ * @returns {SkippedTheme[]}
+ */
+export function listSkippedThemes() {
+  return _skipped.map((theme) => ({ ...theme }));
+}
+
+/**
+ * @param {string} folder
+ * @param {Record<string, any>} pkg
+ * @param {SkippedTheme['reason']} reason
+ * @param {unknown} detail - an Error or a message
+ */
+function recordSkippedTheme(folder, pkg, reason, detail) {
+  _skipped.push({
+    folder,
+    id: stringOrNull(pkg?.name),
+    title: stringOrNull(pkg?.bermooda?.title),
+    version: stringOrNull(pkg?.version),
+    reason,
+    message: detail instanceof Error ? detail.message : String(detail),
+  });
+}
+
+/**
+ * @param {unknown} value
+ * @returns {string | null}
+ */
+function stringOrNull(value) {
+  return typeof value === 'string' && value.trim() ? value.trim() : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -354,7 +405,8 @@ export async function getSlotBlocksMap(slotNames = []) {
  * Discover and register themes. Malformed packages (merge, slug/folder
  * assert, registerTheme validation) are logged and skipped; incompatible
  * engines are soft-skipped before their module is imported; duplicate slugs
- * and missing package.json still throw.
+ * and missing package.json still throw. Skipped themes are listed by
+ * `listSkippedThemes()`.
  *
  * @param {import('#/core/extensions/discovery.server').DiscoveredExtension[]} extensions
  * @returns {Promise<void>}
@@ -362,6 +414,7 @@ export async function getSlotBlocksMap(slotNames = []) {
 export async function __discoverThemesFrom(extensions) {
   const seenSlugs = new Set();
   const shopVersion = getAppVersion();
+  _skipped.length = 0;
 
   for (const { folder, pkg, load } of extensions) {
     if (!pkg) {
@@ -379,6 +432,7 @@ export async function __discoverThemesFrom(extensions) {
         { folder, reason: engineCheck.reason },
         'Skipping incompatible theme'
       );
+      recordSkippedTheme(folder, pkg, 'incompatible', engineCheck.reason);
       continue;
     }
 
@@ -397,6 +451,7 @@ export async function __discoverThemesFrom(extensions) {
       assertSlugMatchesFolder(slug, folder, 'theme');
     } catch (err) {
       logger.error({ folder, err }, 'Skipping malformed theme');
+      recordSkippedTheme(folder, pkg, 'malformed', err);
       continue;
     }
 
@@ -410,6 +465,7 @@ export async function __discoverThemesFrom(extensions) {
       seenSlugs.add(slug);
     } catch (err) {
       logger.error({ folder, err }, 'Skipping malformed theme');
+      recordSkippedTheme(folder, pkg, 'malformed', err);
     }
   }
 }
@@ -433,6 +489,7 @@ export async function discoverThemes() {
 export function __resetRegistry() {
   _registry.clear();
   _slugIndex.clear();
+  _skipped.length = 0;
   invalidateThemeCache();
 }
 
