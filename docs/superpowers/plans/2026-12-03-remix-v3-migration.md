@@ -297,7 +297,7 @@ Phase 3 findings:
    3′. `theme-default`: the port, `"contract": 2`, `engine` `>=0.N.0` (N from the pending release-please version at merge time), released in lockstep.
 4. `cli`: `bermooda update` and `theme add` warn about contract-1 themes and UI plugins; README documents `bermooda.contract`. Backward compatible; merges before or with PR 3.
 
-Progress: PR 1 merged (#255, with theme-default #10). PR 2 (#256) moved every storefront loader and action except the `/apps` dispatcher into page functions in `app/core/storefront/` (`layout`, `home`, `catalog`, `product`, `content`, `cart`, `checkout`, `account-auth`, `account`). They take `{ request, params }` (plus `headers` where they set cookies) and return page data or a `Response`, so PR 3's handlers can call them unchanged.
+Progress: PR 1 merged (#255, with theme-default #10). PR 2 (#256) moved every storefront loader and action except the `/apps` dispatcher into page functions in `app/core/storefront/` (`layout`, `home`, `catalog`, `product`, `content`, `cart`, `checkout`, `account-auth`, `account`). They take `{ request, params }` (plus `headers` where they set cookies) and return page data or a `Response`, so PR 3's handlers can call them unchanged. PR 3 (#257, with theme-default #11) and PR 4 (cli #31) merged: the storefront runs on Remix, and React Router serves only `/admin` (`FALLBACK_PATTERNS` in `app/router.js`).
 
 - [x] Move all storefront routes at once: home, catalog, search, cart, checkout, thank-you, account (public and protected), CMS pages, and the `/apps/:pluginId/*` dispatcher. Layout loaders become middleware.
 - [x] Theme SDK (`#/core/storefront/sdk`). `getStorefrontComponent` becomes a synchronous server lookup.
@@ -343,6 +343,21 @@ Port order (simplest first, so the UI kit matures before the hard screens):
 3. CRUD lists and editors: customers, groups, companies, categories, collections, pages, menus, discounts, gift cards, price lists, channels, API settings, webhooks, settings, users, themes, plugins (plus the plugin admin dispatcher)
 4. Orders (detail, fulfillment, refunds), returns, shipments, quotes, subscriptions, inventory
 5. Product editor (sortable media and variants), marketing (campaigns, segments, sequences), import, POS
+
+**PR split (2026-12-07).** One PR per nav group; the big groups split further. Each PR moves its URLs from the React Router config to the Remix map and keeps the React modules of the other groups working. Until the last group moves, authenticated pages that are still React render inside the React `_layout.jsx`, and the Remix ones inside the Remix shell (both from the same nav config, so they look the same).
+
+1. **5.1 Auth pages:** `/admin` (sign-in and onboarding), `/admin/login`, `/admin/forgot-password`, `/admin/reset-password`, `/admin/verify-2fa`, `/admin/logout`, with the public admin middleware (admin locale) and `AuthLayout`, alerts, logo and the OTP island in `app/ui/admin/`.
+2. **5.2 Admin shell:** the authenticated `_layout` as middleware (`adminAuthMiddleware`, locale, nav, plugin nav entries) and the Remix shell: sidebar, mobile drawer on native `<dialog>` (fixes the drawer stacking bug), user menu, command palette and color-mode islands, `renderAdminPage`. Its first page is `/admin/security` (the user menu's account page).
+3. **5.3 Dashboard and read-only pages:** dashboard (with its admin slot blocks as Remix components), audit log, reports (index, export, schedules/new), reviews, back-in-stock, wishlists.
+4. **5.4 CRUD lists and editors**, in four PRs:
+   - 5.4a customers (incl. search), customer groups, companies, price lists, gift cards, discounts;
+   - 5.4b categories, collections, pages, menus, channels;
+   - 5.4c settings, users, API settings (keys, webhooks), loyalty;
+   - 5.4d themes, plugins and the plugin admin dispatcher: contract-2 plugin admin pages and admin slot blocks render as Remix components (islands work) and plugin admin pages get `actionData`.
+5. **5.5 Order operations**, in two PRs: 5.5a orders (list, detail, documents), returns, shipment documents; 5.5b quotes, subscriptions, inventory.
+6. **5.6 The hard screens**, in two PRs: 5.6a products (list, new, editor with sortable media and variants, merchandising); 5.6b marketing (index, segments, campaigns, sequences), import, POS. The last one deletes the React `_layout.jsx` and the `/admin` entries of `FALLBACK_PATTERNS`.
+
+Progress: none merged yet.
 
 Each group PR:
 
