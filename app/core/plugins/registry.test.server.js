@@ -1,5 +1,9 @@
 // app/core/plugins/registry.test.server.js
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('#/utils/logger.server', () => ({
   default: { info: vi.fn(), error: vi.fn(), warn: vi.fn() },
@@ -23,7 +27,13 @@ function pkg(slug, bermooda = {}) {
   return {
     name: `@bermooda/plugin-${slug}`,
     version: '1.0.0',
-    bermooda: { title: slug, slug, engine: '>=0.0.0', ...bermooda },
+    bermooda: {
+      title: slug,
+      slug,
+      engine: '>=0.0.0',
+      contract: 2,
+      ...bermooda,
+    },
   };
 }
 
@@ -35,11 +45,17 @@ function pkg(slug, bermooda = {}) {
  * @param {object} [mod] - the `index.server.js` module
  * @param {Record<string, object>} [files] - other modules by relative path
  */
-function ext(folder, pkgJson, mod = {}, files = {}) {
+function ext(
+  folder,
+  pkgJson,
+  mod = {},
+  files = {},
+  dir = `/app/plugins/${folder}`
+) {
   return {
     kind: 'plugins',
     folder,
-    dir: `/app/plugins/${folder}`,
+    dir,
     pkg: pkgJson,
     load: async (/** @type {string | undefined} */ file) =>
       file === undefined ? mod : (files[file] ?? null),
@@ -164,5 +180,108 @@ describe('__discoverPluginsFrom', () => {
     });
     // Client routes alone register nothing (no loader side to serve them).
     expect(resolvePluginStorefrontRoute('search', '')).toBeNull();
+  });
+
+  describe('extension contract', () => {
+    /** @type {string[]} */
+    const tempDirs = [];
+
+    afterEach(() => {
+      for (const dir of tempDirs.splice(0)) {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    /**
+     * A plugin folder on disk with the given (empty) subfolders.
+     *
+     * @param {string[]} folders
+     */
+    function pluginDir(folders) {
+      const dir = mkdtempSync(join(tmpdir(), 'bermooda-plugin-'));
+      tempDirs.push(dir);
+      for (const folder of folders) {
+        mkdirSync(join(dir, folder), { recursive: true });
+      }
+      return dir;
+    }
+
+    it('skips React (contract 1) plugins with UI files without importing them', async () => {
+      const withBlocks = ext(
+        'blocks',
+        pkg('blocks', { contract: undefined }),
+        {},
+        {},
+        pluginDir(['blocks'])
+      );
+      const withRoutes = ext(
+        'routes',
+        pkg('routes', { contract: 1 }),
+        {},
+        {},
+        pluginDir(['storefront/routes.client.js'])
+      );
+      withBlocks.load = vi.fn(withBlocks.load);
+      withRoutes.load = vi.fn(withRoutes.load);
+
+      await __discoverPluginsFrom([withBlocks, withRoutes]);
+
+      expect(withBlocks.load).not.toHaveBeenCalled();
+      expect(withRoutes.load).not.toHaveBeenCalled();
+      expect(listRegisteredPlugins()).toEqual([]);
+      for (const folder of ['blocks', 'routes']) {
+        expect(logger.error).toHaveBeenCalledWith(
+          expect.objectContaining({
+            folder,
+            reason: expect.stringMatching(/extension contract 1/),
+          }),
+          'Skipping incompatible plugin'
+        );
+      }
+    });
+
+    it('skips React plugins that declare blocks in the manifest', async () => {
+      await __discoverPluginsFrom([
+        ext('hero', pkg('hero', { contract: undefined }), {
+          default: { blocks: { 'home.hero': () => null } },
+        }),
+      ]);
+
+      expect(listRegisteredPlugins()).toEqual([]);
+      expect(logger.error).toHaveBeenCalledWith(
+        expect.objectContaining({ folder: 'hero' }),
+        'Skipping incompatible plugin'
+      );
+    });
+
+    it('runs server-only plugins under any contract', async () => {
+      await __discoverPluginsFrom([
+        ext('mailer', pkg('mailer', { contract: undefined }), {
+          default: { hooks: {} },
+        }),
+        ext(
+          'ui',
+          pkg('ui'),
+          { default: { blocks: { 'home.hero': () => null } } },
+          {},
+          pluginDir(['blocks'])
+        ),
+      ]);
+
+      expect(listRegisteredPlugins().map((p) => p.slug)).toEqual([
+        'mailer',
+        'ui',
+      ]);
+    });
+
+    it('skips an unknown bermooda.contract as malformed', async () => {
+      await __discoverPluginsFrom([ext('odd', pkg('odd', { contract: 3 }))]);
+
+      expect(listRegisteredPlugins()).toEqual([]);
+      expect(logger.error).toHaveBeenCalledWith(
+        expect.objectContaining({ folder: 'odd', err: expect.any(Error) }),
+        'Skipping malformed plugin'
+      );
+    });
   });
 });

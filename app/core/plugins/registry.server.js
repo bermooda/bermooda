@@ -1,6 +1,9 @@
 // app/core/plugins/registry.server.js
 // In-memory plugin registry, define* helpers, discovery, and route resolution.
 
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+
 import logger from '#/utils/logger.server';
 import { listExtensions } from '#/core/extensions/discovery.server';
 import {
@@ -11,6 +14,7 @@ import {
   SLUG_PATTERN,
   assertSlugMatchesFolder,
   mergeExtensionPackage,
+  parseExtensionContract,
 } from '#/core/extensions/package-meta';
 import {
   definePlugin,
@@ -141,6 +145,57 @@ const ROUTE_MODULES = /** @type {const} */ ([
   ],
 ]);
 
+/** The extension contract plugins with UI must declare (`remix/component`). */
+export const PLUGIN_UI_CONTRACT = 2;
+
+/**
+ * Files and folders that make a plugin one "with UI", relative to its folder.
+ * Blocks are declared in the manifest, so a plugin may keep them elsewhere:
+ * `manifest.blocks` is checked again after import.
+ */
+const UI_PATHS = [
+  'blocks',
+  ...ROUTE_MODULES.flatMap(([, serverFile, clientFile]) => [
+    serverFile,
+    clientFile,
+  ]),
+];
+
+/**
+ * @param {string} dir - the plugin folder
+ * @returns {boolean} whether the folder has route modules or `blocks/`
+ */
+function hasUiFiles(dir) {
+  return UI_PATHS.some((path) => existsSync(join(dir, path)));
+}
+
+/**
+ * @param {string} folder
+ * @param {Record<string, any>} pkg
+ * @param {number} contract
+ */
+function logReactPluginSkipped(folder, pkg, contract) {
+  logger.error(
+    {
+      folder,
+      reason: `Plugin "${pkg?.bermooda?.slug ?? folder}" has UI built for extension contract ${contract} (React); this shop renders contract ${PLUGIN_UI_CONTRACT} (remix/component) plugin UI`,
+    },
+    'Skipping incompatible plugin'
+  );
+}
+
+/**
+ * @param {Record<string, any>} manifest
+ * @returns {boolean} whether the manifest declares slot blocks
+ */
+function hasBlocks(manifest) {
+  const blocks = manifest?.blocks;
+  if (!blocks || typeof blocks !== 'object') return false;
+  return Object.values(blocks).some((entry) =>
+    Array.isArray(entry) ? entry.length > 0 : Boolean(entry)
+  );
+}
+
 /**
  * Registers a plugin's admin and storefront routes (`#/core/plugins/routes`):
  * the descriptors of `<surface>/routes/index.server.js` (the `routes` or
@@ -169,8 +224,8 @@ async function loadPluginRoutes({ folder, load }) {
 
 /**
  * Discover and register plugins. Malformed packages (merge, slug/folder
- * assert, manifest validation) and incompatible engines are logged and
- * skipped; duplicate slugs and missing package.json still throw. A plugin
+ * assert, manifest validation), incompatible engines and React (contract 1)
+ * plugins with UI are logged and skipped; duplicate slugs and missing package.json still throw. A plugin
  * with an incompatible engine is skipped before its modules are imported,
  * and route modules are imported only for registered plugins.
  *
@@ -182,7 +237,7 @@ export async function __discoverPluginsFrom(extensions) {
   const shopVersion = getAppVersion();
 
   for (const extension of extensions) {
-    const { folder, pkg, load } = extension;
+    const { folder, dir, pkg, load } = extension;
     if (!pkg) {
       throw new Error(`Missing package.json for plugin folder "${folder}"`);
     }
@@ -201,6 +256,22 @@ export async function __discoverPluginsFrom(extensions) {
       continue;
     }
 
+    // Plugin UI (routes, blocks) is `remix/component` code (contract 2).
+    // Server-only plugins run under any contract. Skip React UI plugins
+    // before importing them where the files tell; blocks declared elsewhere
+    // are caught after import, before registration.
+    let contract;
+    try {
+      contract = parseExtensionContract(pkg?.bermooda?.contract);
+    } catch (err) {
+      logger.error({ folder, err }, 'Skipping malformed plugin');
+      continue;
+    }
+    if (contract !== PLUGIN_UI_CONTRACT && hasUiFiles(dir)) {
+      logReactPluginSkipped(folder, pkg, contract);
+      continue;
+    }
+
     // Import only plugins this shop can run.
     const mod = await load();
 
@@ -214,6 +285,11 @@ export async function __discoverPluginsFrom(extensions) {
       assertSlugMatchesFolder(manifest.slug, folder, 'plugin');
     } catch (err) {
       logger.error({ folder, err }, 'Skipping malformed plugin');
+      continue;
+    }
+
+    if (contract !== PLUGIN_UI_CONTRACT && hasBlocks(manifest)) {
+      logReactPluginSkipped(folder, pkg, contract);
       continue;
     }
 

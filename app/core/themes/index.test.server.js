@@ -437,6 +437,7 @@ describe('discoverThemes soft-skip behavior', () => {
         title: `Theme ${slug}`,
         slug,
         engine: '>=0.1.0',
+        contract: 2,
       },
       ...overrides,
     };
@@ -511,8 +512,8 @@ describe('discoverThemes soft-skip behavior', () => {
       ext('nometas', {
         name: '@bermooda/theme-nometas',
         version: '1.0.0',
-        // engine present so engine check passes; title/slug missing → merge fails
-        bermooda: { engine: '>=0.1.0' },
+        // engine and contract pass; title/slug missing → merge fails
+        bermooda: { engine: '>=0.1.0', contract: 2 },
       }),
     ]);
 
@@ -543,7 +544,12 @@ describe('discoverThemes soft-skip behavior', () => {
     const future = ext(
       'future',
       discoveryPkg('future', {
-        bermooda: { title: 'Future', slug: 'future', engine: '>=999.0.0' },
+        bermooda: {
+          title: 'Future',
+          slug: 'future',
+          engine: '>=999.0.0',
+          contract: 2,
+        },
       })
     );
     future.load = vi.fn(future.load);
@@ -556,6 +562,66 @@ describe('discoverThemes soft-skip behavior', () => {
       expect.objectContaining({ folder: 'future' }),
       'Skipping incompatible theme'
     );
+  });
+
+  it('soft-skips React (contract 1) themes without importing them', async () => {
+    const legacy = ext(
+      'legacy',
+      discoveryPkg('legacy', {
+        bermooda: { title: 'Legacy', slug: 'legacy', engine: '>=0.1.0' },
+      })
+    );
+    legacy.load = vi.fn(legacy.load);
+    const explicit = ext(
+      'explicit',
+      discoveryPkg('explicit', {
+        bermooda: {
+          title: 'Explicit',
+          slug: 'explicit',
+          engine: '>=0.1.0',
+          contract: 1,
+        },
+      })
+    );
+
+    await __discoverThemesFrom([
+      legacy,
+      explicit,
+      ext('good', discoveryPkg('good')),
+    ]);
+
+    expect(legacy.load).not.toHaveBeenCalled();
+    expect(listRegisteredThemes().map((theme) => theme.slug)).toEqual(['good']);
+    expect(
+      listSkippedThemes().map((theme) => [theme.folder, theme.reason])
+    ).toEqual([
+      ['legacy', 'contract'],
+      ['explicit', 'contract'],
+    ]);
+  });
+
+  it('soft-skips an unknown bermooda.contract as malformed', async () => {
+    await __discoverThemesFrom([
+      ext(
+        'odd',
+        discoveryPkg('odd', {
+          bermooda: {
+            title: 'Odd',
+            slug: 'odd',
+            engine: '>=0.1.0',
+            contract: 3,
+          },
+        })
+      ),
+    ]);
+
+    expect(listSkippedThemes()).toEqual([
+      expect.objectContaining({
+        folder: 'odd',
+        reason: 'malformed',
+        message: expect.stringMatching(/bermooda\.contract/),
+      }),
+    ]);
   });
 
   it('lists skipped themes with the reason, in folder order', async () => {
@@ -571,8 +637,14 @@ describe('discoverThemes soft-skip behavior', () => {
       ext('nometas', {
         name: '@bermooda/theme-nometas',
         version: '1.0.0',
-        bermooda: { engine: '>=0.1.0' },
+        bermooda: { engine: '>=0.1.0', contract: 2 },
       }),
+      ext(
+        'react',
+        discoveryPkg('react', {
+          bermooda: { title: 'React', slug: 'react', engine: '>=0.1.0' },
+        })
+      ),
     ]);
 
     expect(listSkippedThemes()).toEqual([
@@ -599,6 +671,14 @@ describe('discoverThemes soft-skip behavior', () => {
         version: '1.0.0',
         reason: 'malformed',
         message: expect.stringMatching(/bermooda\.title/),
+      },
+      {
+        folder: 'react',
+        id: '@bermooda/theme-react',
+        title: 'React',
+        version: '1.0.0',
+        reason: 'contract',
+        message: expect.stringMatching(/extension contract 1/),
       },
     ]);
   });

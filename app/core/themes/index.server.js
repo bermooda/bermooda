@@ -16,6 +16,7 @@ import {
 import {
   SLUG_PATTERN,
   assertSlugMatchesFolder,
+  parseExtensionContract,
 } from '#/core/extensions/package-meta';
 import { getPluginBlocksForSlot } from '#/core/plugins/index.server';
 import { get, set } from '#/core/settings/index.server';
@@ -43,12 +44,15 @@ const _slugIndex = new Map();
  * @property {string | null} id - `package.json` `name`, when it has one
  * @property {string | null} title - `bermooda.title`, when it has one
  * @property {string | null} version - `package.json` `version`, when it has one
- * @property {'incompatible' | 'malformed'} reason - why it was skipped
+ * @property {'incompatible' | 'contract' | 'malformed'} reason - why it was skipped
  * @property {string} message - details for the merchant and the log
  */
 
 /** @type {SkippedTheme[]} themes skipped by the last discovery, in folder order */
 const _skipped = [];
+
+/** The extension contract storefront themes must declare (`remix/component`). */
+export const THEME_CONTRACT = 2;
 
 let cachedThemeId = null;
 let cachedAt = 0;
@@ -151,7 +155,8 @@ export function getRegisteredThemeBySlug(slug) {
 
 /**
  * Returns the installed themes that discovery skipped (an incompatible
- * `bermooda.engine`, or a malformed package or runtime export), so the admin
+ * `bermooda.engine`, a React theme (contract 1), or a malformed package or
+ * runtime export), so the admin
  * can tell merchants why a theme they installed is missing.
  *
  * @returns {SkippedTheme[]}
@@ -436,6 +441,24 @@ export async function __discoverThemesFrom(extensions) {
       continue;
     }
 
+    // Storefront themes are `remix/component` code (contract 2). A React
+    // theme (contract 1, or no `bermooda.contract`) cannot render, so skip
+    // it before importing its React modules.
+    let contract;
+    try {
+      contract = parseExtensionContract(pkg?.bermooda?.contract);
+    } catch (err) {
+      logger.error({ folder, err }, 'Skipping malformed theme');
+      recordSkippedTheme(folder, pkg, 'malformed', err);
+      continue;
+    }
+    if (contract !== THEME_CONTRACT) {
+      const reason = `Theme "${pkg?.bermooda?.slug ?? folder}" uses extension contract ${contract} (React); this shop renders contract ${THEME_CONTRACT} (remix/component) themes`;
+      logger.error({ folder, reason }, 'Skipping incompatible theme');
+      recordSkippedTheme(folder, pkg, 'contract', reason);
+      continue;
+    }
+
     // Import only themes this shop can run.
     const mod = await load();
 
@@ -473,7 +496,8 @@ export async function __discoverThemesFrom(extensions) {
 /**
  * Register all installed themes from `app/themes/*` (runtime discovery, see
  * `#/core/extensions/discovery.server`). Malformed packages are logged and
- * skipped; incompatible engines are soft-skipped; duplicate slugs and missing
+ * skipped; incompatible engines and React (contract 1) themes are
+ * soft-skipped; duplicate slugs and missing
  * package.json still throw.
  *
  * @returns {Promise<void>}
