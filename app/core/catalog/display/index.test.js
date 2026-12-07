@@ -94,4 +94,12 @@ describe('parseShippingAddressSnapshot', () => {
       })
     ).toEqual({ city: 'Berlin' });
   });
+
+  it('reads the order record field shippingAddressJson', () => {
+    expect(
+      parseShippingAddressSnapshot({
+        shippingAddressJson: '{"city":"Lyon"}',
+      })
+    ).toEqual({ city: 'Lyon' });
+  });
 });
