@@ -170,7 +170,9 @@ async function loadPluginRoutes({ folder, load }) {
 /**
  * Discover and register plugins. Malformed packages (merge, slug/folder
  * assert, manifest validation) and incompatible engines are logged and
- * skipped; duplicate slugs and missing package.json still throw.
+ * skipped; duplicate slugs and missing package.json still throw. A plugin
+ * with an incompatible engine is skipped before its modules are imported,
+ * and route modules are imported only for registered plugins.
  *
  * @param {import('#/core/extensions/discovery.server').DiscoveredExtension[]} extensions
  * @returns {Promise<void>}
@@ -181,8 +183,6 @@ export async function __discoverPluginsFrom(extensions) {
 
   for (const extension of extensions) {
     const { folder, pkg, load } = extension;
-    const mod = await load();
-    await loadPluginRoutes(extension);
     if (!pkg) {
       throw new Error(`Missing package.json for plugin folder "${folder}"`);
     }
@@ -200,6 +200,9 @@ export async function __discoverPluginsFrom(extensions) {
       );
       continue;
     }
+
+    // Import only plugins this shop can run.
+    const mod = await load();
 
     /** @type {PluginManifest} */
     let manifest;
@@ -224,7 +227,12 @@ export async function __discoverPluginsFrom(extensions) {
       seenSlugs.add(manifest.slug);
     } catch (err) {
       logger.error({ folder, err }, 'Skipping malformed plugin');
+      continue;
     }
+
+    // Route modules only for registered plugins: the dispatchers serve no
+    // other.
+    await loadPluginRoutes(extension);
   }
 }
 

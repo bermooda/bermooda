@@ -353,8 +353,8 @@ export async function getSlotBlocksMap(slotNames = []) {
 /**
  * Discover and register themes. Malformed packages (merge, slug/folder
  * assert, registerTheme validation) are logged and skipped; incompatible
- * engines are soft-skipped; duplicate slugs and missing package.json still
- * throw.
+ * engines are soft-skipped before their module is imported; duplicate slugs
+ * and missing package.json still throw.
  *
  * @param {import('#/core/extensions/discovery.server').DiscoveredExtension[]} extensions
  * @returns {Promise<void>}
@@ -364,7 +364,6 @@ export async function __discoverThemesFrom(extensions) {
   const shopVersion = getAppVersion();
 
   for (const { folder, pkg, load } of extensions) {
-    const mod = await load();
     if (!pkg) {
       throw new Error(`Missing package.json for theme folder "${folder}"`);
     }
@@ -382,6 +381,9 @@ export async function __discoverThemesFrom(extensions) {
       );
       continue;
     }
+
+    // Import only themes this shop can run.
+    const mod = await load();
 
     /** @type {Record<string, unknown>} */
     let manifest;

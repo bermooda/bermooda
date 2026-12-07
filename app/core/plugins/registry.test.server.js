@@ -63,10 +63,12 @@ describe('__discoverPluginsFrom', () => {
     });
   });
 
-  it('soft-skips incompatible engines and logs', async () => {
-    await __discoverPluginsFrom([
-      ext('future', pkg('future', { engine: '>=999.0.0' })),
-    ]);
+  it('soft-skips incompatible engines without importing them', async () => {
+    const future = ext('future', pkg('future', { engine: '>=999.0.0' }));
+    future.load = vi.fn(future.load);
+    await __discoverPluginsFrom([future]);
+
+    expect(future.load).not.toHaveBeenCalled();
 
     expect(listRegisteredPlugins()).toHaveLength(0);
     expect(logger.error).toHaveBeenCalledWith(
@@ -76,11 +78,18 @@ describe('__discoverPluginsFrom', () => {
   });
 
   it('soft-skips malformed packages and slug/folder mismatches', async () => {
+    const adminRoutes = {
+      'admin/routes/index.server.js': { routes: [{ path: '' }] },
+    };
     await __discoverPluginsFrom([
-      ext('no-title', pkg('no-title', { title: '' })),
-      ext('renamed', pkg('other-slug')),
+      ext('no-title', pkg('no-title', { title: '' }), {}, adminRoutes),
+      ext('renamed', pkg('other-slug'), {}, adminRoutes),
       ext('good', pkg('good')),
     ]);
+
+    // Route modules of skipped plugins are not loaded.
+    expect(resolvePluginAdminRoute('no-title', '')).toBeNull();
+    expect(resolvePluginAdminRoute('renamed', '')).toBeNull();
 
     expect(listRegisteredPlugins().map((p) => p.slug)).toEqual(['good']);
     for (const folder of ['no-title', 'renamed']) {

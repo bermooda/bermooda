@@ -538,6 +538,25 @@ describe('discoverThemes soft-skip behavior', () => {
     );
   });
 
+  it('soft-skips incompatible engines without importing them', async () => {
+    const future = ext(
+      'future',
+      discoveryPkg('future', {
+        bermooda: { title: 'Future', slug: 'future', engine: '>=999.0.0' },
+      })
+    );
+    future.load = vi.fn(future.load);
+
+    await __discoverThemesFrom([future]);
+
+    expect(future.load).not.toHaveBeenCalled();
+    expect(listRegisteredThemes()).toEqual([]);
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ folder: 'future' }),
+      'Skipping incompatible theme'
+    );
+  });
+
   it('throws when package.json is missing for a theme folder', async () => {
     await expect(
       __discoverThemesFrom([ext('orphan', undefined)])
