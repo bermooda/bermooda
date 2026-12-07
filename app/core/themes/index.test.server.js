@@ -69,6 +69,7 @@ const {
   getSlotBlocks,
   getSlotBlocksMap,
   __discoverThemesFrom,
+  listSkippedThemes,
   __resetRegistry,
 } = await import('#/core/themes/index.server');
 
@@ -555,6 +556,59 @@ describe('discoverThemes soft-skip behavior', () => {
       expect.objectContaining({ folder: 'future' }),
       'Skipping incompatible theme'
     );
+  });
+
+  it('lists skipped themes with the reason, in folder order', async () => {
+    await __discoverThemesFrom([
+      ext(
+        'future',
+        discoveryPkg('future', {
+          bermooda: { title: 'Future', slug: 'future', engine: '>=999.0.0' },
+        })
+      ),
+      ext('good', discoveryPkg('good')),
+      ext('mismatch', discoveryPkg('other-slug')),
+      ext('nometas', {
+        name: '@bermooda/theme-nometas',
+        version: '1.0.0',
+        bermooda: { engine: '>=0.1.0' },
+      }),
+    ]);
+
+    expect(listSkippedThemes()).toEqual([
+      {
+        folder: 'future',
+        id: '@bermooda/theme-future',
+        title: 'Future',
+        version: '1.0.0',
+        reason: 'incompatible',
+        message: expect.stringMatching(/requires bermooda >=999\.0\.0/),
+      },
+      {
+        folder: 'mismatch',
+        id: '@bermooda/theme-other-slug',
+        title: 'Theme other-slug',
+        version: '1.0.0',
+        reason: 'malformed',
+        message: expect.stringMatching(/must match bermooda\.slug/),
+      },
+      {
+        folder: 'nometas',
+        id: '@bermooda/theme-nometas',
+        title: null,
+        version: '1.0.0',
+        reason: 'malformed',
+        message: expect.stringMatching(/bermooda\.title/),
+      },
+    ]);
+  });
+
+  it('forgets the skipped themes of an earlier discovery', async () => {
+    await __discoverThemesFrom([ext('mismatch', discoveryPkg('other-slug'))]);
+    expect(listSkippedThemes()).toHaveLength(1);
+
+    await __discoverThemesFrom([]);
+    expect(listSkippedThemes()).toEqual([]);
   });
 
   it('throws when package.json is missing for a theme folder', async () => {

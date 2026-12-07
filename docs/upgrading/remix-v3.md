@@ -60,6 +60,10 @@ These helpers changed with the move to Remix handlers. Only code that imports th
 - `adminAuthHandlerMiddleware` and `customerAuthHandlerMiddleware` are now `adminAuthHandler` and `customerAuthHandler`.
 - `requireMethod`, `requireOneOfMethods` and `methodNotAllowedResponse` (`#/libs/api/…`) are gone: the router answers methods a route does not define.
 
+### Theme authors
+
+- **Post to `/api/set-locale` and `/api/set-currency` with a plain `<form method="post">`**, not a React Router fetcher (`useFetcher`, `fetcher.Form`). The Remix handlers save the choice and redirect to the form's `returnTo` field; they do not answer the `.data` requests a fetcher sends, so a fetcher-based switcher does nothing. To submit when the select changes, call `event.currentTarget.form.requestSubmit()`. A plain form works with bermooda 0.13 as well. `@bermooda/theme-default` 0.2.1 and earlier use a fetcher; its next release fixes the switchers.
+
 ## Phase 3: Rendering foundation and emails
 
 ### Shop owners
@@ -92,3 +96,33 @@ Only code that imports these modules directly is affected; no bundled theme or p
 - `discoverThemes()` (`#/core/themes/index.server`) and `discoverPlugins()` (`#/core/plugins/index.server`) are async. `registerBuiltins()` starts them and `whenReady()` waits for them, so a script that calls `registerBuiltins()` must `await whenReady()` before it reads the theme or plugin registry.
 - `#/core/plugins/admin-routes` and `#/core/plugins/storefront-routes` are gone. Import `resolvePluginAdminRoute` and `resolvePluginStorefrontRoute` from `#/core/plugins/routes` (on the server, `#/core/plugins/index.server` still re-exports them).
 - `#/core/extensions/discovery` (the glob pairing helpers) is now `#/core/extensions/glob`. Server discovery is `#/core/extensions/discovery.server` (`listExtensions`, `readJsonCatalogs`).
+
+## Phase 4: Storefront and theme contract v2
+
+The storefront and the theme and plugin UI contract move to Remix in several releases. This section grows with each of them.
+
+### The `bermooda.contract` field
+
+Themes and plugins can now declare which component model they are written for, in `package.json`:
+
+```json
+{
+  "bermooda": {
+    "slug": "aurora",
+    "engine": ">=0.1.0",
+    "contract": 2
+  }
+}
+```
+
+`1` means React components; a package without the field is contract 1. `2` means `remix/component` components. bermooda is below 1.0, so a semver `bermooda.engine` range cannot tell the two apart; this field can.
+
+#### Theme and plugin authors
+
+- **Nothing changes yet.** The field is read, but the storefront still renders React themes, and plugin blocks and pages are still React. Do not declare `2` until your package is ported: the porting guide comes with the storefront move.
+- **When the storefront moves to Remix, contract-1 themes and contract-1 plugins with UI (`blocks`, admin or storefront routes) are skipped** at startup, before any of their code is imported. Server-only plugins (hooks, providers, settings) need no field and keep working, `@bermooda/plugin-resend` included.
+- A `bermooda.contract` other than `1` or `2` makes the package malformed: it is logged and skipped like other malformed packages.
+
+#### Shop owners
+
+- **Admin → Themes lists the installed themes that were not loaded**, and why: a `bermooda.engine` range this shop does not satisfy, or a malformed package. Before, only the server log said so. After the storefront move, React (contract 1) themes show up there too.

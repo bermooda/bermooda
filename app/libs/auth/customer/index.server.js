@@ -80,12 +80,15 @@ export const customerAuth = betterAuth({
     },
   },
 
+  // Customer tables name the owner `customerId`; Better Auth calls it `userId`.
   session: {
     modelName: 'CustomerSession',
+    fields: { userId: 'customerId' },
   },
 
   account: {
     modelName: 'CustomerAccount',
+    fields: { userId: 'customerId' },
   },
 
   verification: {

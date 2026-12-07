@@ -203,3 +203,21 @@ describe('getCustomerSession', () => {
     expect(logger.error).toHaveBeenCalled();
   });
 });
+
+describe('customerAuth models', () => {
+  it('maps Better Auth userId to the customerId column of customer sessions and accounts', () => {
+    const schema = readFileSync('prisma/schema.prisma', 'utf8');
+    for (const [key, model] of [
+      ['session', 'CustomerSession'],
+      ['account', 'CustomerAccount'],
+    ]) {
+      expect(customerAuth._cfg[key]).toMatchObject({
+        modelName: model,
+        fields: { userId: 'customerId' },
+      });
+      const body = schema.match(new RegExp(`model ${model} \\{([^}]*)\\}`))[1];
+      expect(body).toMatch(/^\s+customerId\s+String/m);
+      expect(body).not.toMatch(/^\s+userId\s/m);
+    }
+  });
+});

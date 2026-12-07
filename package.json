@@ -80,6 +80,7 @@
     "telegraf": "^4.16.3"
   },
   "devDependencies": {
+    "@bermooda/plugin-resend": "https://codeload.github.com/bermooda/plugin-resend/tar.gz/820ba68c6be21b837eac20415f833d5e5d882f2d",
     "@tailwindcss/cli": "4.3.3",
     "@tailwindcss/vite": "^4.3.3",
     "@testing-library/dom": "^10.4.1",
