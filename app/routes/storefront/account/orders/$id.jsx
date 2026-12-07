@@ -1,25 +1,11 @@
 import { useLoaderData, useRouteLoaderData } from 'react-router';
 
-import { getCustomerSession } from '#/libs/auth/customer/index.server';
-import { getOrder } from '#/core/customers/index.server';
-import { loadStorefrontPageContext } from '#/core/storefront/page-context.server';
+import { loadAccountOrderPage } from '#/core/storefront/account.server';
+import { toReactRouterResult } from '#/core/storefront/react-router.server';
 import { getStorefrontComponent } from '#/core/themes/storefront-components';
 
 export async function loader({ request, params }) {
-  const { themeId, locale, currency } =
-    await loadStorefrontPageContext(request);
-  const session = await getCustomerSession(request);
-  const customer = session?.user ?? null;
-
-  const order = customer ? await getOrder(params.id, customer.id) : null;
-
-  return {
-    themeId,
-    orderId: params.id,
-    order,
-    locale,
-    currency,
-  };
+  return toReactRouterResult(await loadAccountOrderPage({ request, params }));
 }
 
 export function meta() {

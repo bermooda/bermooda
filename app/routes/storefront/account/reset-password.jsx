@@ -1,18 +1,11 @@
 import { useLoaderData } from 'react-router';
 
-import { loadStorefrontPageContext } from '#/core/storefront/page-context.server';
+import { loadResetPasswordPage } from '#/core/storefront/account-auth.server';
+import { toReactRouterResult } from '#/core/storefront/react-router.server';
 import { getStorefrontComponent } from '#/core/themes/storefront-components';
 
 export async function loader({ request }) {
-  const { themeId } = await loadStorefrontPageContext(request);
-  const url = new URL(request.url);
-  const token = url.searchParams.get('token') ?? '';
-  const error = url.searchParams.get('error') ?? null;
-  return {
-    themeId,
-    token,
-    error,
-  };
+  return toReactRouterResult(await loadResetPasswordPage({ request }));
 }
 
 export function meta() {

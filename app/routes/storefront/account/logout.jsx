@@ -1,15 +1,12 @@
-import { redirect } from 'react-router';
-
-import { customerAuth } from '#/libs/auth/customer/index.server';
+import { signOutCustomer } from '#/core/storefront/account-auth.server';
+import { toReactRouterResult } from '#/core/storefront/react-router.server';
 
 export async function loader({ request }) {
-  await customerAuth.api.signOut({ headers: request.headers });
-  return redirect('/');
+  return toReactRouterResult(await signOutCustomer({ request }));
 }
 
 export async function action({ request }) {
-  await customerAuth.api.signOut({ headers: request.headers });
-  return redirect('/');
+  return toReactRouterResult(await signOutCustomer({ request }));
 }
 
 export default function AccountLogoutRoute() {

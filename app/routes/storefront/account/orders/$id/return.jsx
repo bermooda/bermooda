@@ -1,70 +1,19 @@
 // Customer return request for an order.
 
-import { Form, redirect, useActionData, useLoaderData } from 'react-router';
+import { Form, useActionData, useLoaderData } from 'react-router';
 
-import { getCustomerSession } from '#/libs/auth/customer/index.server';
-import { buildLoginRedirectUrl } from '#/libs/auth/shared/index.server';
-import { handleError } from '#/libs/error/index.server';
-import { getOrder } from '#/core/customers/index.server';
 import {
-  parseReturnLinesFromForm,
-  requestReturn,
-} from '#/core/returns/index.server';
+  loadOrderReturnPage,
+  orderReturnAction,
+} from '#/core/storefront/account.server';
+import { toReactRouterResult } from '#/core/storefront/react-router.server';
 
 export async function loader({ request, params }) {
-  const session = await getCustomerSession(request);
-  const customer = session?.user ?? null;
-  if (!customer) {
-    throw redirect(buildLoginRedirectUrl('/account/login', request), 302);
-  }
-
-  const order = await getOrder(params.id, customer.id);
-  if (!order) {
-    throw redirect('/account/orders');
-  }
-
-  return {
-    order: {
-      id: order.id,
-      orderNumber: order.orderNumber,
-      lines: order.lines.map((l) => ({
-        id: l.id,
-        title: l.title,
-        quantity: l.quantity,
-        returnedQuantity: l.returnedQuantity ?? 0,
-        available: l.quantity - (l.returnedQuantity ?? 0),
-      })),
-    },
-  };
+  return toReactRouterResult(await loadOrderReturnPage({ request, params }));
 }
 
 export async function action({ request, params }) {
-  const session = await getCustomerSession(request);
-  const customer = session?.user ?? null;
-  if (!customer) {
-    throw redirect(buildLoginRedirectUrl('/account/login', request), 302);
-  }
-
-  const formData = await request.formData();
-  const reason = formData.get('reason')?.toString().trim() || undefined;
-  const lines = parseReturnLinesFromForm(formData);
-
-  try {
-    const returnRecord = await requestReturn(params.id, {
-      customerId: customer.id,
-      reason,
-      lines,
-    });
-    return redirect(`/account/orders/${params.id}?return=${returnRecord.id}`);
-  } catch (err) {
-    if (err.code && err.message) {
-      return { error: err.message };
-    }
-    return handleError(err, {
-      source: 'storefront.account.return',
-      userMessage: 'Could not submit return request.',
-    });
-  }
+  return toReactRouterResult(await orderReturnAction({ request, params }));
 }
 
 export function meta() {

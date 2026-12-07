@@ -1,20 +1,11 @@
-import { redirect } from 'react-router';
 import { Outlet, useLoaderData } from 'react-router';
 
-import { getCustomerSession } from '#/libs/auth/customer/index.server';
-import { buildLoginRedirectUrl } from '#/libs/auth/shared/index.server';
-import { loadStorefrontPageContext } from '#/core/storefront/page-context.server';
+import { loadAccountLayout } from '#/core/storefront/layout.server';
+import { toReactRouterResult } from '#/core/storefront/react-router.server';
 import { getStorefrontComponent } from '#/core/themes/storefront-components';
 
 export async function loader({ request }) {
-  const { themeId } = await loadStorefrontPageContext(request);
-  const session = await getCustomerSession(request);
-
-  if (!session?.user) {
-    throw redirect(buildLoginRedirectUrl('/account/login', request), 302);
-  }
-
-  return { themeId, customer: session.user };
+  return toReactRouterResult(await loadAccountLayout({ request }));
 }
 
 export default function AccountLayoutRoute() {

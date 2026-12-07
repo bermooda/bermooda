@@ -297,6 +297,8 @@ Phase 3 findings:
    3′. `theme-default`: the port, `"contract": 2`, `engine` `>=0.N.0` (N from the pending release-please version at merge time), released in lockstep.
 4. `cli`: `bermooda update` and `theme add` warn about contract-1 themes and UI plugins; README documents `bermooda.contract`. Backward compatible; merges before or with PR 3.
 
+Progress: PR 1 merged (#255, with theme-default #10). PR 2 moved every storefront loader and action except the `/apps` dispatcher into page functions in `app/core/storefront/` (`layout`, `home`, `catalog`, `product`, `content`, `cart`, `checkout`, `account-auth`, `account`). They take `{ request, params }` (plus `headers` where they set cookies) and return page data or a `Response`, so PR 3's handlers can call them unchanged.
+
 - [ ] Move all storefront routes at once: home, catalog, search, cart, checkout, thank-you, account (public and protected), CMS pages, and the `/apps/:pluginId/*` dispatcher. Layout loaders become middleware.
 - [ ] Theme SDK (`#/core/storefront/sdk`). `getStorefrontComponent` becomes a synchronous server lookup.
 - [ ] `bermooda/theme-default`: port all 32 components. Use islands for the cart, checkout steps, Stripe payment element, account address editor, catalog filters, and locale/currency switchers. Set `bermooda.contract: 2` and bump `engine` to `>=0.N.0`. Release in lockstep with this phase (as a `feat`, not `feat!`).
@@ -324,6 +326,8 @@ Phase 4 findings:
   - No storefront order could be placed: the single-page checkout saves sessions at step `checkout`, but `placeOrder` still required the old multi-step `review` step (`CHECKOUT_SESSION_NOT_AT_REVIEW`). Its unit tests built sessions at `review`, so they could not catch it. Fixed in PR 1; the test fixture now uses `CHECKOUT_STEP`.
   - theme-default's forgot-password form called better-auth's removed `forgetPassword` (`404`), and its locale and currency switchers posted with a React Router fetcher to `/api/set-*`, whose Remix handlers (Phase 2) do not answer single-fetch `.data` requests. Fixed in theme-default (`requestPasswordReset`; plain forms), released with its next patch.
 - **Plugin slot blocks disappear on hydration** (React error #418), also on `master`: `getPluginBlocksForSlot` puts component functions into loader data, the server renders them, and the client receives nothing to render. PR 3 fixes this by rendering slot blocks on the server; until then the storefront check for a slot block passes in the server HTML only.
+- **`handleError` returns React Router's `data()`**, not a `Response`. The moved cart, checkout and account actions return it, which React Router accepts. PR 3 must turn it into the re-rendered page with status 400 (the plan's mapping for validation errors) before Remix handlers return it.
+- **The `/apps` dispatcher stayed in its route module in PR 2.** A plugin action may return its own error `Response`, and the PR 2 adapter would have started throwing it. PR 3 rewrites the dispatcher anyway.
 - **Stripe test mode cannot be checked in the agent container**: it needs a `pk_test_` publishable key and a secret key for `api.stripe.com`. Run that check with test keys before merging PR 3, which ports the Stripe payment element.
 
 ### Phase 5: Admin, one nav group at a time (design frozen)
