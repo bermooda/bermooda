@@ -77,8 +77,9 @@ export function listExtensions(kind, { appDir = APP_DIR } = {}) {
 
 /**
  * Reads every `<name>.json` file in a directory, keyed by `<name>` (for
- * message catalogs, the locale). Returns an empty object when the directory
- * does not exist.
+ * message catalogs, the locale). The result has no prototype, so a lookup by
+ * a request-derived name like `__proto__` finds nothing. Returns an empty
+ * object when the directory does not exist.
  *
  * @param {string | URL} dir - path or `file:` URL, e.g.
  *   `new URL('./messages/', import.meta.url)`
@@ -87,10 +88,10 @@ export function listExtensions(kind, { appDir = APP_DIR } = {}) {
  */
 export function readJsonCatalogs(dir) {
   const path = dir instanceof URL ? fileURLToPath(dir) : dir;
-  if (!existsSync(path)) return {};
-
   /** @type {Record<string, unknown>} */
-  const catalogs = {};
+  const catalogs = Object.create(null);
+  if (!existsSync(path)) return catalogs;
+
   for (const file of readdirSync(path).sort()) {
     if (!file.endsWith('.json')) continue;
     catalogs[basename(file, '.json')] = readJsonFile(join(path, file));

@@ -167,6 +167,14 @@ describe('readJsonCatalogs', () => {
     expect(readJsonCatalogs(join(appDir, 'missing'))).toEqual({});
   });
 
+  it('finds nothing for prototype keys', () => {
+    write({ 'i18n/en.json': { a: 1 } });
+    const catalogs = readJsonCatalogs(join(appDir, 'i18n'));
+
+    expect(catalogs.__proto__).toBeUndefined();
+    expect(catalogs.constructor).toBeUndefined();
+  });
+
   it('throws with the path on invalid JSON', () => {
     write({ 'i18n/en.json': '{' });
 

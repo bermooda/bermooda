@@ -10,6 +10,7 @@ import { serializeCookie } from '#/utils/cookies/index.server';
 import logger from '#/utils/logger.server';
 import { getCustomerSession } from '#/libs/auth/customer/index.server';
 import prisma from '#/libs/prisma.server';
+import { readJsonCatalogs } from '#/core/extensions/discovery.server';
 import {
   ADMIN_AVAILABLE_LOCALES,
   DEFAULT_LOCALE,
@@ -35,15 +36,14 @@ const ADMIN_NAMESPACE = 'admin';
 const UNSAFE_MERGE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 /**
- * Core message catalogs, eager-imported (Vite glob; at runtime,
- * scripts/node-loader).
+ * Core message catalogs by locale (`./messages/<locale>.json`), read once at
+ * startup.
  *
  * @type {Record<string, Record<string, any>>}
  */
-const CORE_CATALOGS = import.meta.glob('./messages/*.json', {
-  eager: true,
-  import: 'default',
-});
+const CORE_CATALOGS = /** @type {Record<string, Record<string, any>>} */ (
+  readJsonCatalogs(new URL('./messages/', import.meta.url))
+);
 
 /**
  * Shop `app/` directory for theme/plugin catalog overlays on disk.
@@ -60,7 +60,7 @@ const APP_DIR = join(process.cwd(), 'app');
  * @returns {Record<string, any>}
  */
 function loadCoreCatalog(locale) {
-  const catalog = CORE_CATALOGS[`./messages/${locale}.json`];
+  const catalog = CORE_CATALOGS[locale];
   if (!catalog || typeof catalog !== 'object' || Array.isArray(catalog)) {
     return {};
   }

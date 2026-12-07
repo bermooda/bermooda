@@ -1,17 +1,17 @@
 // app/emails/i18n.server.js
 // Flat-key message catalogs for shop transactional emails.
 
+import { readJsonCatalogs } from '#/core/extensions/discovery.server';
 import { translate } from '#/core/i18n/translate';
 
 /**
- * Email catalogs, eager-imported (Vite glob; at runtime, scripts/node-loader).
+ * Email catalogs by locale (`./i18n/<locale>.json`), read once at startup.
  *
  * @type {Record<string, Record<string, string>>}
  */
-const EMAIL_CATALOGS = import.meta.glob('./i18n/*.json', {
-  eager: true,
-  import: 'default',
-});
+const EMAIL_CATALOGS = /** @type {Record<string, Record<string, string>>} */ (
+  readJsonCatalogs(new URL('./i18n/', import.meta.url))
+);
 
 /** @type {Map<string, Record<string, string>>} */
 const cache = new Map();
@@ -23,7 +23,7 @@ const cache = new Map();
  * @returns {Record<string, string>}
  */
 function readLocaleFile(locale) {
-  const catalog = EMAIL_CATALOGS[`./i18n/${locale}.json`];
+  const catalog = EMAIL_CATALOGS[locale];
   if (!catalog || typeof catalog !== 'object' || Array.isArray(catalog)) {
     return {};
   }
