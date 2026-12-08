@@ -18,6 +18,7 @@ import {
   SunIcon,
   XMarkIcon,
 } from '@heroicons/react/24/outline';
+import * as outlineIcons from '@heroicons/react/24/outline';
 import { UserIcon as UserIconSolid } from '@heroicons/react/24/solid';
 import { useState } from 'react';
 import { Link, Outlet, useLoaderData, useLocation } from 'react-router';
@@ -85,7 +86,7 @@ function isGroupActive(pathname, group) {
  * Collapsible admin nav group.
  *
  * @param {Object} props
- * @param {{ label: string, Icon: React.ComponentType<{ className?: string, 'aria-hidden'?: boolean | 'true' | 'false' }>, items: Array<{ name: string, href: string }> }} props.group
+ * @param {{ label: string, icon: string, items: Array<{ name: string, href: string }> }} props.group `icon`: a Heroicons outline name
  * @param {() => void} props.onClose
  * @param {boolean} props.isExpanded
  * @param {() => void} props.onToggle
@@ -94,6 +95,7 @@ function isGroupActive(pathname, group) {
 function NavGroup({ group, onClose, isExpanded, onToggle }) {
   const t = useT();
   const panelId = `nav-group-${group.label.toLowerCase().replace(/\s+/g, '-')}`;
+  const GroupIcon = outlineIcons[group.icon];
 
   return (
     <div className="space-y-1">
@@ -106,7 +108,7 @@ function NavGroup({ group, onClose, isExpanded, onToggle }) {
         className="text-text-muted hover:text-text group flex w-full items-center justify-between rounded-md px-3 py-1.5 text-left text-xs font-semibold tracking-wider uppercase transition-colors"
       >
         <span className="flex min-w-0 items-center gap-3">
-          <group.Icon
+          <GroupIcon
             className="text-text-muted/80 group-hover:text-text h-5 w-5 shrink-0"
             aria-hidden="true"
           />

@@ -1,5 +1,6 @@
 import { Dialog, DialogPanel } from '@headlessui/react';
 import { MagnifyingGlassIcon } from '@heroicons/react/24/outline';
+import * as outlineIcons from '@heroicons/react/24/outline';
 import clsx from 'clsx';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -28,7 +29,7 @@ export default function CommandPalette({ open, onOpenChange }) {
   const [selectedIndex, setSelectedIndex] = useState(0);
 
   const allItems = useMemo(() => getAllCommandItems(), []);
-  /** Translated labels for display and locale-aware search; href/Icon stay from config. */
+  /** Translated labels for display and locale-aware search; href/icon stay from config. */
   const translatedItems = useMemo(
     () =>
       allItems.map((item) => ({
@@ -188,6 +189,7 @@ export default function CommandPalette({ open, onOpenChange }) {
                       flatIndex += 1;
                       const itemIndex = flatIndex;
                       const isSelected = itemIndex === selectedIndex;
+                      const ItemIcon = outlineIcons[item.icon];
 
                       return (
                         <li key={`${item.group}-${item.href}`}>
@@ -205,7 +207,7 @@ export default function CommandPalette({ open, onOpenChange }) {
                                 : 'text-text hover:bg-surface-2'
                             )}
                           >
-                            <item.Icon
+                            <ItemIcon
                               className={clsx(
                                 'h-5 w-5 shrink-0',
                                 isSelected
