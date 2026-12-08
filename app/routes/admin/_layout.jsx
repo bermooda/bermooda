@@ -33,6 +33,7 @@ import useCommandPalette, {
 } from '#/hooks/use-command-palette';
 import CommandPalette from '#/components/admin/command-palette';
 import { NAV_GROUPS } from '#/components/admin/nav-config';
+import { isRemixAdminPage } from '#/components/admin/nav-config/remix-pages';
 
 /**
  * Loader — verifies admin session; redirects to /admin/login on failure.
@@ -147,6 +148,7 @@ function NavLink({ item, onClick }) {
   return (
     <Link
       to={item.href}
+      reloadDocument={isRemixAdminPage(item.href)}
       onClick={onClick}
       aria-current={active ? 'page' : undefined}
       className={`block rounded-md py-2 pr-3 pl-11 text-sm font-medium transition-colors ${
@@ -297,6 +299,7 @@ function SidebarContent({ onClose, onOpenCommandPalette }) {
       <div className="relative flex items-center justify-between gap-2 px-4 py-4">
         <Link
           to="/admin/dashboard"
+          reloadDocument
           className="text-text flex min-w-0 items-center px-1"
           onClick={onClose}
         >

@@ -61,6 +61,31 @@ export const routes = remixRoute({
       index: get('/admin/security'),
       action: post('/admin/security'),
     },
+    dashboard: { index: get('/admin/dashboard') },
+    auditLog: { index: get('/admin/audit-log') },
+    reports: {
+      index: get('/admin/reports'),
+      action: post('/admin/reports'),
+      export: { index: get('/admin/reports/export') },
+      schedules: {
+        new: {
+          index: get('/admin/reports/schedules/new'),
+          action: post('/admin/reports/schedules/new'),
+        },
+      },
+    },
+    reviews: {
+      index: get('/admin/reviews'),
+      action: post('/admin/reviews'),
+    },
+    backInStock: {
+      index: get('/admin/back-in-stock'),
+      action: post('/admin/back-in-stock'),
+    },
+    wishlists: {
+      index: get('/admin/wishlists'),
+      action: post('/admin/wishlists'),
+    },
   },
 
   // Better Auth APIs, every method (admin staff, shop customers)
@@ -599,11 +624,6 @@ export default [
   ...prefix('admin', [
     // Authenticated admin routes
     layout('routes/admin/_layout.jsx', [
-      route('dashboard', 'routes/admin/dashboard.jsx'),
-      route('reports', 'routes/admin/reports/index.jsx'),
-      route('reports/schedules/new', 'routes/admin/reports/schedules/new.jsx'),
-      route('reports/export', 'routes/admin/reports/export.jsx'),
-      route('audit-log', 'routes/admin/audit-log.jsx'),
       // Products (P5-3)
       route('products', 'routes/admin/products/index.jsx'),
       route('products/new', 'routes/admin/products/new.jsx'),
@@ -625,7 +645,6 @@ export default [
       route('pages/new', 'routes/admin/pages/new.jsx'),
       route('pages/:id', 'routes/admin/pages/$id.jsx'),
       route('menus', 'routes/admin/menus/index.jsx'),
-      route('reviews', 'routes/admin/reviews/index.jsx'),
       // Orders (P5-5)
       route('orders', 'routes/admin/orders/index.jsx'),
       route('orders/:id', 'routes/admin/orders/$id.jsx'),
@@ -646,8 +665,6 @@ export default [
       route('discounts/:id', 'routes/admin/discounts/$id.jsx'),
       route('inventory', 'routes/admin/inventory/index.jsx'),
       route('inventory/new', 'routes/admin/inventory/new.jsx'),
-      route('back-in-stock', 'routes/admin/back-in-stock/index.jsx'),
-      route('wishlists', 'routes/admin/wishlists/index.jsx'),
       route('customer-groups', 'routes/admin/customer-groups/index.jsx'),
       route('customer-groups/new', 'routes/admin/customer-groups/new.jsx'),
       route('customer-groups/:id', 'routes/admin/customer-groups/$id.jsx'),

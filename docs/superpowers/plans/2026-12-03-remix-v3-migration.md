@@ -357,7 +357,7 @@ Port order (simplest first, so the UI kit matures before the hard screens):
 5. **5.5 Order operations**, in two PRs: 5.5a orders (list, detail, documents), returns, shipment documents; 5.5b quotes, subscriptions, inventory.
 6. **5.6 The hard screens**, in two PRs: 5.6a products (list, new, editor with sortable media and variants, merchandising); 5.6b marketing (index, segments, campaigns, sequences), import, POS. The last one deletes the React `_layout.jsx` and the `/admin` entries of `FALLBACK_PATTERNS`.
 
-Progress: 5.1 merged (#258). 5.2 on branch `claude/phase-5-admin-shell`.
+Progress: 5.1 merged (#258), 5.2 merged (#259). 5.3 on branch `claude/sleepy-lovelace-02yq0h`.
 
 Each group PR:
 
@@ -367,8 +367,8 @@ Each group PR:
 
 Cleanup (§1.2):
 
-- [ ] Replace per-row `onClick`/`onKeyDown` navigation on `tr[role="link"]` (dashboard, orders, customers, companies, quotes, …) with one delegated handler plus a real link in each row. Same visuals, better accessibility (Spike C pattern).
-- [ ] Fix the mobile-drawer stacking bug (sticky table header painted above the backdrop) by using the native `<dialog>`. Sign off its visual diff. (5.2: the drawer is a native `<dialog>`; sign-off with the first list page in the Remix shell.)
+- [ ] Replace per-row `onClick`/`onKeyDown` navigation on `tr[role="link"]` (dashboard, orders, customers, companies, quotes, …) with one delegated handler plus a real link in each row. Same visuals, better accessibility (Spike C pattern). (5.3: the dashboard's recent orders use `data-href` and the delegated handler in `#/ui/public/entry`.)
+- [ ] Fix the mobile-drawer stacking bug (sticky table header painted above the backdrop) by using the native `<dialog>`. Sign off its visual diff. (5.2: the drawer is a native `<dialog>`. 5.3: on `/admin/audit-log`, scrolled, on a phone, `master` paints the sticky table header above the drawer's backdrop and the Remix drawer does not; the before/after screenshot is in the 5.3 PR for sign-off.)
 - [x] Replace `console.error` in `routes/admin/reset-password.jsx` with proper error handling (5.1: `handleError`; an unknown token is a user error, not an alert).
 - [ ] Merge the editor components' repeated form/pending/error patterns into the shared form islands.
 
@@ -388,6 +388,14 @@ Phase 5 findings:
 - **Escape in a non-empty `type="search"` field clears it and does not cancel a `<dialog>`**; the palette closes on Escape itself, as Headless UI's dialog did.
 - **The mobile drawer stacking bug** (a sticky table header painted above the backdrop) cannot happen with the native `<dialog>` (top layer). No page in the Remix shell has a sticky header yet, so there is nothing to sign off in 5.2; check it with 5.3's lists.
 - **`npm run icons:generate` drops icons the default theme uses**: it collects names from `@heroicons/react` imports, and theme-default now imports the kit (`#/ui/public/icons/*`). The generated files were left as they are; the generator should also collect kit imports before it is run again.
+- **5.3 (dashboard and read-only pages).** `/admin/dashboard`, `/admin/audit-log`, `/admin/reports` (+ `export`, `schedules/new`), `/admin/reviews`, `/admin/back-in-stock` and `/admin/wishlists` are Remix pages. The shared list components are ported to `app/ui/admin/` (table, card, stat, badge + `OrderStatusBadge`, empty state, toolbar, pagination, filter pills, search field, breadcrumbs, date formats); later groups reuse them. Gates: lint, 182 test files / 1831 tests, build, extension smoke build, `contract:verify` 124/124 on a fresh database (after re-recording one contract, below), `visual:admin` 272/272 within 0.10 %: 271 at 0 px, and `mobile-light/reviews.png` at 2 px, reproducible, in the mobile top bar's logo row (1–9 color levels of antialiasing). Playwright: sign-in lands on the Remix dashboard; Enter and click on a recent-order row, "View all orders" and the Remix command palette open React pages with their scripts; the React shell's nav links, logo and command palette open the moved pages; filters, search (keeping the status), status pills, approve, the scheduled export form and the CSV download work; the drawer opens as a `<dialog>` and closes on Escape; no console errors.
+- **Paging and filter pills need no JavaScript.** `Pagination` is a GET form whose Previous/Next buttons submit `page` and carry the list's other parameters as hidden fields (React: `setSearchParams`); `FilterPills` options are links built on the server (`filterHref`). Same pixels: the buttons are the same buttons, and a link is blockified like a button inside the pills' flex row.
+- **Row actions redirect back to the list URL they posted to** (`redirectToList`, filters and page kept). The React actions returned `{ error }` that the pages never showed; the handlers re-render the list with `400` instead, still without a message. Showing those errors is a possible follow-up.
+- **`dashboard.widgets` blocks render as components**, so their islands work. One plugin still cannot break the page: `getAdminSlotBlockComponents` renders each block to a string first and leaves out blocks that throw or render nothing (`remix/component` has no error boundaries). Each block keeps the React admin's `display: contents` wrapper, which also keeps the `space-y-8` spacing identical.
+- **React needs its own list of the Remix admin pages.** React modules must not import `remix/*`, and `#/routes` does; `REMIX_ADMIN_PAGES` (`#/components/admin/nav-config/remix-pages`) is a plain list the React shell's nav links (`reloadDocument`) and command palette (`window.location.assign`) read, with a test that keeps it equal to the route map. `isRemixAdminPath` matches `:param` patterns now, ready for detail pages.
+- **`data-hydrated` only marks document loads**: a client navigation replaces `<html>` and its attributes, so after the sign-in redirect (now Remix to Remix) the flag is gone. Checks that wait for it after a client navigation should wait for the network instead.
+- **CSV export links carry `data-rmx-document`**, or `run()` would fetch the download as a frame.
+- **`contract:verify` failed on `master`** (123/124): #260 added `Customer.image`, so `GET /api/admin/v1/customers/:id` returns `image: null`, without a re-recorded snapshot. Re-recorded from a fresh database in its own commit.
 
 ### Phase 6: Remove React Router, React, and Vite
 

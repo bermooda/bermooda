@@ -4,14 +4,15 @@
 // document (`data-rmx-document`): a client navigation would render the React
 // page's HTML without its scripts.
 
+import { matchesAdminPattern } from '#/components/admin/nav-config/remix-pages';
+
 import { routes } from '#/routes';
 
 /** @type {Set<string> | undefined} */
 let paths;
 
 /**
- * The GET patterns under `routes.admin` (static ones; params stay as
- * `:name`).
+ * The GET patterns under `routes.admin` (params as `:name`).
  *
  * @param {Record<string, any>} node
  * @param {Set<string>} into
@@ -35,8 +36,7 @@ function collect(node, into) {
  */
 export function isRemixAdminPath(href) {
   paths ??= collect(routes.admin, new Set());
-  const pathname = href.split(/[?#]/)[0];
-  return paths.has(pathname);
+  return matchesAdminPattern(paths, href);
 }
 
 /**

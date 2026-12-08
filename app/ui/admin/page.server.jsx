@@ -118,16 +118,28 @@ export function adminMiddleware(context, next) {
  * @param {import('remix/router').RequestContext} context
  * @param {import('remix/component').Component<any>} Page
  * @param {Record<string, unknown>} props
- * @param {{ title?: string, status?: number, headers?: HeadersInit }} [options]
+ * @param {{
+ *   title?: string,
+ *   description?: string,
+ *   status?: number,
+ *   headers?: HeadersInit,
+ * }} [options] `title` and `description` are the React route's `meta`
  * @returns {Promise<Response>}
  */
 export function renderAdminPage(context, Page, props, options = {}) {
-  const { title, status, headers } = options;
+  const { title, description, status, headers } = options;
   return renderPage(
     context,
     <AdminShell {...context.get(AdminShellKey)}>
       <Page {...props} />
     </AdminShell>,
-    { title, status, headers, htmlClass: 'h-full', bodyClass: 'h-full' }
+    {
+      title,
+      description,
+      status,
+      headers,
+      htmlClass: 'h-full',
+      bodyClass: 'h-full',
+    }
   );
 }
