@@ -1,4 +1,3 @@
-import '@testing-library/jest-dom';
 import { afterEach, vi } from 'vitest';
 
 // Each test file gets its own in-memory queue database. Importing a module

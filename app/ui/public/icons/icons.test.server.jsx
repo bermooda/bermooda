@@ -1,7 +1,6 @@
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { clientEntry } from 'remix/component';
 import { renderToString } from 'remix/component/server';
 import { describe, expect, it } from 'vitest';
@@ -9,7 +8,11 @@ import { describe, expect, it } from 'vitest';
 import * as outline24 from '#/ui/public/icons/outline-24.js';
 import * as solid20 from '#/ui/public/icons/solid-20.js';
 import * as solid24 from '#/ui/public/icons/solid-24.js';
-import { collectIconNames, SETS } from '../../../../scripts/generate-icons.mjs';
+import {
+  collectIconNames,
+  iconFile,
+  parseSvg,
+} from '../../../../scripts/generate-icons.mjs';
 
 const GENERATED = {
   '24/outline': outline24,
@@ -18,8 +21,8 @@ const GENERATED = {
 };
 
 /**
- * `<svg>` attributes (sorted) and inner markup, so React's and Remix's
- * serializations compare equal when they describe the same SVG.
+ * `<svg>` attributes (sorted) and inner markup, so Remix's serialization and
+ * the Heroicons SVG file compare equal when they describe the same SVG.
  *
  * @param {string} html
  */
@@ -33,14 +36,18 @@ function normalize(html) {
 
 describe('generated icons', () => {
   for (const [set, icons] of Object.entries(GENERATED)) {
-    it(`render the @heroicons/react/${set} markup`, async () => {
-      const heroicons = SETS[set].components;
+    it(`render the heroicons/${set} SVG`, async () => {
       for (const [name, Icon] of Object.entries(icons)) {
-        const react = renderToStaticMarkup(
-          createElement(heroicons[name], { className: 'size-5' })
+        const { attrs, body } = parseSvg(
+          readFileSync(iconFile(set, name), 'utf8')
         );
+        const svg = Object.entries({ ...attrs, class: 'size-5' })
+          .map(([key, value]) => ` ${key}="${value}"`)
+          .join('');
         const remix = await renderToString(<Icon className="size-5" />);
-        expect(normalize(remix), name).toEqual(normalize(react));
+        expect(normalize(remix), name).toEqual(
+          normalize(`<svg${svg}>${body}</svg>`)
+        );
       }
     });
   }
@@ -73,7 +80,7 @@ describe('generated icons', () => {
     expect(html).toContain('style="color:red"');
   });
 
-  it('cover every icon app/ imports from @heroicons/react', () => {
+  it('cover every icon app/ imports from the kit', () => {
     const app = path.resolve(import.meta.dirname, '../../..');
     const used = collectIconNames([app]);
     for (const [set, names] of Object.entries(used)) {

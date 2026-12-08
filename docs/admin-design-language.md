@@ -41,7 +41,7 @@ Defined in [`app/styles/app.css`](../app/styles/app.css) (`@theme` + `.dark` ove
 
 **Do not use in admin:** `dark-gradient-*`, `dark-glass`, `glow-accent*`, `text-gradient-accent`, `accent-gradient`, `dark-mesh-gradient`, or decorative multi-stop brand gradients.
 
-Icons: **Heroicons** only (`@heroicons/react/24/outline` for UI chrome; `/20/solid` for small affordances like breadcrumb chevrons).
+Icons: **Heroicons** only, from the UI kit (`#/ui/public/icons/outline-24.js` for UI chrome; `solid-20.js` for small affordances like breadcrumb chevrons). Run `npm run icons:generate` after importing a new one.
 
 ---
 

@@ -7,7 +7,6 @@
  *   npm run visual:ui -- check     [--base http://localhost:3000]
  *   npm run visual:ui -- capture   [--out artifacts/ui-visual/baseline] [--base …]
  *   npm run visual:ui -- compare <baselineDir> <candidateDir> [--threshold 0.001]
- *   npm run visual:ui -- fidelity  [--out artifacts/ui-visual/fidelity] [--base …]
  *
  * - `check` drives every primitive (keyboard menu, dialog Escape, combobox
  *   filtering, tab arrows, sortable reorder, toasts, the form islands, the
@@ -15,13 +14,6 @@
  * - `capture` screenshots every fixture and its open states (light + dark,
  *   desktop + mobile); `compare` diffs two captures like
  *   `npm run visual:admin`.
- * - `fidelity` screenshots the editor form fixture next to the same form
- *   built from the React admin components (Card, FormSection, LocaleTabs,
- *   Field, Input, Textarea, Select, Combobox, Button, Spinner), in the same
- *   document, and fails when they differ by more than `--threshold`.
- *
- * Runs under scripts/node-loader (see package.json) to render the React
- * reference from app/components.
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -564,269 +556,6 @@ async function check(flags) {
 }
 
 // ---------------------------------------------------------------------------
-// Fidelity: the editor form against the React admin components
-// ---------------------------------------------------------------------------
-
-/**
- * The editor form fixture built from the React admin components, as HTML,
- * and the label its category combobox shows once hydrated.
- *
- * @param {{ state: string | null, locale?: string }} options
- */
-export async function renderReferenceForm({ state, locale = 'en' }) {
-  const { createElement: h, Fragment } = await import('react');
-  const { renderToStaticMarkup } = await import('react-dom/server');
-  const load = async (/** @type {string} */ file) =>
-    (await import(pathToFileURL(path.join(ROOT, 'app', file)).href)).default;
-  const [
-    Card,
-    FormSection,
-    LocaleTabs,
-    Field,
-    Input,
-    Textarea,
-    Select,
-    Combobox,
-    Button,
-    Spinner,
-  ] = await Promise.all(
-    [
-      'components/admin/card.jsx',
-      'components/admin/form-section.jsx',
-      'components/admin/locale-tabs/index.jsx',
-      'components/admin/form/field.jsx',
-      'components/admin/form/input.jsx',
-      'components/admin/form/textarea.jsx',
-      'components/admin/form/select.jsx',
-      'components/admin/form/combobox.jsx',
-      'components/ui/button.jsx',
-      'components/ui/spinner.jsx',
-    ].map(load)
-  );
-  const fixture = await import(
-    pathToFileURL(path.join(ROOT, 'app/ui/fixtures/editor-form.js')).href
-  );
-  const values =
-    state === 'errors' ? fixture.INVALID_VALUES : fixture.DEFAULT_VALUES;
-  const errors = state === 'errors' ? fixture.validateEditorForm(values) : {};
-  const noop = () => {};
-  const category = fixture.CATEGORIES.find((c) => c.value === values.category);
-
-  const localeFields = (/** @type {string} */ l) =>
-    h(
-      'div',
-      { key: l, className: 'flex flex-col gap-6', hidden: l !== locale },
-      h(
-        Field,
-        { label: 'Title', htmlFor: `title-${l}`, error: errors[`title.${l}`] },
-        h(Input, {
-          'id': `title-${l}`,
-          'name': `title.${l}`,
-          'defaultValue': values.title[l],
-          'aria-invalid': errors[`title.${l}`] ? 'true' : undefined,
-        })
-      ),
-      h(
-        Field,
-        {
-          label: 'Description',
-          htmlFor: `description-${l}`,
-          hint: 'Shown on the product page.',
-        },
-        h(Textarea, {
-          id: `description-${l}`,
-          name: `description.${l}`,
-          rows: 4,
-          defaultValue: values.description[l],
-        })
-      )
-    );
-
-  const form = h(
-    'form',
-    { id: 'editor-form', method: 'post', className: 'space-y-8' },
-    h(
-      Card,
-      null,
-      h(
-        'div',
-        { className: 'space-y-12' },
-        h(
-          FormSection,
-          {
-            title: 'Details',
-            description: 'Title and description, per language.',
-          },
-          h(
-            'div',
-            { className: 'flex flex-col gap-6' },
-            h(
-              'div',
-              { className: 'self-start' },
-              h(LocaleTabs, {
-                locales: fixture.LOCALES,
-                activeLocale: locale,
-                onSelect: noop,
-              })
-            ),
-            ...fixture.LOCALES.map(localeFields)
-          )
-        ),
-        h(
-          FormSection,
-          {
-            title: 'Pricing and organization',
-            description: 'Price, status and category.',
-            last: true,
-          },
-          h(
-            'div',
-            { className: 'grid grid-cols-1 gap-6 sm:grid-cols-2' },
-            h(
-              Field,
-              { label: 'Price', htmlFor: 'price', error: errors.price },
-              h(Input, {
-                'id': 'price',
-                'name': 'price',
-                'inputMode': 'decimal',
-                'defaultValue': values.price,
-                'aria-invalid': errors.price ? 'true' : undefined,
-              })
-            ),
-            h(
-              Field,
-              { label: 'Status', htmlFor: 'status', error: errors.status },
-              h(
-                Select,
-                { id: 'status', name: 'status', defaultValue: values.status },
-                fixture.STATUSES.map((s) =>
-                  h('option', { key: s.value, value: s.value }, s.label)
-                )
-              )
-            ),
-            h(
-              Field,
-              {
-                label: 'Category',
-                htmlFor: 'category',
-                className: 'sm:col-span-2',
-              },
-              h(Combobox, {
-                id: 'category',
-                name: 'category',
-                value: category
-                  ? { id: category.value, label: category.label }
-                  : null,
-                onChange: noop,
-                onQueryChange: noop,
-                options: fixture.CATEGORIES.map((c) => ({
-                  id: c.value,
-                  label: c.label,
-                  description: c.description,
-                })),
-                placeholder: 'Search categories',
-              })
-            )
-          )
-        )
-      )
-    ),
-    h(
-      'div',
-      { className: 'flex justify-end gap-3' },
-      h(Button, { type: 'button' }, 'Cancel'),
-      h(
-        Button,
-        { type: 'submit', disabled: state === 'pending' },
-        state === 'pending'
-          ? h('div', { className: 'flex h-6 items-center' }, h(Spinner))
-          : 'Save'
-      )
-    )
-  );
-  return {
-    html: renderToStaticMarkup(h(Fragment, null, form)),
-    categoryLabel: category?.label ?? '',
-  };
-}
-
-/** @param {Record<string, string | undefined>} flags */
-async function fidelity(flags) {
-  const { chromium } = require('playwright');
-  const base = baseUrl(flags);
-  const out = path.resolve(ROOT, flags.out ?? 'artifacts/ui-visual/fidelity');
-  const threshold = Number(flags.threshold ?? 0.001);
-  await mkdir(out, { recursive: true });
-  const browser = await chromium.launch();
-  const cases = [
-    { state: null, locale: 'en' },
-    { state: 'errors', locale: 'en' },
-    { state: 'pending', locale: 'en' },
-    { state: null, locale: 'de' },
-  ];
-  let failed = 0;
-  for (const vp of ['desktop', 'mobile']) {
-    for (const mode of MODES) {
-      const context = await browser.newContext({
-        viewport: VIEWPORTS[vp],
-        colorScheme: mode,
-        reducedMotion: 'reduce',
-      });
-      await context.addCookies([{ name: 'theme', value: mode, url: base }]);
-      const page = await context.newPage();
-      for (const { state, locale } of cases) {
-        const name = `${vp}-${mode}-${state ?? 'default'}-${locale}`;
-        await open(
-          page,
-          `${base}/dev/ui/editor-form${state ? `?state=${state}` : ''}`
-        );
-        if (locale !== 'en') {
-          await page.getByRole('tab', { name: locale.toUpperCase() }).click();
-        }
-        const remix = path.join(out, `${name}.remix.png`);
-        const react = path.join(out, `${name}.react.png`);
-        await page.locator('#editor-form').screenshot({
-          path: remix,
-          animations: 'disabled',
-          caret: 'hide',
-        });
-        // The reference goes into the same document (stylesheet, fonts,
-        // color mode), replacing the Remix form.
-        const reference = await renderReferenceForm({ state, locale });
-        await page.evaluate(({ html, categoryLabel }) => {
-          const main = document.querySelector('main[data-fixture]');
-          if (main) main.innerHTML = html;
-          // Headless UI fills the combobox input (`displayValue`) when it
-          // hydrates; static markup leaves it empty.
-          const input = /** @type {HTMLInputElement} */ (
-            document.querySelector('#editor-form #category')
-          );
-          if (input) input.value = categoryLabel;
-        }, reference);
-        await page.locator('#editor-form').screenshot({
-          path: react,
-          animations: 'disabled',
-          caret: 'hide',
-        });
-        const r = await diffPng(
-          react,
-          remix,
-          path.join(out, `${name}.diff.png`)
-        );
-        const pass = r.ratio <= threshold;
-        if (!pass) failed++;
-        console.log(
-          `${pass ? 'ok  ' : 'FAIL'} ${name} ${(r.ratio * 100).toFixed(3)}% differs${r.sizeChanged ? ' (size changed)' : ''}`
-        );
-      }
-      await context.close();
-    }
-  }
-  await browser.close();
-  if (failed) process.exitCode = 1;
-}
-
-// ---------------------------------------------------------------------------
 
 if (
   process.argv[1] &&
@@ -847,11 +576,10 @@ if (
     capture: () => capture(flags),
     compare: () => compare(positional, flags),
     check: () => check(flags),
-    fidelity: () => fidelity(flags),
   };
   if (!commands[command]) {
     console.error(
-      'Usage: ui-kit-visual.mjs check|capture|compare|fidelity …  (see file header)'
+      'Usage: ui-kit-visual.mjs check|capture|compare …  (see file header)'
     );
     process.exit(2);
   }

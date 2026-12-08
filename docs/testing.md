@@ -10,12 +10,12 @@ The philosophy is to test behavior through mocks and factories rather than hitti
 
 ## File Naming Conventions
 
-| Pattern                    | Environment | Purpose                                                   |
-| -------------------------- | ----------- | --------------------------------------------------------- |
-| `app/**/*.test.js`         | happy-dom   | Unit tests for pure logic, utilities, hooks               |
-| `app/**/*.test.jsx`        | happy-dom   | Unit tests for JSX/React components                       |
-| `app/**/*.test.server.js`  | Node        | Server-side tests: Prisma services, loaders, adapters     |
-| `app/**/*.test.server.jsx` | Node        | Server-side tests for `.jsx` route modules (e.g. actions) |
+| Pattern                    | Environment | Purpose                                               |
+| -------------------------- | ----------- | ----------------------------------------------------- |
+| `app/**/*.test.js`         | happy-dom   | Unit tests for pure logic, utilities, hooks           |
+| `app/**/*.test.jsx`        | happy-dom   | Unit tests for JSX (`remix/component`)                |
+| `app/**/*.test.server.js`  | Node        | Server-side tests: Prisma services, loaders, adapters |
+| `app/**/*.test.server.jsx` | Node        | Server-side tests that render JSX (pages, emails)     |
 
 Server tests use the `.test.server.js` / `.test.server.jsx` suffix so the `unit` project excludes them and the `server` project picks them up exclusively.
 
@@ -31,15 +31,15 @@ app/libs/error.server.js + error.server.test.js
 ```
 
 Dynamic-segment and layout route modules keep their filenames; tests sit beside
-them (`$provider.test.jsx`, `_layout.test.jsx`).
+them (`$provider.test.js`, `_signed-in-layout.test.js`).
 
 **Examples:**
 
 ```
 app/core/cart/index.test.server.js              # Mirrors index.server.js — Prisma mock, Node env
 app/core/cart/lines/index.test.js               # Pure logic, happy-dom
-app/components/admin/slug-field/index.test.jsx  # React component, happy-dom
-app/routes/webhooks/$provider.test.jsx          # Route module, Node via routes include
+app/ui/public/icons/icons.test.server.jsx       # Remix components rendered to HTML, Node
+app/routes/webhooks/$provider.test.js           # Route handler through fetchApp, Node via routes include
 ```
 
 ---
@@ -65,13 +65,13 @@ npx vitest run --project server
 
 Both projects load `app/test-setup.js` before each test file. The setup file:
 
-- Imports `@testing-library/jest-dom` to extend Vitest matchers with DOM assertions (`toBeInTheDocument`, `toHaveValue`, etc.)
+- Gives each test file its own in-memory queue database (`QUEUE_DATABASE_PATH=:memory:`)
 - Calls `vi.clearAllMocks()` after every test, so mock call history and return values never bleed between tests
 
-The `#` path alias maps to `./app`, matching the application alias:
+`#/*` maps to `./app/*` through the `imports` field of `package.json`, as in the application:
 
 ```js
-import { makeTotals } from '#core/totals/totals.js';
+import { summarizeCartLines } from '#/core/cart/lines/index.js';
 ```
 
 ---

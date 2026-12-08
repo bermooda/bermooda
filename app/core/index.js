@@ -2,11 +2,9 @@
 // Public client-safe surface for the core module. Re-export everything
 // consumers need; server-only internals live in index.server.js.
 
-// -- Hooks ------------------------------------------------------------------
-
-export { useT, translate } from '#/core/i18n/index.js';
-
 // -- Utilities --------------------------------------------------------------
+
+export { translate } from '#/core/i18n/index.js';
 
 // formatPrice is a pure Intl helper — client-safe.
 export { formatPrice } from '#/core/currency/format.js';

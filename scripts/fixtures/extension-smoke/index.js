@@ -2,7 +2,8 @@
 // and scripts/check-extension-smoke-build.mjs).
 // - `p-limit` is extension-only and itself imports `yocto-queue`; neither is a
 //   shop-root dependency, so the server needs this folder's nested install.
-// - `clsx@1` shadows the shop root's `clsx@2`; the theme must get its own.
+// - `clsx@1` is pinned; the theme must get its own copy, not another one in
+//   the shop's node_modules.
 import clsx from 'clsx';
 import pLimit from 'p-limit';
 

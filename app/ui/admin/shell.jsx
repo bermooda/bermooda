@@ -4,11 +4,7 @@
 // classes): the sidebar, the mobile drawer, the command palette and the
 // two-factor banner. The interactive parts are islands in `public/`.
 
-import {
-  NAV_GROUPS,
-  QUICK_ACTIONS,
-} from '#/components/admin/nav-config/index.js';
-
+import { NAV_GROUPS, QUICK_ACTIONS } from '#/ui/admin/nav-config.js';
 import { CommandPalette } from '#/ui/admin/public/command-palette.jsx';
 import {
   MobileSidebar,

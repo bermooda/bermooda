@@ -6,7 +6,7 @@ alwaysApply: true
 
 # JSDoc types (required when generating code)
 
-The project uses [jsconfig.json](mdc:jsconfig.json) with `allowJs` + `checkJs` for editor type checking. **Every change that adds or edits exported functions, hooks, or components in `app/` must include correct JSDoc** — not only the new code, but also fix typings on adjacent exports you touch.
+The project uses [tsconfig.json](mdc:tsconfig.json) with `allowJs` + `checkJs` for editor type checking. **Every change that adds or edits exported functions, hooks, or components in `app/` must include correct JSDoc** — not only the new code, but also fix typings on adjacent exports you touch.
 
 Tracker for area-by-area cleanup: [docs/jsdoc-type-review.md](mdc:docs/jsdoc-type-review.md).
 

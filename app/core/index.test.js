@@ -1,4 +1,4 @@
-// app/core/index.test.jsx
+// app/core/index.test.js
 import { describe, expect, it } from 'vitest';
 
 import { dto, formatPrice, selectors, translate } from '#/core/index.js';

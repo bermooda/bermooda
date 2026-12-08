@@ -10,9 +10,8 @@ let router;
 
 /**
  * Fetches `path` from the app router (all middleware and native handlers).
- * Admin requests (React Router) get a `404` from a stand-in for the fallback,
- * with `X-Fallback: react-router`; URLs nothing handles get a stand-in for
- * the storefront 404 page, with `X-Not-Found: storefront`.
+ * URLs nothing handles get a stand-in for the storefront 404 page, with
+ * `X-Not-Found: storefront`.
  *
  * Call it after `vi.mock()` setup: the router imports every handler module.
  *
@@ -23,11 +22,6 @@ let router;
  */
 export function fetchApp(path, { json, headers, ...init } = {}) {
   router ??= createAppRouter({
-    fallback: () =>
-      new Response('React Router fallback', {
-        status: 404,
-        headers: { 'X-Fallback': 'react-router' },
-      }),
     notFound: () =>
       new Response('Storefront 404', {
         status: 404,

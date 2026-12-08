@@ -5,6 +5,7 @@
 import { createContextKey } from 'remix/router';
 
 import { getCustomerSession } from '#/libs/auth/customer/index.server.js';
+import { isDataWithStatus } from '#/libs/error/index.server.js';
 import { loadStorefrontPageContext } from '#/core/storefront/page-context.server.js';
 import { getStorefrontComponent } from '#/core/themes/storefront-components/index.js';
 
@@ -205,7 +206,7 @@ export function storefrontPage(
       // The action may have changed the customer (a profile edit): the
       // account chrome shows them as they are now.
       if (account) await refreshCustomer(context);
-      if (isReactRouterData(result)) {
+      if (isDataWithStatus(result)) {
         return render(context, {
           actionData: result.data,
           status: result.init?.status ?? 400,
@@ -266,18 +267,4 @@ export function withSetCookies(response, headers) {
     for (const cookie of cookies) copy.headers.append('Set-Cookie', cookie);
     return copy;
   }
-}
-
-/**
- * React Router's `data()` (what `handleError` returns).
- *
- * @param {unknown} value
- * @returns {value is { data: unknown, init: ResponseInit | null }}
- */
-function isReactRouterData(value) {
-  return (
-    value != null &&
-    typeof value === 'object' &&
-    /** @type {{ type?: unknown }} */ (value).type === 'DataWithResponseInit'
-  );
 }

@@ -1,6 +1,6 @@
 # JSDoc type review tracker
 
-Incremental passes over the codebase to improve JSDoc annotations and fix TypeScript `checkJs` issues. The project uses [jsconfig.json](../jsconfig.json) (`allowJs` + `checkJs`) for editor type checking — not full `strict` mode, so many issues only surface when checking files with stricter flags.
+Incremental passes over the codebase to improve JSDoc annotations and fix TypeScript `checkJs` issues. The project uses [tsconfig.json](../tsconfig.json) (`allowJs` + `checkJs`) for editor type checking — not full `strict` mode, so many issues only surface when checking files with stricter flags.
 
 Mark an area **done** only when its production modules pass the area check command below and obvious `@ts-ignore` / implicit-`any` gaps in that area are resolved.
 
@@ -14,8 +14,8 @@ Mark an area **done** only when its production modules pass the area check comma
 From the repo root:
 
 ```bash
-# Project-wide (lenient — matches jsconfig.json)
-npx -p typescript tsc -p jsconfig.json --noEmit
+# Project-wide (lenient — matches tsconfig.json)
+npx -p typescript tsc -p tsconfig.json --noEmit
 
 # Stricter per-area pass (recommended for reviews)
 npx -p typescript tsc --noEmit --allowJs --checkJs --strict \
@@ -42,7 +42,7 @@ Skip `*.test.*` files in area checks unless you add `paths` for `#/*` (tests imp
 2. Run the strict area check; fix production files in that area.
 3. Run targeted tests when the area has `*.test.*` siblings.
 4. Update this doc: mark the area ✅ with a short notes column entry.
-5. Do not enable `strict: true` in `jsconfig.json` globally until most areas are done.
+5. Do not enable `strict: true` in `tsconfig.json` globally until most areas are done.
 6. Follow [.cursor/rules/jsdoc-types.mdc](../.cursor/rules/jsdoc-types.mdc) when generating or editing code — JSDoc is required on new/changed exports, not only during dedicated type-review passes.
 
 ---
