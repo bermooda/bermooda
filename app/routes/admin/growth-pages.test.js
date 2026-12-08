@@ -1,0 +1,402 @@
+// The marketing, import and point-of-sale admin pages on Remix (Phase 5.6b).
+
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => ({
+  getSession: vi.fn(),
+  listSegments: vi.fn(),
+  listCampaigns: vi.fn(),
+  listAbandonedCartSequences: vi.fn(),
+  sendCampaign: vi.fn(),
+  createSegment: vi.fn(),
+  createCampaign: vi.fn(),
+  createAbandonedCartSequence: vi.fn(),
+  queueAbandonedCartSequence: vi.fn(),
+  listCustomerGroups: vi.fn(),
+  runImport: vi.fn(),
+  loadPosAdminIndexData: vi.fn(),
+  openPosSession: vi.fn(),
+  closePosSession: vi.fn(),
+  createPosDraftOrder: vi.fn(),
+  loggerError: vi.fn(),
+}));
+
+vi.mock('#/libs/auth/admin/index.server', async (importOriginal) => {
+  const original = await importOriginal();
+  const { redirect } = await import('remix/response/redirect');
+  return {
+    ...original,
+    adminAuthMiddleware: async (context, next) => {
+      const session = await mocks.getSession();
+      if (!session?.user) return redirect('/admin/login', 302);
+      context.set(original.adminAuthContext, session.user);
+      return next();
+    },
+  };
+});
+vi.mock('#/core/i18n/index.server', async (importOriginal) => ({
+  ...(await importOriginal()),
+  getAdminRequestLocale: vi.fn(async () => 'en'),
+  loadMessages: vi.fn(async () => {
+    const { readFile } = await import('node:fs/promises');
+    const url = new URL('../../core/i18n/messages/en.json', import.meta.url);
+    return JSON.parse(await readFile(url, 'utf8'));
+  }),
+}));
+vi.mock('#/core/marketing/index.server', async (importOriginal) => ({
+  ...(await importOriginal()),
+  listSegments: mocks.listSegments,
+  listCampaigns: mocks.listCampaigns,
+  listAbandonedCartSequences: mocks.listAbandonedCartSequences,
+  sendCampaign: mocks.sendCampaign,
+  createSegment: mocks.createSegment,
+  createCampaign: mocks.createCampaign,
+  createAbandonedCartSequence: mocks.createAbandonedCartSequence,
+}));
+vi.mock('#/core/marketing/job.server', async (importOriginal) => ({
+  ...(await importOriginal()),
+  queueAbandonedCartSequence: mocks.queueAbandonedCartSequence,
+}));
+vi.mock('#/core/pricing/index.server', async (importOriginal) => ({
+  ...(await importOriginal()),
+  listCustomerGroups: mocks.listCustomerGroups,
+}));
+vi.mock('#/core/imports/index.server', async (importOriginal) => ({
+  ...(await importOriginal()),
+  runImport: mocks.runImport,
+}));
+vi.mock('#/core/pos/index.server', async (importOriginal) => ({
+  ...(await importOriginal()),
+  loadPosAdminIndexData: mocks.loadPosAdminIndexData,
+  openPosSession: mocks.openPosSession,
+  closePosSession: mocks.closePosSession,
+  createPosDraftOrder: mocks.createPosDraftOrder,
+}));
+vi.mock('#/utils/logger.server', () => ({
+  default: {
+    error: mocks.loggerError,
+    warn: vi.fn(),
+    info: vi.fn(),
+    debug: vi.fn(),
+  },
+}));
+vi.mock('#/libs/alerting/index.server', async (importOriginal) => ({
+  ...(await importOriginal()),
+  sendErrorAlert: vi.fn(),
+}));
+
+import { fetchApp } from '#/test/helpers/router';
+
+const ADMIN = { id: 'u1', name: 'Ada Lovelace', email: 'ada@example.com' };
+
+/**
+ * @param {string} path
+ * @param {Record<string, string | Blob>} fields
+ */
+function post(path, fields) {
+  const body = new FormData();
+  for (const [name, value] of Object.entries(fields)) body.set(name, value);
+  return fetchApp(path, { method: 'POST', body });
+}
+
+/** @param {string} path */
+async function html(path) {
+  const response = await fetchApp(path);
+  expect(response.status).toBe(200);
+  return response.text();
+}
+
+/** @param {string} code */
+function domainError(message, code) {
+  return Object.assign(new Error(message), { code });
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  mocks.getSession.mockResolvedValue({ user: ADMIN });
+  mocks.listSegments.mockResolvedValue({
+    segments: [{ id: 's1', name: 'VIPs', _count: { campaigns: 2 } }],
+  });
+  mocks.listCampaigns.mockResolvedValue({
+    campaigns: [
+      {
+        id: 'c1',
+        name: 'Spring',
+        status: 'draft',
+        _count: { deliveries: 0 },
+      },
+      {
+        id: 'c2',
+        name: 'Winter',
+        status: 'sent',
+        _count: { deliveries: 12 },
+      },
+    ],
+  });
+  mocks.listAbandonedCartSequences.mockResolvedValue({
+    sequences: [
+      {
+        id: 'q1',
+        name: 'Reminder',
+        stepNumber: 1,
+        delayMinutes: 60,
+        active: true,
+      },
+    ],
+  });
+  mocks.listCustomerGroups.mockResolvedValue([{ id: 'g1', name: 'Wholesale' }]);
+  mocks.loadPosAdminIndexData.mockResolvedValue({
+    locations: [{ id: 'l1', name: 'Shop floor' }],
+    sessions: [
+      {
+        id: 'ps1',
+        status: 'closed',
+        orderCount: 3,
+        location: { name: 'Shop floor' },
+        staff: { name: 'Ada Lovelace' },
+      },
+    ],
+    openSession: null,
+    staffId: 'u1',
+  });
+});
+
+describe('the growth pages', () => {
+  it('require an admin session', async () => {
+    mocks.getSession.mockResolvedValue(null);
+    for (const path of [
+      '/admin/marketing',
+      '/admin/marketing/segments/new',
+      '/admin/marketing/campaigns/new',
+      '/admin/marketing/sequences/new',
+      '/admin/import',
+      '/admin/pos',
+    ]) {
+      const response = await fetchApp(path);
+      expect(response.status, path).toBe(302);
+    }
+  });
+
+  it('leave unknown admin URLs to the 404 page', async () => {
+    const response = await fetchApp('/admin/marketing/nope');
+    expect(response.status).toBe(404);
+  });
+});
+
+describe('the marketing pages', () => {
+  it('list segments, campaigns with "Send" on unsent ones, and sequences', async () => {
+    const page = await html('/admin/marketing');
+    expect(page).toContain('<h1 class="text-text truncate');
+    expect(page).toContain('VIPs');
+    expect(page).toContain('Reminder');
+    expect(page.match(/name="campaignId" value="c\d"/g)).toEqual([
+      'name="campaignId" value="c1"',
+    ]);
+    expect(page).toContain('href="/admin/marketing/segments/new"');
+    expect(page).not.toContain('data-rmx-document');
+  });
+
+  it('send a campaign and run the sequence', async () => {
+    mocks.sendCampaign.mockResolvedValue({ sent: 4 });
+    const sent = await post('/admin/marketing', {
+      intent: 'send-campaign',
+      campaignId: 'c1',
+    });
+    expect(sent.status).toBe(200);
+    expect(mocks.sendCampaign).toHaveBeenCalledWith('c1');
+
+    const run = await post('/admin/marketing', {
+      intent: 'run-abandoned-cart-sequence',
+    });
+    expect(run.status).toBe(200);
+    expect(mocks.queueAbandonedCartSequence).toHaveBeenCalledOnce();
+  });
+
+  it('answer 400 to a refused send or an unknown intent', async () => {
+    mocks.sendCampaign.mockRejectedValue(
+      domainError('Already sent', 'CAMPAIGN_ALREADY_SENT')
+    );
+    const refused = await post('/admin/marketing', {
+      intent: 'send-campaign',
+      campaignId: 'c2',
+    });
+    expect(refused.status).toBe(400);
+    expect(await refused.text()).toContain('VIPs');
+
+    expect((await post('/admin/marketing', { intent: 'nope' })).status).toBe(
+      400
+    );
+    expect(
+      (await post('/admin/marketing', { intent: 'send-campaign' })).status
+    ).toBe(400);
+  });
+
+  it('create a segment with its rules', async () => {
+    const page = await html('/admin/marketing/segments/new');
+    expect(page).toContain('<option value="g1">Wholesale</option>');
+    expect(page).toContain('form="marketing-segment-editor-form"');
+
+    const response = await post('/admin/marketing/segments/new', {
+      name: 'Big spenders',
+      minOrders: '2',
+      minSpentCents: '',
+      customerGroupId: 'g1',
+    });
+    expect(response.status).toBe(302);
+    expect(response.headers.get('location')).toBe('/admin/marketing');
+    expect(mocks.createSegment).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'Big spenders' })
+    );
+  });
+
+  it('show why a segment, campaign or step cannot be created', async () => {
+    const segment = await post('/admin/marketing/segments/new', { name: '' });
+    expect(segment.status).toBe(400);
+    expect(await segment.text()).toContain('Segment name is required.');
+
+    const campaign = await post('/admin/marketing/campaigns/new', {
+      segmentId: 's1',
+      name: '',
+      subject: '',
+      bodyHtml: '',
+    });
+    expect(campaign.status).toBe(400);
+    expect(await campaign.text()).toContain(
+      'All campaign fields are required.'
+    );
+
+    mocks.createCampaign.mockRejectedValue(domainError('nope', 'NOT_FOUND'));
+    const missing = await post('/admin/marketing/campaigns/new', {
+      segmentId: 'gone',
+      name: 'Spring',
+      subject: 'Hello',
+      bodyHtml: '<p>Hi</p>',
+    });
+    expect(missing.status).toBe(400);
+    expect(await missing.text()).toContain('Selected segment was not found.');
+
+    const step = await post('/admin/marketing/sequences/new', {
+      name: '',
+      stepNumber: '1',
+      delayMinutes: '60',
+      subject: '',
+    });
+    expect(step.status).toBe(400);
+    expect(await step.text()).toContain('required');
+  });
+
+  it('create a campaign and a sequence step', async () => {
+    const campaign = await post('/admin/marketing/campaigns/new', {
+      segmentId: 's1',
+      name: 'Spring',
+      subject: 'Hello',
+      bodyHtml: '<p>Hi</p>',
+    });
+    expect(campaign.status).toBe(302);
+    expect(mocks.createCampaign).toHaveBeenCalledOnce();
+
+    const step = await post('/admin/marketing/sequences/new', {
+      name: 'Reminder',
+      stepNumber: '2',
+      delayMinutes: '120',
+      subject: 'Still there?',
+    });
+    expect(step.status).toBe(302);
+    expect(step.headers.get('location')).toBe('/admin/marketing');
+    expect(mocks.createAbandonedCartSequence).toHaveBeenCalledOnce();
+  });
+});
+
+describe('the import page', () => {
+  it('offers the templates as downloads', async () => {
+    const page = await html('/admin/import');
+    expect(page).toMatch(
+      /<a href="\/admin\/import\?template=products"[^>]*data-rmx-document=""/
+    );
+    const template = await fetchApp('/admin/import?template=products');
+    expect(template.headers.get('content-type')).toBe(
+      'text/csv; charset=utf-8'
+    );
+    expect(template.headers.get('content-disposition')).toMatch(
+      /^attachment; filename=".+\.csv"$/
+    );
+    expect((await fetchApp('/admin/import?template=nope')).status).toBe(400);
+  });
+
+  it('imports a CSV file and shows the result', async () => {
+    mocks.runImport.mockResolvedValue({
+      created: 2,
+      updated: 1,
+      errors: [{ row: 4, error: 'Missing title' }],
+    });
+    const response = await post('/admin/import', {
+      type: 'products',
+      file: new File(['title\nLamp'], 'p.csv', { type: 'text/csv' }),
+    });
+    expect(response.status).toBe(200);
+    expect(mocks.runImport).toHaveBeenCalledWith('products', 'title\nLamp');
+    const page = await response.text();
+    expect(page).toContain('"created": 2');
+    expect(page).toContain('Missing title');
+  });
+
+  it('asks for a file', async () => {
+    const response = await post('/admin/import', { type: 'products' });
+    expect(response.status).toBe(400);
+    expect(await response.text()).toContain('CSV file is required');
+    expect(mocks.runImport).not.toHaveBeenCalled();
+  });
+});
+
+describe('the point-of-sale page', () => {
+  it('opens a session for the signed-in staff member', async () => {
+    const page = await html('/admin/pos');
+    expect(page).toContain('<option value="l1">Shop floor</option>');
+    expect(page).toContain('name="staffId" value="u1"');
+
+    const response = await post('/admin/pos', {
+      intent: 'open-session',
+      locationId: 'l1',
+    });
+    expect(response.status).toBe(200);
+    expect(mocks.openPosSession).toHaveBeenCalledWith(
+      expect.objectContaining({ staffId: 'u1', locationId: 'l1' })
+    );
+  });
+
+  it('creates drafts and closes the open session', async () => {
+    mocks.loadPosAdminIndexData.mockResolvedValue({
+      locations: [],
+      sessions: [],
+      openSession: { id: 'ps2', location: { name: 'Shop floor' } },
+      staffId: 'u1',
+    });
+    const page = await html('/admin/pos');
+    expect(page).toContain('name="sessionId" value="ps2"');
+
+    expect(
+      (
+        await post('/admin/pos', {
+          intent: 'create-draft',
+          sessionId: 'ps2',
+          currency: 'USD',
+        })
+      ).status
+    ).toBe(200);
+    expect(mocks.createPosDraftOrder).toHaveBeenCalledOnce();
+    expect(
+      (await post('/admin/pos', { intent: 'close-session', sessionId: 'ps2' }))
+        .status
+    ).toBe(200);
+    expect(mocks.closePosSession).toHaveBeenCalledOnce();
+  });
+
+  it('answers 400 to a refused action', async () => {
+    mocks.openPosSession.mockRejectedValue(
+      domainError('Already open', 'SESSION_ALREADY_OPEN')
+    );
+    const refused = await post('/admin/pos', { intent: 'open-session' });
+    expect(refused.status).toBe(400);
+    expect((await post('/admin/pos', { intent: 'nope' })).status).toBe(400);
+  });
+});

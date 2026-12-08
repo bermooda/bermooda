@@ -42,8 +42,8 @@ describe('createAppRouter', () => {
     const router = createAppRouter({ fallback, clientDir, notFound });
 
     for (const path of [
-      '/admin/marketing?x=1',
-      '/admin/marketing.data',
+      '/admin/nope?x=1',
+      '/admin/nope.data',
       '/__manifest?p=%2Fadmin',
     ]) {
       const response = await router.fetch(`http://shop.test${path}`);

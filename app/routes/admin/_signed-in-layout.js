@@ -35,9 +35,14 @@ import discounts from '#/routes/admin/discounts/index';
 import discountsNew from '#/routes/admin/discounts/new';
 import giftCards from '#/routes/admin/gift-cards/index';
 import giftCardsNew from '#/routes/admin/gift-cards/new';
+import importPage from '#/routes/admin/import/index';
 import inventory from '#/routes/admin/inventory/index';
 import inventoryNew from '#/routes/admin/inventory/new';
 import loyalty from '#/routes/admin/loyalty/index';
+import marketingCampaignsNew from '#/routes/admin/marketing/campaigns/new';
+import marketing from '#/routes/admin/marketing/index';
+import marketingSegmentsNew from '#/routes/admin/marketing/segments/new';
+import marketingSequencesNew from '#/routes/admin/marketing/sequences/new';
 import menus from '#/routes/admin/menus/index';
 import order from '#/routes/admin/orders/$id';
 import orderDocuments from '#/routes/admin/orders/$id/documents';
@@ -47,6 +52,7 @@ import pages from '#/routes/admin/pages/index';
 import pagesNew from '#/routes/admin/pages/new';
 import plugin from '#/routes/admin/plugins/$pluginId';
 import plugins from '#/routes/admin/plugins/index';
+import pos from '#/routes/admin/pos/index';
 import priceList from '#/routes/admin/price-lists/$id';
 import priceLists from '#/routes/admin/price-lists/index';
 import priceListsNew from '#/routes/admin/price-lists/new';
@@ -143,4 +149,10 @@ export const controllers = [
   [routes.admin.subscriptions.$id, subscription],
   [routes.admin.inventory, inventory],
   [routes.admin.inventory.new, inventoryNew],
+  [routes.admin.marketing, marketing],
+  [routes.admin.marketing.segments.new, marketingSegmentsNew],
+  [routes.admin.marketing.campaigns.new, marketingCampaignsNew],
+  [routes.admin.marketing.sequences.new, marketingSequencesNew],
+  [routes.admin.import, importPage],
+  [routes.admin.pos, pos],
 ];

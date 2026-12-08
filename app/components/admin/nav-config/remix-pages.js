@@ -82,6 +82,12 @@ export const REMIX_ADMIN_PAGES = Object.freeze([
   '/admin/subscriptions/:id',
   '/admin/inventory',
   '/admin/inventory/new',
+  '/admin/marketing',
+  '/admin/marketing/segments/new',
+  '/admin/marketing/campaigns/new',
+  '/admin/marketing/sequences/new',
+  '/admin/import',
+  '/admin/pos',
 ]);
 
 /**
