@@ -357,7 +357,7 @@ Port order (simplest first, so the UI kit matures before the hard screens):
 5. **5.5 Order operations**, in two PRs: 5.5a orders (list, detail, documents), returns, shipment documents; 5.5b quotes, subscriptions, inventory.
 6. **5.6 The hard screens**, in two PRs: 5.6a products (list, new, editor with sortable media and variants, merchandising); 5.6b marketing (index, segments, campaigns, sequences), import, POS. The last one deletes the React `_layout.jsx` and the `/admin` entries of `FALLBACK_PATTERNS`.
 
-Progress: 5.1 merged (#258), 5.2 merged (#259). 5.3 merged (#261). 5.4a on branch `claude/sleepy-lovelace-02yq0h`.
+Progress: 5.1 merged (#258), 5.2 merged (#259). 5.3 merged (#261). 5.4a merged (#262). 5.4b on branch `claude/sleepy-lovelace-02yq0h`.
 
 Each group PR:
 
@@ -367,10 +367,10 @@ Each group PR:
 
 Cleanup (§1.2):
 
-- [ ] Replace per-row `onClick`/`onKeyDown` navigation on `tr[role="link"]` (dashboard, orders, customers, companies, quotes, …) with one delegated handler plus a real link in each row. Same visuals, better accessibility (Spike C pattern). (5.3: the dashboard's recent orders use `data-href` and the delegated handler in `#/ui/public/entry`. 5.4a: also customers, customer groups, companies, price lists and discounts.)
+- [ ] Replace per-row `onClick`/`onKeyDown` navigation on `tr[role="link"]` (dashboard, orders, customers, companies, quotes, …) with one delegated handler plus a real link in each row. Same visuals, better accessibility (Spike C pattern). (5.3: the dashboard's recent orders use `data-href` and the delegated handler in `#/ui/public/entry`. 5.4a: also customers, customer groups, companies, price lists and discounts. 5.4b: collections, pages and channels.)
 - [ ] Fix the mobile-drawer stacking bug (sticky table header painted above the backdrop) by using the native `<dialog>`. Sign off its visual diff. (5.2: the drawer is a native `<dialog>`. 5.3: on `/admin/audit-log`, scrolled, on a phone, `master` paints the sticky table header above the drawer's backdrop and the Remix drawer does not; the before/after screenshot is in the 5.3 PR for sign-off.)
 - [x] Replace `console.error` in `routes/admin/reset-password.jsx` with proper error handling (5.1: `handleError`; an unknown token is a user error, not an alert).
-- [ ] Merge the editor components' repeated form/pending/error patterns into the shared form islands. (5.4a: the six ported editors share `EditorActions` (Cancel + `PendingButton` bar), `BackLink`, `NewLink` and the `ErrorAlert`/`SuccessAlert` islands.)
+- [ ] Merge the editor components' repeated form/pending/error patterns into the shared form islands. (5.4a: the six ported editors share `EditorActions` (Cancel + `PendingButton` bar), `BackLink`, `NewLink` and the `ErrorAlert`/`SuccessAlert` islands. 5.4b: the category, collection, page and channel editors too.)
 
 Phase 5 findings:
 
@@ -403,6 +403,10 @@ Phase 5 findings:
 - **`confirm()` before destructive actions is kept** with a small `ConfirmButton` island; without JavaScript the form submits directly, as the React buttons' `onClick` did.
 - **Downloads posted from a form need `data-rmx-document` on the form** (the customer data export), like the CSV links in 5.3, or `run()` would treat the JSON response as a frame.
 - **Unexpected errors in the editors go through `handleError`** and re-render the form with its `400`; known errors (duplicate email or code, validation) keep their messages.
+- **5.4b (catalog structure and content).** `/admin/categories`, `/admin/collections`, `/admin/pages` (each + `new`, `:id`), `/admin/menus` and `/admin/channels` (+ `new`, `:id`) are Remix pages; the React editors are deleted. Gates: lint, 179 test files / 1872 tests, build, extension smoke build, `contract:verify` 124/124 on a fresh database, `visual:admin` 272/272 within 0.10 %: 271 at 0 px, `mobile-light/categories.png` at 2 px (antialiasing). Playwright, 63 checks: the React shell's nav links open the moved pages; the category tree reorders by keyboard (Space picks up and is announced, arrows move among siblings, focus stays on the grip, Escape restores, the drop is saved and survives a reload) and by pointer drag; delete asks `confirm()` (dismiss keeps, accept deletes); locale tabs show one panel and mark the tab selected; the collection type switches the section (product picker or rules), its title and the header badge; rules are added, removed and saved; a collection row opens its editor; a page posts one locale at a time (hidden locales disabled) and stays on the saved locale; status pills filter; the footer menu pill; menu items are added, reordered by keyboard with their values, saved with `openInNew`, removed; channels are created, opened with Enter and saved; a duplicate handle shows its error; no console errors.
+- **Sortable pointer drags never ended** (the UI kit's `SortableList` too, since it was added): moving the dragged row moves its grip in the DOM, which ends the grip's pointer capture, so its `pointermove`/`pointerup` listeners stopped firing, the row stayed half transparent and nothing was saved. `createSortable` (`#/ui/public/sortable`, now shared by `SortableList`, the category tree and the menu items) listens on the document, matched by pointer id.
+- **Islands can drive server-rendered fields.** `LocaleTabs` toggles `hidden` (and, for the page editor's `exclusive` locales, `disabled`) on the `[data-locale-panel]` panels of its form, so the fields stay server-rendered. The category tree posts its new order through a hidden form (`requestSubmit()`), so `run()` handles it like any form post and the tree re-renders from the server. The collection type badge and items section follow `#collectionType` through a document `change` listener, as they share no parent island.
+- **A client navigation changes the URL before the new page is in the DOM** (about half a second on the pages list). Checks wait for the content, not for the URL.
 
 ### Phase 6: Remove React Router, React, and Vite
 
