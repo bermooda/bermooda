@@ -309,3 +309,25 @@ The lists and editors under `/admin/categories`, `/admin/collections`, `/admin/p
 - New admin island `PluginOrder` (`app/ui/admin/public/plugin-order.jsx`).
 - `PendingButton` takes `spinner: false`: the button only disables while its submission runs.
 - `REMIX_ADMIN_PAGES` patterns may end in an optional `(/*name)` tail, as route patterns do.
+
+### Orders, returns and documents
+
+`/admin/orders`, `/admin/orders/:id`, `/admin/returns` and the PDF downloads `/admin/orders/:id/documents` (invoice) and `/admin/shipments/:id/documents` (packing slip) are served by Remix, in the Remix shell.
+
+#### Shop owners
+
+- The order list, the order detail and the returns list work as before. Picking a status in the order list's filter keeps the search; the returns status pills are links.
+- An order action that fails (an invalid status change, a refund that cannot be created) shows a message above the sections, as before, and the forms keep what you typed.
+
+#### Plugin authors
+
+- **Blocks in the `order.detail` slot render as Remix components**, as on the dashboard and the customer page: their islands hydrate. They get `{ order }`, as before. Only `product.editor` blocks stay static HTML (until 5.6a).
+
+#### Custom code
+
+- The React route modules of these pages are gone, and so are `#/components/admin/order-status-badge`, `#/components/admin/return-status-badge` and `#/components/admin/filter-pills` (no users left). The Remix badges are `OrderStatusBadge` and `ReturnStatusBadge` in `#/ui/admin/badge`; the pills are `FilterPills` in `#/ui/admin/filter-pills`.
+- The handlers are in `app/routes/admin/{orders,returns,shipments}/`; the views are `app/ui/admin/{orders,returns}-page.jsx`.
+- `filterHref(url, name, '')` now removes the filter from the URL instead of setting it empty.
+- `AutoSubmitSelect` takes `form` (the id of a form outside the select) and `ariaLabel`.
+- Links to the PDF downloads carry `data-rmx-document`, as a download must load as a document.
+- A failed order action re-renders the page with `400` (React answered `200`). An unknown order answers the `404` page.

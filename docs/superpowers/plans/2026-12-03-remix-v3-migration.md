@@ -357,7 +357,7 @@ Port order (simplest first, so the UI kit matures before the hard screens):
 5. **5.5 Order operations**, in two PRs: 5.5a orders (list, detail, documents), returns, shipment documents; 5.5b quotes, subscriptions, inventory.
 6. **5.6 The hard screens**, in two PRs: 5.6a products (list, new, editor with sortable media and variants, merchandising); 5.6b marketing (index, segments, campaigns, sequences), import, POS. The last one deletes the React `_layout.jsx` and the `/admin` entries of `FALLBACK_PATTERNS`.
 
-Progress: 5.1 merged (#258), 5.2 merged (#259). 5.3 merged (#261). 5.4a merged (#262). 5.4b merged (#263). 5.4c merged (#264). 5.4d on branch `claude/sleepy-lovelace-02yq0h`.
+Progress: 5.1 merged (#258), 5.2 merged (#259). 5.3 merged (#261). 5.4a merged (#262). 5.4b merged (#263). 5.4c merged (#264). 5.4d merged (#265). 5.5a on branch `claude/sleepy-lovelace-02yq0h`.
 
 Each group PR:
 
@@ -428,6 +428,22 @@ Phase 5 findings:
     - The browser checks the plugin form's required field. The plugin action's result comes back as `actionData` with fresh loader data, and the island still works.
     - A nested route gets its params without the settings form. Unknown plugins and paths say so. No console errors.
   - **Not checked in a browser:** the default theme has no settings and a second installable theme needs its own dependencies, so "Activate" and the theme settings form are covered by the route tests only.
+- **5.5a (orders, returns, documents).** `/admin/orders`, `/admin/orders/:id`, `/admin/returns` and the PDF downloads `/admin/orders/:id/documents` and `/admin/shipments/:id/documents` are Remix routes; the React route modules and the React order/return badges and filter pills (no users left) are deleted.
+  - **`order.detail` blocks** render as Remix components (`AdminSlotBlocks`); only `product.editor` blocks are still static HTML (5.6a).
+  - **The order list's status select** sits outside any form in React's markup. It now submits a hidden `GET` form by id (`AutoSubmitSelect` `form`), which carries the search, so the markup is unchanged. "All statuses" submits `status=` (React deleted the parameter); the loader reads it as `all`.
+  - **Download links need `data-rmx-document`** even when Remix serves them: `adminLinkProps` only adds it for React-served pages, and the PDF routes are Remix routes now.
+  - **Router tests used `/admin/orders` as a React URL**; they use `/__manifest`, which falls back until Phase 6.
+  - **`createRefund` does not validate the amount** (on `master` too): a refund larger than the order total is created and saved. An empty amount fails in Prisma and shows "Could not create refund.". Not changed here; it belongs with the order domain, not the port.
+  - **Gates:** lint, 179 test files / 1915 tests, build, extension smoke build, `contract:verify` 124/124 on a fresh database, `visual:admin` 272/272 within 0.10 % (271 at 0 px, `mobile-light/returns.png` at 2 px). The baseline only reaches a pending order with no shipments or returns, so after the browser checks the shipped, refunded and noted order, both return states, a pending-payment order, a shipped paid order, the filtered and empty lists and the return filters were captured on `master` and the branch (10 pages × light/dark × desktop/mobile): 40/40 within 0.10 %. The order pages with return cards differ by 37–61 px: `{title} × {quantity}{restocked}` is several React text nodes and one Remix run (as in 5.4a).
+  - **Playwright, 32 checks:**
+    - The React shell's nav links open the moved pages.
+    - The status select keeps the search, the search keeps the status, "All statuses" clears it. A row click opens the order.
+    - The invoice and the packing slip download as PDFs and the page stays.
+    - A shipment is added with its carrier and tracking and fulfils the lines (the order becomes fulfilled).
+    - A refund without an amount shows the error, keeps the typed reason and creates nothing; a refund is then created.
+    - Notes save. A status transition applies.
+    - The returns pills filter and "All" clears them. Enter on a row opens the order, where the return is approved, received and completed with store credit.
+    - No console errors.
 
 ### Phase 6: Remove React Router, React, and Vite
 
