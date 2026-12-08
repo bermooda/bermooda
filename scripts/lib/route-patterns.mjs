@@ -1,5 +1,5 @@
-// Flattens the URL map in app/routes.js (the legacy React Router config and
-// the Remix route map) into URL patterns. Shared by the migration guardrails
+// Flattens the URL map in app/routes.js (the Remix route map, and the legacy
+// React Router config of shops from before Phase 6) into URL patterns. Shared by the migration guardrails
 // (admin-visual-baseline, http-contract).
 
 import path from 'node:path';
@@ -62,16 +62,16 @@ export function flattenRouteMap(routeMap) {
 }
 
 /**
- * Loads app/routes.js from a shop root and flattens both of its maps: the
- * React Router config (default export) and, once routes have moved, the Remix
- * route map (`routes`).
+ * Loads app/routes.js from a shop root and flattens its Remix route map
+ * (`routes`) and, in a shop from before Phase 6, its React Router config
+ * (default export).
  *
  * @param {string} root - shop root directory
  * @returns {Promise<string[]>}
  */
 export async function loadRoutePatterns(root) {
   const url = pathToFileURL(path.join(root, 'app/routes.js')).href;
-  const { default: config, routes } = await import(url);
+  const { default: config = [], routes } = await import(url);
   return [
     ...new Set([
       ...flattenRoutePatterns(config),

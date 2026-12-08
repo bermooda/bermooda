@@ -2,7 +2,6 @@
 // The accent "New …" link of admin lists, in the page header and in the
 // empty state: the markup and class strings of the React list pages.
 
-import { adminLinkProps } from '#/ui/admin/remix-paths';
 import { PlusIcon } from '#/ui/public/icons/outline-24';
 
 const CLASSES = {
@@ -30,7 +29,7 @@ export function NewLink(handle) {
       icon: Icon = PlusIcon,
     } = handle.props;
     return (
-      <a href={href} className={CLASSES[variant]} {...adminLinkProps(href)}>
+      <a href={href} className={CLASSES[variant]}>
         <Icon className="h-4 w-4" />
         {label}
       </a>

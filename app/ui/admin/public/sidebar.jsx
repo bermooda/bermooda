@@ -62,8 +62,6 @@ import {
  * @property {SidebarUser} user
  * @property {SidebarLabels} labels
  * @property {boolean} dark the color mode the server rendered
- * @property {string[]} documentPaths hrefs React Router still serves: links
- *   to them load the document (`data-rmx-document`)
  */
 
 const ITEM =
@@ -80,16 +78,6 @@ const ITEM_ICON =
 export function isActive(pathname, href) {
   if (href === '/admin/dashboard') return pathname === href;
   return pathname === href || pathname.startsWith(href + '/');
-}
-
-/**
- * `data-rmx-document` for a link React Router serves.
- *
- * @param {string[]} documentPaths
- * @param {string} href
- */
-function linkProps(documentPaths, href) {
-  return documentPaths.includes(href) ? { 'data-rmx-document': '' } : {};
 }
 
 /** @param {string} name */
@@ -211,8 +199,7 @@ export const SidebarContent = clientEntry(
     const expanded = new Set();
 
     return () => {
-      const { groups, pathname, user, labels, dark, documentPaths, mobile } =
-        handle.props;
+      const { groups, pathname, user, labels, dark, mobile } = handle.props;
       return (
         <div className="flex h-full flex-col">
           {/* Header */}
@@ -220,7 +207,6 @@ export const SidebarContent = clientEntry(
             <a
               href="/admin/dashboard"
               className="text-text flex min-w-0 items-center px-1"
-              {...linkProps(documentPaths, '/admin/dashboard')}
             >
               <img
                 alt="bermooda"
@@ -323,7 +309,6 @@ export const SidebarContent = clientEntry(
                             <a
                               key={item.name}
                               href={item.href}
-                              {...linkProps(documentPaths, item.href)}
                               aria-current={current ? 'page' : undefined}
                               className={`block rounded-md py-2 pr-3 pl-11 text-sm font-medium transition-colors ${
                                 current

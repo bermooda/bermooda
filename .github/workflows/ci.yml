@@ -34,8 +34,8 @@ jobs:
       - run: npm run prisma:generate
       - run: npm run build
       # Rebuild with a fixture theme that has its own locked nested deps, and
-      # check the server loads it from source with those deps, the server
-      # bundle keeps app/core shared, and the client chunk has no semver.
+      # check the server loads it from source with those deps and the asset
+      # server does not serve its code.
       - name: Extension smoke build
         run: |
           cp -R scripts/fixtures/extension-smoke app/themes/extension-smoke

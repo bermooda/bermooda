@@ -14,7 +14,6 @@ import { ErrorAlert, SuccessAlert } from '#/ui/admin/public/alert';
 import { CustomerPicker } from '#/ui/admin/public/customer-picker';
 import { FormSection } from '#/ui/admin/public/form-section';
 import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table';
-import { adminLinkProps } from '#/ui/admin/remix-paths';
 import { SearchField } from '#/ui/admin/search-field';
 import { Toolbar, ToolbarGroup } from '#/ui/admin/toolbar';
 import { getT } from '#/ui/app-context';
@@ -53,7 +52,6 @@ export function AdminCompaniesPage(handle) {
               <a
                 href="/admin/quotes"
                 className="text-text-muted hover:text-text text-sm font-medium"
-                {...adminLinkProps('/admin/quotes')}
               >
                 {t('admin.companies.index.viewQuotes')}
               </a>

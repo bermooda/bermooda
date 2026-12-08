@@ -496,7 +496,17 @@ Phase 5 findings:
 
 ### Phase 6: Remove React Router, React, and Vite
 
-- [ ] Delete the fallback, `react-router.config.js`, `vite.config.js`, `app/entry.server.jsx`, `app/root.jsx`, and the Vite-only code (`import.meta.env.SSR` branches, the lazy theme globs).
+**PR split (2026-12-08).** Five PRs, one at a time:
+
+1. **6.1 React Router app:** the fallback, `react-router.config.js`, `app/entry.server.jsx`, `app/root.jsx`, the React Router dev and production wiring in `server.js` (the server serves `public/` itself), and the document-link helpers (`adminLinkProps`, `isRemixAdminPath`, the shell's `documentPaths`).
+2. **6.2 Vite:** `vite.config.js` and the Vite-only extension workarounds and notes. `install-extension-deps.mjs` and `sync-extension-tw-sources.mjs` stay.
+3. **6.3 Node-native modules:** imports with explicit extensions, `#/*` through `package.json` `"imports"`, no `scripts/node-loader`, one root `tsconfig.json` with `jsxImportSource: remix/component`.
+4. **6.4 Dependencies:** the §6 removals, oxlint rules that block `react`/`react-router` imports, a dead-code sweep over `app/hooks` and `app/components`, and the UI kit fidelity check (`scripts/ui-kit-visual.mjs` renders React components).
+5. **6.5 Docs:** CLAUDE.md, AGENTS.md and `.cursor/rules/ecommerce-architecture.mdc`.
+
+Progress: 6.1 on branch `claude/sleepy-lovelace-02yq0h`.
+
+- [ ] Delete the fallback, `react-router.config.js`, `vite.config.js`, `app/entry.server.jsx`, `app/root.jsx`, and the Vite-only code (`import.meta.env.SSR` branches, the lazy theme globs). (6.1: everything but `vite.config.js`. No `import.meta.env` or `import.meta.glob` is left in `app/`; the Node loader's `import.meta.env` rewrite goes with the loader in 6.3.)
 - [ ] _(Phase 0)_ Codemod imports to explicit file extensions and map `#/*` through `package.json` `"imports"`, then delete the Node loader hooks. Update the CLAUDE.md "no file extensions" rule. Move the root `tsconfig`/`jsconfig` to `"jsxImportSource": "remix/component"` and drop the per-folder ones.
 - [ ] Remove dependencies (§6). Remove the oxlint React and React Router rules and add rules that block `react` and `react-router` imports in `app/**`, `app/themes/**`, and `app/plugins/**`.
 - [ ] Final CLAUDE.md, AGENTS.md, and `.cursor/rules/ecommerce-architecture.mdc` rewrite: the React Router sections become Remix v3 equivalents (route map, controllers, middleware, islands).
@@ -505,6 +515,18 @@ Cleanup (§1.2):
 
 - [ ] Delete the Vite-only extension workarounds: `ssr.noExternal` for nested extension dependencies and the shared-graph build config. Keep `install-extension-deps.mjs` and `sync-extension-tw-sources.mjs`.
 - [ ] Remove oxlint rules and `jsconfig` paths that only existed for React and Vite. Run a final dead-code sweep over `app/hooks/` and `app/components/` (React-only hooks such as `use-toaster` and `use-color-mode` are replaced by islands).
+
+Phase 6 findings:
+
+- **6.1 (the React Router app).** `server.js` builds one router and serves it; nothing is forwarded. The router serves `public/` itself (`staticFiles`, one hour), which Vite did in development and `build/client` in production, so the Dockerfile now copies `public/`. `npm run build` only builds the stylesheet. `adminAuthMiddleware` looks the session up itself and answers with a plain redirect (React Router's `redirectDocument` added `X-Remix-Reload-Document`).
+  - **The extension smoke check had nothing left to inspect** (`build/server`, `build/client`). It now loads the fixture theme from source with its own nested deps, as before, and checks that the asset server does not serve its code. It no longer probes `semver`: `allowPackages` also allows the dependencies of allowed packages, and `semver` is one, so `/_assets/npm/semver/index.js` is attempted and fails as CommonJS (`500`). No browser module imports it.
+  - **`/__manifest` is now a storefront page URL** (`/:slug`), so it answers the theme's 404 like any unknown page.
+  - **Gates need the installed default theme to load.** `@bermooda/theme-default` on `master` declares `engine: ">=0.14.0"`, and the platform is still `0.13.0` until the release PR (#249) merges, so a production server skips the theme (`GET /api/admin/v1/themes` then has no `activeTheme`). The gate runs patched the installed copy's `engine` (it is not in the repository). `contract:verify` also needs `.env` (`HEALTH_TOKEN`); run it with `npm run contract:verify`, not `node scripts/http-contract.mjs`.
+  - **The default channel is created at startup**, so a `master` and a branch server started on copies of one database give it different ids, and `visual:admin` reports its detail page as missing. Compared by hand: identical.
+  - **Gates:** lint, 179 test files / 1963 tests, build, extension smoke build, `contract:verify` 124/124 on a fresh database, `visual:admin` 272/272 at 0 px (production servers of `master` and the branch, one after the other, on copies of one seeded database). `npm run dev:server` starts, serves `public/` and restarts on a server module edit.
+  - **Playwright, 17 checks:** the storefront home, favicon, stylesheet and entry script; a product link (client navigation); add to cart; search; the theme 404; the account sign-in page; admin sign-in to the dashboard; the logos; a sidebar link and the command palette navigate; a product editor opens; a settings save shows "Saved"; the admin 404; the mobile drawer opens and closes on Escape; no console errors or failed requests.
+- **The Node loader cannot go entirely (for 6.3).** Themes and plugins import core modules as `#/core/…`, without extensions (theme-default, plugin-resend). Node resolves `#` imports against the importing file's nearest `package.json`, which is the extension's own, so the shop's `"imports"` field does not apply to them, and an extension's `"imports"` cannot point outside its folder. The shop's own code can move to explicit extensions and `package.json` `"imports"`; a small resolve hook stays for extension code.
+- **The CLI's update list is out of date (for the CLI).** `bermooda update` copies `UPDATE_CORE_PATHS` into a shop that is not a git checkout. The list still names the React Router files and lacks `app/ui` (Phase 3) and `app/assets.server.js`, and an update never deletes files a release dropped.
 
 ### Phase 7 (optional): Tests on `remix/test`
 

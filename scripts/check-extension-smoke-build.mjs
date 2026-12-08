@@ -6,31 +6,26 @@
  * Used by the CI build job's "Extension smoke build" step after it copies
  * `scripts/fixtures/extension-smoke/` into `app/themes/extension-smoke/` and
  * runs `npm run build` (whose `prebuild` installs the theme's nested deps).
- * Checks:
+ * Checks, under the Node loader server.js uses:
  *
- * - `build/server/index.js` keeps the modules it shares with server.js
- *   external (`#/core/…`) and carries no extension code or dependency:
- *   extensions run from source, in the one module graph.
- * - Under the Node loader server.js uses, the build imports cleanly (no
- *   `ERR_MODULE_NOT_FOUND`), server discovery registers the fixture theme,
- *   and the theme renders with its own nested `clsx@1`, not the shop
- *   root's `clsx@2`.
- * - The client build carries no theme code and no `semver`: themes render on
- *   the server, and engine checks are server-only.
+ * - Server discovery registers the fixture theme from source (no
+ *   `ERR_MODULE_NOT_FOUND`), and the theme renders with its own nested
+ *   `clsx@1`, not the shop root's `clsx@2`.
+ * - The asset server does not serve the theme's code: themes render on the
+ *   server.
  *
  * Usage:
  *   node scripts/check-extension-smoke-build.mjs
  */
 
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, '..');
-const BUILD_DIR = join(REPO_ROOT, 'build');
 const FIXTURE_DIR = join(__dirname, 'fixtures', 'extension-smoke');
 
 const fixturePkg = JSON.parse(
@@ -40,52 +35,33 @@ const THEME_ID = fixturePkg.name;
 const THEME_DIR = join(REPO_ROOT, 'app', 'themes', fixturePkg.bermooda.slug);
 /** The fixture's deps plus `yocto-queue` (imported by `p-limit`). */
 const THEME_DEPS = ['clsx', 'p-limit', 'yocto-queue'];
+/** URLs the asset server must not serve: theme code outside `public/`. */
+const ASSET_PROBES = [
+  `/_assets/app/themes/${fixturePkg.bermooda.slug}/index.js`,
+  `/_assets/app/themes/${fixturePkg.bermooda.slug}/package.json`,
+];
 
 /** @type {string[]} */
 const failures = [];
-
-/**
- * @param {string} dep
- * @returns {RegExp}
- */
-function importPattern(dep) {
-  const escaped = dep.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`(?:from\\s*|import\\s*\\(\\s*)["']${escaped}["']`);
-}
-
-function checkServerBundleSharesGraph() {
-  const server = readFileSync(join(BUILD_DIR, 'server', 'index.js'), 'utf8');
-  if (!/(?:from\s*|import\s*\(\s*)["']#\/core\//.test(server)) {
-    failures.push(
-      'build/server/index.js has no #/core/… import; app/core must stay external (vite.config.js sharedServerGraphPlugin)'
-    );
-  }
-  if (server.includes('function registerBuiltins')) {
-    failures.push(
-      'build/server/index.js bundles app/core (registerBuiltins); bootstrap would run twice'
-    );
-  }
-  for (const dep of ['p-limit', 'yocto-queue']) {
-    if (importPattern(dep).test(server)) {
-      failures.push(
-        `build/server/index.js imports the extension-only dependency "${dep}"; extensions must load from source`
-      );
-    }
-  }
-}
 
 function checkServerLoadsExtension() {
   const tmp = mkdtempSync(join(tmpdir(), 'bermooda-smoke-'));
   const script = `
     import { createRequire } from 'node:module';
-    await import('./build/server/index.js');
     const { discoverThemes } = await import('#/core/themes/index.server');
     await discoverThemes();
     const theme = await import('./app/themes/${fixturePkg.bermooda.slug}/index.js');
     const require = createRequire(${JSON.stringify(join(THEME_DIR, 'index.js'))});
+    const { assets } = await import('#/assets.server');
+    const served = {};
+    for (const path of ${JSON.stringify(ASSET_PROBES)}) {
+      const response = await assets.fetch(new Request('http://shop.test' + path));
+      served[path] = response?.status ?? null;
+    }
     console.log(JSON.stringify({
       smoke: theme.default.components.HomePage(),
       clsx: require('clsx/package.json').version,
+      served,
     }));
     process.exit(0);
   `;
@@ -150,32 +126,19 @@ function checkServerLoadsExtension() {
         `the theme resolved clsx ${report?.clsx}, not its own ${fixturePkg.dependencies.clsx}`
       );
     }
+    for (const [path, status] of Object.entries(report?.served ?? {})) {
+      if (status !== null && status !== 404) {
+        failures.push(
+          `the asset server answered ${path} with ${status}; theme code outside public/ is server-only`
+        );
+      }
+    }
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
 }
 
-function checkClientBuildHasNoThemeOrSemver() {
-  const assetsDir = join(BUILD_DIR, 'client', 'assets');
-  const chunks = readdirSync(assetsDir).filter((name) => name.endsWith('.js'));
-  for (const name of chunks) {
-    const code = readFileSync(join(assetsDir, name), 'utf8');
-    if (code.includes('SEMVER_SPEC_VERSION')) {
-      failures.push(
-        `client chunk ${name} bundles semver (SEMVER_SPEC_VERSION); engine checks must stay server-only`
-      );
-    }
-    if (code.includes('concurrency-')) {
-      failures.push(
-        `client chunk ${name} bundles the fixture theme; themes render on the server only`
-      );
-    }
-  }
-}
-
-checkServerBundleSharesGraph();
 checkServerLoadsExtension();
-checkClientBuildHasNoThemeOrSemver();
 
 if (failures.length > 0) {
   console.error('extension-smoke: FAILED');
@@ -183,5 +146,5 @@ if (failures.length > 0) {
   process.exit(1);
 }
 console.log(
-  `extension-smoke: ok (${THEME_ID} registered from source with its own ${THEME_DEPS.join(', ')}; app/core shared; client build has no theme code or semver)`
+  `extension-smoke: ok (${THEME_ID} registered from source with its own ${THEME_DEPS.join(', ')}; the asset server serves no theme code)`
 );

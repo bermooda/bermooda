@@ -18,7 +18,6 @@ import { MagnifyingGlassIcon } from '#/ui/public/icons/outline-24';
  * @property {string} href
  * @property {string} icon a Heroicons outline name
  * @property {boolean} [external] opens in a new tab
- * @property {boolean} [document] React Router serves it: load the document
  */
 
 /**
@@ -116,8 +115,6 @@ export const CommandPalette = clientEntry(
       setOpen(false);
       if (item.external) {
         window.open(item.href, '_blank', 'noopener,noreferrer');
-      } else if (item.document) {
-        window.location.assign(item.href);
       } else {
         void navigate(item.href);
       }

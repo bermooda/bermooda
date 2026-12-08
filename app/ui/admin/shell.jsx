@@ -15,7 +15,6 @@ import {
   OpenSidebarButton,
   SidebarContent,
 } from '#/ui/admin/public/sidebar';
-import { adminLinkProps, isRemixAdminPath } from '#/ui/admin/remix-paths';
 import { getColorMode, getT } from '#/ui/app-context';
 
 /**
@@ -45,16 +44,11 @@ export function AdminShell(handle) {
         href: item.href,
       })),
     }));
-    const hrefs = [
-      '/admin/dashboard',
-      ...NAV_GROUPS.flatMap((group) => group.items.map((item) => item.href)),
-    ];
     const sidebar = {
       groups,
       pathname,
       user: { name: user.name ?? '', email: user.email },
       dark: getColorMode(handle) === 'dark',
-      documentPaths: hrefs.filter((href) => !isRemixAdminPath(href)),
       labels: {
         openCommandPalette: t('admin.chrome.openCommandPalette', { shortcut }),
         closeSidebar: t('admin.chrome.closeSidebar'),
@@ -77,7 +71,6 @@ export function AdminShell(handle) {
       href: item.href,
       icon: item.icon,
       external: Boolean(item.external),
-      document: !item.external && !isRemixAdminPath(item.href),
     }));
 
     const showTwoFactorBanner =
@@ -126,7 +119,6 @@ export function AdminShell(handle) {
                     <a
                       href="/admin/security"
                       className="text-accent font-semibold hover:underline"
-                      {...adminLinkProps('/admin/security')}
                     >
                       {t('admin.chrome.twoFactorBannerCta')}
                     </a>

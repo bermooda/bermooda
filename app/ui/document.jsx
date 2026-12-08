@@ -1,6 +1,5 @@
 // app/ui/document.jsx
-// The <html> shell of every Remix page: the port of the React Router `Layout`
-// in app/root.jsx, with the same classes, links and color-mode script.
+// The <html> shell of every page: classes, links and the color-mode script.
 
 import { unsafeHTML } from 'remix/component';
 import { ImportMap } from 'remix/component/server';
@@ -18,7 +17,6 @@ const INTER =
  * Runs before first paint: applies the color mode the visitor chose (or the
  * OS preference) when it differs from the server's guess, and copies the
  * choice from localStorage into the `theme` cookie for the next request.
- * Verbatim from app/root.jsx.
  */
 const COLOR_MODE_SCRIPT = `
               (function() {

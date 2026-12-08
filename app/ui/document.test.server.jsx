@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-
 import { renderToString } from 'remix/component/server';
 import { describe, expect, it } from 'vitest';
 
@@ -77,12 +75,11 @@ describe('Document', () => {
     expect(html).toContain('<body></body>');
   });
 
-  it('inlines the color-mode script of app/root.jsx verbatim', async () => {
-    const root = readFileSync(new URL('../root.jsx', import.meta.url), 'utf8');
-    const script = root.match(/__html: `([\s\S]*?)`,/)[1];
-
+  it('inlines the color-mode script', async () => {
     const html = await render(<Document assets={assets} />);
 
-    expect(html).toContain(`<script>${script}</script>`);
+    const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+    expect(script).toContain("localStorage.getItem('theme')");
+    expect(script).toContain("document.cookie = 'theme=' + theme");
   });
 });
