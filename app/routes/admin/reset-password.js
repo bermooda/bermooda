@@ -73,6 +73,10 @@ async function action(context) {
     if (error?.body?.code === 'PASSWORD_TOO_SHORT') {
       return fail({ error: 'Password must be at least 8 characters long' });
     }
+    // An unknown or used token: the visitor's problem, not an outage.
+    if (error?.body?.code === 'INVALID_TOKEN') {
+      return fail({ error: 'Invalid or expired token' });
+    }
     // 400, not 500: a client navigation does not render a 5xx page.
     const handled = handleError(error, {
       message: 'Admin password reset error',

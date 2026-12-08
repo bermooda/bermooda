@@ -232,6 +232,22 @@ describe('/admin/reset-password', () => {
     });
     expect(html).toContain('bg-success/10');
   });
+
+  it('shows an unknown token as invalid or expired', async () => {
+    api.resetPassword.mockRejectedValue(
+      Object.assign(new Error('Invalid token'), {
+        body: { code: 'INVALID_TOKEN' },
+      })
+    );
+    const html = await (
+      await post('/admin/reset-password?token=t', {
+        token: 't',
+        password: 'abcdefgh1',
+        confirmPassword: 'abcdefgh1',
+      })
+    ).text();
+    expect(html).toContain('Invalid or expired token');
+  });
 });
 
 describe('/admin/verify-2fa', () => {
