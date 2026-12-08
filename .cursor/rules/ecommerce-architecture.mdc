@@ -1,19 +1,19 @@
 ---
 description: Ecommerce architecture — surfaces, themes, plugins, auth, and layering
-globs: app/routes/**/*,app/core/**/*,app/themes/**/*,app/plugins/**/*
+globs: app/routes/**/*,app/routes.js,app/router.js,app/ui/**/*,app/core/**/*,app/themes/**/*,app/plugins/**/*
 alwaysApply: false
 ---
 
 # Ecommerce architecture
 
-bermooda is a single-shop, open-source ecommerce platform. One app serves the storefront, admin back office, and REST API: a Remix v3 server (`server.js`, `app/router.js`) in front, forwarding what it does not answer to the legacy React Router app. See the [migration plan](mdc:docs/superpowers/plans/2026-12-03-remix-v3-migration.md).
+bermooda is a single-shop, open-source ecommerce platform. One app serves the storefront, admin back office, and REST API from one Remix v3 router (`server.js`, `app/router.js`, `remix/router`); UI is `remix/component`. There is no React or React Router. For Remix APIs, read `node_modules/remix/INDEX.md` and `node_modules/remix/guides/`.
 
 ## Surfaces
 
 | Surface | Route prefix | UI location |
 | ------- | ------------ | ----------- |
 | Storefront | `/` (via `app/routes/storefront/`) | Active theme in `app/themes/<slug>/components/` |
-| Admin | `/admin/*` | Core-owned UI in `app/components/admin/` |
+| Admin | `/admin/*` | Core-owned pages in `app/ui/admin/`, islands in `app/ui/admin/public/` |
 | Public API | `/api/v1/*` | Thin route handlers over `app/core/*` |
 | Admin API | `/api/admin/v1/*` | API-key auth; thin handlers over `app/core/*` |
 | Webhooks | `/webhooks/:provider` | Generic dispatcher to payment/shipping providers |
@@ -21,21 +21,22 @@ bermooda is a single-shop, open-source ecommerce platform. One app serves the st
 
 Plugin dispatchers (static routes, not runtime mutation): `/admin/plugins/:pluginSlug/*`, `/apps/:pluginSlug/*`.
 
-All public URLs must be registered in [app/routes.js](mdc:app/routes.js).
+Every URL is a node of the route map (`routes`, [app/routes.js](mdc:app/routes.js)); its handler module under `app/routes/` default-exports `createController(routes.<node>, { middleware?, actions })`, and a group's layout module exports `middleware` and `controllers` for [app/router.js](mdc:app/router.js) to map.
 
 ## Layering
 
-- **Routes** orchestrate loaders/actions and call `app/core/*`.
+- **Route handlers** (controllers) parse the request, call `app/core/*`, and render a page (`app/ui/`, the active theme) or return a response.
 - **`app/core/*`** owns domain logic (catalog, cart, checkout, orders, payments, etc.).
-- **Themes** render storefront UI only. Theme components receive data from route loaders; they do not import `app/core/*` server modules directly. Client-safe helpers come from `#/core/index.js`.
+- **UI** (`app/ui/`, themes) renders on the server; islands (`clientEntry`, in `public/` folders) are the only code the browser runs.
+- **Themes** render storefront UI only. Theme components receive data as props from the storefront handlers; they do not import `app/core/*` server modules directly. Client-safe helpers come from `#/core/storefront/sdk.js` and `#/core/index.js`.
 - **Plugins** extend via package.json identity, hooks, blocks, and optional admin/storefront route descriptors resolved by static dispatchers. See [docs/plugins.md](mdc:docs/plugins.md).
 
-Do not put ecommerce domain workflows in `app/services`, `app/utils`, or `app/components`.
+Do not put ecommerce domain workflows in `app/services`, `app/utils`, or `app/ui`.
 
 ## Themes
 
 - Each theme lives under `app/themes/<slug>/` with `package.json` (must set `"type": "module"`), `index.js` (`defineTheme({ components })`), `components/`, and optional `i18n/<locale>.json`.
-- Storefront page components belong in the active theme, not in `app/components/`.
+- Storefront page components belong in the active theme, not in `app/ui/`. The theme's `tsconfig.json` sets `"jsxImportSource": "remix/component"`.
 - Inside a theme, import sibling modules with relative paths; use `#/…` only for core app modules. Core/routes load themes via `#/themes/<slug>/…`.
 - Theme engine: `#/core/themes/index.server`. See [docs/themes.md](mdc:docs/themes.md).
 
@@ -49,12 +50,14 @@ Do not put ecommerce domain workflows in `app/services`, `app/utils`, or `app/co
 
 Admin/staff and customers are **separate** better-auth instances with isolated cookies and models. See [docs/auth.md](mdc:docs/auth.md).
 
-| Audience | Server module | Client module | Base path |
-| -------- | ------------- | ------------- | --------- |
-| Admin/staff | `#/libs/auth/admin/index.server` | `#/libs/auth/admin-client` | `/admin/auth` |
-| Customer | `#/libs/auth/customer/index.server` | `#/libs/auth/customer-client` | `/account/auth` |
+| Audience | Server module | Base path |
+| -------- | ------------- | --------- |
+| Admin/staff | `#/libs/auth/admin/index.server.js` | `/admin/auth` |
+| Customer | `#/libs/auth/customer/index.server.js` | `/account/auth` |
 
-Protect routes with `adminAuthMiddleware` / `customerAuthMiddleware`, or call `authenticate(request)` / `getCustomerSession(request)` in layout loaders — follow the pattern in the nearest sibling route.
+There is no Better Auth browser client: sign-in and password forms post to Remix handlers (see [docs/auth.md](mdc:docs/auth.md)).
+
+Protect handlers with middleware: the signed-in admin group applies `adminAuthMiddleware`, the account group redirects without a customer session, and `customerAuthMiddleware` covers other customer-only handlers. Follow the pattern in the nearest sibling route.
 
 ## i18n and locale
 
@@ -64,4 +67,5 @@ Storefront locale is **cookie-driven**, not encoded in URL paths. Resolution liv
 
 - Shop transactional emails: `app/emails/shop/` (order confirmation, shipping, etc.).
 - Auth emails: `app/emails/templates/`.
-- Queue via `#/emails/job.server`.
+- Templates are `remix/component` components rendered to HTML (`#/emails/render.server.js`).
+- Queue via `#/emails/job.server.js`.
