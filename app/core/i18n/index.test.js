@@ -1,4 +1,4 @@
-// app/core/i18n/index.test.jsx
+// app/core/i18n/index.test.js
 import { describe, expect, it } from 'vitest';
 
 import { negotiateAcceptLanguage, translate } from '#/core/i18n/index.js';
