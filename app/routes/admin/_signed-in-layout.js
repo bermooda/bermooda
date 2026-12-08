@@ -7,6 +7,15 @@
 import { routes } from '#/routes';
 import auditLog from '#/routes/admin/audit-log';
 import backInStock from '#/routes/admin/back-in-stock/index';
+import category from '#/routes/admin/categories/$id';
+import categories from '#/routes/admin/categories/index';
+import categoriesNew from '#/routes/admin/categories/new';
+import channel from '#/routes/admin/channels/$id';
+import channels from '#/routes/admin/channels/index';
+import channelsNew from '#/routes/admin/channels/new';
+import collection from '#/routes/admin/collections/$id';
+import collections from '#/routes/admin/collections/index';
+import collectionsNew from '#/routes/admin/collections/new';
 import company from '#/routes/admin/companies/$id';
 import companies from '#/routes/admin/companies/index';
 import companiesNew from '#/routes/admin/companies/new';
@@ -23,6 +32,10 @@ import discounts from '#/routes/admin/discounts/index';
 import discountsNew from '#/routes/admin/discounts/new';
 import giftCards from '#/routes/admin/gift-cards/index';
 import giftCardsNew from '#/routes/admin/gift-cards/new';
+import menus from '#/routes/admin/menus/index';
+import page from '#/routes/admin/pages/$id';
+import pages from '#/routes/admin/pages/index';
+import pagesNew from '#/routes/admin/pages/new';
 import priceList from '#/routes/admin/price-lists/$id';
 import priceLists from '#/routes/admin/price-lists/index';
 import priceListsNew from '#/routes/admin/price-lists/new';
@@ -65,4 +78,17 @@ export const controllers = [
   [routes.admin.discounts, discounts],
   [routes.admin.discounts.new, discountsNew],
   [routes.admin.discounts.$id, discount],
+  [routes.admin.categories, categories],
+  [routes.admin.categories.new, categoriesNew],
+  [routes.admin.categories.$id, category],
+  [routes.admin.collections, collections],
+  [routes.admin.collections.new, collectionsNew],
+  [routes.admin.collections.$id, collection],
+  [routes.admin.pages, pages],
+  [routes.admin.pages.new, pagesNew],
+  [routes.admin.pages.$id, page],
+  [routes.admin.menus, menus],
+  [routes.admin.channels, channels],
+  [routes.admin.channels.new, channelsNew],
+  [routes.admin.channels.$id, channel],
 ];

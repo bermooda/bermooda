@@ -122,6 +122,46 @@ export function parseUpdateCollectionInput(input = {}) {
 
 export { parseCollectionRulesFromForm };
 
+/**
+ * The create/update input of the admin collection editor form: manual
+ * collections keep their picked products (`productIds[]`), smart ones their
+ * rules.
+ *
+ * @param {FormData} formData
+ */
+export function parseCollectionAdminForm(formData) {
+  const collectionType = formData.get('collectionType')?.toString() ?? 'manual';
+  const productIds = formData.getAll('productIds[]').map((id) => id.toString());
+  return {
+    handle: formData.get('handle'),
+    title: formData.get('title'),
+    description: formData.get('description'),
+    collectionType,
+    productIds: collectionType === 'manual' ? productIds : undefined,
+    rules:
+      collectionType === 'smart'
+        ? parseCollectionRulesFromForm(formData)
+        : undefined,
+  };
+}
+
+/**
+ * The admin collection editor's product picker and rule options.
+ *
+ * @param {string[]} selectedProductIds
+ */
+export async function loadCollectionAdminEditorOptions(selectedProductIds) {
+  const [products, ruleOptions] = await Promise.all([
+    listProductsForCollectionPicker({ selectedProductIds }),
+    listCollectionRuleOptions(),
+  ]);
+  return {
+    products,
+    categories: ruleOptions.categories,
+    tags: ruleOptions.tags,
+  };
+}
+
 async function attachCollectionTitles(collections, locale = 'en') {
   if (!collections.length) return collections;
 
