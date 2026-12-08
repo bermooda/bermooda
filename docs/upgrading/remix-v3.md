@@ -283,3 +283,29 @@ The lists and editors under `/admin/categories`, `/admin/collections`, `/admin/p
 - **`ErrorAlert` and `SuccessAlert` render an empty hidden `<div>` without a message.** Render them unconditionally and pass `null` for no message (`message={saved ? t('…') : null}`), so the form after them is kept when the alert appears.
 - `Table` and its parts moved to `#/ui/admin/public/table` (from `#/ui/admin/table`) so islands can render them.
 - New admin islands in `app/ui/admin/public/`: `PanelTabs` (tabs over server-rendered `[data-tab-panel]` sections), `SaveButton`, `EnabledDefaultTable`, `TaxFields`, `ShippingZones`, `SeoImageUploader`, `AutoSubmitSelect` and `CopyButton`. `NewLink` takes an `icon`.
+
+### Themes, plugins and plugin admin pages
+
+`/admin/themes`, `/admin/plugins` and the plugin admin pages (`/admin/plugins/<slug>/*`) are Remix pages in the Remix shell.
+
+#### Shop owners
+
+- The themes and plugins pages work as before. Plugin blocks are reordered on the "Block order" tab by dragging a row's grip or with the keyboard (focus the grip, Space or Enter to pick it up, arrow keys to move it, Space or Enter to drop, Escape to cancel). A drop saves the order, and the page comes back on that tab.
+- A plugin's settings page keeps what you typed when saving fails, and a saved password is still never shown.
+
+#### Plugin authors
+
+- **Plugin admin pages are Remix pages, not static HTML.** The route `Component` renders in the admin with `{ loaderData, actionData, params }`:
+  - Its islands hydrate; put them in a `public/` folder, for example `admin/public/`.
+  - `actionData` is what the route's `action` returned. A `Response` from `action` or `loader` (a redirect, say) passes through.
+  - `params` are unchanged: `pluginId`, the rest of the path as `*`, and the route's own params.
+- A component that throws or renders nothing is left out and logged, as before.
+- A POST to an unregistered plugin answers `404`. A POST to a route without an `action` answers `405` with `Allow: GET, HEAD`.
+- Blocks in the `order.detail` and `product.editor` slots stay static HTML until those pages move (5.5a and 5.6a).
+
+#### Custom code
+
+- The React route modules of these pages are gone, and so are `#/components/admin/plugin-settings-form` and the React `#/components/admin/sortable-list` (it had no other user; use `SortableList` from `#/ui/public/sortable-list` or `createSortable` from `#/ui/public/sortable`). The handlers are in `app/routes/admin/{themes,plugins}/`; the views are `app/ui/admin/{themes,plugins,plugin}-page.jsx`.
+- New admin island `PluginOrder` (`app/ui/admin/public/plugin-order.jsx`).
+- `PendingButton` takes `spinner: false`: the button only disables while its submission runs.
+- `REMIX_ADMIN_PAGES` patterns may end in an optional `(/*name)` tail, as route patterns do.

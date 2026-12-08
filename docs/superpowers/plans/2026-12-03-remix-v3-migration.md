@@ -357,7 +357,7 @@ Port order (simplest first, so the UI kit matures before the hard screens):
 5. **5.5 Order operations**, in two PRs: 5.5a orders (list, detail, documents), returns, shipment documents; 5.5b quotes, subscriptions, inventory.
 6. **5.6 The hard screens**, in two PRs: 5.6a products (list, new, editor with sortable media and variants, merchandising); 5.6b marketing (index, segments, campaigns, sequences), import, POS. The last one deletes the React `_layout.jsx` and the `/admin` entries of `FALLBACK_PATTERNS`.
 
-Progress: 5.1 merged (#258), 5.2 merged (#259). 5.3 merged (#261). 5.4a merged (#262). 5.4b merged (#263). 5.4c on branch `claude/sleepy-lovelace-02yq0h`.
+Progress: 5.1 merged (#258), 5.2 merged (#259). 5.3 merged (#261). 5.4a merged (#262). 5.4b merged (#263). 5.4c merged (#264). 5.4d on branch `claude/sleepy-lovelace-02yq0h`.
 
 Each group PR:
 
@@ -414,6 +414,20 @@ Phase 5 findings:
 - **React's admin language switcher showed a 404 page on `master`**: its fetcher posted to `/api/set-locale`, which Remix serves, so React Router found no route. The Remix page posts a plain form and `/api/set-locale` redirects back.
 - **Hidden inputs count for `space-y-*`.** React rendered the API key scopes' hidden inputs after the scope row, which gave the row its bottom margin; the port has no hidden inputs there and sets `mb-2`.
 - **The SEO image check needs object storage.** Uploads hit a 403 in the sandbox; the check ran against a local S3 stub (`STORAGE_ENDPOINT`, `STORAGE_PUBLIC_URL`).
+- **5.4d (themes, plugins, plugin admin pages).** `/admin/themes`, `/admin/plugins` and `/admin/plugins/:pluginId(/*path)` are Remix pages; the React route modules, the React `PluginSettingsForm` and the React `SortableList` (no users left; `@dnd-kit` is now unused and can go with the Phase 6 dependency removal) are deleted.
+  - **The dispatcher** renders a plugin's route `Component` as a Remix component with `{ loaderData, actionData, params }`, so its islands hydrate. A route `action`'s data re-renders the page as `actionData`; a `Response` passes through. Each page is rendered once to HTML first (`renderPluginHtml`) to leave out a component that throws or renders nothing, as `getAdminSlotBlockComponents` does for blocks: the component runs twice per request, the loader once.
+  - **Admin slot blocks** were already Remix components on the dashboard (5.3) and the customer page (5.4a). The order and product slots stay static HTML until 5.5a and 5.6a.
+  - **Gates:** lint, 178 test files / 1902 tests, build, extension smoke build, `contract:verify` 124/124 on a fresh database, `visual:admin` 272/272 at 0 px.
+  - **Extra captures.** The baseline has no plugin installed, so a scratch contract-2 plugin (settings of every type, an admin page with a loader, an action, an island and a nested `items/:id` route) went into both trees. Its states were captured on `master` and the branch: the block order tab, the plugin page, the nested page, an unknown plugin, and themes, each in light/dark × desktop/mobile. All 24 are within 0.10 %. The plugins and themes pages differ by 39–91 px: React renders `v{version} · {id}` as several text nodes and Remix as one run, so glyphs shift by a subpixel (as in 5.4a).
+  - **Playwright, 28 checks:**
+    - The React shell's nav links open the moved pages, and the themes page marks the active theme.
+    - Enable/disable switches the plugin and its badge and stays on the plugins tab.
+    - A keyboard drop on the block order tab saves the order, comes back on that tab and survives a reload.
+    - The plugin page renders its component with loader data below the settings form, and its island hydrates.
+    - Settings of every type save, and the password is kept but never shown.
+    - The browser checks the plugin form's required field. The plugin action's result comes back as `actionData` with fresh loader data, and the island still works.
+    - A nested route gets its params without the settings form. Unknown plugins and paths say so. No console errors.
+  - **Not checked in a browser:** the default theme has no settings and a second installable theme needs its own dependencies, so "Activate" and the theme settings form are covered by the route tests only.
 
 ### Phase 6: Remove React Router, React, and Vite
 

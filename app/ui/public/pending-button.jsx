@@ -18,8 +18,11 @@ import { buttonClassName, Spinner } from '#/ui/public/button';
  *   formAction?: string,
  *   disabled?: boolean,
  *   pending?: boolean,
+ *   spinner?: boolean,
  *   children?: import('remix/component').RemixNode,
- * }>} handle `pending` forces the spinner (React: `loading`)
+ * }>} handle `pending` forces the spinner (React: `loading`); `spinner:
+ *   false` keeps the label and only disables the button while busy (React: a
+ *   `Button` disabled during its submission)
  */
 export const PendingButton = clientEntry(
   import.meta.url,
@@ -52,6 +55,7 @@ export const PendingButton = clientEntry(
         form,
         formAction,
         disabled = false,
+        spinner = true,
         children,
       } = handle.props;
       const busy = pending || Boolean(handle.props.pending);
@@ -69,7 +73,7 @@ export const PendingButton = clientEntry(
             follow(event.finished, signal)
           )}
         >
-          {busy ? (
+          {busy && spinner ? (
             <div className="flex h-6 items-center">
               <Spinner />
             </div>

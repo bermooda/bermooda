@@ -1,7 +1,8 @@
 // app/core/plugins/html.server.js
-// Plugin UI (`remix/component`, contract 2) rendered to static HTML for the
-// React admin, which cannot render it, until the admin moves to Remix
-// (Remix v3 migration, Phase 5). No islands: the HTML gets no behavior.
+// Plugin UI (`remix/component`, contract 2) rendered to static HTML: for the
+// admin pages still on React, which cannot render it (no islands: the HTML
+// gets no behavior), and as the Remix admin's check that a plugin page or
+// block renders before the page includes it.
 
 import { jsx } from 'remix/component/jsx-runtime';
 import { renderToString } from 'remix/component/server';

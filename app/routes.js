@@ -230,6 +230,19 @@ export const routes = remixRoute({
       index: get('/admin/loyalty'),
       action: post('/admin/loyalty'),
     },
+    themes: {
+      index: get('/admin/themes'),
+      action: post('/admin/themes'),
+    },
+    plugins: {
+      index: get('/admin/plugins'),
+      action: post('/admin/plugins'),
+      // A plugin's admin pages (`admin/routes` of each plugin)
+      $pluginId: {
+        index: get('/admin/plugins/:pluginId(/*path)'),
+        action: post('/admin/plugins/:pluginId(/*path)'),
+      },
+    },
   },
 
   // Better Auth APIs, every method (admin staff, shop customers)
@@ -808,11 +821,6 @@ export default [
         'marketing/sequences/new',
         'routes/admin/marketing/sequences/new.jsx'
       ),
-      // Themes (P5-8)
-      route('themes', 'routes/admin/themes/index.jsx'),
-      // Plugins (P5-9)
-      route('plugins', 'routes/admin/plugins/index.jsx'),
-      route('plugins/:pluginId/*', 'routes/admin/plugins/$pluginId.jsx'),
     ]),
   ]),
 ];
