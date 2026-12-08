@@ -13,9 +13,9 @@ import { NewLink } from '#/ui/admin/primary-link';
 import { ErrorAlert, SuccessAlert } from '#/ui/admin/public/alert';
 import { CustomerPicker } from '#/ui/admin/public/customer-picker';
 import { FormSection } from '#/ui/admin/public/form-section';
+import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table';
 import { adminLinkProps } from '#/ui/admin/remix-paths';
 import { SearchField } from '#/ui/admin/search-field';
-import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/table';
 import { Toolbar, ToolbarGroup } from '#/ui/admin/toolbar';
 import { getT } from '#/ui/app-context';
 import { Field, Input } from '#/ui/public/form';
@@ -344,9 +344,11 @@ export function AdminCompanyPage(handle) {
         />
 
         <ErrorAlert message={actionData?.error} />
-        {actionData?.ok ? (
-          <SuccessAlert message={t('admin.companies.detail.memberAdded')} />
-        ) : null}
+        <SuccessAlert
+          message={
+            actionData?.ok ? t('admin.companies.detail.memberAdded') : null
+          }
+        />
 
         <div className="space-y-12">
           <FormSection

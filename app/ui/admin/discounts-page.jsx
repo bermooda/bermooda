@@ -18,8 +18,8 @@ import {
   DiscountTypeLabel,
 } from '#/ui/admin/public/discount-type';
 import { FormSection } from '#/ui/admin/public/form-section';
+import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table';
 import { SearchField } from '#/ui/admin/search-field';
-import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/table';
 import { Toolbar, ToolbarGroup } from '#/ui/admin/toolbar';
 import { getFormatPrice, getT } from '#/ui/app-context';
 import { cx } from '#/ui/public/cx';
@@ -383,9 +383,9 @@ export function AdminDiscountEditorPage(handle) {
           subtitle={subtitle}
         />
 
-        {actionData?.ok ? (
-          <SuccessAlert message={t('admin.discounts.editor.saved')} />
-        ) : null}
+        <SuccessAlert
+          message={actionData?.ok ? t('admin.discounts.editor.saved') : null}
+        />
         <ErrorAlert message={actionData?.error} />
 
         <form method="post" id="discount-editor-form">

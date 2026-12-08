@@ -14,11 +14,11 @@ import { NewLink } from '#/ui/admin/primary-link';
 import { ErrorAlert, SuccessAlert } from '#/ui/admin/public/alert';
 import { ConfirmButton } from '#/ui/admin/public/confirm-button';
 import { FormSection } from '#/ui/admin/public/form-section';
+import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table';
 import { adminLinkProps } from '#/ui/admin/remix-paths';
 import { SearchField } from '#/ui/admin/search-field';
 import { AdminSlotBlocks } from '#/ui/admin/slot-blocks';
 import { Stat } from '#/ui/admin/stat';
-import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/table';
 import { Toolbar, ToolbarGroup } from '#/ui/admin/toolbar';
 import { getFormatPrice, getT } from '#/ui/app-context';
 import { Button, buttonClassName } from '#/ui/public/button';
@@ -390,9 +390,9 @@ export function AdminCustomerPage(handle) {
 
         <AdminSlotBlocks blocks={slotBlocks} slotProps={{ customer }} />
 
-        {actionData?.ok ? (
-          <SuccessAlert message={t('admin.customers.detail.saved')} />
-        ) : null}
+        <SuccessAlert
+          message={actionData?.ok ? t('admin.customers.detail.saved') : null}
+        />
         <ErrorAlert message={actionData?.error} />
 
         <div className="space-y-12">

@@ -1,6 +1,7 @@
-// app/ui/admin/table.jsx
+// app/ui/admin/public/table.jsx
 // Admin tables: the markup and class strings of
-// app/components/admin/table.jsx, unchanged.
+// app/components/admin/table.jsx, unchanged. In `public/` so islands can
+// render them too.
 
 import { cx } from '#/ui/public/cx';
 

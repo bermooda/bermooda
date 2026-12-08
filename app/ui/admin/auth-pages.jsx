@@ -32,9 +32,9 @@ export function AdminLoginPage(handle) {
     const t = getT(handle);
     return (
       <AuthLayout title={t('admin.auth.login.title')}>
-        {onboarded ? (
-          <SuccessAlert message={t('admin.auth.login.onboardedSuccess')} />
-        ) : null}
+        <SuccessAlert
+          message={onboarded ? t('admin.auth.login.onboardedSuccess') : null}
+        />
         <ErrorAlert message={error} />
 
         {/* No focus reset after the submission: the 2FA page focuses its

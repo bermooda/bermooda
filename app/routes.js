@@ -200,6 +200,36 @@ export const routes = remixRoute({
         action: post('/admin/channels/:id'),
       },
     },
+    settings: {
+      index: get('/admin/settings'),
+      action: post('/admin/settings'),
+      users: {
+        new: {
+          index: get('/admin/settings/users/new'),
+          action: post('/admin/settings/users/new'),
+        },
+      },
+    },
+    apiSettings: {
+      index: get('/admin/api-settings'),
+      action: post('/admin/api-settings'),
+      keys: {
+        new: {
+          index: get('/admin/api-settings/keys/new'),
+          action: post('/admin/api-settings/keys/new'),
+        },
+      },
+      webhooks: {
+        new: {
+          index: get('/admin/api-settings/webhooks/new'),
+          action: post('/admin/api-settings/webhooks/new'),
+        },
+      },
+    },
+    loyalty: {
+      index: get('/admin/loyalty'),
+      action: post('/admin/loyalty'),
+    },
   },
 
   // Better Auth APIs, every method (admin staff, shop customers)
@@ -765,7 +795,6 @@ export default [
       route('quotes', 'routes/admin/quotes/index.jsx'),
       route('quotes/new', 'routes/admin/quotes/new.jsx'),
       route('quotes/:id', 'routes/admin/quotes/$id.jsx'),
-      route('loyalty', 'routes/admin/loyalty/index.jsx'),
       route('marketing', 'routes/admin/marketing/index.jsx'),
       route(
         'marketing/segments/new',
@@ -784,16 +813,6 @@ export default [
       // Plugins (P5-9)
       route('plugins', 'routes/admin/plugins/index.jsx'),
       route('plugins/:pluginId/*', 'routes/admin/plugins/$pluginId.jsx'),
-      // API settings (W2)
-      route('api-settings', 'routes/admin/api-settings.jsx'),
-      route('api-settings/keys/new', 'routes/admin/api-settings/keys/new.jsx'),
-      route(
-        'api-settings/webhooks/new',
-        'routes/admin/api-settings/webhooks/new.jsx'
-      ),
-      // Settings (P5-10)
-      route('settings', 'routes/admin/settings/index.jsx'),
-      route('settings/users/new', 'routes/admin/settings/users/new.jsx'),
     ]),
   ]),
 ];

@@ -17,14 +17,21 @@ const CLASSES = {
  *   href: string,
  *   label: string,
  *   variant?: 'header' | 'empty',
- * }>} handle `header`: the page header action; `empty`: the empty state's
+ *   icon?: import('remix/component').Component<any>,
+ * }>} handle `header`: the page header action; `empty`: the empty state's;
+ *   `icon`: in place of the plus
  */
 export function NewLink(handle) {
   return () => {
-    const { href, label, variant = 'header' } = handle.props;
+    const {
+      href,
+      label,
+      variant = 'header',
+      icon: Icon = PlusIcon,
+    } = handle.props;
     return (
       <a href={href} className={CLASSES[variant]} {...adminLinkProps(href)}>
-        <PlusIcon className="h-4 w-4" />
+        <Icon className="h-4 w-4" />
         {label}
       </a>
     );

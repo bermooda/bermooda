@@ -2,16 +2,24 @@
 // The admin's error and success alerts: the markup and class strings of
 // app/components/ui/alert.jsx, unchanged. In `public/` so islands (the 2FA
 // form) render them too.
+//
+// Without a message they render an empty hidden `<div>`, not nothing. A
+// re-render that adds the alert then morphs that `<div>` in place, so the
+// siblings after it (the form) keep their position and are matched to their
+// live elements: typed values survive an error re-render. Without the
+// placeholder, Remix pairs siblings by position and the form is recreated.
+// Render the alert unconditionally and pass `null` for no message.
 
 /**
- * An error message with an icon. Renders nothing without a `message`.
+ * An error message with an icon. Renders a hidden placeholder without a
+ * `message`.
  *
  * @param {import('remix/component').Handle<{ message?: string | null }>} handle
  */
 export function ErrorAlert(handle) {
   return () => {
     const { message } = handle.props;
-    if (!message) return null;
+    if (!message) return <div hidden />;
     return (
       <div className="bg-danger/10 border-danger/30 mb-4 rounded-md border p-4">
         <div className="flex">
@@ -39,14 +47,15 @@ export function ErrorAlert(handle) {
 }
 
 /**
- * A success message with an icon. Renders nothing without a `message`.
+ * A success message with an icon. Renders a hidden placeholder without a
+ * `message`.
  *
  * @param {import('remix/component').Handle<{ message?: string | null }>} handle
  */
 export function SuccessAlert(handle) {
   return () => {
     const { message } = handle.props;
-    if (!message) return null;
+    if (!message) return <div hidden />;
     return (
       <div className="bg-success/10 border-success/30 mb-4 rounded-md border p-4 shadow-xs">
         <div className="flex">

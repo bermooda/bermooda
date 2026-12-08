@@ -15,11 +15,11 @@ import { ErrorAlert, SuccessAlert } from '#/ui/admin/public/alert';
 import { ConfirmButton } from '#/ui/admin/public/confirm-button';
 import { FormSection } from '#/ui/admin/public/form-section';
 import { LocaleTabs } from '#/ui/admin/public/locale-tabs';
+import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table';
 import { SearchField } from '#/ui/admin/search-field';
 import { SeoFields } from '#/ui/admin/seo-fields';
 import { SlugField } from '#/ui/admin/slug-field';
 import { Stat } from '#/ui/admin/stat';
-import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/table';
 import { Toolbar, ToolbarGroup } from '#/ui/admin/toolbar';
 import { getT } from '#/ui/app-context';
 import { cx } from '#/ui/public/cx';
@@ -301,9 +301,9 @@ export function AdminPageEditorPage(handle) {
           subtitle={subtitle}
         />
 
-        {actionData?.ok ? (
-          <SuccessAlert message={t('admin.pages.editor.saved')} />
-        ) : null}
+        <SuccessAlert
+          message={actionData?.ok ? t('admin.pages.editor.saved') : null}
+        />
         <ErrorAlert message={actionData?.error} />
 
         <form method="post" id="page-editor-form">

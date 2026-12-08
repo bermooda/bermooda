@@ -5,6 +5,9 @@
 // wraps the admin pages that have not moved.
 
 import { routes } from '#/routes';
+import apiSettings from '#/routes/admin/api-settings/index';
+import apiKeysNew from '#/routes/admin/api-settings/keys/new';
+import apiWebhooksNew from '#/routes/admin/api-settings/webhooks/new';
 import auditLog from '#/routes/admin/audit-log';
 import backInStock from '#/routes/admin/back-in-stock/index';
 import category from '#/routes/admin/categories/$id';
@@ -32,6 +35,7 @@ import discounts from '#/routes/admin/discounts/index';
 import discountsNew from '#/routes/admin/discounts/new';
 import giftCards from '#/routes/admin/gift-cards/index';
 import giftCardsNew from '#/routes/admin/gift-cards/new';
+import loyalty from '#/routes/admin/loyalty/index';
 import menus from '#/routes/admin/menus/index';
 import page from '#/routes/admin/pages/$id';
 import pages from '#/routes/admin/pages/index';
@@ -44,6 +48,8 @@ import reports from '#/routes/admin/reports/index';
 import reportsSchedulesNew from '#/routes/admin/reports/schedules/new';
 import reviews from '#/routes/admin/reviews/index';
 import security from '#/routes/admin/security';
+import settings from '#/routes/admin/settings/index';
+import settingsUsersNew from '#/routes/admin/settings/users/new';
 import wishlists from '#/routes/admin/wishlists/index';
 import { adminMiddleware } from '#/ui/admin/page.server';
 
@@ -91,4 +97,10 @@ export const controllers = [
   [routes.admin.channels, channels],
   [routes.admin.channels.new, channelsNew],
   [routes.admin.channels.$id, channel],
+  [routes.admin.settings, settings],
+  [routes.admin.settings.users.new, settingsUsersNew],
+  [routes.admin.apiSettings, apiSettings],
+  [routes.admin.apiSettings.keys.new, apiKeysNew],
+  [routes.admin.apiSettings.webhooks.new, apiWebhooksNew],
+  [routes.admin.loyalty, loyalty],
 ];

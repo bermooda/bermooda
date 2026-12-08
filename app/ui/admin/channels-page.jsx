@@ -12,7 +12,7 @@ import { PageHeader } from '#/ui/admin/page-header';
 import { NewLink } from '#/ui/admin/primary-link';
 import { ErrorAlert } from '#/ui/admin/public/alert';
 import { FormSection } from '#/ui/admin/public/form-section';
-import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/table';
+import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table';
 import { Toolbar, ToolbarGroup } from '#/ui/admin/toolbar';
 import { getT } from '#/ui/app-context';
 import { Button } from '#/ui/public/button';
