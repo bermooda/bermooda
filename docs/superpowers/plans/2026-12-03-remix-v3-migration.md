@@ -357,7 +357,7 @@ Port order (simplest first, so the UI kit matures before the hard screens):
 5. **5.5 Order operations**, in two PRs: 5.5a orders (list, detail, documents), returns, shipment documents; 5.5b quotes, subscriptions, inventory.
 6. **5.6 The hard screens**, in two PRs: 5.6a products (list, new, editor with sortable media and variants, merchandising); 5.6b marketing (index, segments, campaigns, sequences), import, POS. The last one deletes the React `_layout.jsx` and the `/admin` entries of `FALLBACK_PATTERNS`.
 
-Progress: 5.1 merged (#258), 5.2 merged (#259). 5.3 merged (#261). 5.4a merged (#262). 5.4b merged (#263). 5.4c merged (#264). 5.4d merged (#265). 5.5a on branch `claude/sleepy-lovelace-02yq0h`.
+Progress: 5.1 merged (#258), 5.2 merged (#259). 5.3 merged (#261). 5.4a merged (#262). 5.4b merged (#263). 5.4c merged (#264). 5.4d merged (#265). 5.5a merged (#266). 5.5b on branch `claude/sleepy-lovelace-02yq0h`.
 
 Each group PR:
 
@@ -443,6 +443,20 @@ Phase 5 findings:
     - A refund without an amount shows the error, keeps the typed reason and creates nothing; a refund is then created.
     - Notes save. A status transition applies.
     - The returns pills filter and "All" clears them. Enter on a row opens the order, where the return is approved, received and completed with store credit.
+    - No console errors.
+- **5.5b (quotes, subscriptions, inventory).** `/admin/quotes`, `/admin/quotes/new`, `/admin/quotes/:id`, `/admin/subscriptions`, `/admin/subscriptions/new`, `/admin/subscriptions/:id`, `/admin/inventory` and `/admin/inventory/new` are Remix routes; the React route modules and `#/components/admin/{quote,subscription-plan,inventory-location}-editor` are deleted.
+  - **The React actions showed any error's own message**, so a Prisma or database failure printed its internals on the form, and `/admin/inventory/new` caught nothing: a taken location code crashed into the root error page ("Oops! An unexpected error occurred."). The port first keeps React's behavior, then a separate commit routes the three forms through the new `adminFormErrorMessage` (`#/libs/api/admin-ui/index.server`): a domain error (an UPPER_SNAKE `code`) keeps its message, `P2002` gives the duplicate message, and Prisma, Node, undici and SQLite errors are logged and alerted and show the form's generic message. This is the one pixel change of the group: the taken-code state of the location form, for sign-off.
+  - **A refused inventory level shows no message** (React showed none either): an invalid quantity answers `400` with the grid unchanged.
+  - **Creating a plan opens it; saving one goes back to the list**, as in React.
+  - **The companies list links to the quotes page plainly** now that both are Remix pages.
+  - **Gates:** lint, 180 test files / 1935 tests, build, extension smoke build, `contract:verify` 124/124 on a fresh database, `visual:admin` 272/272 within 0.10 % (264 at 0 px; the logo's antialiasing at 5–7 px on the mobile quote and plan lists, and the quote detail subtitle at 57–59 px, where `{company} · {total}` is two React text nodes and one Remix run). The baseline only reaches the seeded pages, so after the browser checks a draft quote, the inactive plan, the three-location inventory grid and the three form error states (negative quote price, empty plan name, taken location code) were captured on `master` and the branch (8 states × light/dark × desktop/mobile): 28/32 identical or within 0.10 %; the 4 others are the location error state, where `master` shows the root error page.
+  - **Playwright, 36 checks:**
+    - The React shell's nav links open the moved pages.
+    - "Mark sent" on a draft in the list sends it and stays on the list. A row click opens a quote with its title and lines.
+    - A negative quote price shows the domain error and keeps the picked company and quantity; a quote is then created, opened and sent.
+    - A plan is created and opened, listed, reopened with what was saved; an empty name shows the error and keeps the typed values; the plan is then renamed and deactivated.
+    - An inventory level saves; a negative one answers `400` and is not saved.
+    - A taken location code shows the duplicate message and keeps the typed name; a location is then created.
     - No console errors.
 
 ### Phase 6: Remove React Router, React, and Vite

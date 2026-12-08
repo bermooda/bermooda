@@ -35,6 +35,8 @@ import discounts from '#/routes/admin/discounts/index';
 import discountsNew from '#/routes/admin/discounts/new';
 import giftCards from '#/routes/admin/gift-cards/index';
 import giftCardsNew from '#/routes/admin/gift-cards/new';
+import inventory from '#/routes/admin/inventory/index';
+import inventoryNew from '#/routes/admin/inventory/new';
 import loyalty from '#/routes/admin/loyalty/index';
 import menus from '#/routes/admin/menus/index';
 import order from '#/routes/admin/orders/$id';
@@ -48,6 +50,9 @@ import plugins from '#/routes/admin/plugins/index';
 import priceList from '#/routes/admin/price-lists/$id';
 import priceLists from '#/routes/admin/price-lists/index';
 import priceListsNew from '#/routes/admin/price-lists/new';
+import quote from '#/routes/admin/quotes/$id';
+import quotes from '#/routes/admin/quotes/index';
+import quotesNew from '#/routes/admin/quotes/new';
 import reportsExport from '#/routes/admin/reports/export';
 import reports from '#/routes/admin/reports/index';
 import reportsSchedulesNew from '#/routes/admin/reports/schedules/new';
@@ -57,6 +62,9 @@ import security from '#/routes/admin/security';
 import settings from '#/routes/admin/settings/index';
 import settingsUsersNew from '#/routes/admin/settings/users/new';
 import shipmentDocuments from '#/routes/admin/shipments/$id/documents';
+import subscription from '#/routes/admin/subscriptions/$id';
+import subscriptions from '#/routes/admin/subscriptions/index';
+import subscriptionsNew from '#/routes/admin/subscriptions/new';
 import themes from '#/routes/admin/themes/index';
 import wishlists from '#/routes/admin/wishlists/index';
 import { adminMiddleware } from '#/ui/admin/page.server';
@@ -119,4 +127,12 @@ export const controllers = [
   [routes.admin.orders.$id.documents, orderDocuments],
   [routes.admin.returns, returns],
   [routes.admin.shipments.$id.documents, shipmentDocuments],
+  [routes.admin.quotes, quotes],
+  [routes.admin.quotes.new, quotesNew],
+  [routes.admin.quotes.$id, quote],
+  [routes.admin.subscriptions, subscriptions],
+  [routes.admin.subscriptions.new, subscriptionsNew],
+  [routes.admin.subscriptions.$id, subscription],
+  [routes.admin.inventory, inventory],
+  [routes.admin.inventory.new, inventoryNew],
 ];
