@@ -202,7 +202,7 @@ describe('/admin/dashboard', () => {
     expect(response.status).toBe(302);
   });
 
-  it('shows the KPIs and links recent orders to the React order page', async () => {
+  it('shows the KPIs and links recent orders to the order page', async () => {
     const page = await html('/admin/dashboard');
     expect(page).toContain('<title>Admin Dashboard</title>');
     expect(page).toContain('1,234');
@@ -211,7 +211,8 @@ describe('/admin/dashboard', () => {
     expect(page).toMatch(
       /<tr[^>]*role="link"[^>]*data-href="\/admin\/orders\/o1"/
     );
-    expect(page).toMatch(
+    expect(page).toMatch(/<a[^>]*href="\/admin\/orders\/o1"/);
+    expect(page).not.toMatch(
       /<a[^>]*href="\/admin\/orders\/o1"[^>]*data-rmx-document/
     );
   });

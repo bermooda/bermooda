@@ -31,7 +31,8 @@ describe('the admin pages Remix serves', () => {
   it('match paths with params, queries and hashes', () => {
     expect(isRemixAdminPage('/admin/dashboard')).toBe(true);
     expect(isRemixAdminPage('/admin/reviews?status=all#top')).toBe(true);
-    expect(isRemixAdminPage('/admin/orders')).toBe(false);
+    expect(isRemixAdminPage('/admin/products')).toBe(false);
+    expect(isRemixAdminPage('/admin/orders/o1')).toBe(true);
     expect(isRemixAdminPage('/admin/dashboard/extra')).toBe(false);
     expect(isRemixAdminPage('/admin/plugins/meilisearch')).toBe(true);
     expect(isRemixAdminPage('/admin/plugins/meilisearch/indexes/1')).toBe(true);
@@ -40,10 +41,11 @@ describe('the admin pages Remix serves', () => {
   });
 
   it('load the document only for pages React Router serves', () => {
-    expect(adminLinkProps('/admin/orders/o1')).toEqual({
+    expect(adminLinkProps('/admin/products/p1')).toEqual({
       'data-rmx-document': '',
     });
     expect(adminLinkProps('/admin/dashboard')).toEqual({});
+    expect(adminLinkProps('/admin/orders/o1')).toEqual({});
     expect(adminLinkProps('/')).toEqual({});
   });
 });

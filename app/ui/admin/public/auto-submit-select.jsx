@@ -13,17 +13,31 @@ import { clientEntry, on } from 'remix/component';
  *   options: Array<{ value: string, label: string }>,
  *   className?: string,
  *   describedBy?: string,
- * }>} handle
+ *   ariaLabel?: string,
+ *   form?: string,
+ * }>} handle `form`: the id of the form to submit, when the select sits
+ *   outside it
  */
 export const AutoSubmitSelect = clientEntry(
   import.meta.url,
   function AutoSubmitSelect(handle) {
     return () => {
-      const { id, name, value, options, className, describedBy } = handle.props;
+      const {
+        id,
+        name,
+        value,
+        options,
+        className,
+        describedBy,
+        ariaLabel,
+        form,
+      } = handle.props;
       return (
         <select
           id={id}
           name={name}
+          form={form}
+          aria-label={ariaLabel}
           aria-describedby={describedBy}
           defaultValue={value}
           className={className}

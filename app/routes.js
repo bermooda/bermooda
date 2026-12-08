@@ -243,6 +243,22 @@ export const routes = remixRoute({
         action: post('/admin/plugins/:pluginId(/*path)'),
       },
     },
+    orders: {
+      index: get('/admin/orders'),
+      $id: {
+        show: get('/admin/orders/:id'),
+        action: post('/admin/orders/:id'),
+        // Invoice PDF
+        documents: { index: get('/admin/orders/:id/documents') },
+      },
+    },
+    returns: { index: get('/admin/returns') },
+    shipments: {
+      $id: {
+        // Packing slip PDF
+        documents: { index: get('/admin/shipments/:id/documents') },
+      },
+    },
   },
 
   // Better Auth APIs, every method (admin staff, shop customers)
@@ -790,15 +806,7 @@ export default [
         'routes/admin/products/$id/merchandising.jsx'
       ),
       route('import', 'routes/admin/import/index.jsx'),
-      // Orders (P5-5)
-      route('orders', 'routes/admin/orders/index.jsx'),
-      route('orders/:id', 'routes/admin/orders/$id.jsx'),
-      route('returns', 'routes/admin/returns/index.jsx'),
-      route('orders/:id/documents', 'routes/admin/orders/$id/documents.jsx'),
-      route(
-        'shipments/:id/documents',
-        'routes/admin/shipments/$id/documents.jsx'
-      ),
+      // Inventory and subscriptions (P5-5)
       route('inventory', 'routes/admin/inventory/index.jsx'),
       route('inventory/new', 'routes/admin/inventory/new.jsx'),
       route('subscriptions', 'routes/admin/subscriptions/index.jsx'),

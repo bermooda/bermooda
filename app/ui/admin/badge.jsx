@@ -43,3 +43,38 @@ export function OrderStatusBadge(handle) {
     );
   };
 }
+
+/**
+ * Badge tones of the return statuses (app/components/admin/
+ * return-status-badge.jsx).
+ *
+ * @type {Record<string, BadgeTone>}
+ */
+export const RETURN_STATUS_TONES = {
+  requested: 'warn',
+  approved: 'accent',
+  received: 'accent',
+  refunded: 'success',
+  exchanged: 'success',
+  cancelled: 'neutral',
+};
+
+/**
+ * The badge of a return status (`admin.returns.status.<status>`, or the raw
+ * status when the catalog has no label).
+ *
+ * @param {import('remix/component').Handle<{ status: string }>} handle
+ */
+export function ReturnStatusBadge(handle) {
+  return () => {
+    const t = getT(handle);
+    const { status } = handle.props;
+    const labelKey = `admin.returns.status.${status}`;
+    const label = t(labelKey);
+    return (
+      <Badge tone={RETURN_STATUS_TONES[status] ?? 'neutral'}>
+        {label === labelKey ? status : label}
+      </Badge>
+    );
+  };
+}

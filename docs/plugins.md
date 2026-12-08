@@ -903,7 +903,7 @@ export const pluginManifest = definePlugin({
 });
 ```
 
-Admin pages on Remix (the dashboard and the customer detail) load blocks with `getAdminSlotBlockComponents(slotName, slotProps)` from `app/core/admin/slots/index.server.js` and render them with `AdminSlotBlocks` (`app/ui/admin/slot-blocks.jsx`), so a block's islands hydrate. The order detail and the product editor are still React: they render blocks to static HTML with `getAdminSlotBlocksMap(slotNames, slotProps)` and the shared `SlotBlocks` component (no islands) until they move to Remix. A block that throws or renders nothing is left out and logged (`Plugin UI failed to render`).
+Admin pages on Remix (the dashboard, the customer detail and the order detail) load blocks with `getAdminSlotBlockComponents(slotName, slotProps)` from `app/core/admin/slots/index.server.js` and render them with `AdminSlotBlocks` (`app/ui/admin/slot-blocks.jsx`), so a block's islands hydrate. The product editor is still React: it renders blocks to static HTML with `getAdminSlotBlocksMap(slotNames, slotProps)` and the shared `SlotBlocks` component (no islands) until it moves to Remix. A block that throws or renders nothing is left out and logged (`Plugin UI failed to render`).
 
 ### Slot props
 
@@ -1046,5 +1046,5 @@ Server-only plugins change nothing.
 1. In `package.json`, set `bermooda.contract` to `2`, raise `bermooda.engine` to `>=0.14.0`, replace the `react`/`react-router` peer dependencies with `remix`, and add `tsconfig.json` (above).
 2. Rewrite each block and route component as `(handle) => () => jsx`, reading props from `handle.props` in the render function. Replace `<Link>` with `<a href>`, `<Form>` with `<form>`, and `useActionData()` with the `actionData` prop.
 3. Move each route's `Component` into its descriptor in `admin/routes/index.server.js` or `storefront/routes/index.server.js`, and delete `routes.client.js` (or keep it: it is still merged by path).
-4. Move browser behavior into islands in a `public/` folder. Blocks in the order detail and product editor slots are static HTML until those pages move to Remix: give them forms and links that work without JavaScript.
+4. Move browser behavior into islands in a `public/` folder. Blocks in the product editor slot are static HTML until that page moves to Remix: give them forms and links that work without JavaScript.
 5. Check the plugin's pages and slots on a dev shop (`npm run dev:server`).

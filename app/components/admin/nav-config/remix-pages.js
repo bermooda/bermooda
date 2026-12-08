@@ -65,6 +65,11 @@ export const REMIX_ADMIN_PAGES = Object.freeze([
   '/admin/themes',
   '/admin/plugins',
   '/admin/plugins/:pluginId(/*path)',
+  '/admin/orders',
+  '/admin/orders/:id',
+  '/admin/orders/:id/documents',
+  '/admin/returns',
+  '/admin/shipments/:id/documents',
 ]);
 
 /**
