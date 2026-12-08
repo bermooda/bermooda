@@ -9,14 +9,14 @@ import {
   jsonListResponse,
   parseAdminListPagination,
   parseJsonBody,
-} from '#/libs/api/admin/index.server';
-import { DOMAIN_EVENTS } from '#/core/events/names';
+} from '#/libs/api/admin/index.server.js';
+import { DOMAIN_EVENTS } from '#/core/events/names/index.js';
 import {
   listSubscriptions,
   createSubscription,
-} from '#/core/webhooks/index.server';
+} from '#/core/webhooks/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 async function index({ request }) {
   const url = new URL(request.url);

@@ -5,7 +5,7 @@ const { settingsGet, settingsSet } = vi.hoisted(() => ({
   settingsSet: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock('#/core/settings/index.server', () => ({
+vi.mock('#/core/settings/index.server.js', () => ({
   get: settingsGet,
   set: settingsSet,
 }));
@@ -14,13 +14,13 @@ import {
   decryptSecret,
   isEncryptedSecret,
   PASSWORD_SETTING_SET,
-} from '#/utils/secrets.server';
+} from '#/utils/secrets.server.js';
 import {
   getPluginSettingSecret,
   loadPluginSettings,
   savePluginSettings,
   savePluginSettingsValues,
-} from '#/core/plugins/settings.server';
+} from '#/core/plugins/settings.server.js';
 
 describe('plugin settings password fields', () => {
   const previousSecret = process.env.BETTER_AUTH_SECRET;
@@ -106,7 +106,7 @@ describe('plugin settings password fields', () => {
   });
 
   it('decrypts stored password secrets for providers', async () => {
-    const { encryptSecret } = await import('#/utils/secrets.server');
+    const { encryptSecret } = await import('#/utils/secrets.server.js');
     const ciphertext = encryptSecret('re_live');
     settingsGet.mockResolvedValue(ciphertext);
 

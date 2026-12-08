@@ -1,1 +1,1 @@
-export { default } from '#/libs/prisma/client.server';
+export { default } from '#/libs/prisma/client.server.js';

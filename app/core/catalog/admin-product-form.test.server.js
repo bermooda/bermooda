@@ -1,15 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('#/libs/prisma.server', () => ({ default: {} }));
-vi.mock('#/core/catalog/index.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({ default: {} }));
+vi.mock('#/core/catalog/index.server.js', () => ({
   publishProduct: vi.fn(),
   unpublishProduct: vi.fn(),
 }));
-vi.mock('#/core/inventory/locations/index.server', () => ({
+vi.mock('#/core/inventory/locations/index.server.js', () => ({
   setDefaultLocationQuantity: vi.fn(),
 }));
 
-import { parseVariantPriceFormData } from '#/core/catalog/admin-product-form.server';
+import { parseVariantPriceFormData } from '#/core/catalog/admin-product-form.server.js';
 
 describe('parseVariantPriceFormData', () => {
   it('converts decimal inputs to cents per variant and currency', () => {

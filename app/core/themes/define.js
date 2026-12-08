@@ -1,4 +1,4 @@
-import { REQUIRED_COMPONENTS } from '#/core/themes/manifest';
+import { REQUIRED_COMPONENTS } from '#/core/themes/manifest.js';
 
 /**
  * Validates theme runtime config (components only). Identity comes from package.json.

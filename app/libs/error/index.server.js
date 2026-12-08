@@ -1,8 +1,8 @@
 import { data } from 'react-router';
 
-import logger from '#/utils/logger.server';
-import { sendErrorAlert, SEVERITY } from '#/libs/alerting/index.server';
-import { buildHandleErrorAlert } from '#/libs/alerting/shared/index.server';
+import logger from '#/utils/logger.server.js';
+import { sendErrorAlert, SEVERITY } from '#/libs/alerting/index.server.js';
+import { buildHandleErrorAlert } from '#/libs/alerting/shared/index.server.js';
 
 /**
  * Handle error

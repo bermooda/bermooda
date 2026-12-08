@@ -2,7 +2,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#/libs/prisma.server', () => {
+vi.mock('#/libs/prisma.server.js', () => {
   const prisma = {
     loyaltyTransaction: {
       findFirst: vi.fn(),
@@ -21,16 +21,16 @@ vi.mock('#/libs/prisma.server', () => {
   return { default: prisma };
 });
 
-vi.mock('#/utils/logger.server', () => ({
+vi.mock('#/utils/logger.server.js', () => ({
   default: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
-vi.mock('#/core/settings/index.server', () => ({
+vi.mock('#/core/settings/index.server.js', () => ({
   get: vi.fn().mockResolvedValue(null),
   set: vi.fn(),
 }));
 
-import prisma from '#/libs/prisma.server';
+import prisma from '#/libs/prisma.server.js';
 import {
   centsToPoints,
   earnLoyaltyPoints,
@@ -43,8 +43,8 @@ import {
   redeemLoyaltyPoints,
   resolveLoyaltyRedemption,
   settleReferral,
-} from '#/core/loyalty/index.server';
-import { get as settingsGet } from '#/core/settings/index.server';
+} from '#/core/loyalty/index.server.js';
+import { get as settingsGet } from '#/core/settings/index.server.js';
 
 beforeEach(() => {
   vi.clearAllMocks();

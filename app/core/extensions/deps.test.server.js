@@ -12,7 +12,7 @@ import {
   hasRuntimeDependencies,
   listExtensionPackages,
   runtimeDependencyNamesFromPackage,
-} from '#/core/extensions/deps.server';
+} from '#/core/extensions/deps.server.js';
 
 /** @type {string} */
 let appDir;

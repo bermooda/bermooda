@@ -1,7 +1,7 @@
 // app/core/catalog/types/index.server.js
 // Bundle expansion helpers for inventory.
 
-import prisma from '#/libs/prisma.server';
+import prisma from '#/libs/prisma.server.js';
 
 async function getBundleComponents(productId) {
   return prisma.bundleItem.findMany({

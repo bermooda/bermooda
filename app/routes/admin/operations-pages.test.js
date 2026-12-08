@@ -24,7 +24,7 @@ const mocks = vi.hoisted(() => ({
   loggerError: vi.fn(),
 }));
 
-vi.mock('#/libs/auth/admin/index.server', async (importOriginal) => {
+vi.mock('#/libs/auth/admin/index.server.js', async (importOriginal) => {
   const original = await importOriginal();
   const { redirect } = await import('remix/response/redirect');
   return {
@@ -37,7 +37,7 @@ vi.mock('#/libs/auth/admin/index.server', async (importOriginal) => {
     },
   };
 });
-vi.mock('#/core/i18n/index.server', async (importOriginal) => ({
+vi.mock('#/core/i18n/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   getAdminRequestLocale: vi.fn(async () => 'en'),
   loadMessages: vi.fn(async () => {
@@ -46,7 +46,7 @@ vi.mock('#/core/i18n/index.server', async (importOriginal) => ({
     return JSON.parse(await readFile(url, 'utf8'));
   }),
 }));
-vi.mock('#/core/b2b/index.server', async (importOriginal) => ({
+vi.mock('#/core/b2b/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   loadQuoteAdminIndexData: mocks.loadQuoteAdminIndexData,
   sendQuote: mocks.sendQuote,
@@ -55,14 +55,14 @@ vi.mock('#/core/b2b/index.server', async (importOriginal) => ({
   listCompanies: mocks.listCompanies,
   listVariantsForQuoteForm: mocks.listVariantsForQuoteForm,
 }));
-vi.mock('#/core/subscriptions/index.server', async (importOriginal) => ({
+vi.mock('#/core/subscriptions/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   loadSubscriptionPlanAdminData: mocks.loadSubscriptionPlanAdminData,
   getSubscriptionPlan: mocks.getSubscriptionPlan,
   createSubscriptionPlan: mocks.createSubscriptionPlan,
   updateSubscriptionPlan: mocks.updateSubscriptionPlan,
 }));
-vi.mock('#/core/inventory/index.server', async (importOriginal) => ({
+vi.mock('#/core/inventory/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   ensureDefaultLocation: mocks.ensureDefaultLocation,
   listRecentVariantsForInventory: mocks.listRecentVariantsForInventory,
@@ -71,7 +71,7 @@ vi.mock('#/core/inventory/index.server', async (importOriginal) => ({
   setInventoryLevelQuantity: mocks.setInventoryLevelQuantity,
   createLocation: mocks.createLocation,
 }));
-vi.mock('#/utils/logger.server', () => ({
+vi.mock('#/utils/logger.server.js', () => ({
   default: {
     error: mocks.loggerError,
     warn: vi.fn(),
@@ -79,12 +79,12 @@ vi.mock('#/utils/logger.server', () => ({
     debug: vi.fn(),
   },
 }));
-vi.mock('#/libs/alerting/index.server', async (importOriginal) => ({
+vi.mock('#/libs/alerting/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   sendErrorAlert: vi.fn(),
 }));
 
-import { fetchApp } from '#/test/helpers/router';
+import { fetchApp } from '#/test/helpers/router.js';
 
 const ADMIN = { id: 'u1', name: 'Ada Lovelace', email: 'ada@example.com' };
 

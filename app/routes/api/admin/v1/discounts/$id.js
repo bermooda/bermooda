@@ -9,14 +9,14 @@ import {
   jsonDomainError,
   jsonResourceOr404,
   parseJsonBody,
-} from '#/libs/api/admin/index.server';
+} from '#/libs/api/admin/index.server.js';
 import {
   getDiscount,
   updateDiscount,
   deleteDiscount,
-} from '#/core/discounts/index.server';
+} from '#/core/discounts/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 async function show({ params }) {
   const discount = await getDiscount(params.id);

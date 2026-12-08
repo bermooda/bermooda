@@ -3,16 +3,16 @@
 import { redirect } from 'remix/response/redirect';
 import { createController } from 'remix/router';
 
-import { handleError } from '#/libs/error/index.server';
+import { handleError } from '#/libs/error/index.server.js';
 import {
   createCollection,
   loadCollectionAdminEditorOptions,
   parseCollectionAdminForm,
-} from '#/core/collections/index.server';
+} from '#/core/collections/index.server.js';
 
-import { routes } from '#/routes';
-import { AdminCollectionEditorPage } from '#/ui/admin/collections-page';
-import { renderAdminPage } from '#/ui/admin/page.server';
+import { routes } from '#/routes.js';
+import { AdminCollectionEditorPage } from '#/ui/admin/collections-page.jsx';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
 
 /**
  * The message for a failed save: the validation message, or a generic one

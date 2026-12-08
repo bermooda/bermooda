@@ -7,8 +7,8 @@ import {
   resolveProductDisplayPrice,
   resolveProductHref,
   resolveProductSlug,
-} from '#/core/catalog/display';
-import { parseShippingAddressSnapshot } from '#/core/orders/address-snapshot';
+} from '#/core/catalog/display/index.js';
+import { parseShippingAddressSnapshot } from '#/core/orders/address-snapshot.js';
 
 describe('catalog display helpers', () => {
   it('resolveProductSlug handles nested slug objects', () => {

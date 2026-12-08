@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // Mocks — must be declared before imports
 // ---------------------------------------------------------------------------
 
-vi.mock('#/libs/prisma.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({
   default: {
     checkoutSession: {
       findUnique: vi.fn(),
@@ -48,57 +48,57 @@ vi.mock('#/libs/prisma.server', () => ({
   },
 }));
 
-vi.mock('#/core/events/index.server', async () => {
-  const actual = await vi.importActual('#/core/events/index.server');
+vi.mock('#/core/events/index.server.js', async () => {
+  const actual = await vi.importActual('#/core/events/index.server.js');
   return {
     ...actual,
     emitBefore: vi.fn(),
   };
 });
 
-vi.mock('#/core/events/job.server', () => ({
+vi.mock('#/core/events/job.server.js', () => ({
   queueEmit: vi.fn(),
 }));
 
-vi.mock('#/core/inventory/index.server', () => ({
+vi.mock('#/core/inventory/index.server.js', () => ({
   decrementInventory: vi.fn(),
   incrementInventory: vi.fn(),
 }));
 
-vi.mock('#/core/discounts/index.server', () => ({
+vi.mock('#/core/discounts/index.server.js', () => ({
   persistOrderDiscounts: vi.fn(),
 }));
 
-vi.mock('#/core/tax/index.server', () => ({
+vi.mock('#/core/tax/index.server.js', () => ({
   computeActiveTax: vi.fn(),
 }));
 
-vi.mock('#/core/checkout/totals.server', () => ({
+vi.mock('#/core/checkout/totals.server.js', () => ({
   computeTotals: vi.fn(),
 }));
 
-vi.mock('#/core/catalog/types/index.server', () => ({
+vi.mock('#/core/catalog/types/index.server.js', () => ({
   expandBundleInventoryItems: vi.fn(),
 }));
 
-vi.mock('#/core/store-credit/index.server', () => ({
+vi.mock('#/core/store-credit/index.server.js', () => ({
   redeemStoreCredit: vi.fn(),
 }));
 
-vi.mock('#/core/gift-cards/index.server', () => ({
+vi.mock('#/core/gift-cards/index.server.js', () => ({
   redeemGiftCard: vi.fn(),
 }));
 
-vi.mock('#/core/payments/index.server', () => ({
+vi.mock('#/core/payments/index.server.js', () => ({
   getProvider: vi.fn(),
 }));
 
-vi.mock('#/core/settings/index.server', async (importOriginal) => ({
+vi.mock('#/core/settings/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   getEnabledCurrencies: vi.fn().mockResolvedValue(['USD', 'EUR']),
 }));
 
-vi.mock('#/utils/logger.server', () => ({
+vi.mock('#/utils/logger.server.js', () => ({
   default: {
     info: vi.fn(),
     error: vi.fn(),
@@ -110,17 +110,17 @@ vi.mock('#/utils/logger.server', () => ({
 // Imports (after mocks)
 // ---------------------------------------------------------------------------
 
-import prisma from '#/libs/prisma.server';
-import { expandBundleInventoryItems } from '#/core/catalog/types/index.server';
-import { CHECKOUT_STEP } from '#/core/checkout/session';
-import { computeTotals } from '#/core/checkout/totals.server';
-import { persistOrderDiscounts } from '#/core/discounts/index.server';
-import { emitBefore } from '#/core/events/index.server';
-import { queueEmit } from '#/core/events/job.server';
+import prisma from '#/libs/prisma.server.js';
+import { expandBundleInventoryItems } from '#/core/catalog/types/index.server.js';
+import { CHECKOUT_STEP } from '#/core/checkout/session.js';
+import { computeTotals } from '#/core/checkout/totals.server.js';
+import { persistOrderDiscounts } from '#/core/discounts/index.server.js';
+import { emitBefore } from '#/core/events/index.server.js';
+import { queueEmit } from '#/core/events/job.server.js';
 import {
   decrementInventory,
   incrementInventory,
-} from '#/core/inventory/index.server';
+} from '#/core/inventory/index.server.js';
 import {
   placeOrder,
   getOrder,
@@ -137,8 +137,8 @@ import {
   createRefund,
   registerPaymentEventHandlers,
   deriveFulfillmentStatus,
-} from '#/core/orders/index.server';
-import { getProvider } from '#/core/payments/index.server';
+} from '#/core/orders/index.server.js';
+import { getProvider } from '#/core/payments/index.server.js';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -746,7 +746,7 @@ describe('addShipment', () => {
 
   it('does not write shipment rows when a before-hook vetoes', async () => {
     const { HookAbortError } = await vi.importActual(
-      '#/core/events/index.server'
+      '#/core/events/index.server.js'
     );
     prisma.order.findUnique.mockResolvedValue({
       id: 'order_1',
@@ -817,7 +817,7 @@ describe('markShipped', () => {
 
   it('does not update shipment rows when a before-hook vetoes', async () => {
     const { HookAbortError } = await vi.importActual(
-      '#/core/events/index.server'
+      '#/core/events/index.server.js'
     );
     prisma.shipment.findUnique.mockResolvedValue({
       id: 'ship_1',

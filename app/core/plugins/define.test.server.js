@@ -10,7 +10,7 @@ import {
   definePlugin,
   defineProvider,
   defineProviders,
-} from '#/core/plugins/define.server';
+} from '#/core/plugins/define.server.js';
 
 describe('define.server — cycle-safe define helpers', () => {
   it('exports defineProvider as a function without loading the registry', () => {

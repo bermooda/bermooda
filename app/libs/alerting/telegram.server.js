@@ -1,9 +1,9 @@
-import { createTelegramNotifier } from '#/libs/telegram.server';
+import { createTelegramNotifier } from '#/libs/telegram.server.js';
 
 /**
  * Built-in Telegram alert provider adapter.
  *
- * @returns {import('#/libs/alerting-types.server').AlertProvider}
+ * @returns {import('#/libs/alerting-types.server.js').AlertProvider}
  */
 export function createTelegramAlertProvider() {
   return {

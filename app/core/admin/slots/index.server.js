@@ -1,8 +1,8 @@
 // app/core/admin/slots/index.server.js
 // Admin slot catalog and plugin block resolution for admin views.
 
-import { renderSlotBlocksHtml } from '#/core/plugins/html.server';
-import { getPluginBlocksForSlot } from '#/core/plugins/index.server';
+import { renderSlotBlocksHtml } from '#/core/plugins/html.server.js';
+import { getPluginBlocksForSlot } from '#/core/plugins/index.server.js';
 
 /**
  * Well-known slot names available for plugin blocks in admin views.

@@ -5,13 +5,13 @@
 // so its islands work; on the root path, a plugin with settings shows its
 // manifest-driven settings form above it.
 
-import { Breadcrumbs } from '#/ui/admin/breadcrumbs';
-import { PageHeader } from '#/ui/admin/page-header';
-import { ErrorAlert, SuccessAlert } from '#/ui/admin/public/alert';
-import { FormSection } from '#/ui/admin/public/form-section';
-import { getT } from '#/ui/app-context';
-import { Field, Input, Select } from '#/ui/public/form';
-import { PendingButton } from '#/ui/public/pending-button';
+import { Breadcrumbs } from '#/ui/admin/breadcrumbs.jsx';
+import { PageHeader } from '#/ui/admin/page-header.jsx';
+import { ErrorAlert, SuccessAlert } from '#/ui/admin/public/alert.jsx';
+import { FormSection } from '#/ui/admin/public/form-section.jsx';
+import { getT } from '#/ui/app-context.jsx';
+import { Field, Input, Select } from '#/ui/public/form.jsx';
+import { PendingButton } from '#/ui/public/pending-button.jsx';
 
 /**
  * @typedef {{

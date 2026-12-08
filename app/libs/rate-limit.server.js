@@ -1,8 +1,8 @@
 // app/libs/rate-limit.server.js
 // Preset rate-limit policies and enforcement helpers.
 
-import { consumeRateLimit } from '#/utils/rate-limit/index.server';
-import { getClientIp } from '#/utils/request/index.server';
+import { consumeRateLimit } from '#/utils/rate-limit/index.server.js';
+import { getClientIp } from '#/utils/request/index.server.js';
 
 /** @type {Record<string, { limit: number, windowMs: number }>} */
 export const RATE_LIMITS = {

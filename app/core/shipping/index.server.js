@@ -1,16 +1,16 @@
 // app/core/shipping/index.server.js
 // Shipping provider registry + built-in flat-rate adapter.
 
-import { summarizeCartLines } from '#/core/cart/lines';
-import { get as settingsGet } from '#/core/settings/index.server';
-import { loadShippingZones } from '#/core/shipping/zones-input';
+import { summarizeCartLines } from '#/core/cart/lines/index.js';
+import { get as settingsGet } from '#/core/settings/index.server.js';
+import { loadShippingZones } from '#/core/shipping/zones-input.js';
 
 export {
   DEFAULT_ZONES,
   loadShippingZones,
   normalizeShippingZone,
   parseAdminShippingZonesInput,
-} from '#/core/shipping/zones-input';
+} from '#/core/shipping/zones-input.js';
 
 /**
  * Compute flat-rate shipping cents for a zone and cart subtotal.

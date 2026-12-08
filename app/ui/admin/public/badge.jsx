@@ -3,7 +3,7 @@
 // app/components/admin/badge.jsx, unchanged. In `public/` so islands can
 // render it too.
 
-import { cx } from '#/ui/public/cx';
+import { cx } from '#/ui/public/cx.js';
 
 /** @typedef {'neutral' | 'success' | 'warn' | 'danger' | 'accent'} BadgeTone */
 

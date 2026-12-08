@@ -2,8 +2,8 @@
 // The bermooda logo in the page's color mode (port of
 // app/components/ui/logo.jsx).
 
-import { getColorMode } from '#/ui/app-context';
-import { cx } from '#/ui/public/cx';
+import { getColorMode } from '#/ui/app-context.jsx';
+import { cx } from '#/ui/public/cx.js';
 
 const LIGHT = '/assets/images/logo.svg';
 const DARK = '/assets/images/logo-dark.svg';

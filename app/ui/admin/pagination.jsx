@@ -4,8 +4,8 @@
 // keeps the list's other query parameters (React: `setSearchParams`), so
 // paging works without JavaScript.
 
-import { getT } from '#/ui/app-context';
-import { Button } from '#/ui/public/button';
+import { getT } from '#/ui/app-context.jsx';
+import { Button } from '#/ui/public/button.jsx';
 
 /**
  * Renders nothing for a single page.

@@ -1,7 +1,7 @@
 // app/core/inventory/locations/index.server.js
 // Location helpers and inventory-level sync for W7 multi-location inventory.
 
-import prisma from '#/libs/prisma.server';
+import prisma from '#/libs/prisma.server.js';
 
 const DEFAULT_LOCATION_CODE = 'default';
 

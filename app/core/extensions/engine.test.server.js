@@ -6,7 +6,7 @@ import {
   checkExtensionEngine,
   getAppVersion,
   isEngineCompatible,
-} from '#/core/extensions/engine.server';
+} from '#/core/extensions/engine.server.js';
 
 describe('assertEngineRange', () => {
   it('returns trimmed range when valid', () => {

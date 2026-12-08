@@ -9,8 +9,8 @@ import {
   serializeJsonLd,
   serializeSeoSettings,
   truncateMetaDescription,
-} from '#/core/seo/input';
-import { SETTING_KEYS } from '#/core/settings/keys';
+} from '#/core/seo/input/index.js';
+import { SETTING_KEYS } from '#/core/settings/keys.js';
 
 describe('parseSeoSettingsInput', () => {
   it('normalizes SEO fields', () => {

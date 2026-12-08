@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   parsePublicSearchParams,
   resolveSearchSort,
-} from '#/core/search/params';
+} from '#/core/search/params/index.js';
 
 describe('resolveSearchSort', () => {
   it('maps relevance to relevance', () => {

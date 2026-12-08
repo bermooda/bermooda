@@ -8,7 +8,7 @@
 
 import * as tabs from '@remix-run/ui/tabs';
 
-import { cx } from '#/ui/public/cx';
+import { cx } from '#/ui/public/cx.js';
 
 /**
  * @param {import('remix/component').Handle<{

@@ -1,12 +1,12 @@
 // app/core/channels/index.server.js
 // Multi-store sales channels: domain resolution, catalog visibility, pricing.
 
-import logger from '#/utils/logger.server';
-import prisma from '#/libs/prisma.server';
+import logger from '#/utils/logger.server.js';
+import prisma from '#/libs/prisma.server.js';
 import {
   getEnabledCurrencies,
   getEnabledLocales,
-} from '#/core/settings/index.server';
+} from '#/core/settings/index.server.js';
 
 export const DEFAULT_CHANNEL_LIST_LIMIT = 20;
 export const MAX_CHANNEL_LIST_RESULTS = 100;

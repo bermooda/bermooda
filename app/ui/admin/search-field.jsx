@@ -2,9 +2,9 @@
 // Search input of admin lists: the markup and class strings of
 // app/components/admin/search-field.jsx, unchanged (a GET form).
 
-import { cx } from '#/ui/public/cx';
-import { controlClassName } from '#/ui/public/form';
-import { MagnifyingGlassIcon } from '#/ui/public/icons/outline-24';
+import { cx } from '#/ui/public/cx.js';
+import { controlClassName } from '#/ui/public/form.jsx';
+import { MagnifyingGlassIcon } from '#/ui/public/icons/outline-24.js';
 
 /**
  * @param {import('remix/component').Handle<{

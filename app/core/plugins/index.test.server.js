@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // Mocks — must be declared before any imports that use the mocked modules.
 // ---------------------------------------------------------------------------
 
-vi.mock('#/utils/logger.server', () => ({
+vi.mock('#/utils/logger.server.js', () => ({
   default: {
     child: vi.fn(() => ({
       info: vi.fn(),
@@ -21,11 +21,11 @@ vi.mock('#/utils/logger.server', () => ({
   },
 }));
 
-vi.mock('#/core/i18n/index.server', () => ({
+vi.mock('#/core/i18n/index.server.js', () => ({
   loadMessages: vi.fn().mockResolvedValue({}),
 }));
 
-vi.mock('#/core/events/job.server', () => ({
+vi.mock('#/core/events/job.server.js', () => ({
   queueEmit: vi.fn(),
 }));
 
@@ -66,34 +66,34 @@ const { settingsGet, settingsSet } = vi.hoisted(() => ({
   settingsSet: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock('#/core/settings/index.server', () => ({
+vi.mock('#/core/settings/index.server.js', () => ({
   get: settingsGet,
   set: settingsSet,
 }));
 
-vi.mock('#/core/payments/index.server', () => ({
+vi.mock('#/core/payments/index.server.js', () => ({
   registerProvider: registerPaymentProvider,
   unregisterProvider: unregisterPaymentProvider,
 }));
 
-vi.mock('#/core/shipping/index.server', () => ({
+vi.mock('#/core/shipping/index.server.js', () => ({
   registerProvider: registerShippingProvider,
   unregisterProvider: unregisterShippingProvider,
 }));
 
-vi.mock('#/core/tax/index.server', () => ({
+vi.mock('#/core/tax/index.server.js', () => ({
   registerProvider: registerTaxProvider,
   unregisterProvider: unregisterTaxProvider,
 }));
 
-vi.mock('#/core/search/index.server', () => ({
+vi.mock('#/core/search/index.server.js', () => ({
   registerProvider: registerSearchProvider,
   unregisterProvider: unregisterSearchProvider,
   setDefaultProvider: setDefaultSearchProvider,
   getDefaultProviderId: getDefaultSearchProviderId,
 }));
 
-vi.mock('#/libs/email/index.server', () => ({
+vi.mock('#/libs/email/index.server.js', () => ({
   registerProvider: registerEmailProvider,
   unregisterProvider: unregisterEmailProvider,
   setActiveProvider: setActiveEmailProvider,
@@ -112,7 +112,7 @@ const mockSetting = {
   findUnique: vi.fn(),
 };
 
-vi.mock('#/libs/prisma.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({
   default: {
     pluginData: mockPluginData,
     setting: mockSetting,
@@ -144,7 +144,7 @@ const {
   __resetRegistry,
   _registry,
   _buildCtx,
-} = await import('#/core/plugins/index.server');
+} = await import('#/core/plugins/index.server.js');
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -559,7 +559,7 @@ describe('enable', () => {
 
   it('registers before.* hooks with an attribution wrapper', async () => {
     const { deny, emitBefore, _handlers } =
-      await import('#/core/events/index.server');
+      await import('#/core/events/index.server.js');
 
     const manifest = validPlugin({
       id: 'plugin-before',
@@ -587,7 +587,7 @@ describe('enable', () => {
 
   it('leaves an explicitly-set pluginId on HookAbortError untouched', async () => {
     const { deny, emitBefore, _handlers } =
-      await import('#/core/events/index.server');
+      await import('#/core/events/index.server.js');
 
     const manifest = validPlugin({
       id: 'plugin-before-2',
@@ -735,7 +735,7 @@ describe('enable', () => {
   });
 
   it('unwinds hooks and providers when onEnable throws', async () => {
-    const { _handlers } = await import('#/core/events/index.server');
+    const { _handlers } = await import('#/core/events/index.server.js');
     const handler = vi.fn();
     const onEnable = vi.fn().mockRejectedValue(new Error('bootstrap failed'));
 
@@ -837,14 +837,14 @@ describe('disable', () => {
 
     await _disable('plugin-e');
 
-    const { _handlers } = await import('#/core/events/index.server');
+    const { _handlers } = await import('#/core/events/index.server.js');
     expect(_handlers.get('order.created') ?? []).not.toContain(wrappedHandler);
     expect(_registry.get('plugin-e').handlers.size).toBe(0);
   });
 
   it('deregisters wrapped before.* handlers so emitBefore runs no handler', async () => {
     const { deny, emitBefore, _handlers } =
-      await import('#/core/events/index.server');
+      await import('#/core/events/index.server.js');
 
     const manifest = validPlugin({
       id: 'plugin-before-disable',

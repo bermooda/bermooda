@@ -7,8 +7,8 @@
 
 import { clientEntry, on } from 'remix/component';
 
-import { cx } from '#/ui/public/cx';
-import { Field, Input, Select } from '#/ui/public/form';
+import { cx } from '#/ui/public/cx.js';
+import { Field, Input, Select } from '#/ui/public/form.jsx';
 
 const TYPE_SELECT_ID = 'discount-type';
 

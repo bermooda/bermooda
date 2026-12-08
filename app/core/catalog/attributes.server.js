@@ -1,7 +1,7 @@
 // app/core/catalog/attributes.server.js
 // Product attribute CRUD for faceted search metadata.
 
-import prisma from '#/libs/prisma.server';
+import prisma from '#/libs/prisma.server.js';
 
 export async function listProductAttributes(productId) {
   return prisma.productAttribute.findMany({

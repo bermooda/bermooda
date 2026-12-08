@@ -1,20 +1,20 @@
 // app/core/wishlists/index.server.js
 // Customer wishlists.
 
-import prisma from '#/libs/prisma.server';
-import { containsFilter } from '#/libs/prisma/filters/index.server';
+import prisma from '#/libs/prisma.server.js';
+import { containsFilter } from '#/libs/prisma/filters/index.server.js';
 import {
   buildPaginationMeta,
   buildPrismaPagination,
   parseListPagination,
   readQueryParam,
-} from '#/libs/prisma/pagination/index.server';
+} from '#/libs/prisma/pagination/index.server.js';
 import {
   loadProductSlugMap,
   loadProductTitleMap,
-} from '#/core/catalog/translations.server';
-import { getCustomer } from '#/core/customers/index.server';
-import { resolveCatalogMediaUrl } from '#/core/storage/media';
+} from '#/core/catalog/translations.server.js';
+import { getCustomer } from '#/core/customers/index.server.js';
+import { resolveCatalogMediaUrl } from '#/core/storage/media/index.js';
 
 export const DEFAULT_WISHLIST_LIST_LIMIT = 20;
 export const MAX_WISHLIST_LIST_RESULTS = 100;

@@ -2,7 +2,7 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-vi.mock('#/libs/prisma.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({
   default: {
     posSession: {
       findMany: vi.fn(),
@@ -21,16 +21,16 @@ vi.mock('#/libs/prisma.server', () => ({
   },
 }));
 
-vi.mock('#/utils/logger.server', () => ({
+vi.mock('#/utils/logger.server.js', () => ({
   default: { info: vi.fn(), error: vi.fn() },
 }));
 
-vi.mock('#/core/inventory/index.server', () => ({
+vi.mock('#/core/inventory/index.server.js', () => ({
   listLocations: vi.fn(),
 }));
 
-import prisma from '#/libs/prisma.server';
-import { listLocations } from '#/core/inventory/index.server';
+import prisma from '#/libs/prisma.server.js';
+import { listLocations } from '#/core/inventory/index.server.js';
 import {
   buildSessionWhere,
   closePosSession,
@@ -45,7 +45,7 @@ import {
   parseSessionListParams,
   serializePosOrder,
   serializeSession,
-} from '#/core/pos/index.server';
+} from '#/core/pos/index.server.js';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -302,7 +302,8 @@ describe('loadPosAdminIndexData dependencies', () => {
     prisma.posSession.findMany.mockResolvedValue([]);
     prisma.posSession.count.mockResolvedValue(0);
 
-    const { loadPosAdminIndexData } = await import('#/core/pos/index.server');
+    const { loadPosAdminIndexData } =
+      await import('#/core/pos/index.server.js');
     const data = await loadPosAdminIndexData({ staffId: 'staff-1' });
 
     expect(listLocations).toHaveBeenCalled();

@@ -4,13 +4,13 @@
 import { redirect } from 'remix/response/redirect';
 import { createController } from 'remix/router';
 
-import { handleError } from '#/libs/error/index.server';
-import { DOMAIN_EVENTS } from '#/core/events/names';
-import { createSubscription } from '#/core/webhooks/index.server';
+import { handleError } from '#/libs/error/index.server.js';
+import { DOMAIN_EVENTS } from '#/core/events/names/index.js';
+import { createSubscription } from '#/core/webhooks/index.server.js';
 
-import { routes } from '#/routes';
-import { AdminWebhookNewPage } from '#/ui/admin/api-settings-page';
-import { renderAdminPage } from '#/ui/admin/page.server';
+import { routes } from '#/routes.js';
+import { AdminWebhookNewPage } from '#/ui/admin/api-settings-page.jsx';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
 
 /**
  * @param {import('remix/router').RequestContext} context

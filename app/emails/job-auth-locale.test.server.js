@@ -8,7 +8,7 @@ const jobState = vi.hoisted(() => ({
   sendVerificationEmail: vi.fn(),
 }));
 
-vi.mock('#/utils/logger.server', () => ({
+vi.mock('#/utils/logger.server.js', () => ({
   default: {
     info: vi.fn(),
     warn: vi.fn(),
@@ -18,21 +18,21 @@ vi.mock('#/utils/logger.server', () => ({
   },
 }));
 
-vi.mock('#/libs/config', () => ({
+vi.mock('#/libs/config/index.js', () => ({
   default: { baseUrl: 'http://localhost:3000' },
 }));
 
-vi.mock('#/libs/prisma.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({
   default: {
     order: { findUnique: vi.fn() },
   },
 }));
 
-vi.mock('#/core/events/index.server', () => ({
+vi.mock('#/core/events/index.server.js', () => ({
   on: vi.fn(),
 }));
 
-vi.mock('#/libs/queue.server', () => ({
+vi.mock('#/libs/queue.server.js', () => ({
   default: { id: 'queue' },
   defineQueueJob: vi.fn((name, options) => {
     const add = vi.fn();
@@ -42,11 +42,11 @@ vi.mock('#/libs/queue.server', () => ({
   createThrottledJob: (fn) => fn,
 }));
 
-vi.mock('#/emails/locale.server', () => ({
+vi.mock('#/emails/locale.server.js', () => ({
   resolveAuthEmailLocale: jobState.resolveAuthEmailLocale,
 }));
 
-vi.mock('#/emails/index.server', () => ({
+vi.mock('#/emails/index.server.jsx', () => ({
   sendPasswordResetEmail: jobState.sendPasswordResetEmail,
   sendStaffInviteEmail: vi.fn(),
   sendTwoFactorOtpEmail: vi.fn(),
@@ -71,7 +71,7 @@ describe('auth email queue locale preference', () => {
   });
 
   it('queues password reset with preferCustomerLocale on the payload', async () => {
-    const { queuePasswordResetEmail } = await import('#/emails/job.server');
+    const { queuePasswordResetEmail } = await import('#/emails/job.server.js');
 
     queuePasswordResetEmail('a@b.com', 'Ada', 'https://example.com/reset', {
       preferCustomerLocale: true,
@@ -101,7 +101,7 @@ describe('auth email queue locale preference', () => {
 
   it('defaults preferCustomerLocale to false on queue helpers', async () => {
     const { queuePasswordResetEmail, queueVerifyEmail } =
-      await import('#/emails/job.server');
+      await import('#/emails/job.server.js');
 
     queuePasswordResetEmail('a@b.com', 'Ada', 'https://example.com/reset');
     queueVerifyEmail('a@b.com', 'Ada', 'https://example.com/verify');
@@ -115,7 +115,7 @@ describe('auth email queue locale preference', () => {
   });
 
   it('password_reset processor uses settings-only when preferCustomerLocale is false', async () => {
-    await import('#/emails/job.server');
+    await import('#/emails/job.server.js');
 
     await jobState.jobs.password_reset_email.process({
       email: 'admin@example.com',
@@ -137,7 +137,7 @@ describe('auth email queue locale preference', () => {
   });
 
   it('verify_email processor prefers customer locale when payload flag is true', async () => {
-    await import('#/emails/job.server');
+    await import('#/emails/job.server.js');
 
     await jobState.jobs.verify_email.process({
       email: 'cust@example.com',

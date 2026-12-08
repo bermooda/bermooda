@@ -3,9 +3,9 @@ import { networkInterfaces } from 'os';
 import bcrypt from 'bcryptjs';
 import { createAuthMiddleware } from 'better-auth/api';
 
-import config, { resolveDevPort } from '#/libs/config';
-import logger from '#/utils/logger.server';
-import { queueVerifyEmail } from '#/emails/job.server';
+import config, { resolveDevPort } from '#/libs/config/index.js';
+import logger from '#/utils/logger.server.js';
+import { queueVerifyEmail } from '#/emails/job.server.js';
 
 export const IS_DEV = process.env.NODE_ENV === 'development';
 

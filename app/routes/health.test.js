@@ -4,11 +4,11 @@ const { prisma } = vi.hoisted(() => ({
   prisma: { user: { count: vi.fn() } },
 }));
 
-vi.mock('#/libs/prisma.server', () => ({ default: prisma }));
+vi.mock('#/libs/prisma.server.js', () => ({ default: prisma }));
 
-import logger from '#/utils/logger.server';
+import logger from '#/utils/logger.server.js';
 
-import { fetchApp } from '#/test/helpers/router';
+import { fetchApp } from '#/test/helpers/router.js';
 
 const TOKEN = 'health-secret';
 

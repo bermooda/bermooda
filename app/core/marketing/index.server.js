@@ -14,7 +14,7 @@ export {
   deleteSegment,
   customerMatchesSegment,
   resolveSegmentCustomers,
-} from '#/core/marketing/segments.server';
+} from '#/core/marketing/segments.server.js';
 
 export {
   parseCreateCampaignInput,
@@ -22,7 +22,7 @@ export {
   getCampaign,
   createCampaign,
   sendCampaign,
-} from '#/core/marketing/campaigns.server';
+} from '#/core/marketing/campaigns.server.js';
 
 export {
   DEFAULT_ABANDONED_CART_SEQUENCES,
@@ -34,4 +34,4 @@ export {
   updateAbandonedCartSequence,
   processAbandonedCarts,
   seedDefaultAbandonedCartSequences,
-} from '#/core/marketing/abandoned-cart.server';
+} from '#/core/marketing/abandoned-cart.server.js';

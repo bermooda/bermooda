@@ -2,7 +2,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#/libs/prisma.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({
   default: {
     productVariant: {
       findUnique: vi.fn(),
@@ -15,19 +15,22 @@ vi.mock('#/libs/prisma.server', () => ({
   },
 }));
 
-vi.mock('#/core/catalog/index.server', () => ({
+vi.mock('#/core/catalog/index.server.js', () => ({
   createProduct: vi.fn(),
   updateProduct: vi.fn(),
 }));
 
-vi.mock('#/core/customers/index.server', () => ({
+vi.mock('#/core/customers/index.server.js', () => ({
   createCustomer: vi.fn(),
   updateCustomer: vi.fn(),
 }));
 
-import prisma from '#/libs/prisma.server';
-import { createProduct, updateProduct } from '#/core/catalog/index.server';
-import { createCustomer, updateCustomer } from '#/core/customers/index.server';
+import prisma from '#/libs/prisma.server.js';
+import { createProduct, updateProduct } from '#/core/catalog/index.server.js';
+import {
+  createCustomer,
+  updateCustomer,
+} from '#/core/customers/index.server.js';
 import {
   importCustomersCsv,
   importProductsCsv,
@@ -37,7 +40,7 @@ import {
   runImport,
   serializeImportResult,
   validateImportType,
-} from '#/core/imports/index.server';
+} from '#/core/imports/index.server.js';
 
 describe('imports', () => {
   beforeEach(() => {

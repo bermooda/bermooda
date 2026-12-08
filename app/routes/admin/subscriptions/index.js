@@ -2,12 +2,12 @@
 
 import { createController } from 'remix/router';
 
-import { parseAdminSearchParams } from '#/libs/api/admin-ui/index.server';
-import { loadSubscriptionPlanAdminData } from '#/core/subscriptions/index.server';
+import { parseAdminSearchParams } from '#/libs/api/admin-ui/index.server.js';
+import { loadSubscriptionPlanAdminData } from '#/core/subscriptions/index.server.js';
 
-import { routes } from '#/routes';
-import { renderAdminPage } from '#/ui/admin/page.server';
-import { AdminSubscriptionsPage } from '#/ui/admin/subscriptions-page';
+import { routes } from '#/routes.js';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
+import { AdminSubscriptionsPage } from '#/ui/admin/subscriptions-page.jsx';
 
 const PAGE_SIZE = 20;
 

@@ -24,7 +24,7 @@ const mocks = vi.hoisted(() => ({
   sendErrorAlert: vi.fn(),
 }));
 
-vi.mock('#/libs/auth/admin/index.server', async (importOriginal) => {
+vi.mock('#/libs/auth/admin/index.server.js', async (importOriginal) => {
   const original = await importOriginal();
   const { redirect } = await import('remix/response/redirect');
   return {
@@ -37,7 +37,7 @@ vi.mock('#/libs/auth/admin/index.server', async (importOriginal) => {
     },
   };
 });
-vi.mock('#/core/i18n/index.server', async (importOriginal) => ({
+vi.mock('#/core/i18n/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   getAdminRequestLocale: vi.fn(async () => 'en'),
   loadMessages: vi.fn(async () => {
@@ -46,7 +46,7 @@ vi.mock('#/core/i18n/index.server', async (importOriginal) => ({
     return JSON.parse(await readFile(url, 'utf8'));
   }),
 }));
-vi.mock('#/core/settings/index.server', async (importOriginal) => {
+vi.mock('#/core/settings/index.server.js', async (importOriginal) => {
   const original = await importOriginal();
   return {
     ...original,
@@ -55,7 +55,7 @@ vi.mock('#/core/settings/index.server', async (importOriginal) => {
     ),
   };
 });
-vi.mock('#/core/themes/index.server', async (importOriginal) => ({
+vi.mock('#/core/themes/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   listRegisteredThemes: mocks.listRegisteredThemes,
   listSkippedThemes: mocks.listSkippedThemes,
@@ -65,7 +65,7 @@ vi.mock('#/core/themes/index.server', async (importOriginal) => ({
   saveThemeSettings: mocks.saveThemeSettings,
   setActiveTheme: mocks.setActiveTheme,
 }));
-vi.mock('#/core/plugins/index.server', async (importOriginal) => ({
+vi.mock('#/core/plugins/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   listRegisteredPlugins: mocks.listRegisteredPlugins,
   setPluginEnabledState: mocks.setPluginEnabledState,
@@ -75,19 +75,19 @@ vi.mock('#/core/plugins/index.server', async (importOriginal) => ({
   savePluginSettings: mocks.savePluginSettings,
   resolvePluginAdminRoute: mocks.resolvePluginAdminRoute,
 }));
-vi.mock('#/core/plugins/routes', async (importOriginal) => ({
+vi.mock('#/core/plugins/routes/index.js', async (importOriginal) => ({
   ...(await importOriginal()),
   resolvePluginAdminRoute: mocks.resolvePluginAdminRoute,
 }));
-vi.mock('#/utils/logger.server', () => ({
+vi.mock('#/utils/logger.server.js', () => ({
   default: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
-vi.mock('#/libs/alerting/index.server', async (importOriginal) => ({
+vi.mock('#/libs/alerting/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   sendErrorAlert: mocks.sendErrorAlert,
 }));
 
-import { fetchApp } from '#/test/helpers/router';
+import { fetchApp } from '#/test/helpers/router.js';
 
 const ADMIN = { id: 'u1', name: 'Ada Lovelace', email: 'ada@example.com' };
 

@@ -6,12 +6,12 @@ import {
   listReturns,
   parseReturnListParams,
   RETURN_STATUSES,
-} from '#/core/returns/index.server';
+} from '#/core/returns/index.server.js';
 
-import { routes } from '#/routes';
-import { filterHref } from '#/ui/admin/filter-pills';
-import { renderAdminPage } from '#/ui/admin/page.server';
-import { AdminReturnsPage } from '#/ui/admin/returns-page';
+import { routes } from '#/routes.js';
+import { filterHref } from '#/ui/admin/filter-pills.jsx';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
+import { AdminReturnsPage } from '#/ui/admin/returns-page.jsx';
 
 const PAGE_SIZE = 20;
 

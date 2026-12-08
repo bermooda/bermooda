@@ -2,11 +2,11 @@
 
 import { createController } from 'remix/router';
 
-import { listPagesAdmin } from '#/core/content/index.server';
+import { listPagesAdmin } from '#/core/content/index.server.js';
 
-import { routes } from '#/routes';
-import { renderAdminPage } from '#/ui/admin/page.server';
-import { AdminPagesPage } from '#/ui/admin/pages-page';
+import { routes } from '#/routes.js';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
+import { AdminPagesPage } from '#/ui/admin/pages-page.jsx';
 
 const STATUS_KEYS = ['all', 'draft', 'published'];
 

@@ -3,12 +3,12 @@
 // app/routes/admin/security.jsx, same markup and classes). The form posts to
 // the page; the handler calls Better Auth and re-renders with the result.
 
-import { PageHeader } from '#/ui/admin/page-header';
-import { ErrorAlert, SuccessAlert } from '#/ui/admin/public/alert';
-import { FormSection } from '#/ui/admin/public/form-section';
-import { getT } from '#/ui/app-context';
-import { Field, Input } from '#/ui/public/form';
-import { PendingButton } from '#/ui/public/pending-button';
+import { PageHeader } from '#/ui/admin/page-header.jsx';
+import { ErrorAlert, SuccessAlert } from '#/ui/admin/public/alert.jsx';
+import { FormSection } from '#/ui/admin/public/form-section.jsx';
+import { getT } from '#/ui/app-context.jsx';
+import { Field, Input } from '#/ui/public/form.jsx';
+import { PendingButton } from '#/ui/public/pending-button.jsx';
 
 /**
  * @param {import('remix/component').Handle<{

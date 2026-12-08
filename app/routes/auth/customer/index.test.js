@@ -1,10 +1,10 @@
-import '#/libs/auth/test-setup.server';
+import '#/libs/auth/test-setup.server.js';
 import { describe, expect, it } from 'vitest';
 
-import { customerAuth } from '#/libs/auth/customer/index.server';
-import { checkRateLimit } from '#/libs/rate-limit.server';
+import { customerAuth } from '#/libs/auth/customer/index.server.js';
+import { checkRateLimit } from '#/libs/rate-limit.server.js';
 
-import { fetchApp } from '#/test/helpers/router';
+import { fetchApp } from '#/test/helpers/router.js';
 
 describe('/account/auth/*', () => {
   it('answers every method with the customer Better Auth handler', async () => {

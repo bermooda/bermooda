@@ -1,4 +1,4 @@
-import { serializeJsonLd } from '#/core/seo/input';
+import { serializeJsonLd } from '#/core/seo/input/index.js';
 
 export function JsonLd({ data }) {
   if (!data) return null;

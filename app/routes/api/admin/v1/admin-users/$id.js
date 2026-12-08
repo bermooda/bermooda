@@ -4,10 +4,13 @@
 
 import { createController } from 'remix/router';
 
-import { jsonDomainError, parseJsonBody } from '#/libs/api/admin/index.server';
-import { getAdminUser, updateAdminUserRole } from '#/core/rbac/index.server';
+import {
+  jsonDomainError,
+  parseJsonBody,
+} from '#/libs/api/admin/index.server.js';
+import { getAdminUser, updateAdminUserRole } from '#/core/rbac/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 async function show({ params }) {
   const user = await getAdminUser(params.id);

@@ -2,14 +2,14 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-vi.mock('#/core/storage/client/index.server', () => ({
+vi.mock('#/core/storage/client/index.server.js', () => ({
   putObject: vi.fn(),
   getObjectUrl: vi.fn(),
   deleteObject: vi.fn(),
   isStorageConfigured: vi.fn(),
 }));
 
-vi.mock('#/libs/prisma.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({
   default: {
     media: {
       create: vi.fn(),
@@ -19,7 +19,7 @@ vi.mock('#/libs/prisma.server', () => ({
   },
 }));
 
-import prisma from '#/libs/prisma.server';
+import prisma from '#/libs/prisma.server.js';
 import {
   putObject,
   getObjectUrl,
@@ -33,7 +33,7 @@ import {
   getMedia,
   deleteMedia,
   loadStorageStatus,
-} from '#/core/storage/index.server';
+} from '#/core/storage/index.server.js';
 
 function makeFile({
   name = 'photo.jpg',

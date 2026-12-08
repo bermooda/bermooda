@@ -3,7 +3,7 @@
 // app/components/admin/filter-pills.jsx. Every option is a link (the React
 // pills without `href` set search params in the browser).
 
-import { cx } from '#/ui/public/cx';
+import { cx } from '#/ui/public/cx.js';
 
 const PILL =
   'rounded-full px-3 py-1 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';

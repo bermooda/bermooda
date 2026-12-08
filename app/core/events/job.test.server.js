@@ -7,7 +7,7 @@ const jobState = vi.hoisted(() => ({
   dispatchHandlers: vi.fn(),
 }));
 
-vi.mock('#/utils/logger.server', () => ({
+vi.mock('#/utils/logger.server.js', () => ({
   default: {
     info: vi.fn(),
     warn: vi.fn(),
@@ -15,7 +15,7 @@ vi.mock('#/utils/logger.server', () => ({
   },
 }));
 
-vi.mock('#/libs/queue.server', () => ({
+vi.mock('#/libs/queue.server.js', () => ({
   default: { id: 'queue' },
   defineQueueJob: vi.fn((name, options) => {
     jobState.jobName = name;
@@ -24,7 +24,7 @@ vi.mock('#/libs/queue.server', () => ({
   }),
 }));
 
-vi.mock('#/core/events/handlers.server', () => ({
+vi.mock('#/core/events/handlers.server.js', () => ({
   dispatchHandlers: jobState.dispatchHandlers,
 }));
 
@@ -39,13 +39,13 @@ describe('domain event queue job', () => {
   });
 
   it('registers the domain_event job', async () => {
-    await import('#/core/events/job.server');
+    await import('#/core/events/job.server.js');
 
     expect(jobState.jobName).toBe('domain_event');
   });
 
   it('queueEmit adds event and payload to the domain_event job', async () => {
-    const { queueEmit } = await import('#/core/events/job.server');
+    const { queueEmit } = await import('#/core/events/job.server.js');
 
     queueEmit('order.created', { orderId: '1' });
 
@@ -56,7 +56,7 @@ describe('domain event queue job', () => {
   });
 
   it('domain_event processor dispatches handlers for valid events', async () => {
-    await import('#/core/events/job.server');
+    await import('#/core/events/job.server.js');
 
     await jobState.options.process({
       event: 'order.created',
@@ -69,8 +69,8 @@ describe('domain event queue job', () => {
   });
 
   it('domain_event processor skips jobs with missing event names', async () => {
-    const { default: logger } = await import('#/utils/logger.server');
-    await import('#/core/events/job.server');
+    const { default: logger } = await import('#/utils/logger.server.js');
+    await import('#/core/events/job.server.js');
 
     await jobState.options.process({ payload: { orderId: '1' } });
 

@@ -14,7 +14,7 @@
 
 import { clientEntry, on, ref } from 'remix/component';
 
-import { cx } from '#/ui/public/cx';
+import { cx } from '#/ui/public/cx.js';
 
 const CONTROLS = 'input, select, textarea, button';
 

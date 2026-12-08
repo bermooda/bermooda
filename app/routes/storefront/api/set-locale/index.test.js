@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#/core/storefront/page-context.server', () => ({
+vi.mock('#/core/storefront/page-context.server.js', () => ({
   parseReturnTo: (formData, fallback = '/') => {
     const returnTo = formData.get('returnTo')?.toString();
     if (!returnTo || !returnTo.startsWith('/') || returnTo.startsWith('//')) {
@@ -10,19 +10,19 @@ vi.mock('#/core/storefront/page-context.server', () => ({
   },
 }));
 
-vi.mock('#/core/i18n/index.server', () => ({
+vi.mock('#/core/i18n/index.server.js', () => ({
   appendLocaleCookie: vi.fn((headers, locale) =>
     headers.append('Set-Cookie', `locale=${locale}; Path=/`)
   ),
 }));
 
-vi.mock('#/core/settings/index.server', () => ({
+vi.mock('#/core/settings/index.server.js', () => ({
   getEnabledLocales: vi.fn().mockResolvedValue(['en', 'es']),
 }));
 
-import { appendLocaleCookie } from '#/core/i18n/index.server';
+import { appendLocaleCookie } from '#/core/i18n/index.server.js';
 
-import { fetchApp } from '#/test/helpers/router';
+import { fetchApp } from '#/test/helpers/router.js';
 
 /** @param {Record<string, string>} fields */
 function postForm(fields) {

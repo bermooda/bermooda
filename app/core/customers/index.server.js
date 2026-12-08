@@ -3,9 +3,9 @@
 // Auth is handled by better-auth (app/libs/auth/customer/index.server.js).
 // This service is data-only — no auth imports.
 
-import { isValidEmail, normalizeEmail } from '#/utils/email';
-import prisma from '#/libs/prisma.server';
-import { containsFilter } from '#/libs/prisma/filters/index.server';
+import { isValidEmail, normalizeEmail } from '#/utils/email.js';
+import prisma from '#/libs/prisma.server.js';
+import { containsFilter } from '#/libs/prisma/filters/index.server.js';
 
 // ---------------------------------------------------------------------------
 // Constants

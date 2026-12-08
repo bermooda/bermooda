@@ -1,6 +1,6 @@
 // Shared cart_token cookie helpers for storefront routes.
 
-import { readCookie, serializeCookie } from '#/utils/cookies/index.server';
+import { readCookie, serializeCookie } from '#/utils/cookies/index.server.js';
 
 const CART_COOKIE = 'cart_token';
 const CART_MAX_AGE = 30 * 24 * 60 * 60; // 30 days

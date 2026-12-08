@@ -1,6 +1,6 @@
 // Translation field helpers shared by catalog, content, and search.
 
-import prisma from '#/libs/prisma.server';
+import prisma from '#/libs/prisma.server.js';
 
 export function toTranslationMap(rows) {
   return Object.fromEntries(rows.map((r) => [r.field, r.value]));

@@ -3,8 +3,8 @@
 // Cancel and the submit button of the editor form (the markup and class
 // strings of the React editors).
 
-import { getT } from '#/ui/app-context';
-import { PendingButton } from '#/ui/public/pending-button';
+import { getT } from '#/ui/app-context.jsx';
+import { PendingButton } from '#/ui/public/pending-button.jsx';
 
 /**
  * @param {import('remix/component').Handle<{

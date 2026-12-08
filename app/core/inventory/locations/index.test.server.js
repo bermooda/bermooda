@@ -2,7 +2,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#/libs/prisma.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({
   default: {
     location: {
       findFirst: vi.fn(),
@@ -21,12 +21,12 @@ vi.mock('#/libs/prisma.server', () => ({
   },
 }));
 
-import prisma from '#/libs/prisma.server';
+import prisma from '#/libs/prisma.server.js';
 import {
   createLocation,
   listInventoryLevelsForVariants,
   listLocationsWithInventory,
-} from '#/core/inventory/locations/index.server';
+} from '#/core/inventory/locations/index.server.js';
 
 beforeEach(() => {
   vi.clearAllMocks();

@@ -2,7 +2,7 @@ import { Writable } from 'node:stream';
 
 import { describe, expect, it } from 'vitest';
 
-import { createLogger } from '#/utils/logger.server';
+import { createLogger } from '#/utils/logger.server.js';
 
 function captureLogger() {
   /** @type {string[]} */

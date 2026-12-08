@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#/core/catalog/index.server', () => ({
+vi.mock('#/core/catalog/index.server.js', () => ({
   listProducts: vi.fn(),
   listCategories: vi.fn(),
 }));
 
-vi.mock('#/core/storefront/page-context.server', () => ({
+vi.mock('#/core/storefront/page-context.server.js', () => ({
   loadStorefrontPageContext: vi.fn().mockResolvedValue({
     themeId: 'default',
     locale: 'en',
@@ -14,11 +14,11 @@ vi.mock('#/core/storefront/page-context.server', () => ({
   }),
 }));
 
-vi.mock('#/core/reviews/index.server', () => ({
+vi.mock('#/core/reviews/index.server.js', () => ({
   attachReviewSummaries: vi.fn(async (products) => products),
 }));
 
-vi.mock('#/core/seo/index.server', () => ({
+vi.mock('#/core/seo/index.server.js', () => ({
   buildOrganizationJsonLd: vi
     .fn()
     .mockResolvedValue({ '@type': 'Organization' }),
@@ -26,14 +26,14 @@ vi.mock('#/core/seo/index.server', () => ({
   buildWebSiteJsonLd: vi.fn().mockResolvedValue({ '@type': 'WebSite' }),
 }));
 
-vi.mock('#/core/themes/index.server', () => ({
+vi.mock('#/core/themes/index.server.js', () => ({
   getSlotBlocksMap: vi.fn(),
 }));
 
-import { listCategories, listProducts } from '#/core/catalog/index.server';
-import { loadHomePage } from '#/core/storefront/home.server';
-import { loadStorefrontPageContext } from '#/core/storefront/page-context.server';
-import { getSlotBlocksMap } from '#/core/themes/index.server';
+import { listCategories, listProducts } from '#/core/catalog/index.server.js';
+import { loadHomePage } from '#/core/storefront/home.server.js';
+import { loadStorefrontPageContext } from '#/core/storefront/page-context.server.js';
+import { getSlotBlocksMap } from '#/core/themes/index.server.js';
 
 describe('loadHomePage', () => {
   beforeEach(() => {

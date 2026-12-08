@@ -7,7 +7,7 @@ import {
   isEncryptedSecret,
   PASSWORD_SETTING_SET,
   shouldKeepExistingPassword,
-} from '#/utils/secrets.server';
+} from '#/utils/secrets.server.js';
 
 describe('secrets.server', () => {
   const previousSecret = process.env.BETTER_AUTH_SECRET;

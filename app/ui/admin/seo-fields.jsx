@@ -2,8 +2,8 @@
 // SEO title and description fields in a bordered panel (port of
 // app/components/admin/seo-fields.jsx, same markup and classes).
 
-import { getT } from '#/ui/app-context';
-import { Field, Input, Textarea } from '#/ui/public/form';
+import { getT } from '#/ui/app-context.jsx';
+import { Field, Input, Textarea } from '#/ui/public/form.jsx';
 
 /**
  * @param {import('remix/component').Handle<{

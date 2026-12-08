@@ -3,10 +3,10 @@
 
 import { createController } from 'remix/router';
 
-import { createDomainErrorMapper } from '#/libs/api/admin/index.server';
-import { getPosSession } from '#/core/pos/index.server';
+import { createDomainErrorMapper } from '#/libs/api/admin/index.server.js';
+import { getPosSession } from '#/core/pos/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 const mapPosError = createDomainErrorMapper({
   notFound: ['NOT_FOUND'],

@@ -4,32 +4,32 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-import logger from '#/utils/logger.server';
-import { listExtensions } from '#/core/extensions/discovery.server';
+import logger from '#/utils/logger.server.js';
+import { listExtensions } from '#/core/extensions/discovery.server.js';
 import {
   checkExtensionEngine,
   getAppVersion,
-} from '#/core/extensions/engine.server';
+} from '#/core/extensions/engine.server.js';
 import {
   SLUG_PATTERN,
   assertSlugMatchesFolder,
   mergeExtensionPackage,
   parseExtensionContract,
-} from '#/core/extensions/package-meta';
+} from '#/core/extensions/package-meta.js';
 import {
   definePlugin,
   defineHooks,
   defineProvider,
   defineProviders,
-} from '#/core/plugins/define.server';
-import { REQUIRED_MANIFEST_FIELDS } from '#/core/plugins/manifest';
+} from '#/core/plugins/define.server.js';
+import { REQUIRED_MANIFEST_FIELDS } from '#/core/plugins/manifest.js';
 import {
   __resetPluginRoutes,
   mergePluginRoutes,
   registerPluginRoutes,
   resolvePluginAdminRoute,
   resolvePluginStorefrontRoute,
-} from '#/core/plugins/routes';
+} from '#/core/plugins/routes/index.js';
 
 export { definePlugin, defineHooks, defineProvider, defineProviders };
 export { resolvePluginAdminRoute, resolvePluginStorefrontRoute };
@@ -202,7 +202,7 @@ function hasBlocks(manifest) {
  * default export), each with the `Component` of the same path from
  * `<surface>/routes.client.js`.
  *
- * @param {import('#/core/extensions/discovery.server').DiscoveredExtension} extension
+ * @param {import('#/core/extensions/discovery.server.js').DiscoveredExtension} extension
  * @returns {Promise<void>}
  */
 async function loadPluginRoutes({ folder, load }) {
@@ -229,7 +229,7 @@ async function loadPluginRoutes({ folder, load }) {
  * with an incompatible engine is skipped before its modules are imported,
  * and route modules are imported only for registered plugins.
  *
- * @param {import('#/core/extensions/discovery.server').DiscoveredExtension[]} extensions
+ * @param {import('#/core/extensions/discovery.server.js').DiscoveredExtension[]} extensions
  * @returns {Promise<void>}
  */
 export async function __discoverPluginsFrom(extensions) {

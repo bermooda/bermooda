@@ -35,7 +35,7 @@ const mocks = vi.hoisted(() => ({
   createDiscount: vi.fn(),
 }));
 
-vi.mock('#/libs/auth/admin/index.server', async (importOriginal) => {
+vi.mock('#/libs/auth/admin/index.server.js', async (importOriginal) => {
   const original = await importOriginal();
   const { redirect } = await import('remix/response/redirect');
   return {
@@ -48,7 +48,7 @@ vi.mock('#/libs/auth/admin/index.server', async (importOriginal) => {
     },
   };
 });
-vi.mock('#/core/i18n/index.server', async (importOriginal) => ({
+vi.mock('#/core/i18n/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   getAdminRequestLocale: vi.fn(async () => 'en'),
   loadMessages: vi.fn(async () => {
@@ -57,20 +57,20 @@ vi.mock('#/core/i18n/index.server', async (importOriginal) => ({
     return JSON.parse(await readFile(url, 'utf8'));
   }),
 }));
-vi.mock('#/core/settings/index.server', async (importOriginal) => ({
+vi.mock('#/core/settings/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   get: vi.fn(async () => 'USD'),
   getEnabledCurrencies: vi.fn(async () => ['USD', 'JPY']),
 }));
-vi.mock('#/core/admin/slots/index.server', async (importOriginal) => ({
+vi.mock('#/core/admin/slots/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   getAdminSlotBlockComponents: mocks.slotBlocks,
 }));
-vi.mock('#/core/audit/index.server', async (importOriginal) => ({
+vi.mock('#/core/audit/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   recordAdminAudit: mocks.recordAdminAudit,
 }));
-vi.mock('#/core/customers/index.server', async (importOriginal) => ({
+vi.mock('#/core/customers/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   listCustomers: mocks.listCustomers,
   countCustomersWithOrders: mocks.countCustomersWithOrders,
@@ -79,7 +79,7 @@ vi.mock('#/core/customers/index.server', async (importOriginal) => ({
   getCustomer: mocks.getCustomer,
   updateCustomer: mocks.updateCustomer,
 }));
-vi.mock('#/core/gdpr/index.server', async (importOriginal) => ({
+vi.mock('#/core/gdpr/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   getCustomerConsentSummary: vi.fn(async () => ({
     consent: { analytics: true, marketing: false },
@@ -88,12 +88,12 @@ vi.mock('#/core/gdpr/index.server', async (importOriginal) => ({
   exportCustomerData: mocks.exportCustomerData,
   updateCustomerConsent: mocks.updateCustomerConsent,
 }));
-vi.mock('#/core/store-credit/index.server', async (importOriginal) => ({
+vi.mock('#/core/store-credit/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   getCustomerStoreCreditSummary: vi.fn(async () => ({ balance: 1500 })),
   listLedgerEntries: vi.fn(async () => ({ entries: [], total: 0 })),
 }));
-vi.mock('#/core/pricing/index.server', async (importOriginal) => ({
+vi.mock('#/core/pricing/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   listCustomerGroups: mocks.listCustomerGroups,
   createCustomerGroup: mocks.createCustomerGroup,
@@ -102,18 +102,18 @@ vi.mock('#/core/pricing/index.server', async (importOriginal) => ({
   listPriceLists: mocks.listPriceLists,
   createPriceList: mocks.createPriceList,
 }));
-vi.mock('#/core/b2b/index.server', async (importOriginal) => ({
+vi.mock('#/core/b2b/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   loadCompanyAdminIndexData: mocks.loadCompanyAdminIndexData,
   getCompany: mocks.getCompany,
   createCompany: mocks.createCompany,
 }));
-vi.mock('#/core/gift-cards/index.server', async (importOriginal) => ({
+vi.mock('#/core/gift-cards/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   issueGiftCard: mocks.issueGiftCard,
   listGiftCards: mocks.listGiftCards,
 }));
-vi.mock('#/core/discounts/index.server', async (importOriginal) => ({
+vi.mock('#/core/discounts/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   listDiscounts: mocks.listDiscounts,
   getDiscount: mocks.getDiscount,
@@ -122,15 +122,15 @@ vi.mock('#/core/discounts/index.server', async (importOriginal) => ({
   updateDiscount: mocks.updateDiscount,
   createDiscount: mocks.createDiscount,
 }));
-vi.mock('#/utils/logger.server', () => ({
+vi.mock('#/utils/logger.server.js', () => ({
   default: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
-vi.mock('#/libs/alerting/index.server', async (importOriginal) => ({
+vi.mock('#/libs/alerting/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   sendErrorAlert: vi.fn(),
 }));
 
-import { fetchApp } from '#/test/helpers/router';
+import { fetchApp } from '#/test/helpers/router.js';
 
 const ADMIN = { id: 'u1', name: 'Ada Lovelace', email: 'ada@example.com' };
 

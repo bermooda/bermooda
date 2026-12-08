@@ -3,16 +3,16 @@
 import { redirect } from 'remix/response/redirect';
 import { createController } from 'remix/router';
 
-import { adminFormErrorMessage } from '#/libs/api/admin-ui/index.server';
-import { listRecentVariantsForInventory } from '#/core/inventory/index.server';
+import { adminFormErrorMessage } from '#/libs/api/admin-ui/index.server.js';
+import { listRecentVariantsForInventory } from '#/core/inventory/index.server.js';
 import {
   createSubscriptionPlan,
   parseCreatePlanFromForm,
-} from '#/core/subscriptions/index.server';
+} from '#/core/subscriptions/index.server.js';
 
-import { routes } from '#/routes';
-import { renderAdminPage } from '#/ui/admin/page.server';
-import { AdminSubscriptionPlanPage } from '#/ui/admin/subscriptions-page';
+import { routes } from '#/routes.js';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
+import { AdminSubscriptionPlanPage } from '#/ui/admin/subscriptions-page.jsx';
 
 /**
  * @param {import('remix/router').RequestContext} context

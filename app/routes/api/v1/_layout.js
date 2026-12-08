@@ -2,22 +2,22 @@
 // `controllers` pairs each route map node with its handler module; app/router.js
 // maps them behind `middleware`.
 
-import { rateLimitMiddleware } from '#/libs/rate-limit.server';
+import { rateLimitMiddleware } from '#/libs/rate-limit.server.js';
 
-import { routes } from '#/routes';
-import addressesValidate from '#/routes/api/v1/addresses/validate';
-import cart from '#/routes/api/v1/cart';
-import cartToken from '#/routes/api/v1/cart/$token';
-import cartTokenLines from '#/routes/api/v1/cart/$token/lines';
-import cartTokenLinesLineId from '#/routes/api/v1/cart/$token/lines/$lineId';
-import catalog from '#/routes/api/v1/catalog';
-import catalogId from '#/routes/api/v1/catalog/$id';
-import categories from '#/routes/api/v1/categories';
-import checkout from '#/routes/api/v1/checkout';
-import checkoutId from '#/routes/api/v1/checkout/$id';
-import checkoutIdUpdate from '#/routes/api/v1/checkout/$id/update';
-import productsProductIdReviews from '#/routes/api/v1/products/$productId/reviews';
-import search from '#/routes/api/v1/search';
+import { routes } from '#/routes.js';
+import addressesValidate from '#/routes/api/v1/addresses/validate.js';
+import cart from '#/routes/api/v1/cart.js';
+import cartToken from '#/routes/api/v1/cart/$token.js';
+import cartTokenLines from '#/routes/api/v1/cart/$token/lines.js';
+import cartTokenLinesLineId from '#/routes/api/v1/cart/$token/lines/$lineId.js';
+import catalog from '#/routes/api/v1/catalog.js';
+import catalogId from '#/routes/api/v1/catalog/$id.js';
+import categories from '#/routes/api/v1/categories.js';
+import checkout from '#/routes/api/v1/checkout.js';
+import checkoutId from '#/routes/api/v1/checkout/$id.js';
+import checkoutIdUpdate from '#/routes/api/v1/checkout/$id/update.js';
+import productsProductIdReviews from '#/routes/api/v1/products/$productId/reviews.js';
+import search from '#/routes/api/v1/search.js';
 
 /** @type {import('remix/router').Middleware[]} */
 export const middleware = [rateLimitMiddleware('api-public')];

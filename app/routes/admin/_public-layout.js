@@ -3,14 +3,14 @@
 // `controllers` pairs each route map node with its handler module
 // (app/router.js maps them).
 
-import { routes } from '#/routes';
-import forgotPassword from '#/routes/admin/forgot-password';
-import adminEntry from '#/routes/admin/index';
-import login from '#/routes/admin/login';
-import logout from '#/routes/admin/logout';
-import resetPassword from '#/routes/admin/reset-password';
-import verify2fa from '#/routes/admin/verify-2fa';
-import { adminPublicMiddleware } from '#/ui/admin/page.server';
+import { routes } from '#/routes.js';
+import forgotPassword from '#/routes/admin/forgot-password.js';
+import adminEntry from '#/routes/admin/index.js';
+import login from '#/routes/admin/login.js';
+import logout from '#/routes/admin/logout.js';
+import resetPassword from '#/routes/admin/reset-password.js';
+import verify2fa from '#/routes/admin/verify-2fa.js';
+import { adminPublicMiddleware } from '#/ui/admin/page.server.jsx';
 
 /** @type {import('remix/router').Middleware[]} */
 export const middleware = [adminPublicMiddleware];

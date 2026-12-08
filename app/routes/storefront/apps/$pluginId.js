@@ -8,11 +8,11 @@ import { createController } from 'remix/router';
 import {
   getRegisteredPluginBySlug,
   isPluginEnabled,
-} from '#/core/plugins/index.server';
-import { resolvePluginStorefrontRoute } from '#/core/plugins/routes';
+} from '#/core/plugins/index.server.js';
+import { resolvePluginStorefrontRoute } from '#/core/plugins/routes/index.js';
 
-import { routes } from '#/routes';
-import { renderPluginPage } from '#/ui/storefront/plugin-page.server';
+import { routes } from '#/routes.js';
+import { renderPluginPage } from '#/ui/storefront/plugin-page.server.jsx';
 
 /**
  * @param {import('remix/router').RequestContext} context

@@ -2,12 +2,12 @@
 // /admin/loyalty (port of app/routes/admin/loyalty/index.jsx, same markup
 // and classes): the loyalty program settings.
 
-import { Card } from '#/ui/admin/card';
-import { PageHeader } from '#/ui/admin/page-header';
-import { SuccessAlert } from '#/ui/admin/public/alert';
-import { getT } from '#/ui/app-context';
-import { Field, Input } from '#/ui/public/form';
-import { PendingButton } from '#/ui/public/pending-button';
+import { Card } from '#/ui/admin/card.jsx';
+import { PageHeader } from '#/ui/admin/page-header.jsx';
+import { SuccessAlert } from '#/ui/admin/public/alert.jsx';
+import { getT } from '#/ui/app-context.jsx';
+import { Field, Input } from '#/ui/public/form.jsx';
+import { PendingButton } from '#/ui/public/pending-button.jsx';
 
 /**
  * @param {import('remix/component').Handle<{

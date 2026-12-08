@@ -4,9 +4,9 @@
 
 import rootConfig from '#bermooda.config';
 
-import { resolveDevPort } from '#/libs/config/port';
+import { resolveDevPort } from '#/libs/config/port.js';
 
-export { DEFAULT_DEV_PORT, resolveDevPort } from '#/libs/config/port';
+export { DEFAULT_DEV_PORT, resolveDevPort } from '#/libs/config/port.js';
 
 /** Hardcoded platform brand for admin chrome and auth product naming. */
 export const PLATFORM_NAME = 'bermooda';

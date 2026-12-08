@@ -2,7 +2,7 @@
 // Buttons and the spinner: the class strings of app/components/ui/button.jsx
 // and spinner.jsx, unchanged.
 
-import { cx } from '#/ui/public/cx';
+import { cx } from '#/ui/public/cx.js';
 
 /** @type {Record<'primary' | 'secondary' | 'ghost' | 'danger', string>} */
 const VARIANTS = {
@@ -20,7 +20,7 @@ const VARIANTS = {
  * The classes of a button, for links and islands that render their own.
  *
  * @param {'primary' | 'secondary' | 'ghost' | 'danger'} [variant]
- * @param {...import('#/ui/public/cx').ClassValue} extra
+ * @param {...import('#/ui/public/cx.js').ClassValue} extra
  */
 export function buttonClassName(variant = 'secondary', ...extra) {
   return cx(

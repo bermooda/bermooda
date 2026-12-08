@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   getStorefrontComponent,
   registerStorefrontTheme,
-} from '#/core/themes/storefront-components';
+} from '#/core/themes/storefront-components/index.js';
 
 function StubPage() {
   return null;

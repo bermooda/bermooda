@@ -7,7 +7,7 @@ import { createController } from 'remix/router';
 import {
   createDomainErrorMapper,
   parseJsonBody,
-} from '#/libs/api/admin/index.server';
+} from '#/libs/api/admin/index.server.js';
 import {
   getRegisteredPlugin,
   listRegisteredPlugins,
@@ -16,11 +16,11 @@ import {
   setPluginEnabledState,
   setPluginOrder,
   sortPluginsByOrder,
-} from '#/core/plugins/index.server';
-import { get } from '#/core/settings/index.server';
-import { SETTING_KEYS } from '#/core/settings/keys';
+} from '#/core/plugins/index.server.js';
+import { get } from '#/core/settings/index.server.js';
+import { SETTING_KEYS } from '#/core/settings/keys.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 const mapPluginError = createDomainErrorMapper({
   notFound: ['PLUGIN_NOT_FOUND'],

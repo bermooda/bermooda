@@ -5,25 +5,25 @@
 // and webhook-editor.jsx, same markup and classes). The API keys and the
 // webhooks are both rendered; `PanelTabs` shows one.
 
-import { API_KEY_SCOPES } from '#/core/api-keys/scopes';
+import { API_KEY_SCOPES } from '#/core/api-keys/scopes.js';
 
-import { Breadcrumbs } from '#/ui/admin/breadcrumbs';
-import { EmptyState } from '#/ui/admin/empty-state';
-import { formatShortDate } from '#/ui/admin/format';
-import { PageHeader } from '#/ui/admin/page-header';
-import { NewLink } from '#/ui/admin/primary-link';
-import { ErrorAlert, SuccessAlert } from '#/ui/admin/public/alert';
-import { Badge } from '#/ui/admin/public/badge';
-import { ConfirmButton } from '#/ui/admin/public/confirm-button';
-import { CopyButton } from '#/ui/admin/public/copy-button';
-import { FormSection } from '#/ui/admin/public/form-section';
-import { PanelTabs } from '#/ui/admin/public/panel-tabs';
-import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table';
-import { Toolbar, ToolbarGroup } from '#/ui/admin/toolbar';
-import { getT } from '#/ui/app-context';
-import { Field, Input } from '#/ui/public/form';
-import { BoltIcon, KeyIcon, TrashIcon } from '#/ui/public/icons/outline-24';
-import { PendingButton } from '#/ui/public/pending-button';
+import { Breadcrumbs } from '#/ui/admin/breadcrumbs.jsx';
+import { EmptyState } from '#/ui/admin/empty-state.jsx';
+import { formatShortDate } from '#/ui/admin/format.js';
+import { PageHeader } from '#/ui/admin/page-header.jsx';
+import { NewLink } from '#/ui/admin/primary-link.jsx';
+import { ErrorAlert, SuccessAlert } from '#/ui/admin/public/alert.jsx';
+import { Badge } from '#/ui/admin/public/badge.jsx';
+import { ConfirmButton } from '#/ui/admin/public/confirm-button.jsx';
+import { CopyButton } from '#/ui/admin/public/copy-button.jsx';
+import { FormSection } from '#/ui/admin/public/form-section.jsx';
+import { PanelTabs } from '#/ui/admin/public/panel-tabs.jsx';
+import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table.jsx';
+import { Toolbar, ToolbarGroup } from '#/ui/admin/toolbar.jsx';
+import { getT } from '#/ui/app-context.jsx';
+import { Field, Input } from '#/ui/public/form.jsx';
+import { BoltIcon, KeyIcon, TrashIcon } from '#/ui/public/icons/outline-24.js';
+import { PendingButton } from '#/ui/public/pending-button.jsx';
 
 /**
  * @typedef {(key: string, params?: Record<string, unknown>) => string} Translate

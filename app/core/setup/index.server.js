@@ -4,16 +4,16 @@
 
 import { createHash, timingSafeEqual } from 'crypto';
 
-import logger from '#/utils/logger.server';
-import prisma from '#/libs/prisma.server';
+import logger from '#/utils/logger.server.js';
+import prisma from '#/libs/prisma.server.js';
 import {
   createFirstAdmin,
   isOnboardingAvailable,
   mapOnboardingActionError,
   validateOnboardingInput,
-} from '#/core/admin-onboarding/index.server';
-import { createApiKey, listApiKeys } from '#/core/api-keys/index.server';
-import { SETTING_KEYS } from '#/core/settings/keys';
+} from '#/core/admin-onboarding/index.server.js';
+import { createApiKey, listApiKeys } from '#/core/api-keys/index.server.js';
+import { SETTING_KEYS } from '#/core/settings/keys.js';
 
 export const SETUP_TOKEN_ENV = 'SETUP_TOKEN';
 export const BOOTSTRAP_API_KEY_LABEL = 'bootstrap';

@@ -3,14 +3,14 @@ import { renderHook } from '@testing-library/react';
 import React from 'react';
 import { describe, expect, it } from 'vitest';
 
+import { I18nContext } from '#/core/i18n/context.js';
 import {
   negotiateAcceptLanguage,
   translate,
   useI18nValue,
   useLocale,
   useT,
-} from '#/core/i18n';
-import { I18nContext } from '#/core/i18n/context';
+} from '#/core/i18n/index.js';
 
 // ---------------------------------------------------------------------------
 // I18nContext

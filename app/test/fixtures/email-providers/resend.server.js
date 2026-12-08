@@ -1,21 +1,21 @@
 import { Resend } from 'resend';
 
-import { getPluginSettingSecret } from '#/core/plugins/settings.server';
+import { getPluginSettingSecret } from '#/core/plugins/settings.server.js';
 
 const PLUGIN_ID = '@bermooda/plugin-resend';
 
 /**
  * Built-in Resend email provider adapter.
  *
- * @returns {import('#/libs/email-types.server').EmailProvider}
+ * @returns {import('#/libs/email-types.server.js').EmailProvider}
  */
 export function createResendEmailProvider() {
   return {
     id: 'resend',
     name: 'Resend',
     /**
-     * @param {import('#/libs/email-types.server').EmailMessage} message
-     * @returns {Promise<import('#/libs/email-types.server').EmailSendResult>}
+     * @param {import('#/libs/email-types.server.js').EmailMessage} message
+     * @returns {Promise<import('#/libs/email-types.server.js').EmailSendResult>}
      */
     async send(message) {
       const apiKey = await getPluginSettingSecret(PLUGIN_ID, 'apiKey');

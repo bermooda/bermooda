@@ -1,17 +1,17 @@
 // app/core/checkout/totals.server.js
 // Totals engine: subtotal, multi-discount, shipping, tax-class-aware tax, total.
 
-import { summarizeCartLines } from '#/core/cart/lines';
-import { resolvePromotions } from '#/core/discounts/index.server';
-import { resolveGiftCardRedemption } from '#/core/gift-cards/index.server';
-import { resolveLoyaltyRedemption } from '#/core/loyalty/index.server';
+import { summarizeCartLines } from '#/core/cart/lines/index.js';
+import { resolvePromotions } from '#/core/discounts/index.server.js';
+import { resolveGiftCardRedemption } from '#/core/gift-cards/index.server.js';
+import { resolveLoyaltyRedemption } from '#/core/loyalty/index.server.js';
 import {
   applyPriceListToCartLines,
   resolveCustomerGroupIds,
-} from '#/core/pricing/index.server';
-import { resolveShippingOption } from '#/core/shipping/index.server';
-import { resolveStoreCreditRedemption } from '#/core/store-credit/index.server';
-import { computeActiveTax } from '#/core/tax/index.server';
+} from '#/core/pricing/index.server.js';
+import { resolveShippingOption } from '#/core/shipping/index.server.js';
+import { resolveStoreCreditRedemption } from '#/core/store-credit/index.server.js';
+import { computeActiveTax } from '#/core/tax/index.server.js';
 
 // ---------------------------------------------------------------------------
 // computeTotals

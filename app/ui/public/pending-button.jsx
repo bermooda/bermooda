@@ -6,7 +6,7 @@
 
 import { clientEntry, on } from 'remix/component';
 
-import { buttonClassName, Spinner } from '#/ui/public/button';
+import { buttonClassName, Spinner } from '#/ui/public/button.jsx';
 
 /**
  * @param {import('remix/component').Handle<{

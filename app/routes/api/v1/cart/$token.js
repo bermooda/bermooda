@@ -2,10 +2,10 @@
 
 import { createController } from 'remix/router';
 
-import { cartNotFoundResponse } from '#/libs/api/public/index.server';
-import { deleteCart, getCart } from '#/core/cart/index.server';
+import { cartNotFoundResponse } from '#/libs/api/public/index.server.js';
+import { deleteCart, getCart } from '#/core/cart/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 async function show({ params }) {
   const cart = await getCart(params.token);

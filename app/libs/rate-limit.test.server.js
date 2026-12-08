@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { __resetRateLimits } from '#/utils/rate-limit/index.server';
-import { RATE_LIMITS, rateLimitMiddleware } from '#/libs/rate-limit.server';
+import { __resetRateLimits } from '#/utils/rate-limit/index.server.js';
+import { RATE_LIMITS, rateLimitMiddleware } from '#/libs/rate-limit.server.js';
 
 /** @param {string} path @param {string} [ip] */
 function contextFor(path, ip = '203.0.113.7') {

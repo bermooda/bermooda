@@ -1,6 +1,6 @@
 // Server-side Set-Cookie builder shared by storefront cookies.
 
-export { getCookie, readCookie } from '#/utils/cookies';
+export { getCookie, readCookie } from '#/utils/cookies/index.js';
 
 // Same rule as the better-auth cookies (`buildAuthAdvancedConfig`): Secure
 // everywhere except local development, which runs over plain HTTP.

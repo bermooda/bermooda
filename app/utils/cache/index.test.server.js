@@ -5,7 +5,7 @@ import {
   getCachedResult,
   invalidateCacheKey,
   invalidateCachePrefix,
-} from '#/utils/cache/index.server';
+} from '#/utils/cache/index.server.js';
 
 beforeEach(() => {
   clearCache();

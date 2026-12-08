@@ -7,8 +7,8 @@
 
 import { clientEntry, on } from 'remix/component';
 
-import { controlClassName } from '#/ui/public/form';
-import { PlusIcon, TrashIcon } from '#/ui/public/icons/outline-24';
+import { controlClassName } from '#/ui/public/form.jsx';
+import { PlusIcon, TrashIcon } from '#/ui/public/icons/outline-24.js';
 
 /**
  * @typedef {{

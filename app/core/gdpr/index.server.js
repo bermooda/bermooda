@@ -1,7 +1,7 @@
 // app/core/gdpr/index.server.js
 // GDPR data export, erasure, and consent/cookie management hooks.
 
-import prisma from '#/libs/prisma.server';
+import prisma from '#/libs/prisma.server.js';
 
 const ANONYMIZED_EMAIL_DOMAIN = 'anonymized.invalid';
 

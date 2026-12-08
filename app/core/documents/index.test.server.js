@@ -2,7 +2,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#/libs/prisma.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({
   default: {
     order: { findUnique: vi.fn() },
     shipment: { findUnique: vi.fn() },
@@ -10,17 +10,17 @@ vi.mock('#/libs/prisma.server', () => ({
   },
 }));
 
-vi.mock('#/libs/config', () => ({
+vi.mock('#/libs/config/index.js', () => ({
   PLATFORM_NAME: 'bermooda',
   default: {},
 }));
 
-vi.mock('#/core/settings/index.server', () => ({
+vi.mock('#/core/settings/index.server.js', () => ({
   SETTING_KEYS: { SHOP_NAME: 'shopName' },
   get: vi.fn(async () => 'Acme Shop'),
 }));
 
-import prisma from '#/libs/prisma.server';
+import prisma from '#/libs/prisma.server.js';
 import {
   buildDocumentPdfResponse,
   buildInvoiceFilename,
@@ -33,7 +33,7 @@ import {
   mapDocumentErrorResponse,
   parseAddressJson,
   resolvePackingSlipLines,
-} from '#/core/documents/index.server';
+} from '#/core/documents/index.server.js';
 
 const sampleOrder = {
   id: 'order-1',

@@ -8,12 +8,12 @@ import {
   listCampaigns,
   listSegments,
   sendCampaign,
-} from '#/core/marketing/index.server';
-import { queueAbandonedCartSequence } from '#/core/marketing/job.server';
+} from '#/core/marketing/index.server.js';
+import { queueAbandonedCartSequence } from '#/core/marketing/job.server.js';
 
-import { routes } from '#/routes';
-import { AdminMarketingPage } from '#/ui/admin/marketing-page';
-import { renderAdminPage } from '#/ui/admin/page.server';
+import { routes } from '#/routes.js';
+import { AdminMarketingPage } from '#/ui/admin/marketing-page.jsx';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
 
 /**
  * @param {import('remix/router').RequestContext} context

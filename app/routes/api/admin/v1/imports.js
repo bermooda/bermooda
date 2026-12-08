@@ -6,14 +6,14 @@ import { createController } from 'remix/router';
 import {
   createDomainErrorMapper,
   parseJsonBody,
-} from '#/libs/api/admin/index.server';
+} from '#/libs/api/admin/index.server.js';
 import {
   parseImportInput,
   runImport,
   serializeImportResult,
-} from '#/core/imports/index.server';
+} from '#/core/imports/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 const mapImportError = createDomainErrorMapper({
   badRequest: ['FIELDS_REQUIRED', 'INVALID_IMPORT_TYPE'],

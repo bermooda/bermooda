@@ -2,8 +2,8 @@
 // The centered card of the admin sign-in and password pages (port of
 // app/components/auth/auth-layout.jsx, same markup and classes).
 
-import { Logo } from '#/ui/admin/logo';
-import { getT } from '#/ui/app-context';
+import { Logo } from '#/ui/admin/logo.jsx';
+import { getT } from '#/ui/app-context.jsx';
 
 /**
  * Logo, heading, optional subtitle and the card around `children`.

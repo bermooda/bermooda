@@ -16,7 +16,7 @@ import {
   APP_DIR,
   listExtensions,
   readJsonCatalogs,
-} from '#/core/extensions/discovery.server';
+} from '#/core/extensions/discovery.server.js';
 
 /** @type {string} */
 let appDir;

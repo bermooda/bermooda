@@ -7,13 +7,13 @@ import { createController } from 'remix/router';
 import {
   createDomainErrorMapper,
   parseJsonBody,
-} from '#/libs/api/admin/index.server';
+} from '#/libs/api/admin/index.server.js';
 import {
   createLocation,
   listLocationsWithInventory,
-} from '#/core/inventory/index.server';
+} from '#/core/inventory/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 const mapLocationError = createDomainErrorMapper({
   badRequest: ['LOCATION_INVALID'],

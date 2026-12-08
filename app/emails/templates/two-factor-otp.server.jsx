@@ -1,12 +1,12 @@
-import { PLATFORM_NAME } from '#/libs/config';
-import EmailLayout, { Card, Text } from '#/emails/components/layout';
-import { Section } from '#/emails/components/primitives';
+import { PLATFORM_NAME } from '#/libs/config/index.js';
+import EmailLayout, { Card, Text } from '#/emails/components/layout.jsx';
+import { Section } from '#/emails/components/primitives.jsx';
 import {
   CARD_COMPACT,
   TEXT_LEAD,
   TEXT_SPACED,
-} from '#/emails/components/styles';
-import { emailT } from '#/emails/i18n.server';
+} from '#/emails/components/styles.js';
+import { emailT } from '#/emails/i18n.server.js';
 
 /** `m-0 rounded-lg bg-white px-4 py-6 font-mono text-4xl font-bold tracking-widest text-cyan-600` */
 const OTP =

@@ -1,15 +1,15 @@
 // app/core/b2b/companies.server.js
 // B2B company accounts: parse/serialize helpers and CRUD.
 
-import prisma from '#/libs/prisma.server';
-import { containsFilter } from '#/libs/prisma/filters/index.server';
+import prisma from '#/libs/prisma.server.js';
+import { containsFilter } from '#/libs/prisma/filters/index.server.js';
 import {
   buildPaginationMeta,
   buildPrismaPagination,
   parseListPagination,
   readQueryParam,
-} from '#/libs/prisma/pagination/index.server';
-import { serializeQuote } from '#/core/b2b/shared.server';
+} from '#/libs/prisma/pagination/index.server.js';
+import { serializeQuote } from '#/core/b2b/shared.server.js';
 
 export const COMPANY_MEMBER_ROLES = ['buyer', 'admin'];
 

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { createAppRouter } from '#/router';
-import { fetchApp } from '#/test/helpers/router';
+import { createAppRouter } from '#/router.js';
+import { fetchApp } from '#/test/helpers/router.js';
 
 /** @param {Record<string, string>} fields */
 function post(path, fields) {

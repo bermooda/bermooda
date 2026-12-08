@@ -6,7 +6,7 @@ import {
   apiKeyCanAccessAdminApi,
   apiKeySatisfiesScope,
   validateApiKey,
-} from '#/core/api-keys/index.server';
+} from '#/core/api-keys/index.server.js';
 
 /** Router context key for the API key that `adminApiKeyMiddleware` accepted. */
 export const adminApiKeyContext = createContextKey();

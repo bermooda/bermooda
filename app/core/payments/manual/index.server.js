@@ -1,7 +1,7 @@
 // app/core/payments/manual/index.server.js
 // Manual/offline payment provider — bank transfer, COD, pay-on-invoice.
 
-import logger from '#/utils/logger.server';
+import logger from '#/utils/logger.server.js';
 
 const log = logger.child({ provider: 'manual' });
 

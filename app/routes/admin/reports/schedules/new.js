@@ -4,18 +4,18 @@
 import { redirect } from 'remix/response/redirect';
 import { createController } from 'remix/router';
 
-import { adminAuthContext } from '#/libs/auth/admin/index.server';
-import { recordAdminAudit } from '#/core/audit/index.server';
+import { adminAuthContext } from '#/libs/auth/admin/index.server.js';
+import { recordAdminAudit } from '#/core/audit/index.server.js';
 import {
   createScheduledExport,
   EXPORT_SCHEDULES,
   EXPORT_TYPES,
   parseCreateScheduledExportInput,
-} from '#/core/exports/index.server';
+} from '#/core/exports/index.server.js';
 
-import { routes } from '#/routes';
-import { renderAdminPage } from '#/ui/admin/page.server';
-import { AdminNewScheduledExportPage } from '#/ui/admin/reports-page';
+import { routes } from '#/routes.js';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
+import { AdminNewScheduledExportPage } from '#/ui/admin/reports-page.jsx';
 
 /**
  * @param {import('remix/router').RequestContext} context

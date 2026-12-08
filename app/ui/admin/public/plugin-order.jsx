@@ -7,10 +7,10 @@
 
 import { clientEntry, ref } from 'remix/component';
 
-import { Badge } from '#/ui/admin/public/badge';
-import { cx } from '#/ui/public/cx';
-import { Bars3Icon } from '#/ui/public/icons/outline-24';
-import { createSortable } from '#/ui/public/sortable';
+import { Badge } from '#/ui/admin/public/badge.jsx';
+import { cx } from '#/ui/public/cx.js';
+import { Bars3Icon } from '#/ui/public/icons/outline-24.js';
+import { createSortable } from '#/ui/public/sortable.js';
 
 /**
  * @param {import('remix/component').Handle<{
@@ -18,7 +18,7 @@ import { createSortable } from '#/ui/public/sortable';
  *   enabledPlugins: string[],
  *   labels: {
  *     enabled: string,
- *     sortable: import('#/ui/public/sortable').SortableLabels,
+ *     sortable: import('#/ui/public/sortable.js').SortableLabels,
  *   },
  * }>} handle `plugins` in the saved order
  */

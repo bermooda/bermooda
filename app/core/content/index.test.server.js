@@ -2,7 +2,7 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-vi.mock('#/libs/prisma.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({
   default: {
     page: {
       findMany: vi.fn(),
@@ -28,18 +28,18 @@ vi.mock('#/libs/prisma.server', () => ({
   },
 }));
 
-vi.mock('#/utils/logger.server', () => ({
+vi.mock('#/utils/logger.server.js', () => ({
   default: { info: vi.fn(), error: vi.fn() },
 }));
 
-vi.mock('#/core/catalog/index.server', () => ({
+vi.mock('#/core/catalog/index.server.js', () => ({
   getTranslations: vi.fn(),
   resolveSlug: vi.fn(),
   setSlug: vi.fn(),
   setTranslation: vi.fn(),
 }));
 
-vi.mock('#/core/catalog/translations.server', () => ({
+vi.mock('#/core/catalog/translations.server.js', () => ({
   loadCategoryTitleMap: vi.fn(),
   loadPageTitleMap: vi.fn(),
   withTranslations: vi.fn((base, translations) => ({
@@ -48,18 +48,18 @@ vi.mock('#/core/catalog/translations.server', () => ({
   })),
 }));
 
-vi.mock('#/core/settings/index.server', () => ({
+vi.mock('#/core/settings/index.server.js', () => ({
   getEnabledLocales: vi.fn().mockResolvedValue(['en']),
 }));
 
-import prisma from '#/libs/prisma.server';
+import prisma from '#/libs/prisma.server.js';
 import {
   getTranslations,
   resolveSlug,
   setSlug,
   setTranslation,
-} from '#/core/catalog/index.server';
-import { loadPageTitleMap } from '#/core/catalog/translations.server';
+} from '#/core/catalog/index.server.js';
+import { loadPageTitleMap } from '#/core/catalog/translations.server.js';
 import {
   buildPageSearchWhere,
   createPage,
@@ -76,7 +76,7 @@ import {
   serializePageListItem,
   updatePage,
   validatePageSlug,
-} from '#/core/content/index.server';
+} from '#/core/content/index.server.js';
 
 beforeEach(() => {
   vi.clearAllMocks();

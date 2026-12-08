@@ -24,7 +24,7 @@ const mocks = vi.hoisted(() => ({
   deleteWishlistItem: vi.fn(),
 }));
 
-vi.mock('#/libs/auth/admin/index.server', async (importOriginal) => {
+vi.mock('#/libs/auth/admin/index.server.js', async (importOriginal) => {
   const original = await importOriginal();
   const { redirect } = await import('remix/response/redirect');
   return {
@@ -37,7 +37,7 @@ vi.mock('#/libs/auth/admin/index.server', async (importOriginal) => {
     },
   };
 });
-vi.mock('#/core/i18n/index.server', async (importOriginal) => ({
+vi.mock('#/core/i18n/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   getAdminRequestLocale: vi.fn(async () => 'en'),
   loadMessages: vi.fn(async () => {
@@ -46,47 +46,47 @@ vi.mock('#/core/i18n/index.server', async (importOriginal) => ({
     return JSON.parse(await readFile(url, 'utf8'));
   }),
 }));
-vi.mock('#/core/settings/index.server', async (importOriginal) => ({
+vi.mock('#/core/settings/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   get: vi.fn(async () => 'EUR'),
 }));
-vi.mock('#/core/reporting/index.server', async (importOriginal) => ({
+vi.mock('#/core/reporting/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   loadAdminDashboardData: mocks.dashboard,
   getDashboardReport: mocks.report,
 }));
-vi.mock('#/core/admin/slots/index.server', async (importOriginal) => ({
+vi.mock('#/core/admin/slots/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   getAdminSlotBlockComponents: mocks.slotBlocks,
 }));
-vi.mock('#/core/audit/index.server', async (importOriginal) => ({
+vi.mock('#/core/audit/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   listAuditLogs: mocks.listAuditLogs,
   recordAdminAudit: mocks.recordAdminAudit,
 }));
-vi.mock('#/core/exports/index.server', async (importOriginal) => ({
+vi.mock('#/core/exports/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   listScheduledExports: mocks.listScheduledExports,
   deleteScheduledExport: mocks.deleteScheduledExport,
   createScheduledExport: mocks.createScheduledExport,
   resolveExportDownload: mocks.resolveExportDownload,
 }));
-vi.mock('#/core/exports/job.server', () => ({
+vi.mock('#/core/exports/job.server.js', () => ({
   queueScheduledExport: mocks.queueScheduledExport,
 }));
-vi.mock('#/core/reviews/index.server', async (importOriginal) => ({
+vi.mock('#/core/reviews/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   listReviews: mocks.listReviews,
   countPendingReviews: vi.fn(async () => 3),
   moderateReview: mocks.moderateReview,
   deleteReview: mocks.deleteReview,
 }));
-vi.mock('#/core/back-in-stock/index.server', async (importOriginal) => ({
+vi.mock('#/core/back-in-stock/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   loadBackInStockAdminIndexData: mocks.backInStock,
   deleteBackInStockSubscription: mocks.deleteSubscription,
 }));
-vi.mock('#/core/wishlists/index.server', async (importOriginal) => ({
+vi.mock('#/core/wishlists/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   loadWishlistAdminIndexData: mocks.wishlists,
   deleteWishlistItem: mocks.deleteWishlistItem,
@@ -94,7 +94,7 @@ vi.mock('#/core/wishlists/index.server', async (importOriginal) => ({
 
 import { jsx } from 'remix/component/jsx-runtime';
 
-import { fetchApp } from '#/test/helpers/router';
+import { fetchApp } from '#/test/helpers/router.js';
 
 const ADMIN = { id: 'u1', name: 'Ada Lovelace', email: 'ada@example.com' };
 

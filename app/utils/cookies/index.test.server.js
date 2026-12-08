@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { getCookie, readCookie } from '#/utils/cookies';
+import { getCookie, readCookie } from '#/utils/cookies/index.js';
 
 describe('getCookie', () => {
   it('matches the exact cookie name', () => {
@@ -43,7 +43,7 @@ describe('serializeCookie', () => {
   async function load(nodeEnv) {
     vi.stubEnv('NODE_ENV', nodeEnv);
     vi.resetModules();
-    return import('#/utils/cookies/index.server');
+    return import('#/utils/cookies/index.server.js');
   }
 
   it('adds Secure outside development', async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { getThemeFromRequest } from '#/utils/theme.server';
+import { getThemeFromRequest } from '#/utils/theme.server.js';
 
 /** @param {string | undefined} cookie */
 function req(cookie) {

@@ -6,10 +6,14 @@ import {
   cartNotFoundResponse,
   jsonDomainError,
   parseJsonBody,
-} from '#/libs/api/public/index.server';
-import { getCart, removeLine, updateQuantity } from '#/core/cart/index.server';
+} from '#/libs/api/public/index.server.js';
+import {
+  getCart,
+  removeLine,
+  updateQuantity,
+} from '#/core/cart/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 /**
  * Runs a line change; an unknown line answers 404.

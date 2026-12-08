@@ -2,18 +2,18 @@
 // Outbound webhook subscription management and event fan-out.
 // Delivery is handled by the LiteQuu job in webhooks/job.server.js.
 
-import logger from '#/utils/logger.server';
-import prisma from '#/libs/prisma.server';
+import logger from '#/utils/logger.server.js';
+import prisma from '#/libs/prisma.server.js';
 import {
   buildPrismaPagination,
   normalizePagination,
-} from '#/libs/prisma/pagination/index.server';
+} from '#/libs/prisma/pagination/index.server.js';
 import {
   DOMAIN_EVENT_WILDCARD,
   DOMAIN_EVENTS,
   isDomainEventOrWildcard,
-} from '#/core/events/names';
-import { queueWebhookDelivery } from '#/core/webhooks/job.server';
+} from '#/core/events/names/index.js';
+import { queueWebhookDelivery } from '#/core/webhooks/job.server.js';
 
 // ---------------------------------------------------------------------------
 // Input + matching helpers

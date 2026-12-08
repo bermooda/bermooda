@@ -3,16 +3,16 @@
 
 import { createController } from 'remix/router';
 
-import { handleError } from '#/libs/error/index.server';
+import { handleError } from '#/libs/error/index.server.js';
 import {
   getLoyaltyConfig,
   parseLoyaltySettingsInput,
   updateLoyaltySettings,
-} from '#/core/loyalty/index.server';
+} from '#/core/loyalty/index.server.js';
 
-import { routes } from '#/routes';
-import { AdminLoyaltyPage } from '#/ui/admin/loyalty-page';
-import { renderAdminPage } from '#/ui/admin/page.server';
+import { routes } from '#/routes.js';
+import { AdminLoyaltyPage } from '#/ui/admin/loyalty-page.jsx';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
 
 /**
  * @param {import('remix/router').RequestContext} context

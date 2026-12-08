@@ -1,12 +1,12 @@
 // app/core/orders/refunds.server.js
 // Order refund creation and inventory restore.
 
-import prisma from '#/libs/prisma.server';
-import { emitBefore } from '#/core/events/index.server';
-import { queueEmit } from '#/core/events/job.server';
-import { incrementInventory } from '#/core/inventory/index.server';
-import { inventoryItemsFromLines } from '#/core/inventory/items';
-import { getProvider } from '#/core/payments/index.server';
+import prisma from '#/libs/prisma.server.js';
+import { emitBefore } from '#/core/events/index.server.js';
+import { queueEmit } from '#/core/events/job.server.js';
+import { incrementInventory } from '#/core/inventory/index.server.js';
+import { inventoryItemsFromLines } from '#/core/inventory/items/index.js';
+import { getProvider } from '#/core/payments/index.server.js';
 
 /**
  * Restore inventory for tracked order lines.

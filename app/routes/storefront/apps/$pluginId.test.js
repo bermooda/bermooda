@@ -6,23 +6,23 @@ const { components, rendered } = vi.hoisted(() => ({
   rendered: vi.fn(),
 }));
 
-vi.mock('#/core/storefront/layout.server', async (importOriginal) => ({
+vi.mock('#/core/storefront/layout.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   loadStorefrontLayout: vi.fn(),
 }));
-vi.mock('#/core/themes/index.server', async (importOriginal) => ({
+vi.mock('#/core/themes/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   preloadStorefrontTheme: vi.fn(),
 }));
-vi.mock('#/core/themes/storefront-components', () => ({
+vi.mock('#/core/themes/storefront-components/index.js', () => ({
   getStorefrontComponent: vi.fn((name) => components.get(name)),
 }));
-vi.mock('#/core/plugins/index.server', async (importOriginal) => ({
+vi.mock('#/core/plugins/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   getRegisteredPluginBySlug: vi.fn(),
   isPluginEnabled: vi.fn(),
 }));
-vi.mock('#/core/plugins/routes', async (importOriginal) => ({
+vi.mock('#/core/plugins/routes/index.js', async (importOriginal) => ({
   ...(await importOriginal()),
   resolvePluginStorefrontRoute: vi.fn(),
 }));
@@ -30,12 +30,12 @@ vi.mock('#/core/plugins/routes', async (importOriginal) => ({
 import {
   getRegisteredPluginBySlug,
   isPluginEnabled,
-} from '#/core/plugins/index.server';
-import { resolvePluginStorefrontRoute } from '#/core/plugins/routes';
-import { loadStorefrontLayout } from '#/core/storefront/layout.server';
-import { preloadStorefrontTheme } from '#/core/themes/index.server';
+} from '#/core/plugins/index.server.js';
+import { resolvePluginStorefrontRoute } from '#/core/plugins/routes/index.js';
+import { loadStorefrontLayout } from '#/core/storefront/layout.server.js';
+import { preloadStorefrontTheme } from '#/core/themes/index.server.js';
 
-import { fetchApp } from '#/test/helpers/router';
+import { fetchApp } from '#/test/helpers/router.js';
 
 const sampleManifest = {
   id: '@acme/demo-plugin',

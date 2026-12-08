@@ -2,12 +2,12 @@
 
 import { createController } from 'remix/router';
 
-import logger from '#/utils/logger.server';
-import { jsonPaymentWebhookError } from '#/libs/api/webhooks/index.server';
-import { rateLimitMiddleware } from '#/libs/rate-limit.server';
-import { processPaymentProviderWebhook } from '#/core/payments/inbound/index.server';
+import logger from '#/utils/logger.server.js';
+import { jsonPaymentWebhookError } from '#/libs/api/webhooks/index.server.js';
+import { rateLimitMiddleware } from '#/libs/rate-limit.server.js';
+import { processPaymentProviderWebhook } from '#/core/payments/inbound/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 /**
  * @param {{ request: Request, params: { provider: string } }} args

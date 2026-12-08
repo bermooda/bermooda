@@ -6,9 +6,9 @@ import { clientEntry } from 'remix/component';
 import { renderToString } from 'remix/component/server';
 import { describe, expect, it } from 'vitest';
 
-import * as outline24 from '#/ui/public/icons/outline-24';
-import * as solid20 from '#/ui/public/icons/solid-20';
-import * as solid24 from '#/ui/public/icons/solid-24';
+import * as outline24 from '#/ui/public/icons/outline-24.js';
+import * as solid20 from '#/ui/public/icons/solid-20.js';
+import * as solid24 from '#/ui/public/icons/solid-24.js';
 import { collectIconNames, SETS } from '../../../../scripts/generate-icons.mjs';
 
 const GENERATED = {

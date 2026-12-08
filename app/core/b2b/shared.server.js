@@ -1,7 +1,7 @@
 // app/core/b2b/shared.server.js
 // Shared quote serialization helpers (used by companies nested quotes + quotes module).
 
-import { formatPrice } from '#/core/currency/format';
+import { formatPrice } from '#/core/currency/format.js';
 
 /**
  * Serialize a quote line for admin/API responses.

@@ -5,12 +5,12 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
-import { getCachedResult } from '#/utils/cache/index.server';
-import { serializeCookie } from '#/utils/cookies/index.server';
-import logger from '#/utils/logger.server';
-import { getCustomerSession } from '#/libs/auth/customer/index.server';
-import prisma from '#/libs/prisma.server';
-import { readJsonCatalogs } from '#/core/extensions/discovery.server';
+import { getCachedResult } from '#/utils/cache/index.server.js';
+import { serializeCookie } from '#/utils/cookies/index.server.js';
+import logger from '#/utils/logger.server.js';
+import { getCustomerSession } from '#/libs/auth/customer/index.server.js';
+import prisma from '#/libs/prisma.server.js';
+import { readJsonCatalogs } from '#/core/extensions/discovery.server.js';
 import {
   ADMIN_AVAILABLE_LOCALES,
   DEFAULT_LOCALE,
@@ -18,13 +18,13 @@ import {
   negotiateAcceptLanguage,
   parseCookieLocale,
   pickEnabledLocale,
-} from '#/core/i18n/locales';
-import { getRegisteredPlugin } from '#/core/plugins/index.server';
+} from '#/core/i18n/locales.js';
+import { getRegisteredPlugin } from '#/core/plugins/index.server.js';
 import {
   getEnabledLocales,
   get as settingsGet,
-} from '#/core/settings/index.server';
-import { getRegisteredTheme } from '#/core/themes/index.server';
+} from '#/core/settings/index.server.js';
+import { getRegisteredTheme } from '#/core/themes/index.server.js';
 
 /**
  * Keys under this namespace are admin UI strings. They are dropped from the

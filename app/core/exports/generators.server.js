@@ -1,18 +1,18 @@
 // app/core/exports/generators.server.js
 // CSV generators and download resolution for exports.
 
-import prisma from '#/libs/prisma.server';
-import { loadProductTitleMap } from '#/core/catalog/translations.server';
+import prisma from '#/libs/prisma.server.js';
+import { loadProductTitleMap } from '#/core/catalog/translations.server.js';
 import {
   buildCsv,
   getExportRun,
   validateExportType,
-} from '#/core/exports/csv.server';
-import { DEFAULT_LOCALE } from '#/core/i18n/locales';
+} from '#/core/exports/csv.server.js';
+import { DEFAULT_LOCALE } from '#/core/i18n/locales.js';
 import {
   buildCreatedAtFilter,
   parseDateRange,
-} from '#/core/reporting/index.server';
+} from '#/core/reporting/index.server.js';
 
 /**
  * @param {{ startDate?: string, endDate?: string }} filters

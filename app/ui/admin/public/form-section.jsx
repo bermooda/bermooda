@@ -3,7 +3,7 @@
 // of app/components/admin/form-section.jsx, same markup and classes). In
 // `public/` so islands can render it too.
 
-import { cx } from '#/ui/public/cx';
+import { cx } from '#/ui/public/cx.js';
 
 /**
  * @param {import('remix/component').Handle<{

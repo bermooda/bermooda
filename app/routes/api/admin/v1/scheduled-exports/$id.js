@@ -4,13 +4,13 @@
 
 import { createController } from 'remix/router';
 
-import { createDomainErrorMapper } from '#/libs/api/admin/index.server';
+import { createDomainErrorMapper } from '#/libs/api/admin/index.server.js';
 import {
   deleteScheduledExport,
   getScheduledExport,
-} from '#/core/exports/index.server';
+} from '#/core/exports/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 const mapScheduledExportError = createDomainErrorMapper({
   notFound: ['NOT_FOUND'],

@@ -3,10 +3,13 @@
 
 import PDFDocument from 'pdfkit';
 
-import { PLATFORM_NAME } from '#/libs/config';
-import prisma from '#/libs/prisma.server';
-import { formatPrice } from '#/core/currency/format';
-import { get as settingsGet, SETTING_KEYS } from '#/core/settings/index.server';
+import { PLATFORM_NAME } from '#/libs/config/index.js';
+import prisma from '#/libs/prisma.server.js';
+import { formatPrice } from '#/core/currency/format.js';
+import {
+  get as settingsGet,
+  SETTING_KEYS,
+} from '#/core/settings/index.server.js';
 
 const INVOICE_ORDER_INCLUDE = {
   lines: { orderBy: { createdAt: 'asc' } },

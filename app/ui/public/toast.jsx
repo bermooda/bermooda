@@ -7,12 +7,12 @@
 import * as toast from '@remix-run/ui/toast';
 import { clientEntry } from 'remix/component';
 
-import { cx } from '#/ui/public/cx';
+import { cx } from '#/ui/public/cx.js';
 import {
   CheckCircleIcon,
   ExclamationCircleIcon,
   XMarkIcon,
-} from '#/ui/public/icons/outline-24';
+} from '#/ui/public/icons/outline-24.js';
 
 /**
  * @typedef {object} ToastData

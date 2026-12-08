@@ -9,15 +9,15 @@ import {
   jsonListResponse,
   parseAdminListPagination,
   parseJsonBody,
-} from '#/libs/api/admin/index.server';
+} from '#/libs/api/admin/index.server.js';
 import {
   EXPORT_SCHEDULES,
   EXPORT_TYPES,
   createScheduledExport,
   listScheduledExports,
-} from '#/core/exports/index.server';
+} from '#/core/exports/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 async function index({ request }) {
   const url = new URL(request.url);

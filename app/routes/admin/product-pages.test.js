@@ -23,7 +23,7 @@ const mocks = vi.hoisted(() => ({
   loggerError: vi.fn(),
 }));
 
-vi.mock('#/libs/auth/admin/index.server', async (importOriginal) => {
+vi.mock('#/libs/auth/admin/index.server.js', async (importOriginal) => {
   const original = await importOriginal();
   const { redirect } = await import('remix/response/redirect');
   return {
@@ -36,7 +36,7 @@ vi.mock('#/libs/auth/admin/index.server', async (importOriginal) => {
     },
   };
 });
-vi.mock('#/core/i18n/index.server', async (importOriginal) => ({
+vi.mock('#/core/i18n/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   getAdminRequestLocale: vi.fn(async () => 'en'),
   loadMessages: vi.fn(async () => {
@@ -45,41 +45,44 @@ vi.mock('#/core/i18n/index.server', async (importOriginal) => ({
     return JSON.parse(await readFile(url, 'utf8'));
   }),
 }));
-vi.mock('#/core/catalog/admin/index.server', async (importOriginal) => ({
+vi.mock('#/core/catalog/admin/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   loadProductsAdminIndexData: mocks.loadProductsAdminIndexData,
   loadAdminProductEditorData: mocks.loadAdminProductEditorData,
 }));
-vi.mock('#/core/catalog/admin-product-form.server', async (importOriginal) => ({
-  ...(await importOriginal()),
-  loadAdminProductEditorContext: mocks.loadAdminProductEditorContext,
-  persistAdminProduct: mocks.persistAdminProduct,
-  createBlankProduct: mocks.createBlankProduct,
-  validatePrimarySlug: mocks.validatePrimarySlug,
-}));
-vi.mock('#/core/catalog/index.server', async (importOriginal) => ({
+vi.mock(
+  '#/core/catalog/admin-product-form.server.js',
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    loadAdminProductEditorContext: mocks.loadAdminProductEditorContext,
+    persistAdminProduct: mocks.persistAdminProduct,
+    createBlankProduct: mocks.createBlankProduct,
+    validatePrimarySlug: mocks.validatePrimarySlug,
+  })
+);
+vi.mock('#/core/catalog/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   deleteProduct: mocks.deleteProduct,
   detachMedia: mocks.detachMedia,
   uploadProductMedia: mocks.uploadProductMedia,
   getProduct: mocks.getProduct,
 }));
-vi.mock('#/core/catalog/attributes.server', async (importOriginal) => ({
+vi.mock('#/core/catalog/attributes.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   listProductAttributes: mocks.listProductAttributes,
   createProductAttribute: mocks.createProductAttribute,
   deleteProductAttribute: mocks.deleteProductAttribute,
 }));
-vi.mock('#/core/catalog/relations.server', async (importOriginal) => ({
+vi.mock('#/core/catalog/relations.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   listProductRelations: mocks.listProductRelations,
   setProductRelations: mocks.setProductRelations,
 }));
-vi.mock('#/core/admin/slots/index.server', async (importOriginal) => ({
+vi.mock('#/core/admin/slots/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   getAdminSlotBlockComponents: mocks.getAdminSlotBlockComponents,
 }));
-vi.mock('#/utils/logger.server', () => ({
+vi.mock('#/utils/logger.server.js', () => ({
   default: {
     error: mocks.loggerError,
     warn: vi.fn(),
@@ -87,12 +90,12 @@ vi.mock('#/utils/logger.server', () => ({
     debug: vi.fn(),
   },
 }));
-vi.mock('#/libs/alerting/index.server', async (importOriginal) => ({
+vi.mock('#/libs/alerting/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   sendErrorAlert: vi.fn(),
 }));
 
-import { fetchApp } from '#/test/helpers/router';
+import { fetchApp } from '#/test/helpers/router.js';
 
 const ADMIN = { id: 'u1', name: 'Ada Lovelace', email: 'ada@example.com' };
 

@@ -3,13 +3,13 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { REQUIRED_COMPONENTS, SLOT_NAMES } from '#/core/themes/manifest';
+import { REQUIRED_COMPONENTS, SLOT_NAMES } from '#/core/themes/manifest.js';
 
 // ---------------------------------------------------------------------------
 // Mocks — must be declared before any imports that use the mocked modules.
 // ---------------------------------------------------------------------------
 
-vi.mock('#/utils/logger.server', () => ({
+vi.mock('#/utils/logger.server.js', () => ({
   default: {
     child: vi.fn(() => ({
       info: vi.fn(),
@@ -22,7 +22,7 @@ vi.mock('#/utils/logger.server', () => ({
   },
 }));
 
-vi.mock('#/libs/prisma.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({
   default: {
     setting: {
       findUnique: vi.fn(),
@@ -30,22 +30,22 @@ vi.mock('#/libs/prisma.server', () => ({
   },
 }));
 
-vi.mock('#/utils/cache/index.server', () => ({
+vi.mock('#/utils/cache/index.server.js', () => ({
   getCachedResult: vi.fn(async (_key, callback) => callback()),
   invalidateCacheKey: vi.fn(),
   invalidateCachePrefix: vi.fn(),
 }));
 
-vi.mock('#/core/settings/index.server', () => ({
+vi.mock('#/core/settings/index.server.js', () => ({
   get: vi.fn(),
   set: vi.fn(),
 }));
 
-vi.mock('#/core/plugins/index.server', () => ({
+vi.mock('#/core/plugins/index.server.js', () => ({
   getPluginBlocksForSlot: vi.fn(async () => []),
 }));
 
-vi.mock('#/core/themes/storefront-components', () => ({
+vi.mock('#/core/themes/storefront-components/index.js', () => ({
   registerStorefrontTheme: vi.fn(),
 }));
 
@@ -71,17 +71,17 @@ const {
   __discoverThemesFrom,
   listSkippedThemes,
   __resetRegistry,
-} = await import('#/core/themes/index.server');
+} = await import('#/core/themes/index.server.js');
 
 import {
   invalidateCacheKey,
   invalidateCachePrefix,
-} from '#/utils/cache/index.server';
-import logger from '#/utils/logger.server';
-import prisma from '#/libs/prisma.server';
-import { getPluginBlocksForSlot } from '#/core/plugins/index.server';
-import { get, set } from '#/core/settings/index.server';
-import { registerStorefrontTheme } from '#/core/themes/storefront-components';
+} from '#/utils/cache/index.server.js';
+import logger from '#/utils/logger.server.js';
+import prisma from '#/libs/prisma.server.js';
+import { getPluginBlocksForSlot } from '#/core/plugins/index.server.js';
+import { get, set } from '#/core/settings/index.server.js';
+import { registerStorefrontTheme } from '#/core/themes/storefront-components/index.js';
 
 // ---------------------------------------------------------------------------
 // Helpers

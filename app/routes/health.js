@@ -3,10 +3,10 @@
 import { redirect } from 'remix/response/redirect';
 import { createController } from 'remix/router';
 
-import logger from '#/utils/logger.server';
-import prisma from '#/libs/prisma.server';
+import logger from '#/utils/logger.server.js';
+import prisma from '#/libs/prisma.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 async function index({ request }) {
   // Only allow requests that present the configured health token

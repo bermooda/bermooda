@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // Mock prisma — must be hoisted before other imports
 // ---------------------------------------------------------------------------
 
-vi.mock('#/libs/prisma.server', () => {
+vi.mock('#/libs/prisma.server.js', () => {
   const webhookSubscription = {
     create: vi.fn(),
     findMany: vi.fn(),
@@ -22,17 +22,17 @@ vi.mock('#/libs/prisma.server', () => {
   return { default: { webhookSubscription, webhookDelivery } };
 });
 
-vi.mock('#/utils/logger.server', () => ({
+vi.mock('#/utils/logger.server.js', () => ({
   default: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
-vi.mock('#/core/webhooks/job.server', () => ({
+vi.mock('#/core/webhooks/job.server.js', () => ({
   queueWebhookDelivery: vi.fn(),
 }));
 
-import prisma from '#/libs/prisma.server';
-import { DOMAIN_EVENT_WILDCARD } from '#/core/events/names';
-import { queueWebhookDelivery } from '#/core/webhooks/job.server';
+import prisma from '#/libs/prisma.server.js';
+import { DOMAIN_EVENT_WILDCARD } from '#/core/events/names/index.js';
+import { queueWebhookDelivery } from '#/core/webhooks/job.server.js';
 
 import {
   buildWebhookDispatchPayload,
@@ -48,7 +48,7 @@ import {
   subscriptionMatchesEvent,
   updateSubscription,
   validateSubscriptionEvents,
-} from './index.server';
+} from './index.server.js';
 
 beforeEach(() => {
   vi.clearAllMocks();

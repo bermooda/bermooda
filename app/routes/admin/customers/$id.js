@@ -4,40 +4,40 @@
 
 import { createController } from 'remix/router';
 
-import { adminAuthContext } from '#/libs/auth/admin/index.server';
-import { handleError } from '#/libs/error/index.server';
-import { getAdminSlotBlockComponents } from '#/core/admin/slots/index.server';
-import { recordAdminAudit } from '#/core/audit/index.server';
+import { adminAuthContext } from '#/libs/auth/admin/index.server.js';
+import { handleError } from '#/libs/error/index.server.js';
+import { getAdminSlotBlockComponents } from '#/core/admin/slots/index.server.js';
+import { recordAdminAudit } from '#/core/audit/index.server.js';
 import {
   deleteAddress,
   getCustomer,
   getCustomerAdminDetail,
   setDefaultAddress,
   updateCustomer,
-} from '#/core/customers/index.server';
+} from '#/core/customers/index.server.js';
 import {
   exportCustomerData,
   eraseCustomer,
   getCustomerConsentSummary,
   parseUpdateConsentFormData,
   updateCustomerConsent,
-} from '#/core/gdpr/index.server';
+} from '#/core/gdpr/index.server.js';
 import {
   DEFAULT_CURRENCY,
   SETTING_KEYS,
   get as getSetting,
-} from '#/core/settings/index.server';
+} from '#/core/settings/index.server.js';
 import {
   getCustomerStoreCreditSummary,
   issueStoreCredit,
   listLedgerEntries,
   parseIssueStoreCreditInput,
-} from '#/core/store-credit/index.server';
+} from '#/core/store-credit/index.server.js';
 
-import { routes } from '#/routes';
-import { AdminCustomerPage } from '#/ui/admin/customers-page';
-import { renderAdminPage } from '#/ui/admin/page.server';
-import { renderStatusPage } from '#/ui/page.server';
+import { routes } from '#/routes.js';
+import { AdminCustomerPage } from '#/ui/admin/customers-page.jsx';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
+import { renderStatusPage } from '#/ui/page.server.jsx';
 
 /**
  * @param {import('remix/router').RequestContext} context

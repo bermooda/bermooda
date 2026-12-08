@@ -5,7 +5,7 @@
 
 /**
  * @param {(key: string) => string} t
- * @returns {import('#/ui/public/sortable').SortableLabels}
+ * @returns {import('#/ui/public/sortable.js').SortableLabels}
  */
 export function sortableLabels(t) {
   return {

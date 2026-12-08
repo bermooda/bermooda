@@ -1,14 +1,17 @@
 // app/core/catalog/admin-product-form.server.js
 // Shared admin product form persistence for create and edit routes.
 
-import prisma from '#/libs/prisma.server';
-import { publishProduct, unpublishProduct } from '#/core/catalog/index.server';
+import prisma from '#/libs/prisma.server.js';
+import {
+  publishProduct,
+  unpublishProduct,
+} from '#/core/catalog/index.server.js';
 import {
   parseDecimalToCents,
   roundCentsToCurrency,
-} from '#/core/currency/format';
-import { setDefaultLocationQuantity } from '#/core/inventory/locations/index.server';
-import { get, isValidCurrencyCode } from '#/core/settings/index.server';
+} from '#/core/currency/format.js';
+import { setDefaultLocationQuantity } from '#/core/inventory/locations/index.server.js';
+import { get, isValidCurrencyCode } from '#/core/settings/index.server.js';
 
 /** Placeholder variant id used in the create-product form before persistence. */
 export const NEW_VARIANT_ID = 'new-variant-0';

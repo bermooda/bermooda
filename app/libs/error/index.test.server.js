@@ -4,7 +4,7 @@ const { sendErrorAlert } = vi.hoisted(() => ({
   sendErrorAlert: vi.fn(async () => true),
 }));
 
-vi.mock('#/utils/logger.server', () => ({
+vi.mock('#/utils/logger.server.js', () => ({
   default: {
     info: vi.fn(),
     error: vi.fn(),
@@ -13,7 +13,7 @@ vi.mock('#/utils/logger.server', () => ({
   },
 }));
 
-vi.mock('#/libs/alerting/index.server', () => ({
+vi.mock('#/libs/alerting/index.server.js', () => ({
   sendErrorAlert,
   SEVERITY: {
     LOW: 'low',
@@ -23,7 +23,7 @@ vi.mock('#/libs/alerting/index.server', () => ({
   },
 }));
 
-import { handleError } from '#/libs/error/index.server';
+import { handleError } from '#/libs/error/index.server.js';
 
 describe('error.server handleError', () => {
   beforeEach(() => {

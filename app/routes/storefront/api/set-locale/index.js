@@ -4,12 +4,12 @@
 import { redirect } from 'remix/response/redirect';
 import { createController } from 'remix/router';
 
-import { ADMIN_AVAILABLE_LOCALES } from '#/core/i18n';
-import { appendLocaleCookie } from '#/core/i18n/index.server';
-import { getEnabledLocales } from '#/core/settings/index.server';
-import { parseReturnTo } from '#/core/storefront/page-context.server';
+import { ADMIN_AVAILABLE_LOCALES } from '#/core/i18n/index.js';
+import { appendLocaleCookie } from '#/core/i18n/index.server.js';
+import { getEnabledLocales } from '#/core/settings/index.server.js';
+import { parseReturnTo } from '#/core/storefront/page-context.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 /**
  * Persists the `locale` cookie shared by the storefront and admin switchers.

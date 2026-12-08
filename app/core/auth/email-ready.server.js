@@ -1,8 +1,8 @@
 // app/core/auth/email-ready.server.js
 // Whether admin email OTP / invites can be delivered.
 
-import config from '#/libs/config';
-import { getActiveProviderId } from '#/libs/email/index.server';
+import config from '#/libs/config/index.js';
+import { getActiveProviderId } from '#/libs/email/index.server.js';
 
 /**
  * True when transactional admin mail can be sent:

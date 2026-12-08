@@ -1,13 +1,13 @@
-import '#/libs/auth/test-setup.server';
+import '#/libs/auth/test-setup.server.js';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import {
   adminAuthContext,
   adminAuthMiddleware,
   adminAuthHandler,
-} from '#/libs/auth/admin/index.server';
-import { adminAuthTestState } from '#/libs/auth/test-setup.server';
-import { checkRateLimit } from '#/libs/rate-limit.server';
+} from '#/libs/auth/admin/index.server.js';
+import { adminAuthTestState } from '#/libs/auth/test-setup.server.js';
+import { checkRateLimit } from '#/libs/rate-limit.server.js';
 
 /**
  * Runs the middleware the way the router does.
@@ -117,7 +117,7 @@ describe('adminAuthHandler', () => {
   it('returns the admin auth handler response', async () => {
     const request = new Request('http://localhost:3000/admin/auth/get-session');
     const response = Response.json({ session: null });
-    const { adminAuth } = await import('#/libs/auth/admin/index.server');
+    const { adminAuth } = await import('#/libs/auth/admin/index.server.js');
     adminAuth.handler.mockResolvedValue(response);
 
     await expect(adminAuthHandler({ request })).resolves.toBe(response);
@@ -127,8 +127,9 @@ describe('adminAuthHandler', () => {
 
 describe('auth isolation', () => {
   it('adminAuth and customerAuth are separate betterAuth instances', async () => {
-    const { adminAuth } = await import('#/libs/auth/admin/index.server');
-    const { customerAuth } = await import('#/libs/auth/customer/index.server');
+    const { adminAuth } = await import('#/libs/auth/admin/index.server.js');
+    const { customerAuth } =
+      await import('#/libs/auth/customer/index.server.js');
 
     expect(adminAuth).toBeDefined();
     expect(customerAuth).toBeDefined();
@@ -136,12 +137,12 @@ describe('auth isolation', () => {
   });
 
   it('admin instance uses /admin/auth base path', async () => {
-    const { adminAuth } = await import('#/libs/auth/admin/index.server');
+    const { adminAuth } = await import('#/libs/auth/admin/index.server.js');
     expect(adminAuth._cfg?.basePath).toBe('/admin/auth');
   });
 
   it('admin sessions carry the role, which clients cannot set', async () => {
-    const { adminAuth } = await import('#/libs/auth/admin/index.server');
+    const { adminAuth } = await import('#/libs/auth/admin/index.server.js');
     expect(adminAuth._cfg?.user?.additionalFields?.role).toMatchObject({
       type: ['admin', 'staff'],
       input: false,
@@ -149,18 +150,19 @@ describe('auth isolation', () => {
   });
 
   it('customer instance uses /account/auth base path', async () => {
-    const { customerAuth } = await import('#/libs/auth/customer/index.server');
+    const { customerAuth } =
+      await import('#/libs/auth/customer/index.server.js');
     expect(customerAuth._cfg?.basePath).toBe('/account/auth');
   });
 });
 
 describe('sendAdminPasswordResetOrInvite', () => {
   it('queues a staff invite when the user has no credential password', async () => {
-    const prisma = (await import('#/libs/prisma.server')).default;
+    const prisma = (await import('#/libs/prisma.server.js')).default;
     const { queueStaffInviteEmail, queuePasswordResetEmail } =
-      await import('#/emails/job.server');
+      await import('#/emails/job.server.js');
     const { sendAdminPasswordResetOrInvite } =
-      await import('#/libs/auth/admin/index.server');
+      await import('#/libs/auth/admin/index.server.js');
 
     prisma.account.findFirst.mockResolvedValue(null);
 
@@ -179,11 +181,11 @@ describe('sendAdminPasswordResetOrInvite', () => {
   });
 
   it('queues a password reset when the user already has a password', async () => {
-    const prisma = (await import('#/libs/prisma.server')).default;
+    const prisma = (await import('#/libs/prisma.server.js')).default;
     const { queueStaffInviteEmail, queuePasswordResetEmail } =
-      await import('#/emails/job.server');
+      await import('#/emails/job.server.js');
     const { sendAdminPasswordResetOrInvite } =
-      await import('#/libs/auth/admin/index.server');
+      await import('#/libs/auth/admin/index.server.js');
 
     prisma.account.findFirst.mockResolvedValue({ password: 'hashed' });
     queueStaffInviteEmail.mockClear();

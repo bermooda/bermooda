@@ -3,15 +3,15 @@
 
 import { randomUUID } from 'crypto';
 
-import logger from '#/utils/logger.server';
-import prisma from '#/libs/prisma.server';
-import { queueEmit } from '#/core/events/job.server';
+import logger from '#/utils/logger.server.js';
+import prisma from '#/libs/prisma.server.js';
+import { queueEmit } from '#/core/events/job.server.js';
 import {
   getCustomerGroupIds,
   resolveVariantPrice,
-} from '#/core/pricing/index.server';
+} from '#/core/pricing/index.server.js';
 
-export { cartLineTotal, summarizeCartLines } from '#/core/cart/lines';
+export { cartLineTotal, summarizeCartLines } from '#/core/cart/lines/index.js';
 
 const CART_EXPIRY_MS = 30 * 24 * 60 * 60 * 1000;
 

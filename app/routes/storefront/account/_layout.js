@@ -1,9 +1,9 @@
 // The protected customer account area (/account, /account/orders, …): its
 // controllers run `middleware` behind the storefront group's.
 
-import { loadAccountLayout } from '#/core/storefront/layout.server';
+import { loadAccountLayout } from '#/core/storefront/layout.server.js';
 
-import { StorefrontKey } from '#/ui/storefront/page.server';
+import { StorefrontKey } from '#/ui/storefront/page.server.jsx';
 
 /**
  * Redirects to sign-in without a customer session; otherwise adds the

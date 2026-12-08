@@ -8,10 +8,10 @@ import {
   jsonDomainError,
   jsonResourceOr404,
   parseJsonBody,
-} from '#/libs/api/admin/index.server';
-import { getOrder, updateOrderStatus } from '#/core/orders/index.server';
+} from '#/libs/api/admin/index.server.js';
+import { getOrder, updateOrderStatus } from '#/core/orders/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 async function show({ params }) {
   const order = await getOrder(params.id);

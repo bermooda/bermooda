@@ -1,7 +1,7 @@
 // app/test/helpers/router.js
 // Sends test requests through the app router, the way server.js does.
 
-import { createAppRouter } from '#/router';
+import { createAppRouter } from '#/router.js';
 
 const ORIGIN = 'http://shop.test';
 

@@ -1,26 +1,26 @@
 // app/core/content/pages.server.js
 // CMS page parse/validate/serialize helpers and CRUD.
 
-import logger from '#/utils/logger.server';
-import prisma from '#/libs/prisma.server';
-import { containsFilter } from '#/libs/prisma/filters/index.server';
+import logger from '#/utils/logger.server.js';
+import prisma from '#/libs/prisma.server.js';
+import { containsFilter } from '#/libs/prisma/filters/index.server.js';
 import {
   buildPaginationMeta,
   buildPrismaPagination,
   parseListPagination,
   readQueryParam,
-} from '#/libs/prisma/pagination/index.server';
+} from '#/libs/prisma/pagination/index.server.js';
 import {
   getTranslations,
   resolveSlug,
   setSlug,
   setTranslation,
-} from '#/core/catalog/index.server';
+} from '#/core/catalog/index.server.js';
 import {
   loadPageTitleMap,
   withTranslations,
-} from '#/core/catalog/translations.server';
-import { getEnabledLocales } from '#/core/settings/index.server';
+} from '#/core/catalog/translations.server.js';
+import { getEnabledLocales } from '#/core/settings/index.server.js';
 
 export const PAGE_STATUSES = ['draft', 'published'];
 export const DEFAULT_PAGE_LIST_LIMIT = 20;

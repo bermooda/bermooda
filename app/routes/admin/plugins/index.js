@@ -4,19 +4,19 @@
 
 import { createController } from 'remix/router';
 
-import { handleError } from '#/libs/error/index.server';
+import { handleError } from '#/libs/error/index.server.js';
 import {
   listRegisteredPlugins,
   resolvePluginAdminRoute,
   setPluginEnabledState,
   setPluginOrder,
   sortPluginsByOrder,
-} from '#/core/plugins/index.server';
-import { get } from '#/core/settings/index.server';
+} from '#/core/plugins/index.server.js';
+import { get } from '#/core/settings/index.server.js';
 
-import { routes } from '#/routes';
-import { renderAdminPage } from '#/ui/admin/page.server';
-import { AdminPluginsPage } from '#/ui/admin/plugins-page';
+import { routes } from '#/routes.js';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
+import { AdminPluginsPage } from '#/ui/admin/plugins-page.jsx';
 
 const META = {
   title: 'Plugins — Admin',

@@ -2,7 +2,7 @@
 // Metric tile of dashboards and list summaries: the markup and class strings
 // of app/components/admin/stat.jsx, unchanged.
 
-import { cx } from '#/ui/public/cx';
+import { cx } from '#/ui/public/cx.js';
 
 /**
  * @param {import('remix/component').Handle<{

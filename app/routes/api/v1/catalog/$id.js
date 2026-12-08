@@ -2,10 +2,10 @@
 
 import { createController } from 'remix/router';
 
-import { getProduct } from '#/core/catalog/index.server';
-import { parsePublicCatalogDetailParams } from '#/core/catalog/params';
+import { getProduct } from '#/core/catalog/index.server.js';
+import { parsePublicCatalogDetailParams } from '#/core/catalog/params/index.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 async function show({ request, params }) {
   const url = new URL(request.url);

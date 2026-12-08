@@ -3,14 +3,14 @@
 
 import { createController } from 'remix/router';
 
-import { createDomainErrorMapper } from '#/libs/api/admin/index.server';
+import { createDomainErrorMapper } from '#/libs/api/admin/index.server.js';
 import {
   listReviews,
   parseReviewListParams,
   REVIEW_STATUSES,
-} from '#/core/reviews/index.server';
+} from '#/core/reviews/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 const mapReviewListError = createDomainErrorMapper({
   badRequest: ['INVALID_REVIEW_STATUS'],

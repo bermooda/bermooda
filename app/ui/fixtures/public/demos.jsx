@@ -3,27 +3,27 @@
 
 import { clientEntry, on } from 'remix/component';
 
-import { Button } from '#/ui/public/button';
-import { Combobox, onComboboxChange } from '#/ui/public/combobox';
-import { cx } from '#/ui/public/cx';
-import { Dialog } from '#/ui/public/dialog';
+import { Button } from '#/ui/public/button.jsx';
+import { Combobox, onComboboxChange } from '#/ui/public/combobox.jsx';
+import { cx } from '#/ui/public/cx.js';
+import { Dialog } from '#/ui/public/dialog.jsx';
 import {
   ArrowRightStartOnRectangleIcon,
   ChevronDownIcon,
   ComputerDesktopIcon,
   MoonIcon,
   ShieldCheckIcon,
-} from '#/ui/public/icons/outline-24';
+} from '#/ui/public/icons/outline-24.js';
 import {
   Menu,
   MenuButton,
   MenuItem,
   MenuItems,
   MenuSeparator,
-} from '#/ui/public/menu';
-import { Popover, PopoverButton, PopoverPanel } from '#/ui/public/popover';
-import { Tab, TabList, TabPanel, Tabs } from '#/ui/public/tabs';
-import { showToast } from '#/ui/public/toast';
+} from '#/ui/public/menu.jsx';
+import { Popover, PopoverButton, PopoverPanel } from '#/ui/public/popover.jsx';
+import { Tab, TabList, TabPanel, Tabs } from '#/ui/public/tabs.jsx';
+import { showToast } from '#/ui/public/toast.jsx';
 
 export const DialogDemo = clientEntry(
   import.meta.url,
@@ -162,7 +162,7 @@ export const PopoverDemo = clientEntry(import.meta.url, function PopoverDemo() {
 
 /**
  * @param {import('remix/component').Handle<{
- *   options: import('#/ui/public/combobox').ComboboxOption[],
+ *   options: import('#/ui/public/combobox.jsx').ComboboxOption[],
  *   defaultValue?: string,
  * }>} handle
  */
@@ -203,7 +203,7 @@ export const ComboboxDemo = clientEntry(
  * A form's combobox field: the kit's `Combobox` in an island of its own.
  *
  * @param {import('remix/component').Handle<
- *   import('#/ui/public/combobox').ComboboxProps
+ *   import('#/ui/public/combobox.jsx').ComboboxProps
  * >} handle
  */
 export const ComboboxField = clientEntry(

@@ -10,10 +10,13 @@ import {
   jsonListResponse,
   parseAdminListPagination,
   parseJsonBody,
-} from '#/libs/api/admin/index.server';
-import { createCampaign, listCampaigns } from '#/core/marketing/index.server';
+} from '#/libs/api/admin/index.server.js';
+import {
+  createCampaign,
+  listCampaigns,
+} from '#/core/marketing/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 const mapCampaignError = createDomainErrorMapper({
   notFound: ['NOT_FOUND'],

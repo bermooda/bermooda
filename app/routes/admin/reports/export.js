@@ -3,15 +3,15 @@
 
 import { createController } from 'remix/router';
 
-import { adminAuthContext } from '#/libs/auth/admin/index.server';
-import { recordAdminAudit } from '#/core/audit/index.server';
+import { adminAuthContext } from '#/libs/auth/admin/index.server.js';
+import { recordAdminAudit } from '#/core/audit/index.server.js';
 import {
   parseExportDownloadParams,
   resolveExportDownload,
-} from '#/core/exports/index.server';
+} from '#/core/exports/index.server.js';
 
-import { routes } from '#/routes';
-import { renderStatusPage } from '#/ui/page.server';
+import { routes } from '#/routes.js';
+import { renderStatusPage } from '#/ui/page.server.jsx';
 
 export default createController(routes.admin.reports.export, {
   actions: {

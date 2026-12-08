@@ -4,9 +4,9 @@
 
 import { createHmac } from 'crypto';
 
-import logger from '#/utils/logger.server';
-import prisma from '#/libs/prisma.server';
-import { defineQueueJob } from '#/libs/queue.server';
+import logger from '#/utils/logger.server.js';
+import prisma from '#/libs/prisma.server.js';
+import { defineQueueJob } from '#/libs/queue.server.js';
 
 const MAX_ATTEMPTS = 5;
 // Exponential back-off: 30 s → 2 min → 10 min → 30 min → 2 h

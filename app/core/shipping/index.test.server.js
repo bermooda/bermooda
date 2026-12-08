@@ -11,13 +11,13 @@ const { mockSettingsGet } = vi.hoisted(() => ({
   mockSettingsGet: vi.fn(),
 }));
 
-vi.mock('#/core/settings/index.server', () => ({
+vi.mock('#/core/settings/index.server.js', () => ({
   get: mockSettingsGet,
 }));
 
 // prisma is imported by settings (transitively) — mock it to prevent
 // real database connections during tests.
-vi.mock('#/libs/prisma.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({
   default: {
     setting: {
       findUnique: vi.fn(),
@@ -43,7 +43,7 @@ import {
   parseAdminShippingZonesInput,
   registerProvider,
   resolveShippingOption,
-} from '#/core/shipping/index.server';
+} from '#/core/shipping/index.server.js';
 
 // ---------------------------------------------------------------------------
 // Helpers

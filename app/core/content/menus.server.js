@@ -1,12 +1,12 @@
 // app/core/content/menus.server.js
 // Navigation menu parse/serialize helpers and CRUD.
 
-import prisma from '#/libs/prisma.server';
-import { getTranslations } from '#/core/catalog/index.server';
+import prisma from '#/libs/prisma.server.js';
+import { getTranslations } from '#/core/catalog/index.server.js';
 import {
   loadCategoryTitleMap,
   loadPageTitleMap,
-} from '#/core/catalog/translations.server';
+} from '#/core/catalog/translations.server.js';
 
 export const DEFAULT_MENU_HANDLES = ['main', 'footer', 'sub-header'];
 

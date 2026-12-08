@@ -2,9 +2,9 @@
 // The trail of admin detail and nested pages: the markup and class strings
 // of app/components/admin/breadcrumbs.jsx, unchanged.
 
-import { getT } from '#/ui/app-context';
-import { cx } from '#/ui/public/cx';
-import { ChevronRightIcon } from '#/ui/public/icons/solid-20';
+import { getT } from '#/ui/app-context.jsx';
+import { cx } from '#/ui/public/cx.js';
+import { ChevronRightIcon } from '#/ui/public/icons/solid-20.js';
 
 /**
  * @param {import('remix/component').Handle<{

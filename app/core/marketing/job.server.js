@@ -2,9 +2,9 @@
 // Scheduled marketing automation worker.
 // Callers import queueAbandonedCartSequence from this module.
 
-import logger from '#/utils/logger.server';
-import { defineQueueJob } from '#/libs/queue.server';
-import { processAbandonedCarts } from '#/core/marketing/index.server';
+import logger from '#/utils/logger.server.js';
+import { defineQueueJob } from '#/libs/queue.server.js';
+import { processAbandonedCarts } from '#/core/marketing/index.server.js';
 
 const abandonedCartSequenceJob = defineQueueJob('abandoned_cart_sequence', {
   process: async () => {

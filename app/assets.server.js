@@ -16,8 +16,8 @@ import path from 'node:path';
 
 import { createAssetServer } from 'remix/assets';
 
-import logger from '#/utils/logger.server';
-import { listExtensions } from '#/core/extensions/discovery.server';
+import logger from '#/utils/logger.server.js';
+import { listExtensions } from '#/core/extensions/discovery.server.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const BASE_PATH = '/_assets';
@@ -44,7 +44,7 @@ const CORE_BROWSER_PACKAGES = ['remix', '@remix-run/ui'];
  * `node_modules` goes in `allowPackages`. A declared package that is not
  * installed is logged and left out (`allowPackages` would refuse to start).
  *
- * @param {import('#/core/extensions/discovery.server').DiscoveredExtension[]} [extensions]
+ * @param {import('#/core/extensions/discovery.server.js').DiscoveredExtension[]} [extensions]
  * @param {string} [rootDir]
  * @returns {{ packages: string[], directories: string[] }}
  */
@@ -168,7 +168,7 @@ export function isAssetUrl(url) {
  * development the result changes as files change (the asset server caches it
  * in between).
  *
- * @returns {Promise<import('#/ui/document').DocumentAssets>}
+ * @returns {Promise<import('#/ui/document.jsx').DocumentAssets>}
  */
 export async function getDocumentAssets() {
   const [scriptEntry, stylesheetHref] = await Promise.all([

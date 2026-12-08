@@ -2,12 +2,12 @@
 
 import { createController } from 'remix/router';
 
-import { parseAdminSearchParams } from '#/libs/api/admin-ui/index.server';
-import { loadCompanyAdminIndexData } from '#/core/b2b/index.server';
+import { parseAdminSearchParams } from '#/libs/api/admin-ui/index.server.js';
+import { loadCompanyAdminIndexData } from '#/core/b2b/index.server.js';
 
-import { routes } from '#/routes';
-import { AdminCompaniesPage } from '#/ui/admin/companies-page';
-import { renderAdminPage } from '#/ui/admin/page.server';
+import { routes } from '#/routes.js';
+import { AdminCompaniesPage } from '#/ui/admin/companies-page.jsx';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
 
 const PAGE_SIZE = 20;
 

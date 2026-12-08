@@ -4,7 +4,7 @@ import {
   buildCheckoutSessionCookie,
   clearCheckoutSessionCookie,
   getCheckoutSessionIdFromRequest,
-} from '#/utils/checkout-cookie.server';
+} from '#/utils/checkout-cookie.server.js';
 
 describe('checkout_session cookie', () => {
   it('is HttpOnly and Secure', () => {

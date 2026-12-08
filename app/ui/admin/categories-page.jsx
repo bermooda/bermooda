@@ -3,23 +3,23 @@
 // of app/routes/admin/categories/index.jsx and
 // app/components/admin/category-editor.jsx, same markup and classes).
 
-import { Breadcrumbs } from '#/ui/admin/breadcrumbs';
-import { Card } from '#/ui/admin/card';
-import { EditorActions } from '#/ui/admin/editor-actions';
-import { PageHeader } from '#/ui/admin/page-header';
-import { NewLink } from '#/ui/admin/primary-link';
-import { ErrorAlert } from '#/ui/admin/public/alert';
-import { CategoryTree } from '#/ui/admin/public/category-tree';
-import { FormSection } from '#/ui/admin/public/form-section';
-import { LocaleTabs } from '#/ui/admin/public/locale-tabs';
-import { sortableLabels } from '#/ui/admin/sortable-labels';
-import { getT } from '#/ui/app-context';
-import { cx } from '#/ui/public/cx';
-import { Field, Input, Select, Textarea } from '#/ui/public/form';
+import { Breadcrumbs } from '#/ui/admin/breadcrumbs.jsx';
+import { Card } from '#/ui/admin/card.jsx';
+import { EditorActions } from '#/ui/admin/editor-actions.jsx';
+import { PageHeader } from '#/ui/admin/page-header.jsx';
+import { NewLink } from '#/ui/admin/primary-link.jsx';
+import { ErrorAlert } from '#/ui/admin/public/alert.jsx';
+import { CategoryTree } from '#/ui/admin/public/category-tree.jsx';
+import { FormSection } from '#/ui/admin/public/form-section.jsx';
+import { LocaleTabs } from '#/ui/admin/public/locale-tabs.jsx';
+import { sortableLabels } from '#/ui/admin/sortable-labels.js';
+import { getT } from '#/ui/app-context.jsx';
+import { cx } from '#/ui/public/cx.js';
+import { Field, Input, Select, Textarea } from '#/ui/public/form.jsx';
 
 /**
  * @param {import('remix/component').Handle<{
- *   tree: import('#/ui/admin/public/category-tree').CategoryNode[],
+ *   tree: import('#/ui/admin/public/category-tree.jsx').CategoryNode[],
  * }>} handle
  */
 export function AdminCategoriesPage(handle) {

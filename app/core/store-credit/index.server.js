@@ -1,8 +1,8 @@
 // app/core/store-credit/index.server.js
 // Store-credit ledger — reusable by returns (W4) and checkout tenders.
 
-import logger from '#/utils/logger.server';
-import prisma from '#/libs/prisma.server';
+import logger from '#/utils/logger.server.js';
+import prisma from '#/libs/prisma.server.js';
 
 // ---------------------------------------------------------------------------
 // Input helpers

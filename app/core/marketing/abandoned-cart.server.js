@@ -1,12 +1,12 @@
 // app/core/marketing/abandoned-cart.server.js
 // Abandoned-cart sequence parsers, CRUD, processing, and seed defaults.
 
-import prisma from '#/libs/prisma.server';
-import { buildPrismaPagination } from '#/libs/prisma/pagination/index.server';
-import { queueEmit } from '#/core/events/job.server';
-import { hasMarketingConsent } from '#/core/gdpr/index.server';
-import { notFound } from '#/core/marketing/shared.server';
-import { queueAbandonedCart } from '#/emails/job.server';
+import prisma from '#/libs/prisma.server.js';
+import { buildPrismaPagination } from '#/libs/prisma/pagination/index.server.js';
+import { queueEmit } from '#/core/events/job.server.js';
+import { hasMarketingConsent } from '#/core/gdpr/index.server.js';
+import { notFound } from '#/core/marketing/shared.server.js';
+import { queueAbandonedCart } from '#/emails/job.server.js';
 
 export const DEFAULT_ABANDONED_CART_SEQUENCES = [
   {

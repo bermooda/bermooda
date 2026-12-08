@@ -8,10 +8,10 @@
 // serves only `public/` folders. They import the UI kit and icons from
 // `#/ui/public/*` and get everything else as props.
 
-import config from '#/libs/config';
+import config from '#/libs/config/index.js';
 
 // URLs: `routes.storefront.products.$slug.show.href({ slug })`
-export { routes } from '#/routes';
+export { routes } from '#/routes.js';
 
 // Per-request values (React: useT, useLocale, useFormatPrice, useColorMode)
 export {
@@ -19,20 +19,20 @@ export {
   getFormatPrice,
   getLocale,
   getT,
-} from '#/ui/app-context';
+} from '#/ui/app-context.jsx';
 
 // Storefront layout data (React: useRouteLoaderData('routes/storefront/_layout'))
-export { getStorefront } from '#/ui/storefront/context';
+export { getStorefront } from '#/ui/storefront/context.jsx';
 
 // Plugin slot blocks, rendered on the server
-export { SlotBlocks } from '#/ui/storefront/slot-blocks';
+export { SlotBlocks } from '#/ui/storefront/slot-blocks.jsx';
 
 // Class names
-export { cx } from '#/ui/public/cx';
+export { cx } from '#/ui/public/cx.js';
 
 // Display helpers (pure; also safe to call before rendering)
-export { formatPrice } from '#/core/currency/format';
-export { cartLineTotal, summarizeCartLines } from '#/core/cart/lines';
+export { formatPrice } from '#/core/currency/format.js';
+export { cartLineTotal, summarizeCartLines } from '#/core/cart/lines/index.js';
 export {
   findVariantBySelectedOptions,
   isVariantInStock,
@@ -40,11 +40,11 @@ export {
   resolveProductDisplayPrice,
   resolveProductHref,
   resolveProductSlug,
-} from '#/core/catalog/display';
-export { STOREFRONT_CATALOG_PAGE_SIZE } from '#/core/catalog/filter-params';
-export { LOCALE_LABELS } from '#/core/i18n/locales';
-export { parseShippingAddressSnapshot } from '#/core/orders/address-snapshot';
-export { resolveCatalogMediaUrl } from '#/core/storage/media';
+} from '#/core/catalog/display/index.js';
+export { STOREFRONT_CATALOG_PAGE_SIZE } from '#/core/catalog/filter-params.js';
+export { LOCALE_LABELS } from '#/core/i18n/locales.js';
+export { parseShippingAddressSnapshot } from '#/core/orders/address-snapshot.js';
+export { resolveCatalogMediaUrl } from '#/core/storage/media/index.js';
 
 /**
  * The account home customers land on after signing in

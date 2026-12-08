@@ -1,17 +1,17 @@
 // app/core/plugins/ctx.server.js
 // Plugin context factory for hooks and lifecycle callbacks.
 
-import logger from '#/utils/logger.server';
-import prisma from '#/libs/prisma.server';
-import queue from '#/libs/queue.server';
-import { queueEmit } from '#/core/events/job.server';
-import { DEFAULT_LOCALE } from '#/core/i18n/locales';
-import { translate } from '#/core/i18n/translate';
-import { pluginSettingStorageKey } from '#/core/plugins/settings.server';
+import logger from '#/utils/logger.server.js';
+import prisma from '#/libs/prisma.server.js';
+import queue from '#/libs/queue.server.js';
+import { queueEmit } from '#/core/events/job.server.js';
+import { DEFAULT_LOCALE } from '#/core/i18n/locales.js';
+import { translate } from '#/core/i18n/translate.js';
+import { pluginSettingStorageKey } from '#/core/plugins/settings.server.js';
 import {
   get as settingsGet,
   set as settingsSet,
-} from '#/core/settings/index.server';
+} from '#/core/settings/index.server.js';
 
 /**
  * Builds the plugin ctx object for a given pluginId.
@@ -139,7 +139,7 @@ export function buildCtx(pluginId, options = {}) {
  * @returns {Promise<Object>}
  */
 export async function buildLifecycleCtx(pluginId) {
-  const { loadMessages } = await import('#/core/i18n/index.server');
+  const { loadMessages } = await import('#/core/i18n/index.server.js');
   const messages = await loadMessages(DEFAULT_LOCALE);
   return buildCtx(pluginId, { messages });
 }

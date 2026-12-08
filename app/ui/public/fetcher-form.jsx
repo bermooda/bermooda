@@ -13,8 +13,8 @@
 
 import { clientEntry, navigate, on } from 'remix/component';
 
-import { PendingButton } from '#/ui/public/pending-button';
-import { showToast } from '#/ui/public/toast';
+import { PendingButton } from '#/ui/public/pending-button.jsx';
+import { showToast } from '#/ui/public/toast.jsx';
 
 /**
  * @param {import('remix/component').Handle<{

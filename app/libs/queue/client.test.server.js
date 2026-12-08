@@ -19,11 +19,11 @@ vi.mock('@sturmfrei/litequu', () => ({
   },
 }));
 
-vi.mock('#/libs/error/index.server', () => ({
+vi.mock('#/libs/error/index.server.js', () => ({
   handleError: vi.fn(),
 }));
 
-vi.mock('#/utils/logger.server', () => ({
+vi.mock('#/utils/logger.server.js', () => ({
   default: {
     info: vi.fn(),
     warn: vi.fn(),
@@ -31,7 +31,7 @@ vi.mock('#/utils/logger.server', () => ({
   },
 }));
 
-import { handleError } from '#/libs/error/index.server';
+import { handleError } from '#/libs/error/index.server.js';
 
 describe('defineQueueJob', () => {
   beforeEach(() => {
@@ -50,7 +50,7 @@ describe('defineQueueJob', () => {
       }
     });
 
-    const { defineQueueJob } = await import('#/libs/queue/client.server');
+    const { defineQueueJob } = await import('#/libs/queue/client.server.js');
     const processFn = vi.fn();
 
     const job = defineQueueJob('test_job', {

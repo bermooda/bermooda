@@ -1,9 +1,9 @@
-import logger from '#/utils/logger.server';
-import { SEVERITY } from '#/libs/alerting-types.server';
-import { isAlertsEnabled } from '#/libs/alerting/shared/index.server';
-import { createTelegramAlertProvider } from '#/libs/alerting/telegram.server';
+import logger from '#/utils/logger.server.js';
+import { SEVERITY } from '#/libs/alerting-types.server.js';
+import { isAlertsEnabled } from '#/libs/alerting/shared/index.server.js';
+import { createTelegramAlertProvider } from '#/libs/alerting/telegram.server.js';
 
-/** @type {Map<string, import('#/libs/alerting-types.server').AlertProvider>} */
+/** @type {Map<string, import('#/libs/alerting-types.server.js').AlertProvider>} */
 const _registry = new Map();
 
 let _builtinsRegistered = false;
@@ -17,7 +17,7 @@ let _builtinsRegistered = false;
  *   sendMessage(message, options?) => Promise<boolean>
  *
  * @param {string} id
- * @param {import('#/libs/alerting-types.server').AlertProvider} provider
+ * @param {import('#/libs/alerting-types.server.js').AlertProvider} provider
  */
 export function registerProvider(id, provider) {
   if (!id || typeof id !== 'string') {
@@ -39,7 +39,7 @@ export function registerProvider(id, provider) {
  * Get a registered alert provider by id.
  *
  * @param {string} id
- * @returns {import('#/libs/alerting-types.server').AlertProvider}
+ * @returns {import('#/libs/alerting-types.server.js').AlertProvider}
  */
 export function getProvider(id) {
   const provider = _registry.get(id);
@@ -66,7 +66,7 @@ export function listProvidersWithDetails() {
 /**
  * Resolve the configured alert provider from environment variables.
  *
- * @returns {import('#/libs/alerting-types.server').AlertProvider}
+ * @returns {import('#/libs/alerting-types.server.js').AlertProvider}
  */
 export function getActiveProvider() {
   ensureBuiltinProviders();
@@ -78,8 +78,8 @@ export function getActiveProvider() {
 /**
  * Send an error alert through the configured provider.
  *
- * @param {import('#/libs/alerting-types.server').ErrorAlert|string|Error} errorData
- * @param {import('#/libs/alerting-types.server').AlertOptions} [options]
+ * @param {import('#/libs/alerting-types.server.js').ErrorAlert|string|Error} errorData
+ * @param {import('#/libs/alerting-types.server.js').AlertOptions} [options]
  * @returns {Promise<boolean>}
  */
 export async function sendErrorAlert(errorData, options = {}) {
@@ -100,7 +100,7 @@ export async function sendErrorAlert(errorData, options = {}) {
  * Send a general notification through the configured alert provider.
  *
  * @param {string} message
- * @param {import('#/libs/alerting-types.server').AlertOptions} [options]
+ * @param {import('#/libs/alerting-types.server.js').AlertOptions} [options]
  * @returns {Promise<boolean>}
  */
 export async function sendAlertMessage(message, options = {}) {

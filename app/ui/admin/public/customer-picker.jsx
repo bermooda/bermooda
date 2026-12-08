@@ -12,9 +12,9 @@
 
 import { clientEntry, on, ref } from 'remix/component';
 
-import { controlClassName, Field } from '#/ui/public/form';
-import { CheckIcon, ChevronUpDownIcon } from '#/ui/public/icons/solid-20';
-import { PendingButton } from '#/ui/public/pending-button';
+import { controlClassName, Field } from '#/ui/public/form.jsx';
+import { CheckIcon, ChevronUpDownIcon } from '#/ui/public/icons/solid-20.js';
+import { PendingButton } from '#/ui/public/pending-button.jsx';
 
 const SEARCH_DEBOUNCE_MS = 250;
 const SEARCH_LIMIT = 20;

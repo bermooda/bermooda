@@ -4,17 +4,20 @@
 
 import { createHash, randomBytes } from 'crypto';
 
-import logger from '#/utils/logger.server';
-import prisma from '#/libs/prisma.server';
-import { parseListPagination } from '#/libs/prisma/pagination/index.server';
-import { API_KEY_SCOPES, apiKeySatisfiesScope } from '#/core/api-keys/scopes';
+import logger from '#/utils/logger.server.js';
+import prisma from '#/libs/prisma.server.js';
+import { parseListPagination } from '#/libs/prisma/pagination/index.server.js';
+import {
+  API_KEY_SCOPES,
+  apiKeySatisfiesScope,
+} from '#/core/api-keys/scopes.js';
 
 export {
   ADMIN_API_SCOPES,
   API_KEY_SCOPES,
   apiKeyCanAccessAdminApi,
   apiKeySatisfiesScope,
-} from '#/core/api-keys/scopes';
+} from '#/core/api-keys/scopes.js';
 
 export const DEFAULT_API_KEY_LIST_LIMIT = 20;
 export const MAX_API_KEY_LIST_RESULTS = 100;

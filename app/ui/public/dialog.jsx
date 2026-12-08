@@ -8,7 +8,7 @@
 
 import { on, ref } from 'remix/component';
 
-import { cx } from '#/ui/public/cx';
+import { cx } from '#/ui/public/cx.js';
 
 /** Headless UI's default dialog look, for callers that bring none. */
 const BACKDROP =

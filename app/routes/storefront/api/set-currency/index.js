@@ -5,17 +5,17 @@
 import { redirect } from 'remix/response/redirect';
 import { createController } from 'remix/router';
 
-import { getCartTokenFromRequest } from '#/utils/cart-cookie.server';
-import { handleError } from '#/libs/error/index.server';
-import { getCart, setCartCurrency } from '#/core/cart/index.server';
-import { setCurrencyCookie } from '#/core/currency/index.server';
+import { getCartTokenFromRequest } from '#/utils/cart-cookie.server.js';
+import { handleError } from '#/libs/error/index.server.js';
+import { getCart, setCartCurrency } from '#/core/cart/index.server.js';
+import { setCurrencyCookie } from '#/core/currency/index.server.js';
 import {
   getEnabledCurrencies,
   isValidCurrencyCode,
-} from '#/core/settings/index.server';
-import { parseReturnTo } from '#/core/storefront/page-context.server';
+} from '#/core/settings/index.server.js';
+import { parseReturnTo } from '#/core/storefront/page-context.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 async function action({ request }) {
   const formData = await request.formData();

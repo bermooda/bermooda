@@ -1,19 +1,19 @@
 // app/core/collections/index.server.js
 // Manual and smart product collections.
 
-import prisma from '#/libs/prisma.server';
-import { containsFilter } from '#/libs/prisma/filters/index.server';
+import prisma from '#/libs/prisma.server.js';
+import { containsFilter } from '#/libs/prisma/filters/index.server.js';
 import {
   getTranslations,
   setSlug,
   setTranslation,
-} from '#/core/catalog/index.server';
+} from '#/core/catalog/index.server.js';
 import {
   parseCollectionRules,
   parseCollectionRulesFromForm,
   parseCollectionRulesInput,
   productMatchesCollectionRules,
-} from '#/core/collections/rules/index.server';
+} from '#/core/collections/rules/index.server.js';
 
 const COLLECTION_LIST_INCLUDE = {
   _count: { select: { products: true } },

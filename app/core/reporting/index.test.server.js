@@ -2,7 +2,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#/libs/prisma.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({
   default: {
     order: {
       aggregate: vi.fn(),
@@ -50,7 +50,7 @@ vi.mock('#/libs/prisma.server', () => ({
   },
 }));
 
-vi.mock('#/core/catalog/translations.server', async (importOriginal) => {
+vi.mock('#/core/catalog/translations.server.js', async (importOriginal) => {
   const actual = await importOriginal();
   return {
     ...actual,
@@ -64,8 +64,8 @@ vi.mock('#/core/catalog/translations.server', async (importOriginal) => {
   };
 });
 
-import prisma from '#/libs/prisma.server';
-import { loadProductTitleMap } from '#/core/catalog/translations.server';
+import prisma from '#/libs/prisma.server.js';
+import { loadProductTitleMap } from '#/core/catalog/translations.server.js';
 import {
   parseDateRange,
   parseReportParams,
@@ -79,7 +79,7 @@ import {
   getCustomerMetrics,
   getInventoryMetrics,
   getExportMetrics,
-} from '#/core/reporting/index.server';
+} from '#/core/reporting/index.server.js';
 
 describe('reporting', () => {
   beforeEach(() => {

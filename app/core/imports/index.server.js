@@ -1,12 +1,19 @@
 // app/core/imports/index.server.js
 // CSV import for products and customers (mirrors export formats).
 
-import { isValidEmail, normalizeEmail } from '#/utils/email';
-import prisma from '#/libs/prisma.server';
-import { createProduct, updateProduct } from '#/core/catalog/index.server';
-import { createCustomer, updateCustomer } from '#/core/customers/index.server';
-import { buildCsv, parseCsv, rowToObject } from '#/core/exports/index.server';
-import { DEFAULT_LOCALE } from '#/core/i18n/locales';
+import { isValidEmail, normalizeEmail } from '#/utils/email.js';
+import prisma from '#/libs/prisma.server.js';
+import { createProduct, updateProduct } from '#/core/catalog/index.server.js';
+import {
+  createCustomer,
+  updateCustomer,
+} from '#/core/customers/index.server.js';
+import {
+  buildCsv,
+  parseCsv,
+  rowToObject,
+} from '#/core/exports/index.server.js';
+import { DEFAULT_LOCALE } from '#/core/i18n/locales.js';
 
 export const IMPORT_TYPES = ['products', 'customers'];
 

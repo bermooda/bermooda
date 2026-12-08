@@ -1,14 +1,14 @@
 // app/core/inventory/index.server.js
 // Inventory service: atomic decrement/increment and availability.
 
-import prisma from '#/libs/prisma.server';
-import { queueEmit } from '#/core/events/job.server';
+import prisma from '#/libs/prisma.server.js';
+import { queueEmit } from '#/core/events/job.server.js';
 import {
   decrementLocationLevels,
   getTotalAvailableQuantity,
   incrementLocationLevels,
-} from '#/core/inventory/locations/index.server';
-import { filterTrackedInventoryItems } from '#/core/inventory/tracking/index.server';
+} from '#/core/inventory/locations/index.server.js';
+import { filterTrackedInventoryItems } from '#/core/inventory/tracking/index.server.js';
 
 // ---------------------------------------------------------------------------
 // decrementInventory
@@ -98,4 +98,4 @@ export {
   listRecentVariantsForInventory,
   listVariantInventoryLevels,
   setInventoryLevelQuantity,
-} from '#/core/inventory/locations/index.server';
+} from '#/core/inventory/locations/index.server.js';

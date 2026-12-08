@@ -2,11 +2,11 @@
 
 import { createController } from 'remix/router';
 
-import { loadAccountOrdersPage } from '#/core/storefront/account.server';
+import { loadAccountOrdersPage } from '#/core/storefront/account.server.js';
 
-import { routes } from '#/routes';
-import { middleware } from '#/routes/storefront/account/_layout';
-import { storefrontPage } from '#/ui/storefront/page.server';
+import { routes } from '#/routes.js';
+import { middleware } from '#/routes/storefront/account/_layout.js';
+import { storefrontPage } from '#/ui/storefront/page.server.jsx';
 
 const page = storefrontPage('AccountOrdersPage', {
   load: loadAccountOrdersPage,

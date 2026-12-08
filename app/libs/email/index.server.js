@@ -1,7 +1,7 @@
-import logger from '#/utils/logger.server';
-import { createNodemailerEmailProvider } from '#/libs/email/nodemailer.server';
+import logger from '#/utils/logger.server.js';
+import { createNodemailerEmailProvider } from '#/libs/email/nodemailer.server.js';
 
-/** @type {Map<string, import('#/libs/email-types.server').EmailProvider>} */
+/** @type {Map<string, import('#/libs/email-types.server.js').EmailProvider>} */
 const _registry = new Map();
 
 /** @type {string | null} */
@@ -18,7 +18,7 @@ let _builtinsRegistered = false;
  * The first registered provider becomes active unless another is already set.
  *
  * @param {string} id
- * @param {import('#/libs/email-types.server').EmailProvider} provider
+ * @param {import('#/libs/email-types.server.js').EmailProvider} provider
  * @param {{ isActive?: boolean }} [options]
  */
 export function registerProvider(id, provider, { isActive = false } = {}) {
@@ -70,7 +70,7 @@ export function hasProvider(id) {
  * Get a registered email provider by id.
  *
  * @param {string} id
- * @returns {import('#/libs/email-types.server').EmailProvider}
+ * @returns {import('#/libs/email-types.server.js').EmailProvider}
  */
 export function getProvider(id) {
   ensureBuiltinProviders();
@@ -139,7 +139,7 @@ export function listProvidersWithDetails() {
  * Defaults to the built-in Nodemailer transport unless an email plugin
  * has taken over as the active provider.
  *
- * @returns {import('#/libs/email-types.server').EmailProvider}
+ * @returns {import('#/libs/email-types.server.js').EmailProvider}
  */
 export function getActiveProvider() {
   ensureBuiltinProviders();
@@ -156,9 +156,9 @@ export function getActiveProvider() {
 /**
  * Send an email through the active (or explicitly selected) provider.
  *
- * @param {import('#/libs/email-types.server').EmailMessage} message
+ * @param {import('#/libs/email-types.server.js').EmailMessage} message
  * @param {{ providerId?: string }} [options]
- * @returns {Promise<import('#/libs/email-types.server').EmailSendResult>}
+ * @returns {Promise<import('#/libs/email-types.server.js').EmailSendResult>}
  */
 export async function sendEmail(message, options = {}) {
   if (!message || typeof message !== 'object') {

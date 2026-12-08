@@ -4,11 +4,11 @@
 // built from the UI kit. `npm run visual:ui` compares it with the same form
 // rendered from the React admin components.
 
-import { CATEGORIES, LOCALES, STATUSES } from '#/ui/fixtures/editor-form';
-import { ComboboxField, LocaleFields } from '#/ui/fixtures/public/demos';
-import { Button } from '#/ui/public/button';
-import { Field, Input, Select, Textarea } from '#/ui/public/form';
-import { PendingButton } from '#/ui/public/pending-button';
+import { CATEGORIES, LOCALES, STATUSES } from '#/ui/fixtures/editor-form.js';
+import { ComboboxField, LocaleFields } from '#/ui/fixtures/public/demos.jsx';
+import { Button } from '#/ui/public/button.jsx';
+import { Field, Input, Select, Textarea } from '#/ui/public/form.jsx';
+import { PendingButton } from '#/ui/public/pending-button.jsx';
 
 /** Admin `Card` (app/components/admin/card.jsx). */
 const CARD = 'border-border bg-surface rounded-xl border shadow-xs p-4 sm:p-6';
@@ -48,7 +48,7 @@ function FormSection(handle) {
 
 /**
  * @param {import('remix/component').Handle<{
- *   values: import('#/ui/fixtures/editor-form').EditorValues,
+ *   values: import('#/ui/fixtures/editor-form.js').EditorValues,
  *   errors?: Record<string, string>,
  *   pending?: boolean,
  *   saved?: boolean,

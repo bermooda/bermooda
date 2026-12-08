@@ -9,14 +9,14 @@ import {
   createDomainErrorMapper,
   jsonResourceOr404,
   parseJsonBody,
-} from '#/libs/api/admin/index.server';
+} from '#/libs/api/admin/index.server.js';
 import {
   deleteCollection,
   getCollection,
   updateCollection,
-} from '#/core/collections/index.server';
+} from '#/core/collections/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 const mapCollectionError = createDomainErrorMapper({
   notFound: ['COLLECTION_NOT_FOUND'],

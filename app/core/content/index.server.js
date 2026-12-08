@@ -25,7 +25,7 @@ export {
   updatePage,
   deletePage,
   listPublishedPages,
-} from '#/core/content/pages.server';
+} from '#/core/content/pages.server.js';
 
 export {
   DEFAULT_MENU_HANDLES,
@@ -37,4 +37,4 @@ export {
   upsertMenu,
   getMenuForAdmin,
   loadMenuEditorData,
-} from '#/core/content/menus.server';
+} from '#/core/content/menus.server.js';

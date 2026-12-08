@@ -2,7 +2,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#/libs/prisma.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({
   default: {
     auditLog: {
       create: vi.fn(),
@@ -13,11 +13,11 @@ vi.mock('#/libs/prisma.server', () => ({
   },
 }));
 
-vi.mock('#/utils/logger.server', () => ({
+vi.mock('#/utils/logger.server.js', () => ({
   default: { info: vi.fn(), error: vi.fn() },
 }));
 
-import prisma from '#/libs/prisma.server';
+import prisma from '#/libs/prisma.server.js';
 import {
   buildAuditLogWhere,
   entityIdFromPayload,
@@ -29,7 +29,7 @@ import {
   recordAuditLog,
   registerAuditSubscribers,
   resolveAuditEntity,
-} from '#/core/audit/index.server';
+} from '#/core/audit/index.server.js';
 
 function mockAuditEntry(overrides = {}) {
   return {

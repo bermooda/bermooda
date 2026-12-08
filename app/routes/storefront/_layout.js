@@ -3,37 +3,37 @@
 // Router `_layout` loader) into the request context; `controllers` pairs each
 // route map node with its handler module (app/router.js maps them).
 
-import { getThemeFromRequest } from '#/utils/theme.server';
-import { loadStorefrontLayout } from '#/core/storefront/layout.server';
-import { preloadStorefrontTheme } from '#/core/themes/index.server';
+import { getThemeFromRequest } from '#/utils/theme.server.js';
+import { loadStorefrontLayout } from '#/core/storefront/layout.server.js';
+import { preloadStorefrontTheme } from '#/core/themes/index.server.js';
 
-import { routes } from '#/routes';
-import account from '#/routes/storefront/account';
-import accountAddresses from '#/routes/storefront/account/addresses';
-import accountForgotPassword from '#/routes/storefront/account/forgot-password';
-import accountLogin from '#/routes/storefront/account/login';
-import accountLogout from '#/routes/storefront/account/logout';
-import accountLoyalty from '#/routes/storefront/account/loyalty';
-import accountOrders from '#/routes/storefront/account/orders';
-import accountOrdersId from '#/routes/storefront/account/orders/$id';
-import accountOrdersIdReturn from '#/routes/storefront/account/orders/$id/return';
-import accountProfile from '#/routes/storefront/account/profile';
-import accountRegister from '#/routes/storefront/account/register';
-import accountResetPassword from '#/routes/storefront/account/reset-password';
-import accountWishlist from '#/routes/storefront/account/wishlist';
-import appsPluginId from '#/routes/storefront/apps/$pluginId';
-import cart from '#/routes/storefront/cart';
-import categoriesSlug from '#/routes/storefront/categories/$slug';
-import checkout from '#/routes/storefront/checkout';
-import collectionsHandle from '#/routes/storefront/collections/$handle';
-import home from '#/routes/storefront/index';
-import pagesSlug from '#/routes/storefront/pages/$slug';
-import productsSlug from '#/routes/storefront/products/$slug';
-import search from '#/routes/storefront/search';
-import thankYouOrderNumber from '#/routes/storefront/thank-you/$orderNumber';
-import { createAppContextValue } from '#/ui/app-context';
-import { AppContextKey } from '#/ui/page.server';
-import { StorefrontKey, withSetCookies } from '#/ui/storefront/page.server';
+import { routes } from '#/routes.js';
+import accountAddresses from '#/routes/storefront/account/addresses.js';
+import accountForgotPassword from '#/routes/storefront/account/forgot-password.js';
+import account from '#/routes/storefront/account/index.js';
+import accountLogin from '#/routes/storefront/account/login.js';
+import accountLogout from '#/routes/storefront/account/logout.js';
+import accountLoyalty from '#/routes/storefront/account/loyalty.js';
+import accountOrders from '#/routes/storefront/account/orders.js';
+import accountOrdersId from '#/routes/storefront/account/orders/$id.js';
+import accountOrdersIdReturn from '#/routes/storefront/account/orders/$id/return.js';
+import accountProfile from '#/routes/storefront/account/profile.js';
+import accountRegister from '#/routes/storefront/account/register.js';
+import accountResetPassword from '#/routes/storefront/account/reset-password.js';
+import accountWishlist from '#/routes/storefront/account/wishlist.js';
+import appsPluginId from '#/routes/storefront/apps/$pluginId.js';
+import cart from '#/routes/storefront/cart/index.js';
+import categoriesSlug from '#/routes/storefront/categories/$slug.js';
+import checkout from '#/routes/storefront/checkout/index.js';
+import collectionsHandle from '#/routes/storefront/collections/$handle.js';
+import home from '#/routes/storefront/index.js';
+import pagesSlug from '#/routes/storefront/pages/$slug.js';
+import productsSlug from '#/routes/storefront/products/$slug.js';
+import search from '#/routes/storefront/search.js';
+import thankYouOrderNumber from '#/routes/storefront/thank-you/$orderNumber.js';
+import { createAppContextValue } from '#/ui/app-context.jsx';
+import { AppContextKey } from '#/ui/page.server.jsx';
+import { StorefrontKey, withSetCookies } from '#/ui/storefront/page.server.jsx';
 
 /**
  * Sets `AppContextKey` (translations, locale, currency, color mode) and

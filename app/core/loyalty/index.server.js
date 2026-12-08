@@ -1,12 +1,12 @@
 // app/core/loyalty/index.server.js
 // Loyalty points ledger, redemption, and referral rewards.
 
-import logger from '#/utils/logger.server';
-import prisma from '#/libs/prisma.server';
+import logger from '#/utils/logger.server.js';
+import prisma from '#/libs/prisma.server.js';
 import {
   get as settingsGet,
   set as settingsSet,
-} from '#/core/settings/index.server';
+} from '#/core/settings/index.server.js';
 
 // ---------------------------------------------------------------------------
 // Constants

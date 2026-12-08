@@ -5,11 +5,11 @@ import {
   encryptSecret,
   PASSWORD_SETTING_SET,
   shouldKeepExistingPassword,
-} from '#/utils/secrets.server';
+} from '#/utils/secrets.server.js';
 import {
   get as settingsGet,
   set as settingsSet,
-} from '#/core/settings/index.server';
+} from '#/core/settings/index.server.js';
 
 export { PASSWORD_SETTING_SET };
 

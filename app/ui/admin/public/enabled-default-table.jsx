@@ -6,8 +6,8 @@
 
 import { clientEntry, on } from 'remix/component';
 
-import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table';
-import { cx } from '#/ui/public/cx';
+import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table.jsx';
+import { cx } from '#/ui/public/cx.js';
 
 const CHECKBOX_CLASS =
   'border-border text-accent focus:ring-accent bg-surface h-4 w-4 rounded';

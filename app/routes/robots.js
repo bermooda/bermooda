@@ -2,9 +2,9 @@
 
 import { createController } from 'remix/router';
 
-import { buildRobotsTxt } from '#/core/seo/index.server';
+import { buildRobotsTxt } from '#/core/seo/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 /**
  * Serve robots.txt with crawl rules and sitemap reference.

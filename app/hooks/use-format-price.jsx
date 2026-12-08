@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 
-import { formatPrice } from '#/core/currency/format';
-import { useLocale } from '#/core/i18n';
+import { formatPrice } from '#/core/currency/format.js';
+import { useLocale } from '#/core/i18n/index.js';
 
 /**
  * `formatPrice` bound to the active UI locale from I18nContext, so admin

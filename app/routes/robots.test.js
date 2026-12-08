@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('#/core/seo/index.server', () => ({
+vi.mock('#/core/seo/index.server.js', () => ({
   buildRobotsTxt: vi.fn(async () => 'User-agent: *\nAllow: /\n'),
 }));
 
-import { buildRobotsTxt } from '#/core/seo/index.server';
+import { buildRobotsTxt } from '#/core/seo/index.server.js';
 
-import { fetchApp } from '#/test/helpers/router';
+import { fetchApp } from '#/test/helpers/router.js';
 
 describe('GET /robots.txt', () => {
   it('serves the robots rules as cacheable text', async () => {

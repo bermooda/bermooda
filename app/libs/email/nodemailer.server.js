@@ -3,7 +3,7 @@
 
 import nodemailer from 'nodemailer';
 
-import config from '#/libs/config';
+import config from '#/libs/config/index.js';
 
 /** @type {import('nodemailer').Transporter | null} */
 let _transporter = null;
@@ -45,15 +45,15 @@ function getTransporter() {
 /**
  * Built-in Nodemailer email provider adapter.
  *
- * @returns {import('#/libs/email-types.server').EmailProvider}
+ * @returns {import('#/libs/email-types.server.js').EmailProvider}
  */
 export function createNodemailerEmailProvider() {
   return {
     id: 'nodemailer',
     name: 'Nodemailer (SMTP)',
     /**
-     * @param {import('#/libs/email-types.server').EmailMessage} message
-     * @returns {Promise<import('#/libs/email-types.server').EmailSendResult>}
+     * @param {import('#/libs/email-types.server.js').EmailMessage} message
+     * @returns {Promise<import('#/libs/email-types.server.js').EmailSendResult>}
      */
     async send(message) {
       const transporter = getTransporter();

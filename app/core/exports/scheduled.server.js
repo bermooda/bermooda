@@ -1,13 +1,13 @@
 // app/core/exports/scheduled.server.js
 // Scheduled export CRUD and run orchestration.
 
-import prisma from '#/libs/prisma.server';
-import { buildPrismaPagination } from '#/libs/prisma/pagination/index.server';
+import prisma from '#/libs/prisma.server.js';
+import { buildPrismaPagination } from '#/libs/prisma/pagination/index.server.js';
 import {
   parseCreateScheduledExportInput,
   serializeScheduledExport,
-} from '#/core/exports/csv.server';
-import { generateExport } from '#/core/exports/generators.server';
+} from '#/core/exports/csv.server.js';
+import { generateExport } from '#/core/exports/generators.server.js';
 
 const DEFAULT_LIST_LIMIT = 50;
 const RECENT_RUNS_LIMIT = 3;

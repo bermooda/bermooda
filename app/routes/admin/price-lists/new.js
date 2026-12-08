@@ -4,15 +4,15 @@
 import { redirect } from 'remix/response/redirect';
 import { createController } from 'remix/router';
 
-import { handleError } from '#/libs/error/index.server';
+import { handleError } from '#/libs/error/index.server.js';
 import {
   createPriceList,
   listCustomerGroups,
-} from '#/core/pricing/index.server';
+} from '#/core/pricing/index.server.js';
 
-import { routes } from '#/routes';
-import { renderAdminPage } from '#/ui/admin/page.server';
-import { AdminNewPriceListPage } from '#/ui/admin/price-lists-page';
+import { routes } from '#/routes.js';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
+import { AdminNewPriceListPage } from '#/ui/admin/price-lists-page.jsx';
 
 /**
  * @param {import('remix/router').RequestContext} context

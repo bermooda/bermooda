@@ -3,9 +3,9 @@
 
 import { createController } from 'remix/router';
 
-import { queueAbandonedCartSequence } from '#/core/marketing/job.server';
+import { queueAbandonedCartSequence } from '#/core/marketing/job.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 /**
  * @param {{ request: Request }} args

@@ -4,30 +4,30 @@
 
 import { createController } from 'remix/router';
 
-import { handleAdminActionError } from '#/libs/api/admin-ui/index.server';
-import { getAdminSlotBlockComponents } from '#/core/admin/slots/index.server';
+import { handleAdminActionError } from '#/libs/api/admin-ui/index.server.js';
+import { getAdminSlotBlockComponents } from '#/core/admin/slots/index.server.js';
 import {
   addShipment,
   markDelivered,
   markShipped,
-} from '#/core/orders/fulfillment.server';
+} from '#/core/orders/fulfillment.server.js';
 import {
   loadOrderAdminDetailData,
   transitionOrderStatus,
   updateOrderNotes,
-} from '#/core/orders/index.server';
-import { createRefund } from '#/core/orders/refunds.server';
+} from '#/core/orders/index.server.js';
+import { createRefund } from '#/core/orders/refunds.server.js';
 import {
   approveReturn,
   cancelReturn,
   completeReturn,
   receiveReturn,
-} from '#/core/returns/index.server';
+} from '#/core/returns/index.server.js';
 
-import { routes } from '#/routes';
-import { AdminOrderPage } from '#/ui/admin/orders-page';
-import { renderAdminPage } from '#/ui/admin/page.server';
-import { renderStatusPage } from '#/ui/page.server';
+import { routes } from '#/routes.js';
+import { AdminOrderPage } from '#/ui/admin/orders-page.jsx';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
+import { renderStatusPage } from '#/ui/page.server.jsx';
 
 /**
  * @param {import('remix/router').RequestContext} context

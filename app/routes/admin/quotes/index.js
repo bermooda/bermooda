@@ -6,13 +6,13 @@ import { createController } from 'remix/router';
 import {
   adminFormErrorMessage,
   parseAdminSearchParams,
-} from '#/libs/api/admin-ui/index.server';
-import { loadQuoteAdminIndexData, sendQuote } from '#/core/b2b/index.server';
+} from '#/libs/api/admin-ui/index.server.js';
+import { loadQuoteAdminIndexData, sendQuote } from '#/core/b2b/index.server.js';
 
-import { routes } from '#/routes';
-import { redirectToList } from '#/ui/admin/list.server';
-import { renderAdminPage } from '#/ui/admin/page.server';
-import { AdminQuotesPage } from '#/ui/admin/quotes-page';
+import { routes } from '#/routes.js';
+import { redirectToList } from '#/ui/admin/list.server.js';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
+import { AdminQuotesPage } from '#/ui/admin/quotes-page.jsx';
 
 const PAGE_SIZE = 20;
 

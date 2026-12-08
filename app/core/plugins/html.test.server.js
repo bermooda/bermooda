@@ -1,16 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('#/utils/logger.server', () => ({
+vi.mock('#/utils/logger.server.js', () => ({
   default: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
 }));
 
 import { jsx } from 'remix/component/jsx-runtime';
 
-import logger from '#/utils/logger.server';
+import logger from '#/utils/logger.server.js';
 import {
   renderPluginHtml,
   renderSlotBlocksHtml,
-} from '#/core/plugins/html.server';
+} from '#/core/plugins/html.server.js';
 
 /** @param {{ props: { heading: string, totalOrders: number } }} handle */
 function WidgetBlock(handle) {

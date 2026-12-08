@@ -1,6 +1,6 @@
 // Shared checkout_session cookie helpers for storefront routes.
 
-import { readCookie, serializeCookie } from '#/utils/cookies/index.server';
+import { readCookie, serializeCookie } from '#/utils/cookies/index.server.js';
 
 const CHECKOUT_SESSION_COOKIE = 'checkout_session';
 

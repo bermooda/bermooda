@@ -2,31 +2,31 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#/libs/prisma.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({
   default: {
     user: { count: vi.fn() },
     setting: { findUnique: vi.fn() },
   },
 }));
 
-vi.mock('#/core/admin-onboarding/index.server', () => ({
+vi.mock('#/core/admin-onboarding/index.server.js', () => ({
   isOnboardingAvailable: vi.fn(),
   createFirstAdmin: vi.fn(),
   mapOnboardingActionError: vi.fn(),
   validateOnboardingInput: vi.fn(),
 }));
 
-vi.mock('#/core/api-keys/index.server', () => ({
+vi.mock('#/core/api-keys/index.server.js', () => ({
   createApiKey: vi.fn(),
   listApiKeys: vi.fn(),
 }));
 
-import prisma from '#/libs/prisma.server';
+import prisma from '#/libs/prisma.server.js';
 import {
   createFirstAdmin,
   isOnboardingAvailable,
-} from '#/core/admin-onboarding/index.server';
-import { createApiKey, listApiKeys } from '#/core/api-keys/index.server';
+} from '#/core/admin-onboarding/index.server.js';
+import { createApiKey, listApiKeys } from '#/core/api-keys/index.server.js';
 
 import {
   checkSetupAdminToken,
@@ -38,7 +38,7 @@ import {
   getSetupStatus,
   parseSetupAdminInput,
   setupTokensMatch,
-} from './index.server';
+} from './index.server.js';
 
 beforeEach(() => {
   vi.clearAllMocks();

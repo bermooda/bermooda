@@ -2,17 +2,17 @@ import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3';
 import { PrismaPg } from '@prisma/adapter-pg';
 import pg from 'pg';
 
-import { getDatabaseProvider } from '#/libs/prisma/provider/index.server';
+import { getDatabaseProvider } from '#/libs/prisma/provider/index.server.js';
 
-import { PrismaClient } from '#/generated/prisma/client';
+import { PrismaClient } from '#/generated/prisma/client.ts';
 
 /**
  * Re-export Prisma model types
- * @typedef {import('#/generated/prisma/client').User} User
- * @typedef {import('#/generated/prisma/client').Session} Session
- * @typedef {import('#/generated/prisma/client').Account} Account
- * @typedef {import('#/generated/prisma/client').Verification} Verification
- * @typedef {import('#/generated/prisma/client').TwoFactor} TwoFactor
+ * @typedef {import('#/generated/prisma/client.ts').User} User
+ * @typedef {import('#/generated/prisma/client.ts').Session} Session
+ * @typedef {import('#/generated/prisma/client.ts').Account} Account
+ * @typedef {import('#/generated/prisma/client.ts').Verification} Verification
+ * @typedef {import('#/generated/prisma/client.ts').TwoFactor} TwoFactor
  */
 
 /**

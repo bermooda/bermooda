@@ -1,15 +1,15 @@
 // app/core/audit/index.server.js
 // Admin audit log: records domain events and explicit admin mutations.
 
-import logger from '#/utils/logger.server';
-import prisma from '#/libs/prisma.server';
+import logger from '#/utils/logger.server.js';
+import prisma from '#/libs/prisma.server.js';
 import {
   buildPaginationMeta,
   buildPrismaPagination,
   parseListPagination,
   readQueryParam,
-} from '#/libs/prisma/pagination/index.server';
-import { DOMAIN_EVENTS } from '#/core/events/names';
+} from '#/libs/prisma/pagination/index.server.js';
+import { DOMAIN_EVENTS } from '#/core/events/names/index.js';
 
 const DEFAULT_LIST_LIMIT = 50;
 

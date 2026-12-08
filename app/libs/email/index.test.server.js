@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#/utils/logger.server', () => ({
+vi.mock('#/utils/logger.server.js', () => ({
   default: {
     info: vi.fn(),
     error: vi.fn(),
@@ -9,7 +9,7 @@ vi.mock('#/utils/logger.server', () => ({
   },
 }));
 
-vi.mock('#/libs/email/nodemailer.server', () => ({
+vi.mock('#/libs/email/nodemailer.server.js', () => ({
   createNodemailerEmailProvider: () => ({
     id: 'nodemailer',
     name: 'Nodemailer (SMTP)',
@@ -28,7 +28,7 @@ import {
   sendEmail,
   setActiveProvider,
   unregisterProvider,
-} from '#/libs/email/index.server';
+} from '#/libs/email/index.server.js';
 
 const sampleMessage = {
   from: 'Shop <noreply@example.com>',

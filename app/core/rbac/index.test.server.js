@@ -2,7 +2,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#/libs/prisma.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({
   default: {
     rolePermission: {
       findMany: vi.fn(),
@@ -22,7 +22,7 @@ vi.mock('#/libs/prisma.server', () => ({
   },
 }));
 
-vi.mock('#/libs/auth/admin/index.server', () => ({
+vi.mock('#/libs/auth/admin/index.server.js', () => ({
   adminAuth: {
     api: {
       requestPasswordReset: vi.fn(),
@@ -30,19 +30,19 @@ vi.mock('#/libs/auth/admin/index.server', () => ({
   },
 }));
 
-vi.mock('#/libs/config', () => ({
+vi.mock('#/libs/config/index.js', () => ({
   default: {
     baseUrl: 'http://localhost:3000',
   },
 }));
 
-vi.mock('#/core/auth/email-ready.server', () => ({
+vi.mock('#/core/auth/email-ready.server.js', () => ({
   isAdminEmailReady: vi.fn(() => false),
 }));
 
-import { adminAuth } from '#/libs/auth/admin/index.server';
-import prisma from '#/libs/prisma.server';
-import { isAdminEmailReady } from '#/core/auth/email-ready.server';
+import { adminAuth } from '#/libs/auth/admin/index.server.js';
+import prisma from '#/libs/prisma.server.js';
+import { isAdminEmailReady } from '#/core/auth/email-ready.server.js';
 import {
   __resetPermissionCache,
   createAdminStaffUser,
@@ -54,7 +54,7 @@ import {
   parseCreateAdminUserInput,
   seedRolePermissions,
   updateAdminUserRole,
-} from '#/core/rbac/index.server';
+} from '#/core/rbac/index.server.js';
 
 describe('rbac', () => {
   beforeEach(() => {

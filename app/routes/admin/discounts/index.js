@@ -5,17 +5,17 @@ import { createController } from 'remix/router';
 import {
   handleAdminActionError,
   parseAdminSearchParams,
-} from '#/libs/api/admin-ui/index.server';
+} from '#/libs/api/admin-ui/index.server.js';
 import {
   deleteDiscount,
   listDiscounts,
   toggleDiscountActive,
-} from '#/core/discounts/index.server';
+} from '#/core/discounts/index.server.js';
 
-import { routes } from '#/routes';
-import { AdminDiscountsPage } from '#/ui/admin/discounts-page';
-import { redirectToList } from '#/ui/admin/list.server';
-import { renderAdminPage } from '#/ui/admin/page.server';
+import { routes } from '#/routes.js';
+import { AdminDiscountsPage } from '#/ui/admin/discounts-page.jsx';
+import { redirectToList } from '#/ui/admin/list.server.js';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
 
 const PAGE_SIZE = 20;
 

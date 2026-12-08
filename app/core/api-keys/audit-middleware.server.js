@@ -1,9 +1,9 @@
 // Middleware that records Admin API mutations (non-GET) to the audit log.
 // Actor is the authenticated API key (`actorType: api_key`).
 
-import logger from '#/utils/logger.server';
-import { adminApiKeyContext } from '#/core/api-keys/middleware.server';
-import { recordApiKeyAudit } from '#/core/audit/index.server';
+import logger from '#/utils/logger.server.js';
+import { adminApiKeyContext } from '#/core/api-keys/middleware.server.js';
+import { recordApiKeyAudit } from '#/core/audit/index.server.js';
 
 /**
  * @param {string} pathname

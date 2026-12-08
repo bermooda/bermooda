@@ -10,15 +10,15 @@ const { mockGetProvider, mockQueueEmit, mockFindUnique, mockCreate } =
     mockCreate: vi.fn(),
   }));
 
-vi.mock('#/core/payments/index.server', () => ({
+vi.mock('#/core/payments/index.server.js', () => ({
   getProvider: mockGetProvider,
 }));
 
-vi.mock('#/core/events/job.server', () => ({
+vi.mock('#/core/events/job.server.js', () => ({
   queueEmit: mockQueueEmit,
 }));
 
-vi.mock('#/libs/prisma.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({
   default: {
     webhookEvent: {
       findUnique: mockFindUnique,
@@ -27,7 +27,7 @@ vi.mock('#/libs/prisma.server', () => ({
   },
 }));
 
-vi.mock('#/utils/logger.server', () => ({
+vi.mock('#/utils/logger.server.js', () => ({
   default: {
     info: vi.fn(),
     error: vi.fn(),
@@ -40,7 +40,7 @@ import {
   normalizeWebhookEventType,
   processPaymentProviderWebhook,
   resolvePaymentProvider,
-} from './index.server';
+} from './index.server.js';
 
 function makeRequest() {
   return new Request('http://localhost/webhooks/stripe', { method: 'POST' });

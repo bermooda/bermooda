@@ -6,14 +6,14 @@
 
 import sharp from 'sharp';
 
-import logger from '#/utils/logger.server';
-import prisma from '#/libs/prisma.server';
-import * as client from '#/core/storage/client/index.server';
+import logger from '#/utils/logger.server.js';
+import prisma from '#/libs/prisma.server.js';
+import * as client from '#/core/storage/client/index.server.js';
 import {
   collectStorageKeys,
   RESPONSIVE_WIDTHS,
   serializeMediaRecord,
-} from '#/core/storage/media';
+} from '#/core/storage/media/index.js';
 
 export {
   collectStorageKeys,
@@ -24,7 +24,7 @@ export {
   resolveMediaUrl,
   RESPONSIVE_WIDTHS,
   serializeMediaRecord,
-} from '#/core/storage/media';
+} from '#/core/storage/media/index.js';
 
 export const putObject = client.putObject;
 export const getObjectUrl = client.getObjectUrl;

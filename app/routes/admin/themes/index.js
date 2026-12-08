@@ -3,8 +3,8 @@
 
 import { createController } from 'remix/router';
 
-import { handleError } from '#/libs/error/index.server';
-import { get } from '#/core/settings/index.server';
+import { handleError } from '#/libs/error/index.server.js';
+import { get } from '#/core/settings/index.server.js';
 import {
   getRegisteredTheme,
   listRegisteredThemes,
@@ -13,11 +13,11 @@ import {
   resolveActiveTheme,
   saveThemeSettings,
   setActiveTheme,
-} from '#/core/themes/index.server';
+} from '#/core/themes/index.server.js';
 
-import { routes } from '#/routes';
-import { renderAdminPage } from '#/ui/admin/page.server';
-import { AdminThemesPage } from '#/ui/admin/themes-page';
+import { routes } from '#/routes.js';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
+import { AdminThemesPage } from '#/ui/admin/themes-page.jsx';
 
 const META = {
   title: 'Themes — Admin',

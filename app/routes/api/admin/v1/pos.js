@@ -7,7 +7,7 @@ import { createController } from 'remix/router';
 import {
   createDomainErrorMapper,
   parseJsonBody,
-} from '#/libs/api/admin/index.server';
+} from '#/libs/api/admin/index.server.js';
 import {
   closePosSession,
   createPosDraftOrder,
@@ -19,9 +19,9 @@ import {
   parseSessionListParams,
   POS_ORDER_STATUSES,
   POS_SESSION_STATUSES,
-} from '#/core/pos/index.server';
+} from '#/core/pos/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 const mapPosError = createDomainErrorMapper({
   notFound: ['NOT_FOUND', 'LOCATION_NOT_FOUND'],

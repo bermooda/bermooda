@@ -3,16 +3,16 @@
 // classes): the registered themes with "Activate", the installed themes
 // discovery skipped, and the active theme's manifest-driven settings.
 
-import { Card } from '#/ui/admin/card';
-import { EmptyState } from '#/ui/admin/empty-state';
-import { PageHeader } from '#/ui/admin/page-header';
-import { ErrorAlert, SuccessAlert } from '#/ui/admin/public/alert';
-import { Badge } from '#/ui/admin/public/badge';
-import { getT } from '#/ui/app-context';
-import { Button } from '#/ui/public/button';
-import { Field, Input, Select } from '#/ui/public/form';
-import { ArrowTopRightOnSquareIcon } from '#/ui/public/icons/outline-24';
-import { PendingButton } from '#/ui/public/pending-button';
+import { Card } from '#/ui/admin/card.jsx';
+import { EmptyState } from '#/ui/admin/empty-state.jsx';
+import { PageHeader } from '#/ui/admin/page-header.jsx';
+import { ErrorAlert, SuccessAlert } from '#/ui/admin/public/alert.jsx';
+import { Badge } from '#/ui/admin/public/badge.jsx';
+import { getT } from '#/ui/app-context.jsx';
+import { Button } from '#/ui/public/button.jsx';
+import { Field, Input, Select } from '#/ui/public/form.jsx';
+import { ArrowTopRightOnSquareIcon } from '#/ui/public/icons/outline-24.js';
+import { PendingButton } from '#/ui/public/pending-button.jsx';
 
 /**
  * @typedef {{
@@ -220,7 +220,7 @@ const SKIPPED_REASON_KEYS = {
  * `bermooda.engine` or a malformed package.
  *
  * @param {import('remix/component').Handle<{
- *   themes: import('#/core/themes/index.server').SkippedTheme[],
+ *   themes: import('#/core/themes/index.server.js').SkippedTheme[],
  * }>} handle
  */
 function SkippedThemesNotice(handle) {
@@ -256,7 +256,7 @@ function SkippedThemesNotice(handle) {
 /**
  * @param {import('remix/component').Handle<{
  *   themes: ThemeManifest[],
- *   skippedThemes: import('#/core/themes/index.server').SkippedTheme[],
+ *   skippedThemes: import('#/core/themes/index.server.js').SkippedTheme[],
  *   activeThemeId: string | null,
  *   activeTheme: ThemeManifest | null,
  *   themeSettings: Record<string, unknown>,

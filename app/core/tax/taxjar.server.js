@@ -1,12 +1,12 @@
 // TaxJar-style automatic tax provider (stub — uses region tables when API key absent).
 
-import { get as settingsGet } from '#/core/settings/index.server';
+import { get as settingsGet } from '#/core/settings/index.server.js';
 import {
   computeTaxCents,
   isVatExempt,
   loadTaxConfig,
   resolveRegionRate,
-} from '#/core/tax/index.server';
+} from '#/core/tax/index.server.js';
 
 export const taxJarProvider = {
   id: 'taxjar',

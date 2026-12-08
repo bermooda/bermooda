@@ -7,8 +7,12 @@
 
 import { clientEntry, on } from 'remix/component';
 
-import { Input } from '#/ui/public/form';
-import { PlusIcon, TrashIcon, XMarkIcon } from '#/ui/public/icons/outline-24';
+import { Input } from '#/ui/public/form.jsx';
+import {
+  PlusIcon,
+  TrashIcon,
+  XMarkIcon,
+} from '#/ui/public/icons/outline-24.js';
 
 /**
  * @typedef {{

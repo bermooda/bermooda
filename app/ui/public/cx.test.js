@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { cx } from '#/ui/public/cx';
+import { cx } from '#/ui/public/cx.js';
 
 describe('cx', () => {
   it('joins truthy class names and skips falsy ones', () => {

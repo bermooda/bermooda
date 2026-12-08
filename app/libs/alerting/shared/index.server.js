@@ -1,4 +1,4 @@
-import { SEVERITY } from '#/libs/alerting-types.server';
+import { SEVERITY } from '#/libs/alerting-types.server.js';
 
 /**
  * Whether production error alerts and messages should be delivered.
@@ -16,8 +16,8 @@ export function isAlertsEnabled() {
 /**
  * Normalize string, Error, or alert object input into a consistent payload.
  *
- * @param {import('#/libs/alerting-types.server').ErrorAlert|string|Error} errorData
- * @returns {import('#/libs/alerting-types.server').ErrorAlert}
+ * @param {import('#/libs/alerting-types.server.js').ErrorAlert|string|Error} errorData
+ * @returns {import('#/libs/alerting-types.server.js').ErrorAlert}
  */
 export function normalizeErrorAlert(errorData) {
   if (typeof errorData === 'string') {
@@ -61,7 +61,7 @@ export function normalizeErrorAlert(errorData) {
  * @param {string} [options.source]
  * @param {string} [options.severity]
  * @param {Object} [options.metadata]
- * @returns {import('#/libs/alerting-types.server').ErrorAlert}
+ * @returns {import('#/libs/alerting-types.server.js').ErrorAlert}
  */
 export function buildHandleErrorAlert(
   error,

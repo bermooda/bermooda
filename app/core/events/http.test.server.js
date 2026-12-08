@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { jsonFromHookAbort } from '#/core/events/http.server';
-import { HookAbortError } from '#/core/events/index.server';
+import { jsonFromHookAbort } from '#/core/events/http.server.js';
+import { HookAbortError } from '#/core/events/index.server.js';
 
 describe('jsonFromHookAbort', () => {
   it('returns a hook veto payload', async () => {

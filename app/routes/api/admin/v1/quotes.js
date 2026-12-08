@@ -7,15 +7,15 @@ import { createController } from 'remix/router';
 import {
   createDomainErrorMapper,
   parseJsonBody,
-} from '#/libs/api/admin/index.server';
+} from '#/libs/api/admin/index.server.js';
 import {
   createQuote,
   listQuotes,
   parseQuoteListParams,
   QUOTE_STATUSES,
-} from '#/core/b2b/index.server';
+} from '#/core/b2b/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 const mapQuoteError = createDomainErrorMapper({
   notFound: ['NOT_FOUND'],

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#/core/storefront/page-context.server', () => ({
+vi.mock('#/core/storefront/page-context.server.js', () => ({
   parseReturnTo: (formData, fallback = '/') => {
     const returnTo = formData.get('returnTo')?.toString();
     if (!returnTo || !returnTo.startsWith('/') || returnTo.startsWith('//')) {
@@ -10,30 +10,30 @@ vi.mock('#/core/storefront/page-context.server', () => ({
   },
 }));
 
-vi.mock('#/core/currency/index.server', () => ({
+vi.mock('#/core/currency/index.server.js', () => ({
   setCurrencyCookie: vi.fn((response, currency) =>
     response.headers.append('Set-Cookie', `currency=${currency}; Path=/`)
   ),
 }));
 
-vi.mock('#/core/cart/index.server', () => ({
+vi.mock('#/core/cart/index.server.js', () => ({
   getCart: vi.fn(),
   setCartCurrency: vi.fn(),
 }));
 
-vi.mock('#/libs/error/index.server', () => ({
+vi.mock('#/libs/error/index.server.js', () => ({
   handleError: vi.fn(),
 }));
 
-vi.mock('#/core/settings/index.server', () => ({
+vi.mock('#/core/settings/index.server.js', () => ({
   getEnabledCurrencies: vi.fn().mockResolvedValue(['USD', 'EUR']),
   isValidCurrencyCode: vi.fn((code) => /^[A-Z]{3}$/.test(code)),
 }));
 
-import { handleError } from '#/libs/error/index.server';
-import { getCart, setCartCurrency } from '#/core/cart/index.server';
+import { handleError } from '#/libs/error/index.server.js';
+import { getCart, setCartCurrency } from '#/core/cart/index.server.js';
 
-import { fetchApp } from '#/test/helpers/router';
+import { fetchApp } from '#/test/helpers/router.js';
 
 function switchCurrency(currency, cookie = 'cart_token=tok_1') {
   const body = new FormData();

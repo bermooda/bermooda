@@ -2,7 +2,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#/libs/prisma.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({
   default: {
     storeCreditLedger: {
       findFirst: vi.fn(),
@@ -13,11 +13,11 @@ vi.mock('#/libs/prisma.server', () => ({
   },
 }));
 
-vi.mock('#/utils/logger.server', () => ({
+vi.mock('#/utils/logger.server.js', () => ({
   default: { info: vi.fn(), error: vi.fn(), warn: vi.fn() },
 }));
 
-import prisma from '#/libs/prisma.server';
+import prisma from '#/libs/prisma.server.js';
 import {
   getCustomerStoreCreditSummary,
   getStoreCreditBalance,
@@ -26,7 +26,7 @@ import {
   parseIssueStoreCreditInput,
   redeemStoreCredit,
   resolveStoreCreditRedemption,
-} from '#/core/store-credit/index.server';
+} from '#/core/store-credit/index.server.js';
 
 describe('store-credit', () => {
   beforeEach(() => {

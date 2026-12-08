@@ -2,7 +2,7 @@
 // fills it at startup, and storefront pages look components up by name and
 // theme id when they render on the server.
 
-import { indexThemeManifest } from '#/core/themes/discover-shared';
+import { indexThemeManifest } from '#/core/themes/discover-shared.js';
 
 /** @type {Record<string, object>} theme id or slug → merged manifest */
 const THEMES = {};

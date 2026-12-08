@@ -2,11 +2,11 @@
 
 import { createController } from 'remix/router';
 
-import { listPriceLists } from '#/core/pricing/index.server';
+import { listPriceLists } from '#/core/pricing/index.server.js';
 
-import { routes } from '#/routes';
-import { renderAdminPage } from '#/ui/admin/page.server';
-import { AdminPriceListsPage } from '#/ui/admin/price-lists-page';
+import { routes } from '#/routes.js';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
+import { AdminPriceListsPage } from '#/ui/admin/price-lists-page.jsx';
 
 export default createController(routes.admin.priceLists, {
   actions: {

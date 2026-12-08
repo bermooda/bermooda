@@ -5,7 +5,7 @@ import {
   API_KEY_SCOPES,
   apiKeyCanAccessAdminApi,
   apiKeySatisfiesScope,
-} from './scopes';
+} from './scopes.js';
 
 describe('apiKeySatisfiesScope', () => {
   it('matches exact scope', () => {

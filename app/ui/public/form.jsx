@@ -2,7 +2,7 @@
 // Form controls of the admin: the markup and class strings of
 // app/components/admin/form/{field,input,textarea,select}.jsx, unchanged.
 
-import { cx } from '#/ui/public/cx';
+import { cx } from '#/ui/public/cx.js';
 
 const CONTROL =
   'bg-surface text-text border-border placeholder:text-text-muted/70 block rounded-md border px-3 py-1.5 text-sm shadow-xs outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/40 disabled:cursor-not-allowed disabled:opacity-60';
@@ -12,7 +12,7 @@ const WIDTH_UTILITY = /(^|\s)w-\S+/;
 /**
  * The classes of a text control. Full width unless `extra` sets a `w-*`.
  *
- * @param {...import('#/ui/public/cx').ClassValue} extra
+ * @param {...import('#/ui/public/cx.js').ClassValue} extra
  */
 export function controlClassName(...extra) {
   const rest = cx(...extra);

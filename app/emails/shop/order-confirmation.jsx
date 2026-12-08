@@ -1,11 +1,11 @@
-import config from '#/libs/config';
-import { formatPrice } from '#/core/currency/format';
+import config from '#/libs/config/index.js';
+import { formatPrice } from '#/core/currency/format.js';
 import EmailLayout, {
   Card,
   EmailButton,
   Text,
-} from '#/emails/components/layout';
-import { Column, Row } from '#/emails/components/primitives';
+} from '#/emails/components/layout.jsx';
+import { Column, Row } from '#/emails/components/primitives.jsx';
 import {
   CELL_AMOUNT,
   CELL_AMOUNT_DISCOUNT,
@@ -18,8 +18,8 @@ import {
   SUBTOTAL_ROW,
   TEXT_SM_MUTED,
   TOTAL_ROW,
-} from '#/emails/components/styles';
-import { emailT } from '#/emails/i18n.server';
+} from '#/emails/components/styles.js';
+import { emailT } from '#/emails/i18n.server.js';
 
 /**
  * @param {import('remix/component').Handle<{

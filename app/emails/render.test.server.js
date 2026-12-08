@@ -6,26 +6,26 @@
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { renderEmail } from '#/emails/render.server';
-import AbandonedCartEmail from '#/emails/shop/abandoned-cart';
-import BackInStockEmail from '#/emails/shop/back-in-stock';
-import CustomerWelcomeEmail from '#/emails/shop/customer-welcome';
-import OrderConfirmationEmail from '#/emails/shop/order-confirmation';
-import OrderDeliveredEmail from '#/emails/shop/order-delivered';
-import OrderRefundedEmail from '#/emails/shop/order-refunded';
-import OrderShippedEmail from '#/emails/shop/order-shipped';
-import PasswordResetAdminEmail from '#/emails/shop/password-reset-admin';
-import PasswordResetCustomerEmail from '#/emails/shop/password-reset-customer';
-import ReturnReceivedEmail from '#/emails/shop/return-received';
-import StaffInviteEmail from '#/emails/shop/staff-invite';
-import ResetPasswordTemplate from '#/emails/templates/reset-password.server';
-import TwoFactorOtpTemplate from '#/emails/templates/two-factor-otp.server';
-import VerifyEmailTemplate from '#/emails/templates/verify-email.server';
-import WelcomeEmail from '#/emails/templates/welcome.server';
+import { renderEmail } from '#/emails/render.server.js';
+import AbandonedCartEmail from '#/emails/shop/abandoned-cart.jsx';
+import BackInStockEmail from '#/emails/shop/back-in-stock.jsx';
+import CustomerWelcomeEmail from '#/emails/shop/customer-welcome.jsx';
+import OrderConfirmationEmail from '#/emails/shop/order-confirmation.jsx';
+import OrderDeliveredEmail from '#/emails/shop/order-delivered.jsx';
+import OrderRefundedEmail from '#/emails/shop/order-refunded.jsx';
+import OrderShippedEmail from '#/emails/shop/order-shipped.jsx';
+import PasswordResetAdminEmail from '#/emails/shop/password-reset-admin.jsx';
+import PasswordResetCustomerEmail from '#/emails/shop/password-reset-customer.jsx';
+import ReturnReceivedEmail from '#/emails/shop/return-received.jsx';
+import StaffInviteEmail from '#/emails/shop/staff-invite.jsx';
+import ResetPasswordTemplate from '#/emails/templates/reset-password.server.jsx';
+import TwoFactorOtpTemplate from '#/emails/templates/two-factor-otp.server.jsx';
+import VerifyEmailTemplate from '#/emails/templates/verify-email.server.jsx';
+import WelcomeEmail from '#/emails/templates/welcome.server.jsx';
 
-import { htmlTree } from '#/test/helpers/html-tree';
+import { htmlTree } from '#/test/helpers/html-tree.js';
 
-vi.mock('#/libs/config', () => ({
+vi.mock('#/libs/config/index.js', () => ({
   default: { baseUrl: 'https://shop.example' },
   PLATFORM_NAME: 'bermooda',
 }));

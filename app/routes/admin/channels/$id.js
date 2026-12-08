@@ -3,17 +3,17 @@
 import { redirect } from 'remix/response/redirect';
 import { createController } from 'remix/router';
 
-import { handleError } from '#/libs/error/index.server';
+import { handleError } from '#/libs/error/index.server.js';
 import {
   getChannel,
   parseUpdateChannelInput,
   updateChannel,
-} from '#/core/channels/index.server';
+} from '#/core/channels/index.server.js';
 
-import { routes } from '#/routes';
-import { AdminChannelEditorPage } from '#/ui/admin/channels-page';
-import { renderAdminPage } from '#/ui/admin/page.server';
-import { renderStatusPage } from '#/ui/page.server';
+import { routes } from '#/routes.js';
+import { AdminChannelEditorPage } from '#/ui/admin/channels-page.jsx';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
+import { renderStatusPage } from '#/ui/page.server.jsx';
 
 /**
  * @param {import('remix/router').RequestContext} context

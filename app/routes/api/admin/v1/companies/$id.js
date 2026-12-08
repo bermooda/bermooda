@@ -7,14 +7,14 @@ import { createController } from 'remix/router';
 import {
   createDomainErrorMapper,
   parseJsonBody,
-} from '#/libs/api/admin/index.server';
+} from '#/libs/api/admin/index.server.js';
 import {
   addCompanyMember,
   getCompany,
   parseAddCompanyMemberInput,
-} from '#/core/b2b/index.server';
+} from '#/core/b2b/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 const mapCompanyError = createDomainErrorMapper({
   notFound: ['NOT_FOUND'],

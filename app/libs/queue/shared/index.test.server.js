@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   __resetThrottleMap,
   createThrottledJob,
-} from '#/libs/queue/shared/index.server';
+} from '#/libs/queue/shared/index.server.js';
 
 describe('createThrottledJob', () => {
   afterEach(() => {

@@ -3,10 +3,10 @@
 
 import { createController } from 'remix/router';
 
-import { createDomainErrorMapper } from '#/libs/api/admin/index.server';
-import { getAuditLog } from '#/core/audit/index.server';
+import { createDomainErrorMapper } from '#/libs/api/admin/index.server.js';
+import { getAuditLog } from '#/core/audit/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 const mapAuditLogError = createDomainErrorMapper({
   notFound: ['NOT_FOUND'],

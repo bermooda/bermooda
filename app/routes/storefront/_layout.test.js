@@ -6,50 +6,50 @@ const { components, rendered } = vi.hoisted(() => ({
   rendered: vi.fn(),
 }));
 
-vi.mock('#/core/storefront/layout.server', async (importOriginal) => ({
+vi.mock('#/core/storefront/layout.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   loadStorefrontLayout: vi.fn(),
 }));
-vi.mock('#/core/themes/index.server', async (importOriginal) => ({
+vi.mock('#/core/themes/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   preloadStorefrontTheme: vi.fn(),
 }));
-vi.mock('#/core/storefront/page-context.server', async (importOriginal) => ({
+vi.mock('#/core/storefront/page-context.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   loadStorefrontPageContext: vi.fn(),
 }));
-vi.mock('#/core/themes/storefront-components', () => ({
+vi.mock('#/core/themes/storefront-components/index.js', () => ({
   getStorefrontComponent: vi.fn((name) => components.get(name)),
 }));
-vi.mock('#/core/storefront/home.server', () => ({
+vi.mock('#/core/storefront/home.server.js', () => ({
   loadHomePage: vi.fn(),
 }));
-vi.mock('#/core/storefront/cart.server', () => ({
+vi.mock('#/core/storefront/cart.server.js', () => ({
   loadCartPage: vi.fn(),
   cartPageAction: vi.fn(),
 }));
-vi.mock('#/core/storefront/checkout.server', async (importOriginal) => ({
+vi.mock('#/core/storefront/checkout.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   loadCheckoutPage: vi.fn(),
   loadThankYouPage: vi.fn(),
 }));
-vi.mock('#/core/storefront/content.server', () => ({
+vi.mock('#/core/storefront/content.server.js', () => ({
   loadContentPage: vi.fn(),
 }));
 
-import { cartPageAction, loadCartPage } from '#/core/storefront/cart.server';
+import { cartPageAction, loadCartPage } from '#/core/storefront/cart.server.js';
 import {
   loadCheckoutPage,
   loadThankYouPage,
-} from '#/core/storefront/checkout.server';
-import { loadContentPage } from '#/core/storefront/content.server';
-import { loadHomePage } from '#/core/storefront/home.server';
-import { loadStorefrontLayout } from '#/core/storefront/layout.server';
-import { loadStorefrontPageContext } from '#/core/storefront/page-context.server';
-import { preloadStorefrontTheme } from '#/core/themes/index.server';
-import { getStorefrontComponent } from '#/core/themes/storefront-components';
+} from '#/core/storefront/checkout.server.js';
+import { loadContentPage } from '#/core/storefront/content.server.js';
+import { loadHomePage } from '#/core/storefront/home.server.js';
+import { loadStorefrontLayout } from '#/core/storefront/layout.server.js';
+import { loadStorefrontPageContext } from '#/core/storefront/page-context.server.js';
+import { preloadStorefrontTheme } from '#/core/themes/index.server.js';
+import { getStorefrontComponent } from '#/core/themes/storefront-components/index.js';
 
-import { fetchApp } from '#/test/helpers/router';
+import { fetchApp } from '#/test/helpers/router.js';
 
 /**
  * A theme component that records its props and renders a marker.

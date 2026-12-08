@@ -1,9 +1,9 @@
-import '#/libs/auth/test-setup.server';
+import '#/libs/auth/test-setup.server.js';
 import { readFileSync } from 'node:fs';
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import logger from '#/utils/logger.server';
+import logger from '#/utils/logger.server.js';
 import {
   customerAuth,
   customerAuthHandler,
@@ -12,9 +12,9 @@ import {
   getCustomerSession,
   notifyCustomerRegistered,
   setOnCustomerRegistered,
-} from '#/libs/auth/customer/index.server';
-import { customerAuthTestState } from '#/libs/auth/test-setup.server';
-import { checkRateLimit } from '#/libs/rate-limit.server';
+} from '#/libs/auth/customer/index.server.js';
+import { customerAuthTestState } from '#/libs/auth/test-setup.server.js';
+import { checkRateLimit } from '#/libs/rate-limit.server.js';
 
 /**
  * Runs the middleware the way the router does.

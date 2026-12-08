@@ -4,11 +4,11 @@
 
 import { createController } from 'remix/router';
 
-import config from '#/libs/config';
+import config from '#/libs/config/index.js';
 
-import { routes } from '#/routes';
-import { AdminVerify2faPage } from '#/ui/admin/auth-pages';
-import { renderAdminAuthPage } from '#/ui/admin/page.server';
+import { routes } from '#/routes.js';
+import { AdminVerify2faPage } from '#/ui/admin/auth-pages.jsx';
+import { renderAdminAuthPage } from '#/ui/admin/page.server.jsx';
 
 export default createController(routes.admin.verify2fa, {
   actions: {

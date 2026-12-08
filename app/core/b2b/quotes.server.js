@@ -1,18 +1,21 @@
 // app/core/b2b/quotes.server.js
 // B2B quote workflow: parse/serialize helpers and CRUD/status transitions.
 
-import prisma from '#/libs/prisma.server';
+import prisma from '#/libs/prisma.server.js';
 import {
   buildPaginationMeta,
   buildPrismaPagination,
   parseListPagination,
   readQueryParam,
-} from '#/libs/prisma/pagination/index.server';
+} from '#/libs/prisma/pagination/index.server.js';
 import {
   listCompanies,
   requireCompanyRecord,
-} from '#/core/b2b/companies.server';
-import { serializeQuote, serializeQuoteLine } from '#/core/b2b/shared.server';
+} from '#/core/b2b/companies.server.js';
+import {
+  serializeQuote,
+  serializeQuoteLine,
+} from '#/core/b2b/shared.server.js';
 
 export { serializeQuote, serializeQuoteLine };
 

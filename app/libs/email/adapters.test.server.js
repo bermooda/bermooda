@@ -38,14 +38,14 @@ const { getPluginSettingSecret, getPluginSettingValue } = vi.hoisted(() => ({
   getPluginSettingValue: vi.fn(),
 }));
 
-vi.mock('#/core/plugins/settings.server', () => ({
+vi.mock('#/core/plugins/settings.server.js', () => ({
   getPluginSettingSecret,
   getPluginSettingValue,
 }));
 
-import { createResendEmailProvider } from '#/test/fixtures/email-providers/resend.server';
-import { createSendGridEmailProvider } from '#/test/fixtures/email-providers/sendgrid.server';
-import { createSesEmailProvider } from '#/test/fixtures/email-providers/ses.server';
+import { createResendEmailProvider } from '#/test/fixtures/email-providers/resend.server.js';
+import { createSendGridEmailProvider } from '#/test/fixtures/email-providers/sendgrid.server.js';
+import { createSesEmailProvider } from '#/test/fixtures/email-providers/ses.server.js';
 
 const sampleMessage = {
   from: 'Shop <noreply@example.com>',

@@ -34,7 +34,7 @@ const { prismaMock } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock('#/libs/prisma.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({
   default: prismaMock,
 }));
 
@@ -57,7 +57,7 @@ import {
   sendQuote,
   serializeCompany,
   serializeQuote,
-} from '#/core/b2b/index.server';
+} from '#/core/b2b/index.server.js';
 
 describe('b2b core', () => {
   beforeEach(() => {

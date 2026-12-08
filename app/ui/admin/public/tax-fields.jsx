@@ -6,8 +6,8 @@
 
 import { clientEntry, on } from 'remix/component';
 
-import { controlClassName } from '#/ui/public/form';
-import { PlusIcon, TrashIcon } from '#/ui/public/icons/outline-24';
+import { controlClassName } from '#/ui/public/form.jsx';
+import { PlusIcon, TrashIcon } from '#/ui/public/icons/outline-24.js';
 
 const RADIO_CLASS = 'border-border text-accent focus:ring-accent h-4 w-4';
 

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('#/libs/error/index.server', () => ({
+vi.mock('#/libs/error/index.server.js', () => ({
   handleError: vi.fn(),
 }));
 
@@ -12,8 +12,8 @@ import {
   parseAdminListPagination,
   parseBooleanQueryParam,
   parseOptionalJsonBody,
-} from '#/libs/api/admin/index.server';
-import { handleError } from '#/libs/error/index.server';
+} from '#/libs/api/admin/index.server.js';
+import { handleError } from '#/libs/error/index.server.js';
 
 describe('parseOptionalJsonBody', () => {
   it('returns the default value for empty bodies', async () => {

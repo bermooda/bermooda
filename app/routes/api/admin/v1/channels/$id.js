@@ -7,16 +7,16 @@ import { createController } from 'remix/router';
 import {
   createDomainErrorMapper,
   parseJsonBody,
-} from '#/libs/api/admin/index.server';
+} from '#/libs/api/admin/index.server.js';
 import {
   getChannel,
   serializeChannel,
   setChannelPriceOverride,
   setChannelProductPublished,
   updateChannel,
-} from '#/core/channels/index.server';
+} from '#/core/channels/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 const mapChannelError = createDomainErrorMapper({
   notFound: ['CHANNEL_NOT_FOUND'],

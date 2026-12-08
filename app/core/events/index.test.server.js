@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Mock the logger to avoid pino transport setup in tests.
-vi.mock('#/utils/logger.server', () => ({
+vi.mock('#/utils/logger.server.js', () => ({
   default: {
     error: vi.fn(),
     warn: vi.fn(),
   },
 }));
 
-vi.mock('#/core/events/job.server', () => ({
+vi.mock('#/core/events/job.server.js', () => ({
   queueEmit: vi.fn(),
 }));
 
@@ -22,8 +22,8 @@ const {
   on,
   off,
   _handlers,
-} = await import('#/core/events/index.server');
-const { queueEmit } = await import('#/core/events/job.server');
+} = await import('#/core/events/index.server.js');
+const { queueEmit } = await import('#/core/events/job.server.js');
 
 /** Flush microtasks so fire-and-forget post-hook handlers can settle. */
 async function flushEmit() {
@@ -142,7 +142,7 @@ describe('event bus', () => {
     });
 
     it('logs the error when a handler throws', async () => {
-      const { default: logger } = await import('#/utils/logger.server');
+      const { default: logger } = await import('#/utils/logger.server.js');
 
       on('payment.refunded', () => {
         throw new Error('refund error');
@@ -298,7 +298,7 @@ describe('event bus', () => {
     });
 
     it('logs a warning when a handler vetoes via deny()', async () => {
-      const { default: logger } = await import('#/utils/logger.server');
+      const { default: logger } = await import('#/utils/logger.server.js');
 
       on('before.shipment.create', () => {
         deny('Blocked', { code: 'HOLD_CHECK', pluginId: 'hold-check' });
@@ -333,7 +333,7 @@ describe('event bus', () => {
     });
 
     it('logs an error when a non-veto handler throws', async () => {
-      const { default: logger } = await import('#/utils/logger.server');
+      const { default: logger } = await import('#/utils/logger.server.js');
 
       on('before.order.cancel', () => {
         throw new Error('broken filter');

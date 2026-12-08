@@ -2,11 +2,11 @@
 // /admin/pos (port of app/routes/admin/pos/index.jsx, same markup and
 // classes): the staff member's point-of-sale session and recent sessions.
 
-import { Card } from '#/ui/admin/card';
-import { PageHeader } from '#/ui/admin/page-header';
-import { getT } from '#/ui/app-context';
-import { Button } from '#/ui/public/button';
-import { Select } from '#/ui/public/form';
+import { Card } from '#/ui/admin/card.jsx';
+import { PageHeader } from '#/ui/admin/page-header.jsx';
+import { getT } from '#/ui/app-context.jsx';
+import { Button } from '#/ui/public/button.jsx';
+import { Select } from '#/ui/public/form.jsx';
 
 /**
  * @param {string} status

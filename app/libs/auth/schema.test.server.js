@@ -8,8 +8,8 @@ import { resolve } from 'node:path';
 import { getAuthTables } from 'better-auth/db';
 import { describe, expect, it } from 'vitest';
 
-import { adminAuth } from '#/libs/auth/admin/index.server';
-import { customerAuth } from '#/libs/auth/customer/index.server';
+import { adminAuth } from '#/libs/auth/admin/index.server.js';
+import { customerAuth } from '#/libs/auth/customer/index.server.js';
 
 /** Prisma scalar types each Better Auth field type may be stored as. */
 const PRISMA_TYPES = {

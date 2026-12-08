@@ -5,25 +5,28 @@ import {
   getCachedResult,
   invalidateCacheKey,
   invalidateCachePrefix,
-} from '#/utils/cache/index.server';
-import logger from '#/utils/logger.server';
-import prisma from '#/libs/prisma.server';
-import { listExtensions } from '#/core/extensions/discovery.server';
+} from '#/utils/cache/index.server.js';
+import logger from '#/utils/logger.server.js';
+import prisma from '#/libs/prisma.server.js';
+import { listExtensions } from '#/core/extensions/discovery.server.js';
 import {
   checkExtensionEngine,
   getAppVersion,
-} from '#/core/extensions/engine.server';
+} from '#/core/extensions/engine.server.js';
 import {
   SLUG_PATTERN,
   assertSlugMatchesFolder,
   parseExtensionContract,
-} from '#/core/extensions/package-meta';
-import { getPluginBlocksForSlot } from '#/core/plugins/index.server';
-import { get, set } from '#/core/settings/index.server';
-import { defineTheme } from '#/core/themes/define';
-import { buildMergedThemeManifest } from '#/core/themes/discover-shared';
-import { REQUIRED_MANIFEST_FIELDS, SLOT_NAMES } from '#/core/themes/manifest';
-import { registerStorefrontTheme } from '#/core/themes/storefront-components';
+} from '#/core/extensions/package-meta.js';
+import { getPluginBlocksForSlot } from '#/core/plugins/index.server.js';
+import { get, set } from '#/core/settings/index.server.js';
+import { defineTheme } from '#/core/themes/define.js';
+import { buildMergedThemeManifest } from '#/core/themes/discover-shared.js';
+import {
+  REQUIRED_MANIFEST_FIELDS,
+  SLOT_NAMES,
+} from '#/core/themes/manifest.js';
+import { registerStorefrontTheme } from '#/core/themes/storefront-components/index.js';
 
 export { SLOT_NAMES, defineTheme };
 
@@ -413,7 +416,7 @@ export async function getSlotBlocksMap(slotNames = []) {
  * and missing package.json still throw. Skipped themes are listed by
  * `listSkippedThemes()`.
  *
- * @param {import('#/core/extensions/discovery.server').DiscoveredExtension[]} extensions
+ * @param {import('#/core/extensions/discovery.server.js').DiscoveredExtension[]} extensions
  * @returns {Promise<void>}
  */
 export async function __discoverThemesFrom(extensions) {

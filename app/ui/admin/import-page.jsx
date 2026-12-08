@@ -2,13 +2,13 @@
 // /admin/import (port of app/routes/admin/import/index.jsx, same markup and
 // classes): CSV templates to download and the import form with its result.
 
-import { Card } from '#/ui/admin/card';
-import { PageHeader } from '#/ui/admin/page-header';
-import { ErrorAlert } from '#/ui/admin/public/alert';
-import { getT } from '#/ui/app-context';
-import { Field, Input, Select } from '#/ui/public/form';
-import { ArrowDownTrayIcon } from '#/ui/public/icons/outline-24';
-import { PendingButton } from '#/ui/public/pending-button';
+import { Card } from '#/ui/admin/card.jsx';
+import { PageHeader } from '#/ui/admin/page-header.jsx';
+import { ErrorAlert } from '#/ui/admin/public/alert.jsx';
+import { getT } from '#/ui/app-context.jsx';
+import { Field, Input, Select } from '#/ui/public/form.jsx';
+import { ArrowDownTrayIcon } from '#/ui/public/icons/outline-24.js';
+import { PendingButton } from '#/ui/public/pending-button.jsx';
 
 /**
  * @param {import('remix/component').Handle<{

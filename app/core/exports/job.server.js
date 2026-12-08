@@ -2,9 +2,9 @@
 // LiteQuu worker for scheduled CSV exports.
 // Callers import queueScheduledExport from this module.
 
-import logger from '#/utils/logger.server';
-import { defineQueueJob } from '#/libs/queue.server';
-import { runScheduledExport } from '#/core/exports/index.server';
+import logger from '#/utils/logger.server.js';
+import { defineQueueJob } from '#/libs/queue.server.js';
+import { runScheduledExport } from '#/core/exports/index.server.js';
 
 const scheduledExportJob = defineQueueJob('scheduled_export', {
   process: async (taskData) => {

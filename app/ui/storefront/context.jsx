@@ -4,8 +4,8 @@
 // account area and the current URL. The successor of
 // `useRouteLoaderData('routes/storefront/_layout')`.
 
-import { DEFAULT_LOCALE } from '#/core/i18n/locales';
-import { DEFAULT_CURRENCY } from '#/core/settings/defaults';
+import { DEFAULT_LOCALE } from '#/core/i18n/locales.js';
+import { DEFAULT_CURRENCY } from '#/core/settings/defaults.js';
 
 /**
  * @typedef {object} StorefrontMenuItem

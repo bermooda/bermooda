@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isValidEmail, normalizeEmail } from '#/utils/email';
+import { isValidEmail, normalizeEmail } from '#/utils/email.js';
 
 describe('normalizeEmail', () => {
   it.each([

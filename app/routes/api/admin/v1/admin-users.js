@@ -3,9 +3,9 @@
 
 import { createController } from 'remix/router';
 
-import { listAdminUsers } from '#/core/rbac/index.server';
+import { listAdminUsers } from '#/core/rbac/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 async function index() {
   const users = await listAdminUsers();

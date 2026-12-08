@@ -5,7 +5,10 @@
 
 import { clientEntry, on } from 'remix/component';
 
-import { CheckIcon, ClipboardDocumentIcon } from '#/ui/public/icons/outline-24';
+import {
+  CheckIcon,
+  ClipboardDocumentIcon,
+} from '#/ui/public/icons/outline-24.js';
 
 /**
  * @param {import('remix/component').Handle<{ value: string, title: string }>} handle

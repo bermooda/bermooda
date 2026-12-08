@@ -3,11 +3,11 @@
 
 import { createController } from 'remix/router';
 
-import { loadOrdersAdminIndexData } from '#/core/orders/index.server';
+import { loadOrdersAdminIndexData } from '#/core/orders/index.server.js';
 
-import { routes } from '#/routes';
-import { AdminOrdersPage } from '#/ui/admin/orders-page';
-import { renderAdminPage } from '#/ui/admin/page.server';
+import { routes } from '#/routes.js';
+import { AdminOrdersPage } from '#/ui/admin/orders-page.jsx';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
 
 const PAGE_SIZE = 20;
 

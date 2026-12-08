@@ -5,15 +5,15 @@ import {
   jsonListResponse,
   parseAdminListPagination,
   parseJsonBody,
-} from '#/libs/api/admin/index.server';
+} from '#/libs/api/admin/index.server.js';
 import {
   getIssueGiftCardInputError,
   issueGiftCard,
   listGiftCards,
   parseIssueGiftCardInput,
-} from '#/core/gift-cards/index.server';
+} from '#/core/gift-cards/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 const mapGiftCardError = createDomainErrorMapper({
   conflict: ['GIFT_CARD_CODE_EXISTS'],

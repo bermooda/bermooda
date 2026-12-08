@@ -3,15 +3,15 @@
 
 import { createController } from 'remix/router';
 
-import { handleError } from '#/libs/error/index.server';
+import { handleError } from '#/libs/error/index.server.js';
 import {
   createApiKey,
   parseCreateApiKeyFormData,
-} from '#/core/api-keys/index.server';
+} from '#/core/api-keys/index.server.js';
 
-import { routes } from '#/routes';
-import { AdminApiKeyNewPage } from '#/ui/admin/api-settings-page';
-import { renderAdminPage } from '#/ui/admin/page.server';
+import { routes } from '#/routes.js';
+import { AdminApiKeyNewPage } from '#/ui/admin/api-settings-page.jsx';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
 
 /**
  * @param {import('remix/router').RequestContext} context

@@ -36,7 +36,7 @@ const mocks = vi.hoisted(() => ({
   sendErrorAlert: vi.fn(),
 }));
 
-vi.mock('#/libs/auth/admin/index.server', async (importOriginal) => {
+vi.mock('#/libs/auth/admin/index.server.js', async (importOriginal) => {
   const original = await importOriginal();
   const { redirect } = await import('remix/response/redirect');
   return {
@@ -49,7 +49,7 @@ vi.mock('#/libs/auth/admin/index.server', async (importOriginal) => {
     },
   };
 });
-vi.mock('#/core/i18n/index.server', async (importOriginal) => ({
+vi.mock('#/core/i18n/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   getAdminRequestLocale: vi.fn(async () => 'en'),
   loadMessages: vi.fn(async () => {
@@ -58,7 +58,7 @@ vi.mock('#/core/i18n/index.server', async (importOriginal) => ({
     return JSON.parse(await readFile(url, 'utf8'));
   }),
 }));
-vi.mock('#/core/catalog/admin/index.server', async (importOriginal) => ({
+vi.mock('#/core/catalog/admin/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   loadCategoryAdminTreeData: mocks.loadCategoryAdminTreeData,
   deleteCategoryRecursive: mocks.deleteCategoryRecursive,
@@ -68,7 +68,7 @@ vi.mock('#/core/catalog/admin/index.server', async (importOriginal) => ({
   loadCategoryAdminEditData: mocks.loadCategoryAdminEditData,
   saveCategoryAdminForm: mocks.saveCategoryAdminForm,
 }));
-vi.mock('#/core/collections/index.server', async (importOriginal) => ({
+vi.mock('#/core/collections/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   listCollections: mocks.listCollections,
   getCollection: mocks.getCollection,
@@ -77,7 +77,7 @@ vi.mock('#/core/collections/index.server', async (importOriginal) => ({
   deleteCollection: mocks.deleteCollection,
   loadCollectionAdminEditorOptions: mocks.loadCollectionAdminEditorOptions,
 }));
-vi.mock('#/core/content/index.server', async (importOriginal) => ({
+vi.mock('#/core/content/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   listPagesAdmin: mocks.listPagesAdmin,
   loadPageEditorData: mocks.loadPageEditorData,
@@ -87,7 +87,7 @@ vi.mock('#/core/content/index.server', async (importOriginal) => ({
   loadMenuEditorData: mocks.loadMenuEditorData,
   upsertMenu: mocks.upsertMenu,
 }));
-vi.mock('#/core/channels/index.server', async (importOriginal) => ({
+vi.mock('#/core/channels/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   loadChannelAdminIndexData: mocks.loadChannelAdminIndexData,
   parseChannelAdminAction: mocks.parseChannelAdminAction,
@@ -98,16 +98,16 @@ vi.mock('#/core/channels/index.server', async (importOriginal) => ({
   getChannel: mocks.getChannel,
   parseUpdateChannelInput: mocks.parseUpdateChannelInput,
 }));
-vi.mock('#/utils/logger.server', () => ({
+vi.mock('#/utils/logger.server.js', () => ({
   default: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
-vi.mock('#/libs/alerting/index.server', async (importOriginal) => ({
+vi.mock('#/libs/alerting/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   sendErrorAlert: mocks.sendErrorAlert,
 }));
 
-import { fetchApp } from '#/test/helpers/router';
-import { reorderCategoryTree } from '#/ui/admin/public/category-tree';
+import { fetchApp } from '#/test/helpers/router.js';
+import { reorderCategoryTree } from '#/ui/admin/public/category-tree.jsx';
 
 const ADMIN = { id: 'u1', name: 'Ada Lovelace', email: 'ada@example.com' };
 

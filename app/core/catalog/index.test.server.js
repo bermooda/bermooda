@@ -2,7 +2,7 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-vi.mock('#/libs/prisma.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({
   default: {
     $transaction: vi.fn(async (ops) => {
       // Support both array-of-promises and callback forms.
@@ -53,22 +53,25 @@ vi.mock('#/libs/prisma.server', () => ({
   },
 }));
 
-vi.mock('#/utils/logger.server', () => ({
+vi.mock('#/utils/logger.server.js', () => ({
   default: { info: vi.fn(), error: vi.fn() },
 }));
 
-vi.mock('#/core/events/job.server', () => ({
+vi.mock('#/core/events/job.server.js', () => ({
   queueEmit: vi.fn(),
 }));
 
-vi.mock('#/core/storage/index.server', () => ({
+vi.mock('#/core/storage/index.server.js', () => ({
   uploadAndCreateMedia: vi.fn(),
   deleteMedia: vi.fn(),
 }));
 
-import prisma from '#/libs/prisma.server';
-import { queueEmit } from '#/core/events/job.server';
-import { deleteMedia, uploadAndCreateMedia } from '#/core/storage/index.server';
+import prisma from '#/libs/prisma.server.js';
+import { queueEmit } from '#/core/events/job.server.js';
+import {
+  deleteMedia,
+  uploadAndCreateMedia,
+} from '#/core/storage/index.server.js';
 
 // Build a transaction mock that delegates to the same mock fns.
 const mockTx = {
@@ -101,7 +104,7 @@ import {
   createCategory,
   updateCategory,
   deleteCategory,
-} from '#/core/catalog/index.server';
+} from '#/core/catalog/index.server.js';
 
 beforeEach(() => {
   vi.clearAllMocks();

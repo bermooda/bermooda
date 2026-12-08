@@ -1,17 +1,17 @@
 // app/core/events/index.server.js
 // Domain event bus: before-hooks run in-process; post-hooks are queued via job.server.
 
-import logger from '#/utils/logger.server';
-import { getHandlers } from '#/core/events/handlers.server';
-import { queueEmit } from '#/core/events/job.server';
-import { beforeHookKey } from '#/core/events/names';
+import logger from '#/utils/logger.server.js';
+import { getHandlers } from '#/core/events/handlers.server.js';
+import { queueEmit } from '#/core/events/job.server.js';
+import { beforeHookKey } from '#/core/events/names/index.js';
 
 export {
   dispatchHandlers,
   off,
   on,
   _handlers,
-} from '#/core/events/handlers.server';
+} from '#/core/events/handlers.server.js';
 
 /**
  * Distinguished veto error. Not an operational error — a business decision.

@@ -3,17 +3,17 @@
 
 import { createController } from 'remix/router';
 
-import { getAdminSlotBlockComponents } from '#/core/admin/slots/index.server';
-import { loadAdminDashboardData } from '#/core/reporting/index.server';
+import { getAdminSlotBlockComponents } from '#/core/admin/slots/index.server.js';
+import { loadAdminDashboardData } from '#/core/reporting/index.server.js';
 import {
   DEFAULT_CURRENCY,
   SETTING_KEYS,
   get as getSetting,
-} from '#/core/settings/index.server';
+} from '#/core/settings/index.server.js';
 
-import { routes } from '#/routes';
-import { AdminDashboardPage } from '#/ui/admin/dashboard-page';
-import { renderAdminPage } from '#/ui/admin/page.server';
+import { routes } from '#/routes.js';
+import { AdminDashboardPage } from '#/ui/admin/dashboard-page.jsx';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
 
 export default createController(routes.admin.dashboard, {
   actions: {

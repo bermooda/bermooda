@@ -1,13 +1,13 @@
 // app/core/reporting/export-metrics.server.js
 // Scheduled export health metrics for reporting.
 
-import prisma from '#/libs/prisma.server';
+import prisma from '#/libs/prisma.server.js';
 import {
   DEFAULT_REPORT_LIMIT,
   MAX_REPORT_LIMIT,
   parseDateRange,
   buildCreatedAtFilter,
-} from '#/core/reporting/shared.server';
+} from '#/core/reporting/shared.server.js';
 
 /**
  * Scheduled export health metrics.

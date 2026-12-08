@@ -1,22 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#/utils/logger.server', () => ({
+vi.mock('#/utils/logger.server.js', () => ({
   default: { error: vi.fn() },
 }));
 
-vi.mock('#/libs/alerting/index.server', () => ({
+vi.mock('#/libs/alerting/index.server.js', () => ({
   sendErrorAlert: vi.fn(),
 }));
 
-import logger from '#/utils/logger.server';
-import { sendErrorAlert } from '#/libs/alerting/index.server';
+import logger from '#/utils/logger.server.js';
+import { sendErrorAlert } from '#/libs/alerting/index.server.js';
 import {
   adminFormErrorMessage,
   handleAdminActionError,
   isDomainError,
   parseAdminSearchParams,
   parseAdminUiPagination,
-} from '#/libs/api/admin-ui/index.server';
+} from '#/libs/api/admin-ui/index.server.js';
 
 describe('admin-ui helpers', () => {
   beforeEach(() => {

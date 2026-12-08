@@ -4,7 +4,7 @@ import {
   parsePublicCatalogDetailParams,
   parsePublicCatalogListParams,
   parsePublicCategoryListParams,
-} from '#/core/catalog/params';
+} from '#/core/catalog/params/index.js';
 
 describe('parsePublicCatalogListParams', () => {
   it('applies defaults and caps limit', () => {

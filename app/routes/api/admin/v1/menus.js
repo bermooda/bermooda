@@ -3,9 +3,12 @@
 
 import { createController } from 'remix/router';
 
-import { DEFAULT_MENU_HANDLES, listMenus } from '#/core/content/index.server';
+import {
+  DEFAULT_MENU_HANDLES,
+  listMenus,
+} from '#/core/content/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 async function index() {
   const menus = await listMenus();

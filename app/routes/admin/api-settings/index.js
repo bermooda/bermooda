@@ -5,19 +5,19 @@
 
 import { createController } from 'remix/router';
 
-import { adminAuthContext } from '#/libs/auth/admin/index.server';
-import { handleError } from '#/libs/error/index.server';
-import { listApiKeys, revokeApiKey } from '#/core/api-keys/index.server';
-import { recordAdminAudit } from '#/core/audit/index.server';
+import { adminAuthContext } from '#/libs/auth/admin/index.server.js';
+import { handleError } from '#/libs/error/index.server.js';
+import { listApiKeys, revokeApiKey } from '#/core/api-keys/index.server.js';
+import { recordAdminAudit } from '#/core/audit/index.server.js';
 import {
   deleteSubscription,
   listSubscriptions,
   updateSubscription,
-} from '#/core/webhooks/index.server';
+} from '#/core/webhooks/index.server.js';
 
-import { routes } from '#/routes';
-import { AdminApiSettingsPage } from '#/ui/admin/api-settings-page';
-import { renderAdminPage } from '#/ui/admin/page.server';
+import { routes } from '#/routes.js';
+import { AdminApiSettingsPage } from '#/ui/admin/api-settings-page.jsx';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
 
 /**
  * @param {import('remix/router').RequestContext} context

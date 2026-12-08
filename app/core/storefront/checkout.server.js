@@ -2,16 +2,16 @@
 
 import { redirect } from 'remix/response/redirect';
 
-import { getCartTokenFromRequest } from '#/utils/cart-cookie.server';
+import { getCartTokenFromRequest } from '#/utils/cart-cookie.server.js';
 import {
   appendCheckoutSessionCookie,
   getCheckoutSessionIdFromRequest,
   clearCheckoutSessionCookie,
-} from '#/utils/checkout-cookie.server';
-import { getCustomerSession } from '#/libs/auth/customer/index.server';
-import { handleError } from '#/libs/error/index.server';
-import { normalizeAddressForSession } from '#/core/address-validation/index.server';
-import { getCart } from '#/core/cart/index.server';
+} from '#/utils/checkout-cookie.server.js';
+import { getCustomerSession } from '#/libs/auth/customer/index.server.js';
+import { handleError } from '#/libs/error/index.server.js';
+import { normalizeAddressForSession } from '#/core/address-validation/index.server.js';
+import { getCart } from '#/core/cart/index.server.js';
 import {
   buildComputeTotalsParams,
   createCheckoutSession,
@@ -20,18 +20,18 @@ import {
   normaliseCheckoutSessionForDisplay,
   parseCheckoutSessionFields,
   updateCheckoutSession,
-} from '#/core/checkout/index.server';
+} from '#/core/checkout/index.server.js';
 import {
   buildCheckoutPayload,
   buildSessionUpdateData,
   loadCheckoutDisplayData,
   persistCheckoutSessionForPlaceOrder,
   resolveCheckoutPlaceOrderResult,
-} from '#/core/checkout/storefront.server';
-import { computeTotals } from '#/core/checkout/totals.server';
-import { getOrderByOrderNumber } from '#/core/orders/index.server';
-import { getAllQuotes } from '#/core/shipping/index.server';
-import { loadStorefrontPageContext } from '#/core/storefront/page-context.server';
+} from '#/core/checkout/storefront.server.js';
+import { computeTotals } from '#/core/checkout/totals.server.js';
+import { getOrderByOrderNumber } from '#/core/orders/index.server.js';
+import { getAllQuotes } from '#/core/shipping/index.server.js';
+import { loadStorefrontPageContext } from '#/core/storefront/page-context.server.js';
 
 /**
  * Checkout page. Creates or resumes the checkout session and appends its

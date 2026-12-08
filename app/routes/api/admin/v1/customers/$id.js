@@ -4,10 +4,13 @@
 
 import { createController } from 'remix/router';
 
-import { jsonDomainError, parseJsonBody } from '#/libs/api/admin/index.server';
-import { getCustomer, updateCustomer } from '#/core/customers/index.server';
+import {
+  jsonDomainError,
+  parseJsonBody,
+} from '#/libs/api/admin/index.server.js';
+import { getCustomer, updateCustomer } from '#/core/customers/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 async function show({ params }) {
   const customer = await getCustomer(params.id);

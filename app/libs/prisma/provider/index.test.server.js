@@ -1,7 +1,7 @@
 // Covers provider detection used by createPrismaClient and CLI seed bootstrap.
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { getDatabaseProvider, isPostgres } from './index.server';
+import { getDatabaseProvider, isPostgres } from './index.server.js';
 
 describe('getDatabaseProvider', () => {
   const originalUrl = process.env.DATABASE_URL;

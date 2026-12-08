@@ -2,7 +2,7 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-vi.mock('#/libs/prisma.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({
   default: {
     discount: {
       findFirst: vi.fn(),
@@ -16,7 +16,7 @@ vi.mock('#/libs/prisma.server', () => ({
   },
 }));
 
-import prisma from '#/libs/prisma.server';
+import prisma from '#/libs/prisma.server.js';
 import {
   validateDiscount,
   getDiscount,
@@ -30,7 +30,7 @@ import {
   calculateDiscountAmount,
   isDiscountActive,
   resolvePromotions,
-} from '#/core/discounts/index.server';
+} from '#/core/discounts/index.server.js';
 
 // ---------------------------------------------------------------------------
 // Helpers

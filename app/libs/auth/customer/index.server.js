@@ -3,8 +3,8 @@ import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { redirect } from 'remix/response/redirect';
 import { createContextKey } from 'remix/router';
 
-import config, { PLATFORM_NAME } from '#/libs/config';
-import logger from '#/utils/logger.server';
+import config, { PLATFORM_NAME } from '#/libs/config/index.js';
+import logger from '#/utils/logger.server.js';
 import {
   buildAuthAdvancedConfig,
   buildAuthLoggerConfig,
@@ -15,11 +15,11 @@ import {
   createSocialCallbackRedirectHook,
   getTrustedOrigins,
   pickAuthUserContextFields,
-} from '#/libs/auth/shared/index.server';
-import prisma from '#/libs/prisma.server';
-import { getBetterAuthProvider } from '#/libs/prisma/provider/index.server';
-import { checkRateLimit } from '#/libs/rate-limit.server';
-import { queuePasswordResetEmail } from '#/emails/job.server';
+} from '#/libs/auth/shared/index.server.js';
+import prisma from '#/libs/prisma.server.js';
+import { getBetterAuthProvider } from '#/libs/prisma/provider/index.server.js';
+import { checkRateLimit } from '#/libs/rate-limit.server.js';
+import { queuePasswordResetEmail } from '#/emails/job.server.js';
 
 /** @type {null | ((payload: { customerId: string, email: string, name?: string | null }) => void | Promise<void>)} */
 let onCustomerRegistered = null;

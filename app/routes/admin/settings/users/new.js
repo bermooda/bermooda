@@ -3,17 +3,17 @@
 
 import { createController } from 'remix/router';
 
-import { adminAuthContext } from '#/libs/auth/admin/index.server';
-import { handleError } from '#/libs/error/index.server';
+import { adminAuthContext } from '#/libs/auth/admin/index.server.js';
+import { handleError } from '#/libs/error/index.server.js';
 import {
   createAdminStaffUser,
   requirePermission,
   SETTINGS_MANAGE_PERMISSION,
-} from '#/core/rbac/index.server';
+} from '#/core/rbac/index.server.js';
 
-import { routes } from '#/routes';
-import { renderAdminPage } from '#/ui/admin/page.server';
-import { AdminInviteUserPage } from '#/ui/admin/settings-page';
+import { routes } from '#/routes.js';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
+import { AdminInviteUserPage } from '#/ui/admin/settings-page.jsx';
 
 /**
  * @param {import('remix/router').RequestContext} context

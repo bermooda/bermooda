@@ -2,10 +2,10 @@
 
 import { createController } from 'remix/router';
 
-import { search } from '#/core/search/index.server';
-import { parsePublicSearchParams } from '#/core/search/params';
+import { search } from '#/core/search/index.server.js';
+import { parsePublicSearchParams } from '#/core/search/params/index.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 async function index({ request }) {
   const url = new URL(request.url);

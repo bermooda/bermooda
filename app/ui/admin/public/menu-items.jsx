@@ -7,10 +7,10 @@
 
 import { clientEntry, on, ref } from 'remix/component';
 
-import { cx } from '#/ui/public/cx';
-import { Field, Input, Select } from '#/ui/public/form';
-import { Bars3Icon } from '#/ui/public/icons/outline-24';
-import { createSortable } from '#/ui/public/sortable';
+import { cx } from '#/ui/public/cx.js';
+import { Field, Input, Select } from '#/ui/public/form.jsx';
+import { Bars3Icon } from '#/ui/public/icons/outline-24.js';
+import { createSortable } from '#/ui/public/sortable.js';
 
 /**
  * @typedef {{
@@ -50,7 +50,7 @@ function withClientIds(items) {
  *     openInNewTab: string,
  *     remove: string,
  *     addItem: string,
- *     sortable: import('#/ui/public/sortable').SortableLabels,
+ *     sortable: import('#/ui/public/sortable.js').SortableLabels,
  *   },
  * }>} handle `labels.item` has an `{index}` placeholder; `handle` is the
  *   menu's (another menu starts over with its items)

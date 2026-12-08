@@ -1,13 +1,13 @@
 // Shared helpers for authenticated admin REST API routes (/api/admin/v1/*).
 
-import { handleError } from '#/libs/error/index.server';
-import { parseListPagination } from '#/libs/prisma/pagination/index.server';
+import { handleError } from '#/libs/error/index.server.js';
+import { parseListPagination } from '#/libs/prisma/pagination/index.server.js';
 
 export {
   cartNotFoundResponse,
   jsonDomainError,
   parseJsonBody,
-} from '#/libs/api/public/index.server';
+} from '#/libs/api/public/index.server.js';
 
 /**
  * Parse a JSON request body, allowing empty bodies.

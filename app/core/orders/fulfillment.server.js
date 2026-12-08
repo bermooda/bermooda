@@ -1,10 +1,10 @@
 // app/core/orders/fulfillment.server.js
 // Shipment creation and fulfillment status sync.
 
-import prisma from '#/libs/prisma.server';
-import { emitBefore } from '#/core/events/index.server';
-import { queueEmit } from '#/core/events/job.server';
-import { updateOrderStatus } from '#/core/orders/admin.server';
+import prisma from '#/libs/prisma.server.js';
+import { emitBefore } from '#/core/events/index.server.js';
+import { queueEmit } from '#/core/events/job.server.js';
+import { updateOrderStatus } from '#/core/orders/admin.server.js';
 
 /**
  * Derive fulfillment status from order line quantities.

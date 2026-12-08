@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { cartLineTotal, summarizeCartLines } from '#/core/cart/lines';
+import { cartLineTotal, summarizeCartLines } from '#/core/cart/lines/index.js';
 
 describe('cartLineTotal', () => {
   it('returns priceCentsSnapshot multiplied by quantity', () => {

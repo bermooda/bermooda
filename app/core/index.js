@@ -4,14 +4,14 @@
 
 // -- Hooks ------------------------------------------------------------------
 
-export { useT, translate } from '#/core/i18n';
+export { useT, translate } from '#/core/i18n/index.js';
 
 // -- Utilities --------------------------------------------------------------
 
 // formatPrice is a pure Intl helper — client-safe.
-export { formatPrice } from '#/core/currency/format';
+export { formatPrice } from '#/core/currency/format.js';
 
-export { cartLineTotal, summarizeCartLines } from '#/core/cart/lines';
+export { cartLineTotal, summarizeCartLines } from '#/core/cart/lines/index.js';
 
 export {
   findVariantBySelectedOptions,
@@ -20,13 +20,13 @@ export {
   resolveProductDisplayPrice,
   resolveProductHref,
   resolveProductSlug,
-} from '#/core/catalog/display';
+} from '#/core/catalog/display/index.js';
 
-export { parseShippingAddressSnapshot } from '#/core/orders/address-snapshot';
+export { parseShippingAddressSnapshot } from '#/core/orders/address-snapshot.js';
 
 // -- Selectors --------------------------------------------------------------
 
-import { summarizeCartLines } from '#/core/cart/lines';
+import { summarizeCartLines } from '#/core/cart/lines/index.js';
 
 export const selectors = {
   cartLineCount: (cart) => cart?.lines?.length ?? 0,

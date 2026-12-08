@@ -4,7 +4,7 @@ import {
   cartNotFoundResponse,
   jsonDomainError,
   parseJsonBody,
-} from '#/libs/api/public/index.server';
+} from '#/libs/api/public/index.server.js';
 
 describe('parseJsonBody', () => {
   it('parses a JSON object body', async () => {

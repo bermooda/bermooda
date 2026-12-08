@@ -1,13 +1,13 @@
 import { createController } from 'remix/router';
 
-import { parseJsonBody } from '#/libs/api/admin/index.server';
+import { parseJsonBody } from '#/libs/api/admin/index.server.js';
 import {
   applyAdminSettingsPatch,
   getAdminSettingsSnapshot,
   parseAdminSettingsPatch,
-} from '#/core/settings/index.server';
+} from '#/core/settings/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 async function index() {
   const settings = await getAdminSettingsSnapshot();

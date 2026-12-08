@@ -1,25 +1,25 @@
 // app/core/seo/index.server.js
 // SEO helpers: meta tags, canonical URLs, hreflang, JSON-LD, sitemap.
 
-import config from '#/libs/config';
-import { getRequestOrigin } from '#/utils/request/index.server';
-import prisma from '#/libs/prisma.server';
-import { listProducts } from '#/core/catalog/index.server';
-import { listCollections } from '#/core/collections/index.server';
-import { listPublishedPages } from '#/core/content/index.server';
-import { centsToMajorUnitString } from '#/core/currency/format';
+import config from '#/libs/config/index.js';
+import { getRequestOrigin } from '#/utils/request/index.server.js';
+import prisma from '#/libs/prisma.server.js';
+import { listProducts } from '#/core/catalog/index.server.js';
+import { listCollections } from '#/core/collections/index.server.js';
+import { listPublishedPages } from '#/core/content/index.server.js';
+import { centsToMajorUnitString } from '#/core/currency/format.js';
 import {
   DEFAULT_TITLE_TEMPLATE,
   normalizeTwitterHandle,
   resolveEntityMediaUrl,
   STATIC_SITEMAP_ROUTES,
   truncateMetaDescription,
-} from '#/core/seo/input';
+} from '#/core/seo/input/index.js';
 import {
   get as settingsGet,
   getMany as settingsGetMany,
-} from '#/core/settings/index.server';
-import { SETTING_KEYS } from '#/core/settings/keys';
+} from '#/core/settings/index.server.js';
+import { SETTING_KEYS } from '#/core/settings/keys.js';
 
 export {
   DEFAULT_TITLE_TEMPLATE,
@@ -28,7 +28,7 @@ export {
   serializeJsonLd,
   STATIC_SITEMAP_ROUTES,
   truncateMetaDescription,
-} from '#/core/seo/input';
+} from '#/core/seo/input/index.js';
 
 const SEO_SETTING_KEYS = [
   SETTING_KEYS.SEO_META_TITLE,

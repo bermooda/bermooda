@@ -2,9 +2,9 @@
 
 import { createController } from 'remix/router';
 
-import { getCheckoutSession } from '#/core/checkout/index.server';
+import { getCheckoutSession } from '#/core/checkout/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 async function show({ params }) {
   const session = await getCheckoutSession(params.id);

@@ -1,10 +1,10 @@
 // Shared helpers for admin HTML route modules (/admin/*).
 
-import logger from '#/utils/logger.server';
-import { sendErrorAlert } from '#/libs/alerting/index.server';
-import { buildHandleErrorAlert } from '#/libs/alerting/shared/index.server';
-import { handleError } from '#/libs/error/index.server';
-import { parseListPagination } from '#/libs/prisma/pagination/index.server';
+import logger from '#/utils/logger.server.js';
+import { sendErrorAlert } from '#/libs/alerting/index.server.js';
+import { buildHandleErrorAlert } from '#/libs/alerting/shared/index.server.js';
+import { handleError } from '#/libs/error/index.server.js';
+import { parseListPagination } from '#/libs/prisma/pagination/index.server.js';
 
 /**
  * Parse page/limit from admin list query params.

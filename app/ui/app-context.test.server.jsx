@@ -8,7 +8,7 @@ import {
   getFormatPrice,
   getLocale,
   getT,
-} from '#/ui/app-context';
+} from '#/ui/app-context.jsx';
 
 /** Prints what the readers return, to check them from inside a render. */
 function Probe(handle) {

@@ -1,15 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#/core/cart/index.server', async (importOriginal) => ({
+vi.mock('#/core/cart/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   getCart: vi.fn(),
   removeLine: vi.fn(),
   updateQuantity: vi.fn(),
 }));
 
-import { getCart, removeLine, updateQuantity } from '#/core/cart/index.server';
+import {
+  getCart,
+  removeLine,
+  updateQuantity,
+} from '#/core/cart/index.server.js';
 
-import { fetchApp } from '#/test/helpers/router';
+import { fetchApp } from '#/test/helpers/router.js';
 
 const PATH = '/api/v1/cart/tok_1/lines/line_1';
 const lineNotFound = () =>

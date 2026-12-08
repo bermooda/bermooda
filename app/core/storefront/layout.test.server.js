@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#/libs/auth/customer/index.server', () => ({
+vi.mock('#/libs/auth/customer/index.server.js', () => ({
   getCustomerSession: vi.fn(),
 }));
-vi.mock('#/core/channels/index.server', () => ({
+vi.mock('#/core/channels/index.server.js', () => ({
   resolveChannelFromRequest: vi.fn().mockResolvedValue({
     id: 'ch_1',
     handle: 'default',
@@ -11,31 +11,31 @@ vi.mock('#/core/channels/index.server', () => ({
     locale: 'en',
   }),
 }));
-vi.mock('#/core/content/index.server', () => ({
+vi.mock('#/core/content/index.server.js', () => ({
   getMenuByHandle: vi.fn().mockResolvedValue(null),
 }));
-vi.mock('#/core/currency/index.server', () => ({
+vi.mock('#/core/currency/index.server.js', () => ({
   getRequestCurrency: vi.fn().mockResolvedValue('USD'),
 }));
-vi.mock('#/core/i18n/index.server', () => ({
+vi.mock('#/core/i18n/index.server.js', () => ({
   loadStorefrontMessages: vi.fn().mockResolvedValue({}),
   resolveLocale: vi.fn().mockResolvedValue('en'),
 }));
-vi.mock('#/core/loyalty/index.server', () => ({
+vi.mock('#/core/loyalty/index.server.js', () => ({
   normalizeReferralCode: (code) => code.trim().toUpperCase(),
   settleReferral: vi.fn(),
 }));
-vi.mock('#/core/settings/index.server', () => ({
+vi.mock('#/core/settings/index.server.js', () => ({
   getEnabledCurrencies: vi.fn().mockResolvedValue(['USD']),
   getEnabledLocales: vi.fn().mockResolvedValue(['en']),
 }));
-vi.mock('#/core/themes/index.server', () => ({
+vi.mock('#/core/themes/index.server.js', () => ({
   getSlotBlocksMap: vi.fn().mockResolvedValue({}),
 }));
 
-import { getCustomerSession } from '#/libs/auth/customer/index.server';
-import { settleReferral } from '#/core/loyalty/index.server';
-import { loadStorefrontLayout } from '#/core/storefront/layout.server';
+import { getCustomerSession } from '#/libs/auth/customer/index.server.js';
+import { settleReferral } from '#/core/loyalty/index.server.js';
+import { loadStorefrontLayout } from '#/core/storefront/layout.server.js';
 
 function request(url = 'http://localhost/', cookie = '') {
   return new Request(url, { headers: cookie ? { cookie } : {} });

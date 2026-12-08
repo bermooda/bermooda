@@ -2,7 +2,7 @@ import { Button as HeadlessButton } from '@headlessui/react';
 import clsx from 'clsx';
 import { useNavigation } from 'react-router';
 
-import Spinner from '#/components/ui/spinner';
+import Spinner from '#/components/ui/spinner.jsx';
 
 /**
  * Visual variants built on the single semantic accent token. Decorative

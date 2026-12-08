@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#/utils/logger.server', () => ({
+vi.mock('#/utils/logger.server.js', () => ({
   default: {
     info: vi.fn(),
     error: vi.fn(),
@@ -12,7 +12,7 @@ vi.mock('#/utils/logger.server', () => ({
 const telegramSendError = vi.fn(async () => true);
 const telegramSendMessage = vi.fn(async () => true);
 
-vi.mock('#/libs/alerting/telegram.server', () => ({
+vi.mock('#/libs/alerting/telegram.server.js', () => ({
   createTelegramAlertProvider: vi.fn(() => ({
     id: 'telegram',
     name: 'Telegram',
@@ -28,7 +28,7 @@ import {
   registerProvider,
   sendAlertMessage,
   sendErrorAlert,
-} from '#/libs/alerting/index.server';
+} from '#/libs/alerting/index.server.js';
 
 describe('alerting.server', () => {
   beforeEach(() => {

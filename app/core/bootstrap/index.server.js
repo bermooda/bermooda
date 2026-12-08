@@ -10,47 +10,47 @@
 // Never rewrite this file to add new calls; add them at the bottom of
 // registerBuiltins() only if they must run before any request.
 
-import logger from '#/utils/logger.server';
-import { setOnCustomerRegistered } from '#/libs/auth/customer/index.server';
-import { registerProvider as registerAddressValidation } from '#/core/address-validation/index.server';
-import { noopProvider } from '#/core/address-validation/index.server';
-import { registerAuditSubscribers } from '#/core/audit/index.server';
-import { registerBackInStockSubscribers } from '#/core/back-in-stock/index.server';
-import { seedDefaultChannel } from '#/core/channels/index.server';
-import { on } from '#/core/events/index.server';
-import { queueEmit } from '#/core/events/job.server';
-import { registerLoyaltySubscribers } from '#/core/loyalty/index.server';
-import { seedDefaultAbandonedCartSequences } from '#/core/marketing/index.server';
-import { queueAbandonedCartSequence } from '#/core/marketing/job.server';
-import { registerPaymentEventHandlers } from '#/core/orders/index.server';
-import { registerProvider as registerPayment } from '#/core/payments/index.server';
-import { klarnaProvider } from '#/core/payments/klarna.server';
-import { manualProvider } from '#/core/payments/manual/index.server';
-import { paypalProvider } from '#/core/payments/paypal/index.server';
+import logger from '#/utils/logger.server.js';
+import { setOnCustomerRegistered } from '#/libs/auth/customer/index.server.js';
+import { registerProvider as registerAddressValidation } from '#/core/address-validation/index.server.js';
+import { noopProvider } from '#/core/address-validation/index.server.js';
+import { registerAuditSubscribers } from '#/core/audit/index.server.js';
+import { registerBackInStockSubscribers } from '#/core/back-in-stock/index.server.js';
+import { seedDefaultChannel } from '#/core/channels/index.server.js';
+import { on } from '#/core/events/index.server.js';
+import { queueEmit } from '#/core/events/job.server.js';
+import { registerLoyaltySubscribers } from '#/core/loyalty/index.server.js';
+import { seedDefaultAbandonedCartSequences } from '#/core/marketing/index.server.js';
+import { queueAbandonedCartSequence } from '#/core/marketing/job.server.js';
+import { registerPaymentEventHandlers } from '#/core/orders/index.server.js';
+import { registerProvider as registerPayment } from '#/core/payments/index.server.js';
+import { klarnaProvider } from '#/core/payments/klarna.server.js';
+import { manualProvider } from '#/core/payments/manual/index.server.js';
+import { paypalProvider } from '#/core/payments/paypal/index.server.js';
 import {
   stripeElementProvider,
   stripeProvider,
-} from '#/core/payments/stripe.server';
+} from '#/core/payments/stripe.server.js';
 import {
   discoverPlugins,
   enablePersistedPlugins,
-} from '#/core/plugins/index.server';
-import { seedRolePermissions } from '#/core/rbac/index.server';
-import { dbProvider as dbSearchProvider } from '#/core/search/index.server';
-import { registerProvider as registerSearch } from '#/core/search/index.server';
-import { seedDefaults } from '#/core/settings/index.server';
-import { carrierProvider } from '#/core/shipping/carrier/index.server';
-import { registerProvider as registerShipping } from '#/core/shipping/index.server';
-import { flatRateProvider } from '#/core/shipping/index.server';
-import { pickupProvider } from '#/core/shipping/pickup/index.server';
-import { registerProvider as registerTax } from '#/core/tax/index.server';
+} from '#/core/plugins/index.server.js';
+import { seedRolePermissions } from '#/core/rbac/index.server.js';
+import { dbProvider as dbSearchProvider } from '#/core/search/index.server.js';
+import { registerProvider as registerSearch } from '#/core/search/index.server.js';
+import { seedDefaults } from '#/core/settings/index.server.js';
+import { carrierProvider } from '#/core/shipping/carrier/index.server.js';
+import { registerProvider as registerShipping } from '#/core/shipping/index.server.js';
+import { flatRateProvider } from '#/core/shipping/index.server.js';
+import { pickupProvider } from '#/core/shipping/pickup/index.server.js';
+import { registerProvider as registerTax } from '#/core/tax/index.server.js';
 import {
   simplePercentProvider,
   automaticTaxProvider,
-} from '#/core/tax/index.server';
-import { taxJarProvider } from '#/core/tax/taxjar.server';
-import { discoverThemes } from '#/core/themes/index.server';
-import { registerWebhookSubscribers } from '#/core/webhooks/index.server';
+} from '#/core/tax/index.server.js';
+import { taxJarProvider } from '#/core/tax/taxjar.server.js';
+import { discoverThemes } from '#/core/themes/index.server.js';
+import { registerWebhookSubscribers } from '#/core/webhooks/index.server.js';
 
 let _bootstrapped = false;
 

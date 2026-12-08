@@ -3,14 +3,14 @@
 
 import { createController } from 'remix/router';
 
-import { adminAuth } from '#/libs/auth/admin/index.server';
-import { handleError } from '#/libs/error/index.server';
-import { rateLimitMiddleware } from '#/libs/rate-limit.server';
+import { adminAuth } from '#/libs/auth/admin/index.server.js';
+import { handleError } from '#/libs/error/index.server.js';
+import { rateLimitMiddleware } from '#/libs/rate-limit.server.js';
 
-import { routes } from '#/routes';
-import { AdminResetPasswordPage } from '#/ui/admin/auth-pages';
-import { renderAdminAuthPage } from '#/ui/admin/page.server';
-import { getRequestAppContext } from '#/ui/page.server';
+import { routes } from '#/routes.js';
+import { AdminResetPasswordPage } from '#/ui/admin/auth-pages.jsx';
+import { renderAdminAuthPage } from '#/ui/admin/page.server.jsx';
+import { getRequestAppContext } from '#/ui/page.server.jsx';
 
 const META = {
   title: 'Admin — Reset Password',

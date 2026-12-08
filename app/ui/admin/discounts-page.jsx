@@ -3,28 +3,32 @@
 // app/routes/admin/discounts/index.jsx and
 // app/components/admin/discount-editor.jsx, same markup and classes).
 
-import { Badge } from '#/ui/admin/badge';
-import { Breadcrumbs } from '#/ui/admin/breadcrumbs';
-import { EditorActions } from '#/ui/admin/editor-actions';
-import { EmptyState } from '#/ui/admin/empty-state';
-import { formatShortDate } from '#/ui/admin/format';
-import { PageHeader } from '#/ui/admin/page-header';
-import { Pagination } from '#/ui/admin/pagination';
-import { NewLink } from '#/ui/admin/primary-link';
-import { ErrorAlert, SuccessAlert } from '#/ui/admin/public/alert';
-import { ConfirmButton } from '#/ui/admin/public/confirm-button';
+import { Badge } from '#/ui/admin/badge.jsx';
+import { Breadcrumbs } from '#/ui/admin/breadcrumbs.jsx';
+import { EditorActions } from '#/ui/admin/editor-actions.jsx';
+import { EmptyState } from '#/ui/admin/empty-state.jsx';
+import { formatShortDate } from '#/ui/admin/format.js';
+import { PageHeader } from '#/ui/admin/page-header.jsx';
+import { Pagination } from '#/ui/admin/pagination.jsx';
+import { NewLink } from '#/ui/admin/primary-link.jsx';
+import { ErrorAlert, SuccessAlert } from '#/ui/admin/public/alert.jsx';
+import { ConfirmButton } from '#/ui/admin/public/confirm-button.jsx';
 import {
   DiscountTypeFields,
   DiscountTypeLabel,
-} from '#/ui/admin/public/discount-type';
-import { FormSection } from '#/ui/admin/public/form-section';
-import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table';
-import { SearchField } from '#/ui/admin/search-field';
-import { Toolbar, ToolbarGroup } from '#/ui/admin/toolbar';
-import { getFormatPrice, getT } from '#/ui/app-context';
-import { cx } from '#/ui/public/cx';
-import { Field, Input } from '#/ui/public/form';
-import { CheckIcon, TicketIcon, TrashIcon } from '#/ui/public/icons/outline-24';
+} from '#/ui/admin/public/discount-type.jsx';
+import { FormSection } from '#/ui/admin/public/form-section.jsx';
+import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table.jsx';
+import { SearchField } from '#/ui/admin/search-field.jsx';
+import { Toolbar, ToolbarGroup } from '#/ui/admin/toolbar.jsx';
+import { getFormatPrice, getT } from '#/ui/app-context.jsx';
+import { cx } from '#/ui/public/cx.js';
+import { Field, Input } from '#/ui/public/form.jsx';
+import {
+  CheckIcon,
+  TicketIcon,
+  TrashIcon,
+} from '#/ui/public/icons/outline-24.js';
 
 /**
  * @typedef {object} Discount

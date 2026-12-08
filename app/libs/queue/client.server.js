@@ -1,7 +1,7 @@
 import Queue from '@sturmfrei/litequu';
 
-import logger from '#/utils/logger.server';
-import { handleError } from '#/libs/error/index.server';
+import logger from '#/utils/logger.server.js';
+import { handleError } from '#/libs/error/index.server.js';
 
 const queue = new Queue({
   dbPath: process.env.QUEUE_DATABASE_PATH,
