@@ -502,6 +502,9 @@ describe('the discount pages', () => {
     });
     expect(page).toContain('data-href="/admin/discounts/d1"');
     expect(page).toContain('10%');
+    // The delete island draws its own icon: an icon passed as children
+    // loses its unsafeHTML markup when the props are serialized.
+    expect(page).toContain('"icon":"trash"');
   });
 
   it('toggle and delete, back to the same list', async () => {
