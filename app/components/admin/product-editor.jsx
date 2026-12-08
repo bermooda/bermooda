@@ -8,7 +8,7 @@ import clsx from 'clsx';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Form, Link, useFetcher, useRevalidator } from 'react-router';
 
-import { slugify } from '#/utils/slugify';
+import { slugify } from '#/ui/public/slugify';
 import { centsToInputValue, currencyInputStep } from '#/core/currency/format';
 import { useT } from '#/core/i18n';
 import Badge from '#/components/admin/badge';

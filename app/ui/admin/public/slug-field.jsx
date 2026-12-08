@@ -1,4 +1,4 @@
-// app/ui/admin/slug-field.jsx
+// app/ui/admin/public/slug-field.jsx
 // A URL slug input with a leading "/" (port of
 // app/components/admin/slug-field, same markup and classes).
 

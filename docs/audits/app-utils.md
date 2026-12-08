@@ -21,7 +21,7 @@ Picked at random from the areas the code-quality tracker didn't cover yet (`boot
 | [app/utils/email.js](../../app/utils/email.js)                                     | `normalizeEmail`, `isValidEmail`                                                |
 | [app/utils/logger.server.js](../../app/utils/logger.server.js)                     | pino logger                                                                     |
 | [app/utils/secrets.server.js](../../app/utils/secrets.server.js)                   | AES-256-GCM for plugin password settings                                        |
-| [app/utils/slugify/index.js](../../app/utils/slugify/index.js)                     | Slugs for the product editor                                                    |
+| [app/ui/public/slugify.js](../../app/ui/public/slugify.js)                         | Slugs for the product editor                                                    |
 | `app/utils/misc.js` (removed)                                                      | `getDomainUrl`, replaced by `getRequestOrigin`                                  |
 
 Callers followed outside the directory: `core/seo` (canonical URLs), `core/settings` and `core/themes` (cache invalidation), `core/customers`, `core/imports`, `core/back-in-stock` (email helpers), `core/plugins/settings.server` (secrets), `root.jsx` (theme cookie), and the shipping settings tab (zone slug duplicate).

@@ -1,3 +1,6 @@
+// app/ui/public/slugify.js
+// Browser-safe: the product editor's slug field runs it as you type.
+
 /**
  * Convert arbitrary text into a URL-safe slug.
  *
