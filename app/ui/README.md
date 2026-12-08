@@ -11,7 +11,7 @@ JSX runtime; React files must not live under it). React UI stays in
 | `document.jsx`    | `Document`, the `<html>` shell (port of `app/root.jsx`).                                                    |
 | `app-context.jsx` | Per-request `t`, `locale`, `currency`, `formatPrice` and `colorMode`, read with `getT(handle)` and friends. |
 | `error-page.jsx`  | `ErrorPage` and `NotFoundPage`.                                                                             |
-| `admin/`          | Admin pages moved to Remix (Phase 5): sign-in and password pages, `adminPublicMiddleware`.                  |
+| `admin/`          | Admin pages moved to Remix (Phase 5), the admin shell and the admin list components (table, pagination, …). |
 | `public/`         | Browser-reachable modules: the entry (`entry.js`), islands and the UI kit. Served by `#/assets.server`.     |
 
 ## Rendering a page

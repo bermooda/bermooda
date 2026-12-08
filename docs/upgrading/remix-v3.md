@@ -202,3 +202,24 @@ The signed-in admin chrome (sidebar, user menu, color mode, mobile drawer, comma
 - The admin nav config (`#/components/admin/nav-config`) names its icons: groups and items have `icon: 'CubeIcon'` (a Heroicons outline name) instead of `Icon: CubeIcon`.
 - `adminAuthMiddleware` also puts `twoFactorEnabled` into `adminAuthContext`.
 - `app/routes/admin/security.jsx` is now `app/routes/admin/security.js`, with the view in `app/ui/admin/security-page.jsx`. Signed-in Remix admin pages render with `renderAdminPage(context, Page, props)` from `#/ui/admin/page.server`, and link to other admin pages through `adminLinkProps(href)` from `#/ui/admin/remix-paths`.
+
+### Dashboard, reports and read-only lists
+
+`/admin/dashboard`, `/admin/audit-log`, `/admin/reports` (with `/admin/reports/export` and `/admin/reports/schedules/new`), `/admin/reviews`, `/admin/back-in-stock` and `/admin/wishlists` are Remix pages in the Remix shell.
+
+#### Shop owners
+
+- **These pages work without JavaScript**: filters, search, status pills and paging are links and GET forms, and the row actions (approve, reject, delete, remove, run now) post the form and return to the same list, filters and page included.
+- **Plugin blocks in the `dashboard.widgets` slot render as Remix components**, so their islands work on the dashboard. A block that throws or renders nothing is left out (and logged), as before.
+- An export link for an unknown run or an invalid request still answers `404` or `400` with the error page.
+
+#### Plugin authors
+
+- `dashboard.widgets` blocks receive the same props as before (`totalOrders`, `totalRevenueCents`, `abandonedCheckouts`, `lowStockCount`, `recentOrders`). The other admin slots (`order.detail`, `customer.detail`, `product.editor`) stay static HTML until their pages move.
+
+#### Custom code
+
+- The React route modules of these pages and `#/components/admin/scheduled-export-editor` are gone. The handlers are `app/routes/admin/{dashboard,audit-log}.js`, `app/routes/admin/reports/{index,export}.js`, `app/routes/admin/reports/schedules/new.js` and `app/routes/admin/{reviews,back-in-stock,wishlists}/index.js`; the views are in `app/ui/admin/`.
+- The admin list components have Remix ports in `app/ui/admin/` (`table`, `card`, `stat`, `badge` with `OrderStatusBadge`, `empty-state`, `toolbar`, `pagination`, `filter-pills`, `search-field`, `breadcrumbs`); the React ones stay for the pages that have not moved. `Pagination` takes the list's query string (`search`) instead of `onPageChange`, and `FilterPills` options are links (`href`).
+- `getAdminSlotBlockComponents(slotName, slotProps)` (`#/core/admin/slots/index.server`) returns the blocks of a slot that render, as `{ pluginId, component }`, for Remix admin pages; `AdminSlotBlocks` (`#/ui/admin/slot-blocks`) renders them.
+- `REMIX_ADMIN_PAGES` and `isRemixAdminPage(href)` (`#/components/admin/nav-config/remix-pages`) list the admin pages Remix serves, for React code that links to them: the React shell's nav links and command palette load those pages as documents. A test keeps the list equal to the Remix route map.
