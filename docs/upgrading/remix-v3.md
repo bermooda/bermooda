@@ -263,3 +263,23 @@ The lists and editors under `/admin/categories`, `/admin/collections`, `/admin/p
 - Moved to `app/ui/admin/public/` so islands can render them: `FormSection` (`#/ui/admin/public/form-section`) and `Badge` (`#/ui/admin/public/badge`; `#/ui/admin/badge` still exports it).
 - `createSortable` (`#/ui/public/sortable`) is the reorder behavior of the kit `SortableList`, for islands that render their own rows. New admin islands: `CategoryTree`, `LocaleTabs`, `CollectionItemsSection`/`CollectionTypeBadge` and `MenuItems`; `SlugField` and `SeoFields` are ported to `#/ui/admin/slug-field` and `#/ui/admin/seo-fields`.
 - Kit icons render their paths as `<path>` elements instead of `innerHTML` (same markup), so an icon can be passed to an island, as children or inside other props.
+
+### Settings, API settings and loyalty
+
+`/admin/settings` (with `/admin/settings/users/new`), `/admin/api-settings` (with `keys/new` and `webhooks/new`) and `/admin/loyalty` are Remix pages in the Remix shell.
+
+#### Shop owners
+
+- **The settings tabs work as before.** Each section saves on its own; after a save, or an error, the page comes back on the section you saved.
+- **Inviting staff and changing a staff member's role work again.** Both failed with "Forbidden", for admins too: the signed-in admin's role never reached the permission check.
+- **The admin language switcher works again.** It showed an error page instead of switching.
+- **A form that fails to save keeps what you typed** on every admin page on Remix (the editors from the earlier admin releases included, and the sign-in form). They came back empty after an error message.
+- A new API key is shown once, with its copy button, as before. Revoking a key and deleting a webhook still ask with the browser's confirmation dialog.
+
+#### Custom code
+
+- The React route modules of these pages are gone, and so are `#/components/admin/settings/*`, `#/components/admin/admin-user-editor`, `#/components/admin/api-key-editor` and `#/components/admin/webhook-editor`. The handlers are in `app/routes/admin/{settings,api-settings,loyalty}/`; the views are `app/ui/admin/{settings,api-settings,loyalty}-page.jsx`.
+- **`session.user.role` is set for admin sessions** (`'admin'` or `'staff'`); it was `undefined`. The admin Better Auth instance declares it as an additional user field that clients cannot set.
+- **`ErrorAlert` and `SuccessAlert` render an empty hidden `<div>` without a message.** Render them unconditionally and pass `null` for no message (`message={saved ? t('…') : null}`), so the form after them is kept when the alert appears.
+- `Table` and its parts moved to `#/ui/admin/public/table` (from `#/ui/admin/table`) so islands can render them.
+- New admin islands in `app/ui/admin/public/`: `PanelTabs` (tabs over server-rendered `[data-tab-panel]` sections), `SaveButton`, `EnabledDefaultTable`, `TaxFields`, `ShippingZones`, `SeoImageUploader`, `AutoSubmitSelect` and `CopyButton`. `NewLink` takes an `icon`.
