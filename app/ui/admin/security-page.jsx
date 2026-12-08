@@ -3,9 +3,9 @@
 // app/routes/admin/security.jsx, same markup and classes). The form posts to
 // the page; the handler calls Better Auth and re-renders with the result.
 
-import { FormSection } from '#/ui/admin/form-section';
 import { PageHeader } from '#/ui/admin/page-header';
 import { ErrorAlert, SuccessAlert } from '#/ui/admin/public/alert';
+import { FormSection } from '#/ui/admin/public/form-section';
 import { adminLinkProps } from '#/ui/admin/remix-paths';
 import { getT } from '#/ui/app-context';
 import { Field, Input } from '#/ui/public/form';
