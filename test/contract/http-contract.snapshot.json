@@ -1375,6 +1375,7 @@
         "emailVerified": "boolean",
         "erasedAt": "null",
         "id": "string",
+        "image": "null",
         "name": "string",
         "phone": "string",
         "preferredLocale": "string",
