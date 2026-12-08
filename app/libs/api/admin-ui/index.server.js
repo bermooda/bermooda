@@ -97,6 +97,22 @@ const DOMAIN_ERROR_CODE = /^[A-Z][A-Z0-9_]*$/;
 const SYSTEM_ERROR_CODE = /^(P\d{4}|E[A-Z]+|ERR_\w+|UND_ERR_\w+|SQLITE_\w+)$/;
 
 /**
+ * Whether an error is a domain error, whose message is for users: it has an
+ * UPPER_SNAKE `code` that is not a Prisma, Node, undici or SQLite code.
+ *
+ * @param {unknown} err
+ * @returns {boolean}
+ */
+export function isDomainError(err) {
+  const code = /** @type {{ code?: unknown }} */ (err)?.code;
+  return (
+    typeof code === 'string' &&
+    DOMAIN_ERROR_CODE.test(code) &&
+    !SYSTEM_ERROR_CODE.test(code)
+  );
+}
+
+/**
  * The message an admin form shows for a failed save: a domain error's own
  * message (errors with a `code` such as `PLAN_NAME_REQUIRED`), the duplicate
  * message for a unique constraint (`P2002`), otherwise `message` after the
@@ -108,15 +124,10 @@ const SYSTEM_ERROR_CODE = /^(P\d{4}|E[A-Z]+|ERR_\w+|UND_ERR_\w+|SQLITE_\w+)$/;
  * @returns {string}
  */
 export function adminFormErrorMessage(err, { message, source, metadata }) {
-  const code = /** @type {{ code?: unknown }} */ (err)?.code;
-  if (code === 'P2002') return 'A record with that value already exists.';
-  if (
-    typeof code === 'string' &&
-    DOMAIN_ERROR_CODE.test(code) &&
-    !SYSTEM_ERROR_CODE.test(code)
-  ) {
-    return /** @type {Error} */ (err).message;
+  if (/** @type {{ code?: unknown }} */ (err)?.code === 'P2002') {
+    return 'A record with that value already exists.';
   }
+  if (isDomainError(err)) return /** @type {Error} */ (err).message;
   return handleError(err, { message, source, metadata, userMessage: message })
     .data.error;
 }

@@ -4,7 +4,10 @@
 import { redirect } from 'remix/response/redirect';
 import { createController } from 'remix/router';
 
-import { handleAdminActionError } from '#/libs/api/admin-ui/index.server';
+import {
+  handleAdminActionError,
+  isDomainError,
+} from '#/libs/api/admin-ui/index.server';
 import { getAdminSlotBlockComponents } from '#/core/admin/slots/index.server';
 import {
   loadAdminProductEditorContext,
@@ -74,8 +77,11 @@ const INTENTS = {
       await uploadProductMedia(id, formData.get('file'));
     },
     source: 'admin.products.upload-media',
+    // A storage failure's message stays internal (React showed it).
     userMessage: (err) =>
-      err instanceof Error ? err.message : 'Upload failed.',
+      isDomainError(err)
+        ? /** @type {Error} */ (err).message
+        : 'Upload failed.',
   },
   'delete-media': {
     run: async (id, formData) => {

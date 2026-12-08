@@ -293,7 +293,7 @@ describe('the product editor', () => {
     );
 
     mocks.uploadProductMedia.mockRejectedValue(
-      new Error('Unsupported file type.')
+      Object.assign(new Error('No file provided.'), { code: 'FILE_REQUIRED' })
     );
     const failed = await post('/admin/products/p1', {
       intent: 'upload-media',
@@ -301,8 +301,23 @@ describe('the product editor', () => {
     });
     expect(failed.status).toBe(400);
     const page = await failed.text();
-    expect(page).toContain('Unsupported file type.');
+    expect(page).toContain('No file provided.');
     expect(page).not.toContain('Product saved.');
+  });
+
+  it('keeps a storage failure internal', async () => {
+    mocks.uploadProductMedia.mockRejectedValue(
+      new Error('Storage PUT failed: 403 Forbidden')
+    );
+    const response = await post('/admin/products/p1', {
+      intent: 'upload-media',
+      file: new File(['x'], 'a.png', { type: 'image/png' }),
+    });
+    expect(response.status).toBe(400);
+    const page = await response.text();
+    expect(page).toContain('Upload failed.');
+    expect(page).not.toContain('403 Forbidden');
+    expect(mocks.loggerError).toHaveBeenCalled();
   });
 
   it('removes media', async () => {
