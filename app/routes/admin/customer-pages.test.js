@@ -419,8 +419,9 @@ describe('the company pages', () => {
       q: 'ac',
     });
     expect(page).toContain('data-href="/admin/companies/co1"');
-    // The quotes link goes to a page React still serves.
-    expect(page).toMatch(/href="\/admin\/quotes"[^>]*data-rmx-document/);
+    // The quotes page is on Remix too, so its link is a plain one.
+    expect(page).toMatch(/<a href="\/admin\/quotes"[^>]*>/);
+    expect(page).not.toMatch(/href="\/admin\/quotes"[^>]*data-rmx-document/);
     expect(page).toMatch(/<input type="hidden" name="q" value="ac"/);
   });
 

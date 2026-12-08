@@ -253,6 +253,37 @@ export const routes = remixRoute({
       },
     },
     returns: { index: get('/admin/returns') },
+    quotes: {
+      index: get('/admin/quotes'),
+      action: post('/admin/quotes'),
+      new: {
+        index: get('/admin/quotes/new'),
+        action: post('/admin/quotes/new'),
+      },
+      $id: {
+        show: get('/admin/quotes/:id'),
+        action: post('/admin/quotes/:id'),
+      },
+    },
+    subscriptions: {
+      index: get('/admin/subscriptions'),
+      new: {
+        index: get('/admin/subscriptions/new'),
+        action: post('/admin/subscriptions/new'),
+      },
+      $id: {
+        show: get('/admin/subscriptions/:id'),
+        action: post('/admin/subscriptions/:id'),
+      },
+    },
+    inventory: {
+      index: get('/admin/inventory'),
+      action: post('/admin/inventory'),
+      new: {
+        index: get('/admin/inventory/new'),
+        action: post('/admin/inventory/new'),
+      },
+    },
     shipments: {
       $id: {
         // Packing slip PDF
@@ -806,16 +837,7 @@ export default [
         'routes/admin/products/$id/merchandising.jsx'
       ),
       route('import', 'routes/admin/import/index.jsx'),
-      // Inventory and subscriptions (P5-5)
-      route('inventory', 'routes/admin/inventory/index.jsx'),
-      route('inventory/new', 'routes/admin/inventory/new.jsx'),
-      route('subscriptions', 'routes/admin/subscriptions/index.jsx'),
-      route('subscriptions/new', 'routes/admin/subscriptions/new.jsx'),
-      route('subscriptions/:id', 'routes/admin/subscriptions/$id.jsx'),
       route('pos', 'routes/admin/pos/index.jsx'),
-      route('quotes', 'routes/admin/quotes/index.jsx'),
-      route('quotes/new', 'routes/admin/quotes/new.jsx'),
-      route('quotes/:id', 'routes/admin/quotes/$id.jsx'),
       route('marketing', 'routes/admin/marketing/index.jsx'),
       route(
         'marketing/segments/new',

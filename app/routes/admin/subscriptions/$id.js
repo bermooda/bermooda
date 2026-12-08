@@ -1,0 +1,64 @@
+// /admin/subscriptions/:id: edit a subscription plan (name, interval,
+// active).
+
+import { redirect } from 'remix/response/redirect';
+import { createController } from 'remix/router';
+
+import {
+  getSubscriptionPlan,
+  parseUpdatePlanInput,
+  updateSubscriptionPlan,
+} from '#/core/subscriptions/index.server';
+
+import { routes } from '#/routes';
+import { renderAdminPage } from '#/ui/admin/page.server';
+import { AdminSubscriptionPlanPage } from '#/ui/admin/subscriptions-page';
+import { renderStatusPage } from '#/ui/page.server';
+
+/**
+ * @param {import('remix/router').RequestContext} context
+ * @param {{ actionData?: { error?: string }, status?: number }} [submission]
+ */
+async function render(context, { actionData, status } = {}) {
+  let plan;
+  try {
+    plan = await getSubscriptionPlan(context.params.id);
+  } catch (err) {
+    if (err.code === 'NOT_FOUND' || err.status === 404) {
+      return renderStatusPage(context, 404);
+    }
+    throw err;
+  }
+  return renderAdminPage(
+    context,
+    AdminSubscriptionPlanPage,
+    { mode: 'edit', plan, actionData },
+    { title: `${plan.name ?? 'Edit plan'} — Subscriptions`, status }
+  );
+}
+
+/** @param {import('remix/router').RequestContext} context */
+async function action(context) {
+  const formData = await context.request.formData();
+  try {
+    const input = parseUpdatePlanInput({
+      name: formData.get('name'),
+      interval: formData.get('interval'),
+      intervalCount: formData.get('intervalCount'),
+      active: formData.get('active') === 'on',
+    });
+    await updateSubscriptionPlan(context.params.id, input);
+  } catch (err) {
+    // As in React: the error's own message, whatever it is.
+    const error = /** @type {Error} */ (err).message ?? 'Could not save plan.';
+    return render(context, { actionData: { error }, status: 400 });
+  }
+  return redirect(routes.admin.subscriptions.index.href(), 302);
+}
+
+export default createController(routes.admin.subscriptions.$id, {
+  actions: {
+    show: (context) => render(context),
+    action,
+  },
+});
