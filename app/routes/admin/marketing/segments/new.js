@@ -3,6 +3,7 @@
 import { redirect } from 'remix/response/redirect';
 import { createController } from 'remix/router';
 
+import { adminFormErrorMessage } from '#/libs/api/admin-ui/index.server';
 import {
   createSegment,
   parseCreateSegmentInput,
@@ -39,13 +40,11 @@ async function action(context) {
       })
     );
   } catch (err) {
-    if (err.code === 'NAME_REQUIRED') {
-      return render(context, {
-        actionData: { error: err.message },
-        status: 400,
-      });
-    }
-    throw err;
+    const error = adminFormErrorMessage(err, {
+      message: 'Could not create segment.',
+      source: 'admin/marketing/segments/new',
+    });
+    return render(context, { actionData: { error }, status: 400 });
   }
   return redirect(routes.admin.marketing.index.href(), 302);
 }

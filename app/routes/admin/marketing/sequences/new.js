@@ -3,6 +3,7 @@
 import { redirect } from 'remix/response/redirect';
 import { createController } from 'remix/router';
 
+import { adminFormErrorMessage } from '#/libs/api/admin-ui/index.server';
 import {
   createAbandonedCartSequence,
   parseCreateAbandonedCartSequenceInput,
@@ -38,13 +39,11 @@ async function action(context) {
       })
     );
   } catch (err) {
-    if (err.code === 'SEQUENCE_INVALID') {
-      return render(context, {
-        actionData: { error: err.message },
-        status: 400,
-      });
-    }
-    throw err;
+    const error = adminFormErrorMessage(err, {
+      message: 'Could not create sequence step.',
+      source: 'admin/marketing/sequences/new',
+    });
+    return render(context, { actionData: { error }, status: 400 });
   }
   return redirect(routes.admin.marketing.index.href(), 302);
 }

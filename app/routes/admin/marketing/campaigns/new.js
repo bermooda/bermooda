@@ -3,6 +3,7 @@
 import { redirect } from 'remix/response/redirect';
 import { createController } from 'remix/router';
 
+import { adminFormErrorMessage } from '#/libs/api/admin-ui/index.server';
 import {
   createCampaign,
   listSegments,
@@ -40,11 +41,13 @@ async function action(context) {
       })
     );
   } catch (err) {
-    /** @type {string | undefined} */
-    let error;
-    if (err.code === 'CAMPAIGN_INVALID') error = err.message;
-    if (err.code === 'NOT_FOUND') error = 'Selected segment was not found.';
-    if (!error) throw err;
+    const error =
+      err?.code === 'NOT_FOUND'
+        ? 'Selected segment was not found.'
+        : adminFormErrorMessage(err, {
+            message: 'Could not create campaign.',
+            source: 'admin/marketing/campaigns/new',
+          });
     return render(context, { actionData: { error }, status: 400 });
   }
   return redirect(routes.admin.marketing.index.href(), 302);

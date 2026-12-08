@@ -285,6 +285,34 @@ describe('the marketing pages', () => {
     expect(await step.text()).toContain('required');
   });
 
+  it('show the duplicate message for a taken step number', async () => {
+    mocks.createAbandonedCartSequence.mockRejectedValue(
+      domainError('Unique constraint failed', 'P2002')
+    );
+    const step = await post('/admin/marketing/sequences/new', {
+      name: 'Reminder',
+      stepNumber: '1',
+      delayMinutes: '60',
+      subject: 'Still there?',
+    });
+    expect(step.status).toBe(400);
+    const page = await step.text();
+    expect(page).toContain('A record with that value already exists.');
+    expect(page).not.toContain('Unique constraint');
+  });
+
+  it('keep internal errors off the create forms and log them', async () => {
+    mocks.createSegment.mockRejectedValue(new Error('database is down'));
+    const segment = await post('/admin/marketing/segments/new', {
+      name: 'VIPs',
+    });
+    expect(segment.status).toBe(400);
+    const page = await segment.text();
+    expect(page).toContain('Could not create segment.');
+    expect(page).not.toContain('database is down');
+    expect(mocks.loggerError).toHaveBeenCalledOnce();
+  });
+
   it('create a campaign and a sequence step', async () => {
     const campaign = await post('/admin/marketing/campaigns/new', {
       segmentId: 's1',
