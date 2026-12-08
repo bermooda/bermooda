@@ -16,117 +16,92 @@ vi.mock('#/libs/alerting/index.server', () => ({ sendErrorAlert }));
 import { BROTLI_QUALITY, createAppRouter } from '#/router';
 
 /** @type {string} */
-let clientDir;
+let publicDir;
 
 /** Stand-in for the storefront 404 page (it reads the database). */
 const notFound = () => new Response('storefront 404', { status: 404 });
 
 beforeEach(() => {
   vi.clearAllMocks();
-  clientDir = mkdtempSync(join(tmpdir(), 'bermooda-router-'));
-  mkdirSync(join(clientDir, 'assets'));
-  writeFileSync(join(clientDir, 'assets', 'entry-abc123.js'), 'export {};');
-  writeFileSync(join(clientDir, 'favicon.svg'), '<svg/>');
+  publicDir = mkdtempSync(join(tmpdir(), 'bermooda-router-'));
+  mkdirSync(join(publicDir, 'assets', 'images'), { recursive: true });
+  writeFileSync(join(publicDir, 'assets', 'images', 'logo.svg'), '<svg/>');
+  writeFileSync(join(publicDir, 'favicon.svg'), '<svg/>');
 });
 
 afterEach(() => {
-  rmSync(clientDir, { recursive: true, force: true });
+  rmSync(publicDir, { recursive: true, force: true });
 });
 
 describe('createAppRouter', () => {
-  it('hands only the route discovery endpoint to the fallback (React Router)', async () => {
-    const fallback = vi.fn(
-      (/** @type {Request} */ request) =>
-        new Response(`fallback ${new URL(request.url).pathname}`)
-    );
-    const router = createAppRouter({ fallback, clientDir, notFound });
+  it('answers unknown URLs with the storefront 404, admin ones with the plain one', async () => {
+    const router = createAppRouter({ publicDir, notFound });
 
-    const response = await router.fetch(
-      'http://shop.test/__manifest?p=%2Fadmin'
-    );
-    expect(await response.text()).toBe('fallback /__manifest');
+    for (const path of ['/some/where?x=1', '/some/where/else']) {
+      const response = await router.fetch(`http://shop.test${path}`);
+      expect(response.status, path).toBe(404);
+      expect(await response.text(), path).toBe('storefront 404');
+    }
 
     for (const path of ['/admin/nowhere?x=1', '/admin/marketing.data']) {
       const admin = await router.fetch(`http://shop.test${path}`);
       expect(admin.status, path).toBe(404);
+      expect(await admin.text(), path).not.toBe('storefront 404');
     }
-    expect(fallback).toHaveBeenCalledTimes(1);
   });
 
-  it('answers every other unknown URL with the storefront 404', async () => {
-    const fallback = vi.fn(() => new Response('fallback'));
-    const router = createAppRouter({ fallback, clientDir, notFound });
+  it('serves the files in public/ for an hour', async () => {
+    const router = createAppRouter({ publicDir, notFound });
 
-    const response = await router.fetch('http://shop.test/some/where?x=1');
+    for (const path of ['/favicon.svg', '/assets/images/logo.svg']) {
+      const response = await router.fetch(`http://shop.test${path}`);
+      expect(response.status, path).toBe(200);
+      expect(response.headers.get('cache-control'), path).toBe(
+        'public, max-age=3600'
+      );
+    }
 
-    expect(response.status).toBe(404);
-    expect(await response.text()).toBe('storefront 404');
-    expect(fallback).not.toHaveBeenCalled();
-  });
-
-  it('serves fingerprinted assets as immutable and other files for an hour', async () => {
-    const fallback = vi.fn(() => new Response('fallback'));
-    const router = createAppRouter({ fallback, clientDir });
-
-    const asset = await router.fetch('http://shop.test/assets/entry-abc123.js');
-    expect(asset.status).toBe(200);
-    expect(asset.headers.get('cache-control')).toBe(
-      'public, max-age=31536000, immutable'
-    );
-
-    const favicon = await router.fetch('http://shop.test/favicon.svg');
-    expect(favicon.status).toBe(200);
-    expect(favicon.headers.get('cache-control')).toBe('public, max-age=3600');
-
-    expect(fallback).not.toHaveBeenCalled();
-  });
-
-  it('leaves static files to Vite when there is no client directory', async () => {
-    const router = createAppRouter({ notFound });
-
-    const response = await router.fetch('http://shop.test/favicon.svg');
-
-    expect(await response.text()).toBe('storefront 404');
+    const missing = await router.fetch('http://shop.test/assets/nope.js');
+    expect(await missing.text()).toBe('storefront 404');
   });
 
   it('logs one access line per request', async () => {
     const router = createAppRouter({
-      fallback: () => new Response('ok', { status: 201 }),
+      notFound: () => new Response('ok', { status: 201 }),
     });
 
-    await router.fetch('http://shop.test/__manifest?probe=1');
+    await router.fetch('http://shop.test/no/where?probe=1');
 
     expect(logger.info).toHaveBeenCalledWith(
-      expect.stringMatching(/^GET \/__manifest\?probe=1 201 /)
+      expect.stringMatching(/^GET \/no\/where\?probe=1 201 /)
     );
   });
 
   it('turns a thrown error into a generic 500, logged and alerted', async () => {
     const router = createAppRouter({
-      fallback: () => {
+      notFound: () => {
         throw new Error('secret database detail');
       },
     });
 
-    const response = await router.fetch('http://shop.test/__manifest');
+    const response = await router.fetch('http://shop.test/no/where');
 
     expect(response.status).toBe(500);
     expect(await response.text()).toBe('Internal Server Error');
     expect(logger.error).toHaveBeenCalledWith(
-      expect.objectContaining({ source: 'GET /__manifest' }),
+      expect.objectContaining({ source: 'GET /no/where' }),
       'Unhandled request error'
     );
     expect(sendErrorAlert).toHaveBeenCalledWith(
       expect.objectContaining({
         message: 'secret database detail',
-        source: 'GET /__manifest',
+        source: 'GET /no/where',
       })
     );
   });
 
   it('answers unknown admin URLs with the plain 404 page', async () => {
-    const fallback = vi.fn(() => new Response('fallback'));
-    const router = createAppRouter({ fallback, notFound });
+    const router = createAppRouter({ notFound });
 
     const response = await router.fetch(
       new Request('http://shop.test/admin/nowhere', {
@@ -141,12 +116,10 @@ describe('createAppRouter', () => {
     expect(html).toContain(
       '<main class="container mx-auto p-4 pt-16"><h1>404</h1><p>The requested page could not be found.</p></main>'
     );
-    expect(fallback).not.toHaveBeenCalled();
   });
 
   it('serves browser modules from /_assets, never server or test files', async () => {
-    const fallback = vi.fn(() => new Response('fallback', { status: 404 }));
-    const router = createAppRouter({ fallback, notFound });
+    const router = createAppRouter({ notFound });
 
     const entry = await router.fetch(
       'http://shop.test/_assets/app/ui/public/entry.js'
@@ -154,7 +127,6 @@ describe('createAppRouter', () => {
     expect(entry.status).toBe(200);
     expect(entry.headers.get('content-type')).toMatch(/javascript/);
     expect(await entry.text()).toContain('/_assets/npm/');
-    expect(fallback).not.toHaveBeenCalled();
 
     for (const path of [
       '/_assets/app/assets.server.js',
@@ -165,18 +137,17 @@ describe('createAppRouter', () => {
       const denied = await router.fetch(`http://shop.test${path}`);
       expect(denied.status, path).toBe(404);
     }
-    expect(fallback).not.toHaveBeenCalled();
   });
 
   it('shows browsers the error page instead of the plain-text 500', async () => {
     const router = createAppRouter({
-      fallback: () => {
+      notFound: () => {
         throw new Error('secret database detail');
       },
     });
 
     const response = await router.fetch(
-      new Request('http://shop.test/__manifest', {
+      new Request('http://shop.test/no/where', {
         headers: { Accept: 'text/html,application/xhtml+xml,*/*;q=0.8' },
       })
     );
@@ -196,13 +167,13 @@ describe('createAppRouter', () => {
     vi.stubEnv('NODE_ENV', 'development');
     try {
       const router = createAppRouter({
-        fallback: () => {
+        notFound: () => {
           throw new Error('broken <loader>');
         },
       });
 
       const response = await router.fetch(
-        new Request('http://shop.test/__manifest', {
+        new Request('http://shop.test/no/where', {
           headers: { Accept: 'text/html' },
         })
       );
@@ -222,12 +193,12 @@ describe('createAppRouter', () => {
       .mockRejectedValue(new Error('render failed'));
     try {
       const router = createAppRouter({
-        fallback: () => {
+        notFound: () => {
           throw new Error('boom');
         },
       });
       const response = await router.fetch(
-        new Request('http://shop.test/__manifest', {
+        new Request('http://shop.test/no/where', {
           headers: { Accept: 'text/html' },
         })
       );
@@ -240,14 +211,14 @@ describe('createAppRouter', () => {
 
   it('compresses large text responses', async () => {
     const router = createAppRouter({
-      fallback: () =>
+      notFound: () =>
         new Response('x'.repeat(4096), {
           headers: { 'Content-Type': 'text/html', 'Content-Length': '4096' },
         }),
     });
 
     const response = await router.fetch(
-      new Request('http://shop.test/', {
+      new Request('http://shop.test/no/where', {
         headers: { 'Accept-Encoding': 'gzip' },
       })
     );
@@ -261,7 +232,7 @@ describe('createAppRouter', () => {
       (_, i) => `const v${i} = ${i};`
     ).join('\n');
     const router = createAppRouter({
-      fallback: () =>
+      notFound: () =>
         new Response(body, {
           headers: {
             'Content-Type': 'text/javascript',
@@ -271,7 +242,7 @@ describe('createAppRouter', () => {
     });
 
     const response = await router.fetch(
-      new Request('http://shop.test/__manifest', {
+      new Request('http://shop.test/no/where', {
         headers: { 'Accept-Encoding': 'gzip, deflate, br, zstd' },
       })
     );

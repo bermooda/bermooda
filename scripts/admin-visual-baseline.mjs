@@ -8,7 +8,7 @@
  *
  * Usage:
  *   npm run seed
- *   npx react-router dev --port 3000   # or any running bermooda server
+ *   npm run dev:server                 # or any running bermooda server
  *   node scripts/admin-visual-baseline.mjs capture [--out artifacts/admin-visual/baseline]
  *        [--base http://localhost:3000] [--only products,orders] [--viewports desktop,mobile]
  *        [--modes light,dark]

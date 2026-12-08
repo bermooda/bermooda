@@ -1,10 +1,4 @@
-// The app's URL map, during the move to Remix v3 in two parts
-// (docs/superpowers/plans/2026-12-03-remix-v3-migration.md):
-//
-// - the named export `routes`: URLs served by native Remix handlers, wired to
-//   their controllers in app/router.js;
-// - the default export: the legacy React Router config, empty now that every
-//   page is a Remix route.
+// The app's URL map: `routes`, wired to its controllers in app/router.js.
 //
 // This module imports only packages, so scripts/lib/route-patterns.mjs can
 // load it with plain Node.
@@ -862,22 +856,3 @@ export const routes = remixRoute({
     },
   },
 });
-
-/**
- * React Router config (legacy): empty, now that Remix serves every page.
- * React Router answers only `/__manifest` until Phase 6 removes it.
- *
- * @type {import('@react-router/dev/routes').RouteConfigEntry[]}
- */
-export default [];
-
-/**
- * Routes that should be indexed by search engines (SEO).
- * Kept in routes.js because this module is loaded outside the app alias.
- */
-export const INDEXED_ROUTES = [
-  'account/login',
-  'account/register',
-  'sitemap.xml',
-  '',
-];

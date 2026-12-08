@@ -26,7 +26,6 @@ import { SeoImageUploader } from '#/ui/admin/public/seo-image';
 import { ShippingZones } from '#/ui/admin/public/shipping-zones';
 import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table';
 import { TaxFields } from '#/ui/admin/public/tax-fields';
-import { adminLinkProps } from '#/ui/admin/remix-paths';
 import { Toolbar, ToolbarGroup } from '#/ui/admin/toolbar';
 import { getT } from '#/ui/app-context';
 import { cx } from '#/ui/public/cx';
@@ -843,11 +842,7 @@ function emailTemplatesSection(t) {
     <SectionCard title={t('admin.settings.emailTemplates.title')}>
       <p className="text-text-muted mb-4 text-sm">
         {t('admin.settings.emailTemplates.introBefore')}{' '}
-        <a
-          href="/admin/plugins"
-          className="text-accent underline"
-          {...adminLinkProps('/admin/plugins')}
-        >
+        <a href="/admin/plugins" className="text-accent underline">
           {t('admin.settings.emailTemplates.pluginsLink')}
         </a>
         {t('admin.settings.emailTemplates.introAfter')}
@@ -962,7 +957,6 @@ export function AdminInviteUserPage(handle) {
             <a
               href="/admin/settings"
               className="text-text text-sm/6 font-semibold transition-colors hover:opacity-80"
-              {...adminLinkProps('/admin/settings')}
             >
               {created ? t('admin.settings.usersNew.back') : t('common.cancel')}
             </a>

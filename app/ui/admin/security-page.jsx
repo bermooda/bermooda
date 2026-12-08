@@ -6,7 +6,6 @@
 import { PageHeader } from '#/ui/admin/page-header';
 import { ErrorAlert, SuccessAlert } from '#/ui/admin/public/alert';
 import { FormSection } from '#/ui/admin/public/form-section';
-import { adminLinkProps } from '#/ui/admin/remix-paths';
 import { getT } from '#/ui/app-context';
 import { Field, Input } from '#/ui/public/form';
 import { PendingButton } from '#/ui/public/pending-button';
@@ -41,7 +40,6 @@ export function AdminSecurityPage(handle) {
               <a
                 href="/admin/plugins"
                 className="text-accent font-semibold hover:underline"
-                {...adminLinkProps('/admin/plugins')}
               >
                 {t('admin.security.pluginsLink')}
               </a>

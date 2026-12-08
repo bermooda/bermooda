@@ -3,12 +3,10 @@
 //
 // Native Remix routes are added here phase by phase: `routes` (app/routes.js)
 // names the URLs, and each handler module under app/routes/ default-exports
-// the controller for its node. Only `/__manifest` still goes to the legacy
-// React Router app via `fallback`
-// (docs/superpowers/plans/2026-12-03-remix-v3-migration.md). Admin URLs no
-// page handles get the plain 404 page; every other URL nothing handles gets
-// the storefront theme's.
+// the controller for its node. Admin URLs no page handles get the plain 404
+// page; every other URL nothing handles gets the storefront theme's.
 
+import { fileURLToPath } from 'node:url';
 import { constants as zlib } from 'node:zlib';
 
 import { compression } from 'remix/middleware/compression';
@@ -42,8 +40,8 @@ import webhook from '#/routes/webhooks/$provider';
 import { renderErrorPage, renderNotFoundPage } from '#/ui/page.server';
 import { renderStorefrontNotFound } from '#/ui/storefront/page.server';
 
-/** Vite fingerprints everything under `build/client/assets/`. */
-const IMMUTABLE = 'public, max-age=31536000, immutable';
+/** Files served as they are: the favicon and the logos. */
+const PUBLIC_DIR = fileURLToPath(new URL('../public', import.meta.url));
 const ONE_HOUR = 'public, max-age=3600';
 
 /**
@@ -55,27 +53,17 @@ const ONE_HOUR = 'public, max-age=3600';
 export const BROTLI_QUALITY = 4;
 
 /**
- * URL patterns still served by the React Router app: only its lazy route
- * discovery endpoint, until Phase 6 removes it.
- */
-const FALLBACK_PATTERNS = ['/__manifest'];
-
-/**
  * Creates the app router.
  *
  * @param {object} [options]
- * @param {((request: Request) => Response | Promise<Response>) | null} [options.fallback]
- *   The React Router request handler, for `FALLBACK_PATTERNS`. Without it,
- *   those get the 404 page.
- * @param {string | null} [options.clientDir] Built browser files to serve
- *   (`build/client`). Null in development, where Vite serves them.
+ * @param {string} [options.publicDir] Static files to serve at the root
+ *   (`public/`).
  * @param {import('remix/router').RequestHandler} [options.notFound] Answers
  *   the URLs nothing handles. Defaults to the storefront theme's 404 page.
  * @returns {import('remix/router').Router}
  */
 export function createAppRouter({
-  fallback = null,
-  clientDir = null,
+  publicDir = PUBLIC_DIR,
   notFound = renderStorefrontNotFoundPage,
 } = {}) {
   /** @type {import('remix/router').Middleware[]} */
@@ -89,32 +77,16 @@ export function createAppRouter({
       brotli: { params: { [zlib.BROTLI_PARAM_QUALITY]: BROTLI_QUALITY } },
     }),
     errorMiddleware({ renderHtml: renderErrorPage }),
+    staticFiles(publicDir, { cacheControl: ONE_HOUR, index: false }),
+    // `context.render` for Remix pages, resolving islands (`clientEntry`) to
+    // script URLs through the asset server.
+    render({ assets }),
   ];
-  if (clientDir) {
-    middleware.push(
-      staticFiles(clientDir, {
-        filter: (path) => path.startsWith('assets/'),
-        cacheControl: IMMUTABLE,
-        index: false,
-      }),
-      staticFiles(clientDir, { cacheControl: ONE_HOUR, index: false })
-    );
-  }
-
-  // After the static files: `context.render` for Remix pages, resolving
-  // islands (`clientEntry`) to script URLs through the asset server.
-  middleware.push(render({ assets }));
 
   const router = createRouter({ middleware, defaultHandler: notFound });
 
-  /** @param {import('remix/router').RequestContext} context */
-  const legacy = (context) =>
-    fallback ? fallback(context.request) : renderNotFoundPage(context);
-  for (const pattern of FALLBACK_PATTERNS) {
-    router.route('ANY', pattern, legacy);
-  }
-  // Admin URLs no page handles get the plain 404 page, as under React Router,
-  // not the storefront theme's. Every admin route is more specific.
+  // Admin URLs no page handles get the plain 404 page, not the storefront
+  // theme's. Every admin route is more specific.
   router.route('ANY', '/admin/*path', renderNotFoundPage);
 
   router.get(routes.assets, async (context) => {

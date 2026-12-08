@@ -3,7 +3,6 @@
 // Cancel and the submit button of the editor form (the markup and class
 // strings of the React editors).
 
-import { adminLinkProps } from '#/ui/admin/remix-paths';
 import { getT } from '#/ui/app-context';
 import { PendingButton } from '#/ui/public/pending-button';
 
@@ -26,7 +25,6 @@ export function EditorActions(handle) {
           <a
             href={cancelHref}
             className="text-text text-sm/6 font-semibold transition-colors hover:opacity-80"
-            {...adminLinkProps(cancelHref)}
           >
             {t('common.cancel')}
           </a>
@@ -51,7 +49,6 @@ export function BackLink(handle) {
         <a
           href={href}
           className="text-text text-sm/6 font-semibold transition-colors hover:opacity-80"
-          {...adminLinkProps(href)}
         >
           {label}
         </a>

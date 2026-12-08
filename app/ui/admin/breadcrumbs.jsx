@@ -2,7 +2,6 @@
 // The trail of admin detail and nested pages: the markup and class strings
 // of app/components/admin/breadcrumbs.jsx, unchanged.
 
-import { adminLinkProps } from '#/ui/admin/remix-paths';
 import { getT } from '#/ui/app-context';
 import { cx } from '#/ui/public/cx';
 import { ChevronRightIcon } from '#/ui/public/icons/solid-20';
@@ -40,7 +39,6 @@ export function Breadcrumbs(handle) {
                   <a
                     href={item.href}
                     className="hover:text-text transition-colors"
-                    {...adminLinkProps(item.href)}
                   >
                     {item.label}
                   </a>

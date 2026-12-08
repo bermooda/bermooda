@@ -8,7 +8,6 @@ import { EmptyState } from '#/ui/admin/empty-state';
 import { formatShortDate } from '#/ui/admin/format';
 import { PageHeader } from '#/ui/admin/page-header';
 import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table';
-import { adminLinkProps } from '#/ui/admin/remix-paths';
 import { AdminSlotBlocks } from '#/ui/admin/slot-blocks';
 import { Stat } from '#/ui/admin/stat';
 import { getFormatPrice, getT } from '#/ui/app-context';
@@ -99,7 +98,6 @@ export function AdminDashboardPage(handle) {
               <a
                 href="/admin/orders"
                 className="text-accent hover:text-accent-hover text-sm font-medium"
-                {...adminLinkProps('/admin/orders')}
               >
                 {t('admin.dashboard.viewAllOrders')}
               </a>
@@ -188,7 +186,6 @@ export function AdminDashboardPage(handle) {
                         <a
                           href={href}
                           className="text-accent hover:text-accent-hover"
-                          {...adminLinkProps(href)}
                         >
                           {t('admin.dashboard.view')}
                           <span className="sr-only">, {order.orderNumber}</span>

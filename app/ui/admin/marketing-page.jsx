@@ -10,7 +10,6 @@ import { EditorActions } from '#/ui/admin/editor-actions';
 import { PageHeader } from '#/ui/admin/page-header';
 import { ErrorAlert } from '#/ui/admin/public/alert';
 import { FormSection } from '#/ui/admin/public/form-section';
-import { adminLinkProps } from '#/ui/admin/remix-paths';
 import { getT } from '#/ui/app-context';
 import { Field, Input, Select, Textarea } from '#/ui/public/form';
 import { PlusIcon } from '#/ui/public/icons/outline-24';
@@ -32,7 +31,7 @@ function CtaLink(handle) {
   return () => {
     const { href, label } = handle.props;
     return (
-      <a href={href} className={CTA_CLASS} {...adminLinkProps(href)}>
+      <a href={href} className={CTA_CLASS}>
         <PlusIcon className="h-4 w-4" />
         {label}
       </a>
@@ -55,11 +54,7 @@ function EmptyItem(handle) {
     return (
       <li>
         {empty}{' '}
-        <a
-          href={href}
-          className="text-accent hover:underline"
-          {...adminLinkProps(href)}
-        >
+        <a href={href} className="text-accent hover:underline">
           {label}
         </a>
         .

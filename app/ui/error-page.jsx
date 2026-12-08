@@ -1,6 +1,5 @@
 // app/ui/error-page.jsx
-// The page Remix routes show for errors: the markup of the React Router
-// ErrorBoundary in app/root.jsx.
+// The page shown for unexpected errors and for URLs nothing handles.
 
 /**
  * @param {import('remix/component').Handle<{

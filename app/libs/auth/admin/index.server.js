@@ -1,7 +1,7 @@
 import { betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { twoFactor } from 'better-auth/plugins';
-import { redirectDocument } from 'react-router';
+import { redirect } from 'remix/response/redirect';
 import { createContextKey } from 'remix/router';
 
 import config, { PLATFORM_NAME } from '#/libs/config';
@@ -153,12 +153,12 @@ export async function adminAuthMiddleware(context, next) {
   const limited = checkRateLimit(context.request, 'auth');
   if (limited) return limited;
 
-  let session;
-  try {
-    session = await authenticate(context.request);
-  } catch (error) {
-    if (error instanceof Response) return error;
-    throw error;
+  const session = await getAdminSession(context.request);
+  if (!session) {
+    return redirect(
+      buildLoginRedirectUrl('/admin/login', context.request),
+      302
+    );
   }
 
   context.set(adminAuthContext, {
@@ -170,34 +170,20 @@ export async function adminAuthMiddleware(context, next) {
 }
 
 /**
- * Utility function to get authenticated admin user from Better Auth session
- * Use this in loaders/actions when you don't want to use middleware
+ * The admin's Better Auth session, or null without one. A failed lookup is
+ * logged and counts as signed out.
  *
- * @param {Request} request - The incoming request
- * @returns {Promise<{user: object}>}
- * @throws {Response} Redirects to login if not authenticated. The redirect
- *   asks React Router for a document load: the sign-in page is a Remix page.
+ * @param {Request} request
+ * @returns {Promise<{ user: object } | null>}
  */
-export async function authenticate(request) {
+async function getAdminSession(request) {
   try {
     const session = await adminAuth.api.getSession({
       headers: request.headers,
     });
-
-    if (!session || !session?.user) {
-      throw redirectDocument(
-        buildLoginRedirectUrl('/admin/login', request),
-        302
-      );
-    }
-
-    return session;
+    return session?.user ? session : null;
   } catch (error) {
-    if (error instanceof Response) {
-      throw error;
-    }
-
     logger.error({ err: error }, 'Admin authentication error');
-    throw redirectDocument('/admin/login', 302);
+    return null;
   }
 }

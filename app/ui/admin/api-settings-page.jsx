@@ -19,7 +19,6 @@ import { CopyButton } from '#/ui/admin/public/copy-button';
 import { FormSection } from '#/ui/admin/public/form-section';
 import { PanelTabs } from '#/ui/admin/public/panel-tabs';
 import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table';
-import { adminLinkProps } from '#/ui/admin/remix-paths';
 import { Toolbar, ToolbarGroup } from '#/ui/admin/toolbar';
 import { getT } from '#/ui/app-context';
 import { Field, Input } from '#/ui/public/form';
@@ -447,7 +446,6 @@ function CreateActions(handle) {
           <a
             href="/admin/api-settings"
             className="text-text text-sm/6 font-semibold transition-colors hover:opacity-80"
-            {...adminLinkProps('/admin/api-settings')}
           >
             {cancelLabel}
           </a>

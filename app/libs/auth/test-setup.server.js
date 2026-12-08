@@ -101,17 +101,3 @@ vi.mock('#/libs/config', () => ({
     },
   },
 }));
-
-vi.mock('react-router', () => ({
-  redirect: vi.fn(
-    (url, status = 302) =>
-      new Response(null, { status, headers: { Location: url } })
-  ),
-  redirectDocument: vi.fn(
-    (url, status = 302) =>
-      new Response(null, {
-        status,
-        headers: { 'Location': url, 'X-Remix-Reload-Document': 'true' },
-      })
-  ),
-}));

@@ -11,7 +11,7 @@
  * values). Shapes depend on seeded data, so record and verify against a
  * freshly seeded database (`npm run prisma:reset` + `npm run seed`).
  *
- * Usage (server running, e.g. `npx react-router-serve ./build/server/index.js`):
+ * Usage (server running, e.g. `npm run build && npm start`):
  *   node scripts/http-contract.mjs record [--base http://localhost:3000]
  *   node scripts/http-contract.mjs verify [--base http://localhost:4400] [--origin http://localhost:3000]
  *

@@ -10,7 +10,7 @@
     "node": ">=24.3"
   },
   "scripts": {
-    "build": "react-router build && npm run build:css",
+    "build": "npm run build:css",
     "build:css": "tailwindcss --input app/styles/app.css --output build/styles/app.css --minify",
     "prebuild": "node scripts/ensure-bermooda-config.mjs && node scripts/install-extension-deps.mjs --omit=dev && node scripts/sync-extension-tw-sources.mjs",
     "dev": "op run --env-file=.env -- npm run dev:server",
@@ -118,7 +118,6 @@
     "!scripts/node-loader/*.test.mjs",
     "bermooda.config.example.js",
     "prisma.config.js",
-    "react-router.config.js",
     "vite.config.js",
     "server.js",
     "Dockerfile",

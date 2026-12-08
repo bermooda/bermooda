@@ -15,7 +15,6 @@ import { ErrorAlert, SuccessAlert } from '#/ui/admin/public/alert';
 import { ConfirmButton } from '#/ui/admin/public/confirm-button';
 import { FormSection } from '#/ui/admin/public/form-section';
 import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table';
-import { adminLinkProps } from '#/ui/admin/remix-paths';
 import { SearchField } from '#/ui/admin/search-field';
 import { AdminSlotBlocks } from '#/ui/admin/slot-blocks';
 import { Stat } from '#/ui/admin/stat';
@@ -730,7 +729,6 @@ export function AdminCustomerPage(handle) {
                           <a
                             href={href}
                             className="text-accent font-mono text-sm font-medium hover:underline"
-                            {...adminLinkProps(href)}
                           >
                             {order.orderNumber}
                           </a>

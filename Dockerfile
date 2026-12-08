@@ -55,6 +55,7 @@ COPY --from=production-dependencies-env /app/node_modules /app/node_modules
 COPY --from=build-env /app/prisma /app/prisma
 COPY --from=build-env /app/prisma.config.js /app/prisma.config.js
 COPY --from=build-env /app/build /app/build
+COPY --from=build-env /app/public /app/public
 # server.js runs app/ from source (scripts/node-loader/), including the
 # generated Prisma client and the installed themes and plugins with their
 # nested node_modules. bermooda.config.js is read at startup.

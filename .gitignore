@@ -12,8 +12,7 @@
 !/app/plugins/README.md
 !/app/plugins/.gitkeep
 
-# React Router
-/.react-router/
+# Build output (npm run build)
 /build/
 /coverage/
 
