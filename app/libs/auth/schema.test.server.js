@@ -29,15 +29,6 @@ const PRISMA_TYPES = {
 const EXTRA_UNIQUE = new Set([
   // One second factor per admin: enabling deletes the old row first.
   'TwoFactor.userId',
-  // Known gap: two providers may return the same account id. Fix separately.
-  'Account.accountId',
-  'CustomerAccount.accountId',
-]);
-
-/** Known gaps: fields Better Auth may write that the schema lacks. */
-const MISSING_FIELDS = new Set([
-  // Better Auth writes the profile image on social sign-up. Fix separately.
-  'Customer.image',
 ]);
 
 /**
@@ -97,7 +88,6 @@ describe.each([
         const name = attr.fieldName ?? key;
         const label = `${modelName}.${name}`;
         const field = model.get(name);
-        if (!field && MISSING_FIELDS.has(label)) continue;
         expect(field, label).toBeDefined();
 
         const types = Array.isArray(attr.type)
