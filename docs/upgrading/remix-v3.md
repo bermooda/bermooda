@@ -412,3 +412,14 @@ React Router, React and Vite leave bermooda. The Remix router serves every reque
 - `authenticate(request)` (`#/libs/auth/admin/index.server`) is removed; use `adminAuthMiddleware` and read the admin with `context.get(adminAuthContext)`. A request without an admin session is redirected to `/admin/login` without the `X-Remix-Reload-Document` header.
 - `#/ui/admin/remix-paths` (`adminLinkProps`, `isRemixAdminPath`) is removed: every admin URL is a Remix page, so links need no `data-rmx-document` (downloads still do). The admin shell no longer passes `documentPaths` to its islands, and command palette items have no `document` flag.
 - `INDEXED_ROUTES` (`app/routes.js`, unused) is removed.
+
+### Vite is gone
+
+#### Shop owners
+
+- `vite.config.js` is deleted, and `vite` and `@tailwindcss/vite` are no longer dependencies of the shop (Vitest still installs `vite` for the tests). The Tailwind CLI builds the stylesheet, as it has for Remix pages since Phase 3.
+- `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS` in `.env` does nothing anymore; the server accepts any `Host`. Remove it.
+
+#### Theme and plugin authors
+
+- Nothing changes. Extension dependencies still install into the extension's own `node_modules` (`npm run extensions:install-deps`), and the server loads them from there. The `ssr.noExternal` bundling workaround was already unused.
