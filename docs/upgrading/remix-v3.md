@@ -371,3 +371,22 @@ The lists and editors under `/admin/categories`, `/admin/collections`, `/admin/p
 - The Remix `LocaleTabs` (`#/ui/admin/public/locale-tabs`) takes `shownClass`, a class the shown panel carries in place of `hidden`.
 - New `isDomainError(err)` in `#/libs/api/admin-ui/index.server`: true for an error whose `code` is a domain code (UPPER_SNAKE, not a Prisma, Node, undici or SQLite code).
 - A failed action re-renders the page with `400` (React answered `200`). An unknown product answers the `404` page.
+
+### Marketing, import, point of sale, and the end of the React admin
+
+`/admin/marketing`, `/admin/marketing/segments/new`, `/admin/marketing/campaigns/new`, `/admin/marketing/sequences/new`, `/admin/import` and `/admin/pos` are served by Remix. Every admin page is now a Remix page, in the Remix shell; React Router serves no admin URL.
+
+#### Shop owners
+
+- The marketing, import and point-of-sale pages work as before.
+- "Download … template" on the import page downloads the CSV template again (it showed an error page).
+- An abandoned-cart step with a number that is already taken shows "A record with that value already exists." and keeps what you typed. It used to show the error page. A segment, campaign or step that cannot be saved because of a problem on the server shows "Could not create …" instead of the error page.
+- An import that fails because of a problem on the server shows "Import failed." instead of the technical error. Validation messages are unchanged.
+
+#### Custom code
+
+- `app/routes/admin/_layout.jsx` (the React admin layout) is deleted, and so are the React route modules of these pages, `#/components/admin/marketing-{segment,campaign,sequence}-editor`, `#/components/admin/{breadcrumbs,command-palette,page-header}`, `#/components/ui/alert` and `#/hooks/use-command-palette`. The views are `app/ui/admin/{marketing,import,pos}-page.jsx`; the handlers are in `app/routes/admin/{marketing,import,pos}/`.
+- The default export of `app/routes.js` (the React Router config) is empty. A shop that added admin pages there must move them to the Remix route map (`routes.admin.*`) with a controller registered in `app/routes/admin/_signed-in-layout.js`; React Router no longer serves `/admin/*`.
+- An admin URL no page handles answers the plain 404 page from the Remix router.
+- `REMIX_ADMIN_PAGES`, `isRemixAdminPage` and `matchesAdminPattern` (`#/components/admin/nav-config/remix-pages`) are removed; `isRemixAdminPath` and `adminLinkProps` in `#/ui/admin/remix-paths` remain.
+- A failed action re-renders the page with `400` (React answered `200`).

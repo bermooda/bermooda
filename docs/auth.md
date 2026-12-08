@@ -126,8 +126,8 @@ response.
 
 ## Protecting routes
 
-Native Remix routes use the middleware; React Router (legacy) routes check the
-session in their loaders. Follow the pattern in the nearest sibling route.
+Every page is a Remix route and uses the middleware. Follow the pattern in the
+nearest sibling route.
 
 ### Middleware (Remix routes)
 
@@ -144,10 +144,7 @@ controller's or action's `middleware`.
   verifies the session and redirects to `/account/login` without one. On
   success it sets `customerAuthContext`.
 
-### Loader-based (legacy admin)
-
-- **Admin** — call `authenticate(request)` from `admin.server.js` in
-  `app/routes/admin/_layout.jsx` (or per-route loaders).
+### Customer account pages
 
 - **Customer account** — the account middleware in
   `app/routes/storefront/account/_layout.js` calls `loadAccountLayout`

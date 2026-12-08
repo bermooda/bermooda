@@ -357,7 +357,7 @@ Port order (simplest first, so the UI kit matures before the hard screens):
 5. **5.5 Order operations**, in two PRs: 5.5a orders (list, detail, documents), returns, shipment documents; 5.5b quotes, subscriptions, inventory.
 6. **5.6 The hard screens**, in two PRs: 5.6a products (list, new, editor with sortable media and variants, merchandising); 5.6b marketing (index, segments, campaigns, sequences), import, POS. The last one deletes the React `_layout.jsx` and the `/admin` entries of `FALLBACK_PATTERNS`.
 
-Progress: 5.1 merged (#258), 5.2 merged (#259). 5.3 merged (#261). 5.4a merged (#262). 5.4b merged (#263). 5.4c merged (#264). 5.4d merged (#265). 5.5a merged (#266). 5.5b merged (#267). 5.6a on branch `claude/sleepy-lovelace-02yq0h`.
+Progress: 5.1 merged (#258), 5.2 merged (#259). 5.3 merged (#261). 5.4a merged (#262). 5.4b merged (#263). 5.4c merged (#264). 5.4d merged (#265). 5.5a merged (#266). 5.5b merged (#267). 5.6a merged (#268). 5.6b on branch `claude/sleepy-lovelace-02yq0h`.
 
 Each group PR:
 
@@ -476,6 +476,23 @@ Phase 5 findings:
     - The new editor focuses the title and has no uploader; the slug follows the title until edited; a taken slug shows the error and keeps the title, option and price; the product is then created and opened with its option and price.
     - A merchandising attribute is added and deleted; related products save.
     - Deleting asks first and goes to the list. An unknown product answers `404`. No console errors.
+  - **CI's `Test (Postgres)` job had failed on every `master` push since 5.4c (#264)** with all tests passing: an unhandled `SQLITE_BUSY` from the queue. Importing a module that defines a queue job starts polling, the router tests import the whole app, and vitest's parallel processes all polled CI's one queue file. `app/test-setup.js` now gives each test file an in-memory queue database (fixed in #268).
+- **5.6b (marketing, import, POS; the React shell goes).** `/admin/marketing`, `/admin/marketing/segments/new`, `/admin/marketing/campaigns/new`, `/admin/marketing/sequences/new`, `/admin/import` and `/admin/pos` are Remix routes. With them the React admin is gone:
+  - The React layout `app/routes/admin/_layout.jsx` is deleted, along with the React marketing editors and the components only the layout used (admin breadcrumbs, command palette and page header, the alert, `use-command-palette`). The React admin primitives the UI kit fidelity check renders (`card`, `form-section`, `form/*`, `locale-tabs`, `ui/button`, `ui/spinner`) stay until Phase 6.
+  - **The React Router config is empty**, and `FALLBACK_PATTERNS` keeps only `/__manifest`. Admin URLs no page handles get the same plain 404 page from the Remix router (`ANY /admin/*path`), not the storefront theme's.
+  - **`REMIX_ADMIN_PAGES` is deleted** (the React shell read it); its matcher moved into `#/ui/admin/remix-paths`. `adminLinkProps` now only marks links to admin URLs no page handles. With every page on Remix, the document-link helpers (`adminLinkProps`, the shell's `documentPaths`) could go in Phase 6.
+  - **The import templates were broken on `master`:** React Router did not pass the loader's CSV `Response` through, so the page rendered without data and crashed (500). The Remix handler returns the CSV, as the loader meant to.
+  - **A taken abandoned-cart step number crashed into the root error page** (`stepNumber` is unique; the React actions rethrew anything but their validation codes). A separate commit routes the three marketing create forms through `adminFormErrorMessage`: the duplicate message with the typed values kept, and the generic message for internal errors. Another routes import failures through it (React printed any error's message) and logs failed POS actions, which React swallowed.
+  - **The marketing and POS pages show no result for their actions** (React showed none either): a refused action re-renders with `400`. Choosing no CSV file still sends an empty file part, so "Import" imports nothing and shows `created: 0` (as in React); the "CSV file is required" message only answers a request without the field.
+  - **Gates:** lint, 180 test files / 1967 tests, build, extension smoke build, `contract:verify` 124/124 on a fresh database, `visual:admin` 272/272 within 0.10 % (270 at 0 px; the logo's antialiasing at 5–7 px on the mobile POS page). The baseline reaches only the seeded pages, so after the browser checks the segment and step error states, an import result, an open POS session and the unknown-admin-URL 404 were captured on `master` and the branch (5 states × light/dark × desktop/mobile): 20/20 within 0.10 % (at most 7 px).
+  - **Playwright, 25 checks** (on `master` 20/25: the two form errors answer `200`, the taken step number and the template download answer `500`, and their console errors):
+    - The Remix shell's nav links open the three pages; the import page is titled "Import Data".
+    - A segment without a name shows the error and keeps the typed rules; a segment is created and listed.
+    - A campaign is created with "Send"; sending it marks it sent and drops the button.
+    - The step form has its defaults; an invalid step number and a taken one show their errors and keep the name; a step is created and listed. "Run now" stays on the page. Cancel goes back.
+    - A template downloads as CSV and the page stays. Importing without a file imports nothing; a customers CSV imports and shows the result.
+    - A POS session opens at the picked location, a draft order is counted, and the session closes.
+    - An unknown admin URL answers the 404 page. No console errors.
 
 ### Phase 6: Remove React Router, React, and Vite
 

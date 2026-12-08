@@ -3,12 +3,12 @@
 //
 // - the named export `routes`: URLs served by native Remix handlers, wired to
 //   their controllers in app/router.js;
-// - the default export: the legacy React Router config for everything else.
+// - the default export: the legacy React Router config, empty now that every
+//   page is a Remix route.
 //
-// A URL is in exactly one of them. This module imports only packages, so
-// scripts/lib/route-patterns.mjs can load it with plain Node.
+// This module imports only packages, so scripts/lib/route-patterns.mjs can
+// load it with plain Node.
 
-import { layout, prefix, route } from '@react-router/dev/routes';
 import { del, get, patch, post, put, route as remixRoute } from 'remix/routes';
 
 /**
@@ -304,6 +304,37 @@ export const routes = remixRoute({
         // Packing slip PDF
         documents: { index: get('/admin/shipments/:id/documents') },
       },
+    },
+    marketing: {
+      index: get('/admin/marketing'),
+      action: post('/admin/marketing'),
+      segments: {
+        new: {
+          index: get('/admin/marketing/segments/new'),
+          action: post('/admin/marketing/segments/new'),
+        },
+      },
+      campaigns: {
+        new: {
+          index: get('/admin/marketing/campaigns/new'),
+          action: post('/admin/marketing/campaigns/new'),
+        },
+      },
+      sequences: {
+        new: {
+          index: get('/admin/marketing/sequences/new'),
+          action: post('/admin/marketing/sequences/new'),
+        },
+      },
+    },
+    // CSV import; `?template=<type>` downloads a template
+    import: {
+      index: get('/admin/import'),
+      action: post('/admin/import'),
+    },
+    pos: {
+      index: get('/admin/pos'),
+      action: post('/admin/pos'),
     },
   },
 
@@ -833,34 +864,12 @@ export const routes = remixRoute({
 });
 
 /**
- * React Router config (legacy). For more route config examples, see:
- * https://reactrouter.com/start/framework/routing
+ * React Router config (legacy): empty, now that Remix serves every page.
+ * React Router answers only `/__manifest` until Phase 6 removes it.
  *
  * @type {import('@react-router/dev/routes').RouteConfigEntry[]}
  */
-export default [
-  // Admin panel
-  ...prefix('admin', [
-    // Authenticated admin routes
-    layout('routes/admin/_layout.jsx', [
-      route('import', 'routes/admin/import/index.jsx'),
-      route('pos', 'routes/admin/pos/index.jsx'),
-      route('marketing', 'routes/admin/marketing/index.jsx'),
-      route(
-        'marketing/segments/new',
-        'routes/admin/marketing/segments/new.jsx'
-      ),
-      route(
-        'marketing/campaigns/new',
-        'routes/admin/marketing/campaigns/new.jsx'
-      ),
-      route(
-        'marketing/sequences/new',
-        'routes/admin/marketing/sequences/new.jsx'
-      ),
-    ]),
-  ]),
-];
+export default [];
 
 /**
  * Routes that should be indexed by search engines (SEO).

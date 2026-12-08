@@ -1,15 +1,41 @@
 // app/ui/admin/remix-paths.js
-// Which admin URLs Remix serves. While the admin moves group by group, a
-// link from a Remix page to a page React Router still serves must load the
-// document (`data-rmx-document`): a client navigation would render the React
-// page's HTML without its scripts.
-
-import { matchesAdminPattern } from '#/components/admin/nav-config/remix-pages';
+// Which admin URLs Remix serves. Every admin page does since Phase 5; a link
+// to any other admin URL loads the document (`data-rmx-document`), as it did
+// while React Router served the pages that had not moved.
 
 import { routes } from '#/routes';
 
 /** @type {Set<string> | undefined} */
 let paths;
+
+/**
+ * Whether `href` (a path, with or without query and hash) matches one of
+ * `patterns`, where a `:name` segment matches any single segment and an
+ * optional `(/*name)` tail matches any further segments.
+ *
+ * @param {Iterable<string>} patterns
+ * @param {string} href
+ */
+function matchesAdminPattern(patterns, href) {
+  const segments = href.split(/[?#]/)[0].split('/');
+  for (const pattern of patterns) {
+    const tail = pattern.match(/\(\/\*\w*\)$/);
+    const parts = (tail ? pattern.slice(0, tail.index) : pattern).split('/');
+    if (
+      (tail
+        ? segments.length >= parts.length
+        : parts.length === segments.length) &&
+      parts.every(
+        (part, index) =>
+          part === segments[index] ||
+          (part.startsWith(':') && segments[index] !== '')
+      )
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
 
 /**
  * The GET patterns under `routes.admin` (params as `:name`).
