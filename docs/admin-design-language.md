@@ -2,14 +2,14 @@
 
 Source of truth for bermooda admin list pages and detail/editor pages. Canonical references:
 
-| Pattern         | Reference                                                                                                                                                             |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| List (tables)   | [`app/routes/admin/products/index.jsx`](../app/routes/admin/products/index.jsx)                                                                                       |
-| Detail (editor) | [`app/components/admin/product-editor.jsx`](../app/components/admin/product-editor.jsx) + [`app/routes/admin/products/$id.jsx`](../app/routes/admin/products/$id.jsx) |
+| Pattern         | Reference                                                                                                                                                                     |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| List (tables)   | `AdminProductsPage` in [`app/ui/admin/products-page.jsx`](../app/ui/admin/products-page.jsx) ([`app/routes/admin/products/index.js`](../app/routes/admin/products/index.js))  |
+| Detail (editor) | `AdminProductEditorPage` in [`app/ui/admin/products-page.jsx`](../app/ui/admin/products-page.jsx) ([`app/routes/admin/products/$id.js`](../app/routes/admin/products/$id.js)) |
 
 This document replaces the earlier Ghost redesign plan. Apply these patterns when building or migrating any admin page that shows a table, or any admin detail/edit page that should match the products editor.
 
-Primitives live in [`app/components/admin/`](../app/components/admin/). Prefer them over one-off markup.
+Primitives live in [`app/ui/admin/`](../app/ui/admin/) and the UI kit [`app/ui/public/`](../app/ui/public/). Prefer them over one-off markup.
 
 ---
 
@@ -451,4 +451,4 @@ When updating an existing admin page:
 4. Verify light + dark, and ~360px / 768px / 1280px widths.
 5. Keep route loaders/actions thin; move editor UI into `#/components/admin/` when it grows past a simple form.
 
-Related shell/theming infrastructure (unchanged by this doc): [`app/routes/admin/_layout.jsx`](../app/routes/admin/_layout.jsx), [`app/hooks/use-color-mode.jsx`](../app/hooks/use-color-mode.jsx), [`app/utils/theme.server.js`](../app/utils/theme.server.js).
+Related shell/theming infrastructure (unchanged by this doc): [`app/ui/admin/shell.jsx`](../app/ui/admin/shell.jsx), [`app/ui/admin/public/color-mode.js`](../app/ui/admin/public/color-mode.js), [`app/utils/theme.server.js`](../app/utils/theme.server.js).

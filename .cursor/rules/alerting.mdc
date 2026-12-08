@@ -58,4 +58,4 @@ Built-in Telegram adapter: `#/libs/alerting/telegram.server.js` (wraps `#/libs/t
 
 ## Route errors
 
-In loader/action `catch` blocks, return `handleError` from `#/libs/error/index.server` — do not call alerting handlers directly from routes unless you have a non-HTTP use case.
+In route handler `catch` blocks, call `handleError` from `#/libs/error/index.server.js` — do not call alerting handlers directly from routes unless you have a non-HTTP use case.

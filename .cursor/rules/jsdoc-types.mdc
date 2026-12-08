@@ -13,8 +13,7 @@ Tracker for area-by-area cleanup: [docs/jsdoc-type-review.md](mdc:docs/jsdoc-typ
 ## When to add JSDoc
 
 - New or changed **exported** functions and methods
-- New or changed **React components** (props)
-- New or changed **custom hooks** (params + return type)
+- New or changed **components** (props)
 - New **`@typedef`** shapes reused across a module
 - Generic helpers — use `@template`
 
@@ -51,7 +50,7 @@ export async function getCachedResult(key, refresh) { /* ... */ }
 /** @typedef {{ limit: number, windowMs: number }} RateLimitConfig */
 ```
 
-**React component props** (see `app/components/admin/`)
+**Component props** (see `app/ui/admin/`)
 
 ```js
 /**
@@ -82,6 +81,6 @@ When you add or change typed exports, run a quick check on touched files:
 
 ```bash
 npx -p typescript tsc --noEmit --allowJs --checkJs --strict \
-  --module preserve --moduleResolution bundler --target es2020 --jsx react-jsx \
+  --module preserve --moduleResolution bundler --target es2020 --jsx react-jsx --jsxImportSource remix/component --allowImportingTsExtensions \
   "path/to/changed-file.js"
 ```

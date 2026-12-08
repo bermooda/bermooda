@@ -35,9 +35,9 @@ Conventional Commits. See
 
 ### Overview
 
-bermooda is an open-source ecommerce platform built with Prisma 7 with SQLite, served by a Remix v3 server (`server.js`) that forwards what it does not answer to a React Router 7 app built with Vite 8. It is a single-service monolith — no Docker, no external database server needed for development. One app serves the themed storefront, merchant admin, and REST API. Requires Node ≥ 24.3.
+bermooda is an open-source ecommerce platform built with Prisma 7 with SQLite and served by a Remix v3 server (`server.js`, `remix/router`, UI in `remix/component`). It is a single-service monolith — no Docker, no external database server needed for development. One app serves the themed storefront, merchant admin, and REST API. Requires Node ≥ 24.3.
 
-**Migration in progress:** the project is moving fully to Remix v3 and dropping React and React Router ([plan](docs/superpowers/plans/2026-12-03-remix-v3-migration.md)). React and React Router code is legacy: maintain it, do not extend it. New server code and UI use Remix v3 (`remix/router`, `remix/component`). Read the installed version's docs in `node_modules/remix/INDEX.md` and `node_modules/remix/guides/`. Shop-facing changes get a note in [docs/upgrading/remix-v3.md](docs/upgrading/remix-v3.md). See [CLAUDE.md](CLAUDE.md#remix-v3-migration-in-progress).
+**Remix v3:** there is no React, React Router or Vite ([migration plan](docs/superpowers/plans/2026-12-03-remix-v3-migration.md); only the optional Phase 7, tests on `remix/test`, is open). Read the installed version's docs in `node_modules/remix/INDEX.md` and `node_modules/remix/guides/`. Shop-facing changes get a note in [docs/upgrading/remix-v3.md](docs/upgrading/remix-v3.md). See [CLAUDE.md](CLAUDE.md#remix-v3).
 
 ### Cloud Agent environment
 
@@ -54,8 +54,8 @@ The install script is idempotent and safe to run repeatedly. To reset the local 
 
 - `app/libs/*` = infrastructure (auth, db clients, queue, SDK wrappers, alerting)
 - `app/core/*` = domain layer (catalog, cart, orders, payments, shipping, customers, etc.)
-- `app/routes/*` = route modules (storefront, admin, API, webhooks, auth)
-- `app/components/*` = reusable UI (admin shell, auth, landing, ui primitives)
+- `app/routes/*` = route handlers (Remix controllers: storefront, admin, API, webhooks, auth); `app/routes.js` is the route map, `app/router.js` maps it
+- `app/ui/*` = Remix UI: page rendering, the admin pages, islands and the UI kit (`app/ui/public/`)
 - `app/themes/*` = storefront theme components (active theme renders the shop)
 - `app/plugins/*` = hook-based extensions (blocks, admin pages, providers)
 
@@ -71,7 +71,7 @@ The `npm run dev` script wraps with `op run` (1Password CLI), which is **not** a
 npm run dev:server
 ```
 
-It runs `server.js` under `remix/node-hmr` (`scripts/dev.mjs`) with Vite in middleware mode: route and component edits hot-reload in the browser, and edits to server modules outside Vite (`app/core`, `app/libs`, `app/utils`, `app/emails`, `bermooda.config.js`, `server.js`, `app/router.js`) restart the server. `.env` is loaded with Node's `--env-file-if-exists`.
+It runs `server.js` under `remix/node-hmr` (`scripts/dev.mjs`) and the Tailwind CLI in `--watch`: edits to server modules (routes, `app/core`, `app/libs`, `app/ui`, `bermooda.config.js`, …) restart the server, and the asset server recompiles browser modules (`public/` folders) on the next request. `.env` is loaded with Node's `--env-file-if-exists`.
 
 Port comes from `PORT` (default `3000`, `resolveDevPort` in `#/libs/config/port`) — set `PORT=4000` to change it. A busy port fails instead of silently binding another one.
 
@@ -94,22 +94,21 @@ A `.env` file must exist in the repo root (see `.env.example`). `npm run setup` 
 | Build                  | `npm run build`                                    |
 | Remix page stylesheet  | `npm run build:css` (also run by `build`)          |
 | UI kit visual tests    | `npm run visual:ui -- check` (dev server running)  |
-| UI kit icons           | `npm run icons:generate`                           |
+| UI kit icons           | `npm run icons:generate` (`--check` to compare)    |
 | Tests                  | `npm run test`                                     |
 | New migration          | `npm run prisma:migrate -- --name <name>`          |
 | Set extension settings | `npm run cli:set-extensions`                       |
 
 ### Non-obvious notes
 
-- **Vitest** (`vitest.config.js`) runs two projects: `unit` (happy-dom) and `server` (Node). Shared setup is `app/test-setup.js`. Use `npm run test`, `npm run test:watch`, or `npm run test:coverage`.
+- **Vitest** (`vitest.config.js`) runs two projects: `unit` (happy-dom) and `server` (Node); both compile JSX with `remix/component` (root `tsconfig.json`). Shared setup is `app/test-setup.js`. Use `npm run test`, `npm run test:watch`, or `npm run test:coverage`.
 - The SQLite database file is created at `prisma/dev.db` on first `prisma migrate deploy`. Delete it and re-run `npm run setup` to reset.
 - The Prisma client under `app/generated/prisma/` is gitignored; create it with `npm run prisma:generate` (also run by `npm run setup`). Do not call `npx prisma generate` or `prisma generate` directly.
 - Lint exit code 1 from pre-existing oxfmt formatting warnings is expected and not a sign of breakage.
-- The `#/*` import alias maps to `./app/*` through `package.json` `"imports"`, and imports name their file (extension included), so Node resolves the shop's code natively. The hooks in `scripts/node-loader/` only resolve installed themes' and plugins' `#/…` and extensionless imports (Node resolves an extension's `#` imports against its own `package.json`). The server discovers themes, plugins and message catalogs at runtime (`#/core/extensions/discovery.server`, `fs` + `import()`); `import.meta.glob` only works in browser code.
-- **One module graph:** the React Router server build keeps `#/core`, `#/libs`, `#/utils`, `#/emails` and `#bermooda.config` external, so they load once, in Node, shared with `server.js` (`sharedServerGraphPlugin` in `vite.config.js`). Do not make them bundled again: bootstrap, registries and schedulers would run twice.
+- The `#/*` import alias maps to `./app/*` through `package.json` `"imports"`, and imports name their file (extension included), so Node resolves the shop's code natively. The hooks in `scripts/node-loader/` only resolve installed themes' and plugins' `#/…` and extensionless imports (Node resolves an extension's `#` imports against its own `package.json`). The server discovers themes, plugins and message catalogs at runtime (`#/core/extensions/discovery.server`, `fs` + `import()`); do not use `import.meta.glob`.
 - Inside `app/themes/<slug>/` and `app/plugins/<slug>/`, use relative imports for sibling modules; keep `#/…` for core app modules. Oxlint enforces this via `no-restricted-imports` overrides.
-- **Alerting:** use `sendErrorAlert` / `sendAlertMessage` from `#/libs/alerting/index.server` for production errors and ops notifications; route handlers use `handleError` from `#/libs/error/index.server`. Default provider is Telegram (`ERROR_ALERT_PROVIDER=telegram`). Do not call `sendTelegramError` / `sendTelegramMessage` in new code. See [.cursor/rules/alerting.mdc](.cursor/rules/alerting.mdc).
+- **Alerting:** use `sendErrorAlert` / `sendAlertMessage` from `#/libs/alerting/index.server.js` for production errors and ops notifications; route handlers use `handleError` from `#/libs/error/index.server.js`. Default provider is Telegram (`ERROR_ALERT_PROVIDER=telegram`). Do not call `sendTelegramError` / `sendTelegramMessage` in new code. See [.cursor/rules/alerting.mdc](.cursor/rules/alerting.mdc).
 - **Emails:** shop transactional templates in `app/emails/shop/`; auth templates in `app/emails/templates/`. Optional email transports are external plugins (`@bermooda/plugin-resend`, `@bermooda/plugin-sendgrid`, `@bermooda/plugin-aws-ses`) activated under Admin → Plugins — see [.cursor/rules/email-providers.mdc](.cursor/rules/email-providers.mdc).
 - **Extensions:** `app/themes/` and `app/plugins/` are empty in the repo and gitignored. `npm run setup` (or `npm run extensions:install`) installs the default theme from a sibling checkout or npm — not plugins. `npm run build` runs `prebuild` → `extensions:install-deps` so nested deps exist. Extensions run from source at runtime with their own nested `node_modules`, so every theme and plugin `package.json` must set `"type": "module"`.
 - **Locale:** storefront locale is cookie-driven, not in URL paths.
-- **Styles of Remix pages:** Tailwind v4 is not supported by `remix/assets`, so the Tailwind CLI builds `app/styles/app.css` into `build/styles/app.css` (`npm run build:css`; `npm run dev:server` keeps it in `--watch`). The asset server serves it at `/_assets/styles/app.css`. React pages still get the stylesheet from Vite.
+- **Styles:** Tailwind v4 is not supported by `remix/assets`, so the Tailwind CLI builds `app/styles/app.css` into `build/styles/app.css` (`npm run build:css`; `npm run dev:server` keeps it in `--watch`). The asset server serves it at `/_assets/styles/app.css`.

@@ -1,6 +1,6 @@
 ---
 description: Admin list and detail page design language (products as reference)
-globs: app/routes/admin/**/*,app/components/admin/**/*
+globs: app/routes/admin/**/*,app/ui/admin/**/*
 alwaysApply: false
 ---
 
@@ -8,7 +8,7 @@ alwaysApply: false
 
 Full guide: [docs/admin-design-language.md](mdc:docs/admin-design-language.md).
 
-**References:** `app/routes/admin/products/index.jsx` (lists), `app/components/admin/product-editor.jsx` (detail).
+**References:** `AdminProductsPage` (lists) and `AdminProductEditorPage` (detail) in `app/ui/admin/products-page.jsx`.
 
 ## Always
 

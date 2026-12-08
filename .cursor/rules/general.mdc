@@ -8,15 +8,12 @@ alwaysApply: true
 
 This ruleset intentionally keeps only non-obvious, repository-specific requirements.
 
-## Remix v3 migration (in progress)
+## Remix v3
 
-bermooda is moving fully to Remix v3 and dropping React and React Router: [migration plan](mdc:docs/superpowers/plans/2026-12-03-remix-v3-migration.md). Remix v3 is not React; it has its own component model (`remix/component`).
+bermooda runs on Remix v3: `remix/router` on the server, `remix/component` for UI. Remix v3 is not React and not Remix 1/2. There is no React, React Router or Vite; do not add them or React-only dependencies (`npm run lint` blocks their imports).
 
-- `server.js` runs the Remix v3 server. Its router ([app/router.js](mdc:app/router.js)) answers what it can and forwards every other request to the React Router app.
-- **React and React Router code is legacy** (`app/root.jsx`, `app/entry.server.jsx`, the React Router route modules in `app/routes/**` and the config in `app/routes.js`, React components and hooks). Fix bugs in it, but do not extend it: no new React Router route modules, React components, or React-only dependencies. If a task needs a new page before its surface has moved to Remix (plan Phases 3–5), ask first.
-- New server code uses Remix v3 APIs in the Remix router; new UI uses `remix/component`.
-- **Native Remix handlers** live in `app/routes/**` next to the legacy modules. The named export `routes` of `app/routes.js` is the Remix route map; it mirrors the file tree, and a node's leaves are its methods (`index`/`show` GET, `create`/`action` POST, `update` PATCH, `replace` PUT, `destroy` DELETE). Each handler module (`.js`) default-exports `createController(routes.<node>, { middleware?, actions })`; a group's `_layout.js` exports its `middleware` and `controllers`; `app/router.js` maps them (`mapController` answers missing methods with `405` + `Allow`). Return error responses, never throw them. Route tests use `fetchApp` from `#/test/helpers/router`. A URL that moves leaves the React Router config in the same change.
 - For Remix v3 APIs, read the installed version's docs: `node_modules/remix/INDEX.md` and `node_modules/remix/guides/`. Do not rely on memory or web results.
+- `server.js` serves the router of [app/router.js](mdc:app/router.js), which answers every request. Routes: see [routes.mdc](mdc:.cursor/rules/routes.mdc); UI: see [ui.mdc](mdc:.cursor/rules/ui.mdc).
 - Shop-, theme- or plugin-facing changes add a note to [docs/upgrading/remix-v3.md](mdc:docs/upgrading/remix-v3.md).
 
 ## Core
@@ -29,9 +26,9 @@ bermooda is moving fully to Remix v3 and dropping React and React Router: [migra
 ## Imports and logging
 
 - For imports inside `app/`, use the `#/*` alias instead of deep relative paths (`#/*` maps to `./app/*` through the `imports` field of `package.json`).
-- **Exception — themes and plugins:** inside `app/themes/<slug>/` and `app/plugins/<slug>/`, import sibling files in the same theme/plugin with **relative** paths. Keep `#/…` only for core app modules (`#/core`, `#/components`, `#/libs`, `#/utils`, etc.). Outside themes/plugins, continue to load them via `#/themes/…` and `#/plugins/…`.
+- **Exception — themes and plugins:** inside `app/themes/<slug>/` and `app/plugins/<slug>/`, import sibling files in the same theme/plugin with **relative** paths. Keep `#/…` only for core app modules (`#/core`, `#/libs`, `#/ui`, `#/utils`, etc.). Outside themes/plugins, continue to load them via `#/themes/…` and `#/plugins/…`.
 - Name the file in every relative and `#/` import, extension included (`#/core/cart/index.server.js`, `./folder/index.js`); `oxlint` enforces it outside themes and plugins. Import JSON with `with { type: 'json' }`.
-- On the server, use `#/utils/logger.server` for logging; avoid `console.log`.
+- On the server, use `#/utils/logger.server.js` for logging; avoid `console.log`.
 
 ## Validation
 

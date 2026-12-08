@@ -1,0 +1,33 @@
+---
+description: Rules for Remix UI in app/ui, themes and emails
+globs: app/ui/**/*.jsx,app/ui/**/*.js,app/themes/**/*.jsx,app/emails/**/*.jsx
+alwaysApply: false
+---
+
+# UI (minimal)
+
+All UI is `remix/component` (not React); the root `tsconfig.json` sets the JSX runtime, themes ship their own. Read [app/ui/README.md](mdc:app/ui/README.md) before adding a primitive or island. Favor existing patterns in nearby files.
+
+## Placement
+
+- UI kit primitives and islands in `app/ui/public/`; icons from `#/ui/public/icons/` (`npm run icons:generate` after importing a new one).
+- Admin back-office pages in `app/ui/admin/`, their islands in `app/ui/admin/public/`.
+- Shared page chrome (document, error and 404 pages) in `app/ui/`; storefront page plumbing in `app/ui/storefront/`.
+- **Storefront page UI** in `app/themes/<name>/components/`, not in `app/ui/`.
+- Email templates in `app/emails/`.
+- Keep data loading and mutations in route handlers and `app/core`, not in UI components.
+
+## Boundaries
+
+- Components render on the server. An island (`clientEntry`, in a `public/` folder) is the only code the browser runs: keep it small and pass it serializable props.
+- The asset server serves only `public/` folders, never `*.server.*` or tests.
+- Read per-request values with `getT(handle)`, `getLocale(handle)`, `getFormatPrice(handle)` (`#/ui/app-context.jsx`; themes via `#/core/storefront/sdk.js`).
+- Move business workflows to `app/core` when logic grows beyond view orchestration.
+- Theme components receive data via props; do not import `app/core/*.server` modules from theme code.
+
+## Naming and imports
+
+- File names are lowercase and hyphenated; component functions are PascalCase.
+- Use `#/*` imports that name the file (`#/ui/public/button.jsx`).
+- In `app/themes/<slug>/`, import sibling theme modules with relative paths; keep `#/…` for core app modules (`#/core`, `#/ui`, `#/libs`, etc.).
+- Document component props with JSDoc — follow `app/ui/admin/` patterns; see [jsdoc-types.mdc](mdc:.cursor/rules/jsdoc-types.mdc).
