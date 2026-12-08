@@ -1,9 +1,7 @@
 # app/ui: Remix pages and the UI kit
 
-Everything here is `remix/component` (this folder's `tsconfig.json` sets the
-JSX runtime; React files must not live under it). React UI stays in
-`app/components/` until its surface moves (see the
-[migration plan](../../docs/superpowers/plans/2026-12-03-remix-v3-migration.md)).
+Everything here is `remix/component` (the root `tsconfig.json` sets the JSX
+runtime for all of `app/`).
 
 | Path              | What                                                                                                        |
 | ----------------- | ----------------------------------------------------------------------------------------------------------- |

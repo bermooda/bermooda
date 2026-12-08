@@ -1,8 +1,8 @@
 # Email Templates
 
 This directory contains the email templates and send helpers for the application.
-Templates are `remix/component` components (this directory's `tsconfig.json`
-sets the JSX runtime), rendered to HTML by `renderEmail` in
+Templates are `remix/component` components (the root `tsconfig.json` sets the
+JSX runtime), rendered to HTML by `renderEmail` in
 `#/emails/render.server`.
 
 Transport defaults to the **built-in Nodemailer (SMTP)** provider, configured via
