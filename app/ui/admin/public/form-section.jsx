@@ -1,6 +1,7 @@
-// app/ui/admin/form-section.jsx
+// app/ui/admin/public/form-section.jsx
 // Two-column form section: title and description left, fields right (port
-// of app/components/admin/form-section.jsx, same markup and classes).
+// of app/components/admin/form-section.jsx, same markup and classes). In
+// `public/` so islands can render it too.
 
 import { cx } from '#/ui/public/cx';
 

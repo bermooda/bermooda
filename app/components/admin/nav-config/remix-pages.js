@@ -43,6 +43,19 @@ export const REMIX_ADMIN_PAGES = Object.freeze([
   '/admin/discounts',
   '/admin/discounts/new',
   '/admin/discounts/:id',
+  '/admin/categories',
+  '/admin/categories/new',
+  '/admin/categories/:id',
+  '/admin/collections',
+  '/admin/collections/new',
+  '/admin/collections/:id',
+  '/admin/pages',
+  '/admin/pages/new',
+  '/admin/pages/:id',
+  '/admin/menus',
+  '/admin/channels',
+  '/admin/channels/new',
+  '/admin/channels/:id',
 ]);
 
 /**

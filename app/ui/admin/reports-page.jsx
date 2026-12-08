@@ -6,9 +6,9 @@
 
 import { Breadcrumbs } from '#/ui/admin/breadcrumbs';
 import { Card, CardHeader } from '#/ui/admin/card';
-import { FormSection } from '#/ui/admin/form-section';
 import { PageHeader } from '#/ui/admin/page-header';
 import { ErrorAlert } from '#/ui/admin/public/alert';
+import { FormSection } from '#/ui/admin/public/form-section';
 import { Stat } from '#/ui/admin/stat';
 import { Table, TBody, Td, Th, THead } from '#/ui/admin/table';
 import { Toolbar } from '#/ui/admin/toolbar';

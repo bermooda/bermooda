@@ -150,6 +150,56 @@ export const routes = remixRoute({
         action: post('/admin/discounts/:id'),
       },
     },
+    categories: {
+      index: get('/admin/categories'),
+      action: post('/admin/categories'),
+      new: {
+        index: get('/admin/categories/new'),
+        action: post('/admin/categories/new'),
+      },
+      $id: {
+        show: get('/admin/categories/:id'),
+        action: post('/admin/categories/:id'),
+      },
+    },
+    collections: {
+      index: get('/admin/collections'),
+      new: {
+        index: get('/admin/collections/new'),
+        action: post('/admin/collections/new'),
+      },
+      $id: {
+        show: get('/admin/collections/:id'),
+        action: post('/admin/collections/:id'),
+      },
+    },
+    pages: {
+      index: get('/admin/pages'),
+      new: {
+        index: get('/admin/pages/new'),
+        action: post('/admin/pages/new'),
+      },
+      $id: {
+        show: get('/admin/pages/:id'),
+        action: post('/admin/pages/:id'),
+      },
+    },
+    menus: {
+      index: get('/admin/menus'),
+      action: post('/admin/menus'),
+    },
+    channels: {
+      index: get('/admin/channels'),
+      action: post('/admin/channels'),
+      new: {
+        index: get('/admin/channels/new'),
+        action: post('/admin/channels/new'),
+      },
+      $id: {
+        show: get('/admin/channels/:id'),
+        action: post('/admin/channels/:id'),
+      },
+    },
   },
 
   // Better Auth APIs, every method (admin staff, shop customers)
@@ -696,19 +746,7 @@ export default [
         'products/:id/merchandising',
         'routes/admin/products/$id/merchandising.jsx'
       ),
-      // Categories (P5-4)
-      route('collections', 'routes/admin/collections/index.jsx'),
-      route('collections/new', 'routes/admin/collections/new.jsx'),
-      route('collections/:id', 'routes/admin/collections/$id.jsx'),
       route('import', 'routes/admin/import/index.jsx'),
-      route('categories', 'routes/admin/categories/index.jsx'),
-      route('categories/new', 'routes/admin/categories/new.jsx'),
-      route('categories/:id', 'routes/admin/categories/$id.jsx'),
-      // Content (W5)
-      route('pages', 'routes/admin/pages/index.jsx'),
-      route('pages/new', 'routes/admin/pages/new.jsx'),
-      route('pages/:id', 'routes/admin/pages/$id.jsx'),
-      route('menus', 'routes/admin/menus/index.jsx'),
       // Orders (P5-5)
       route('orders', 'routes/admin/orders/index.jsx'),
       route('orders/:id', 'routes/admin/orders/$id.jsx'),
@@ -741,9 +779,6 @@ export default [
         'marketing/sequences/new',
         'routes/admin/marketing/sequences/new.jsx'
       ),
-      route('channels', 'routes/admin/channels/index.jsx'),
-      route('channels/new', 'routes/admin/channels/new.jsx'),
-      route('channels/:id', 'routes/admin/channels/$id.jsx'),
       // Themes (P5-8)
       route('themes', 'routes/admin/themes/index.jsx'),
       // Plugins (P5-9)

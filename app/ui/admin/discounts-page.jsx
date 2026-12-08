@@ -7,7 +7,6 @@ import { Badge } from '#/ui/admin/badge';
 import { Breadcrumbs } from '#/ui/admin/breadcrumbs';
 import { EditorActions } from '#/ui/admin/editor-actions';
 import { EmptyState } from '#/ui/admin/empty-state';
-import { FormSection } from '#/ui/admin/form-section';
 import { formatShortDate } from '#/ui/admin/format';
 import { PageHeader } from '#/ui/admin/page-header';
 import { Pagination } from '#/ui/admin/pagination';
@@ -18,6 +17,7 @@ import {
   DiscountTypeFields,
   DiscountTypeLabel,
 } from '#/ui/admin/public/discount-type';
+import { FormSection } from '#/ui/admin/public/form-section';
 import { SearchField } from '#/ui/admin/search-field';
 import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/table';
 import { Toolbar, ToolbarGroup } from '#/ui/admin/toolbar';

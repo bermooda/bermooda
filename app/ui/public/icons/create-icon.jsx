@@ -42,8 +42,8 @@ export function createIcon(name, svg, body) {
   /** @param {import('remix/component').Handle<Record<string, unknown>>} handle */
   const Icon = (handle) => () => (
     <svg {...svg} {...handle.props}>
-      {paths.map((attrs) => (
-        <path {...attrs} />
+      {paths.map((attrs, index) => (
+        <path key={index} {...attrs} />
       ))}
     </svg>
   );
