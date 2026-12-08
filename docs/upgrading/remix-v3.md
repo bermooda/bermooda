@@ -331,3 +331,19 @@ The lists and editors under `/admin/categories`, `/admin/collections`, `/admin/p
 - `AutoSubmitSelect` takes `form` (the id of a form outside the select) and `ariaLabel`.
 - Links to the PDF downloads carry `data-rmx-document`, as a download must load as a document.
 - A failed order action re-renders the page with `400` (React answered `200`). An unknown order answers the `404` page.
+
+### Quotes, subscriptions and inventory
+
+`/admin/quotes`, `/admin/quotes/new`, `/admin/quotes/:id`, `/admin/subscriptions`, `/admin/subscriptions/new`, `/admin/subscriptions/:id`, `/admin/inventory` and `/admin/inventory/new` are served by Remix, in the Remix shell.
+
+#### Shop owners
+
+- The quote, subscription plan and inventory pages work as before.
+- A form that cannot be saved because of a problem on the server now says "Could not create quote." (or plan, or location) instead of the technical error. Validation messages, such as a missing plan name, are unchanged.
+- A location code that is already taken shows "A record with that value already exists." and keeps what you typed. It used to show the error page.
+
+#### Custom code
+
+- The React route modules of these pages are gone, and so are `#/components/admin/quote-editor`, `#/components/admin/subscription-plan-editor` and `#/components/admin/inventory-location-editor`. The views are `app/ui/admin/{quotes,subscriptions,inventory}-page.jsx`; the handlers are in `app/routes/admin/{quotes,subscriptions,inventory}/`.
+- New `adminFormErrorMessage(err, { message, source, metadata })` in `#/libs/api/admin-ui/index.server` gives the message an admin form shows for a failed save; errors other than domain and duplicate errors are logged and alerted.
+- A failed save re-renders the form with `400` (React answered `200`). An unknown quote or plan answers the `404` page.
