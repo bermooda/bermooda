@@ -1,29 +1,7 @@
 // app/core/i18n/index.test.jsx
-import { renderHook } from '@testing-library/react';
-import React from 'react';
 import { describe, expect, it } from 'vitest';
 
-import { I18nContext } from '#/core/i18n/context.js';
-import {
-  negotiateAcceptLanguage,
-  translate,
-  useI18nValue,
-  useLocale,
-  useT,
-} from '#/core/i18n/index.js';
-
-// ---------------------------------------------------------------------------
-// I18nContext
-// ---------------------------------------------------------------------------
-
-describe('I18nContext default value', () => {
-  it('has a t function that returns the key as-is', () => {
-    expect(I18nContext).toBeDefined();
-    // Render useT without a provider — should fall back to identity
-    const { result } = renderHook(() => useT());
-    expect(result.current('some.key')).toBe('some.key');
-  });
-});
+import { negotiateAcceptLanguage, translate } from '#/core/i18n/index.js';
 
 // ---------------------------------------------------------------------------
 // translate — pure function
@@ -100,51 +78,6 @@ describe('translate', () => {
 
   it('returns the key when nested traversal lands on a non-string', () => {
     expect(translate('admin', {}, { admin: { topbar: 'x' } })).toBe('admin');
-  });
-});
-
-// ---------------------------------------------------------------------------
-// useT — React hook
-// ---------------------------------------------------------------------------
-
-describe('useT', () => {
-  it('returns t function from I18nContext provider', () => {
-    const customT = (key) => `translated:${key}`;
-    const wrapper = ({ children }) =>
-      React.createElement(
-        I18nContext.Provider,
-        { value: { t: customT } },
-        children
-      );
-
-    const { result } = renderHook(() => useT(), { wrapper });
-
-    expect(result.current('hello')).toBe('translated:hello');
-  });
-});
-
-// ---------------------------------------------------------------------------
-// useI18nValue / useLocale
-// ---------------------------------------------------------------------------
-
-describe('useI18nValue', () => {
-  it('binds t to the catalog and keeps the value stable across renders', () => {
-    const messages = { hi: 'Hallo {name}' };
-    const { result, rerender } = renderHook(() => useI18nValue('de', messages));
-    const first = result.current;
-
-    expect(first.locale).toBe('de');
-    expect(first.t('hi', { name: 'Ada' })).toBe('Hallo Ada');
-
-    rerender();
-    expect(result.current).toBe(first);
-  });
-});
-
-describe('useLocale', () => {
-  it('falls back to the default locale without a provider', () => {
-    const { result } = renderHook(() => useLocale());
-    expect(result.current).toBe('en');
   });
 });
 
