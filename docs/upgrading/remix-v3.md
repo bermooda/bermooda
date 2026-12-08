@@ -443,3 +443,23 @@ The shop's own code now runs on Node without import rewriting: every relative an
 - Imports in the shop's code must name the file: `#/core/cart/index.server.js`, not `#/core/cart/index.server`; `./folder/index.js`, not `./folder`. Node fails with `ERR_MODULE_NOT_FOUND` (or `ERR_UNSUPPORTED_DIR_IMPORT`) otherwise, and `npm run lint` reports `import/extensions`. To convert your files, replace each extensionless specifier with the file it resolves to.
 - Vitest resolves `#/*` through `package.json` too; `vitest.config.js` has no alias anymore.
 - The Node loader no longer rewrites `import.meta.env.{SSR,DEV,PROD}` (nothing in `app/` used them since Phase 4).
+
+### React is gone
+
+#### Shop owners
+
+- `react`, `react-dom`, `react-router`, `@react-router/dev`, `@react-router/node`, `@headlessui/react`, `@heroicons/react`, `@dnd-kit/react`, `@dnd-kit/helpers`, `clsx`, `sonner`, `@types/react`, `@types/react-dom` and `@testing-library/{dom,react,jest-dom}` are no longer dependencies. Run `npm install` after updating. `react` may still appear in `node_modules`: better-auth and Prisma Studio pull it in for their own use.
+- `jsconfig.json` is replaced by `tsconfig.json` (same paths and checks, plus `"jsxImportSource": "remix/component"` for all of `app/`). `app/ui/tsconfig.json` and `app/emails/tsconfig.json` are deleted. If your editor pointed at `jsconfig.json`, point it at `tsconfig.json`.
+- `npm run visual:ui -- fidelity` is removed (it compared the UI kit with the React admin components); `check`, `capture` and `compare` stay.
+
+#### Theme and plugin authors
+
+- `npm run lint` reports `no-restricted-imports` for `react`, `react-dom`, `react-router`, `@react-router/*`, `@headlessui/react`, `@heroicons/react`, `@dnd-kit/*` and `sonner` in `app/`, including `app/themes/` and `app/plugins/` (an extension with its own `.oxlintrc.json` uses that instead). Contract 2 extensions use none of them. Icons come from `#/ui/public/icons/{outline-24,solid-24,solid-20}.js`.
+
+#### Custom code
+
+- Deleted: `app/components/` and `app/hooks/` (the last React components and hooks), `#/core/i18n/context` (`I18nContext`), and `useT`, `useLocale`, `useI18nValue` (`#/core/i18n`, `#/core`). Remix code reads the same values with `getT(handle)`, `getLocale(handle)` from `#/ui/app-context`.
+- The admin nav config moved from `#/components/admin/nav-config` to `#/ui/admin/nav-config.js`.
+- `handleError` (`#/libs/error/index.server.js`) returns `dataWithStatus({ error, success: false }, status)`, with the same `{ data, init: { status } }` shape as React Router's `data()` before. `isDataWithStatus(value)` recognizes it; nothing checks `type === 'DataWithResponseInit'` anymore.
+- `npm run icons:generate` reads the SVG files of the `heroicons` package (a dev dependency) instead of rendering `@heroicons/react`. It collects icon names from kit imports and keeps every icon a module already exports. `node scripts/generate-icons.mjs --check` compares the committed modules without writing them.
+- `fetchApp` (`#/test/helpers/router.js`) no longer sends unmatched admin URLs to a React Router stand-in (the router has had no fallback since 6.1).
