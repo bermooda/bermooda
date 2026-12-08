@@ -357,7 +357,7 @@ Port order (simplest first, so the UI kit matures before the hard screens):
 5. **5.5 Order operations**, in two PRs: 5.5a orders (list, detail, documents), returns, shipment documents; 5.5b quotes, subscriptions, inventory.
 6. **5.6 The hard screens**, in two PRs: 5.6a products (list, new, editor with sortable media and variants, merchandising); 5.6b marketing (index, segments, campaigns, sequences), import, POS. The last one deletes the React `_layout.jsx` and the `/admin` entries of `FALLBACK_PATTERNS`.
 
-Progress: 5.1 merged (#258), 5.2 merged (#259). 5.3 on branch `claude/sleepy-lovelace-02yq0h`.
+Progress: 5.1 merged (#258), 5.2 merged (#259). 5.3 merged (#261). 5.4a on branch `claude/sleepy-lovelace-02yq0h`.
 
 Each group PR:
 
@@ -367,10 +367,10 @@ Each group PR:
 
 Cleanup (§1.2):
 
-- [ ] Replace per-row `onClick`/`onKeyDown` navigation on `tr[role="link"]` (dashboard, orders, customers, companies, quotes, …) with one delegated handler plus a real link in each row. Same visuals, better accessibility (Spike C pattern). (5.3: the dashboard's recent orders use `data-href` and the delegated handler in `#/ui/public/entry`.)
+- [ ] Replace per-row `onClick`/`onKeyDown` navigation on `tr[role="link"]` (dashboard, orders, customers, companies, quotes, …) with one delegated handler plus a real link in each row. Same visuals, better accessibility (Spike C pattern). (5.3: the dashboard's recent orders use `data-href` and the delegated handler in `#/ui/public/entry`. 5.4a: also customers, customer groups, companies, price lists and discounts.)
 - [ ] Fix the mobile-drawer stacking bug (sticky table header painted above the backdrop) by using the native `<dialog>`. Sign off its visual diff. (5.2: the drawer is a native `<dialog>`. 5.3: on `/admin/audit-log`, scrolled, on a phone, `master` paints the sticky table header above the drawer's backdrop and the Remix drawer does not; the before/after screenshot is in the 5.3 PR for sign-off.)
 - [x] Replace `console.error` in `routes/admin/reset-password.jsx` with proper error handling (5.1: `handleError`; an unknown token is a user error, not an alert).
-- [ ] Merge the editor components' repeated form/pending/error patterns into the shared form islands.
+- [ ] Merge the editor components' repeated form/pending/error patterns into the shared form islands. (5.4a: the six ported editors share `EditorActions` (Cancel + `PendingButton` bar), `BackLink`, `NewLink` and the `ErrorAlert`/`SuccessAlert` islands.)
 
 Phase 5 findings:
 
@@ -396,6 +396,13 @@ Phase 5 findings:
 - **`data-hydrated` only marks document loads**: a client navigation replaces `<html>` and its attributes, so after the sign-in redirect (now Remix to Remix) the flag is gone. Checks that wait for it after a client navigation should wait for the network instead.
 - **CSV export links carry `data-rmx-document`**, or `run()` would fetch the download as a frame.
 - **`contract:verify` failed on `master`** (123/124): #260 added `Customer.image`, so `GET /api/admin/v1/customers/:id` returns `image: null`, without a re-recorded snapshot. Re-recorded from a fresh database in its own commit.
+- **5.4a (customers and pricing).** `/admin/customers` (+ `new`, `search`, `:id`), `/admin/customer-groups`, `/admin/companies`, `/admin/price-lists` (each + `new`, `:id`), `/admin/gift-cards` (+ `new`) and `/admin/discounts` (+ `new`, `:id`) are Remix pages; the React editors and the React combobox are deleted. Gates: lint, 179 test files / 1847 tests, build, extension smoke build, `contract:verify` 124/124 on a fresh database, `visual:admin` 272/272 within 0.10 %: 266 at 0 px, 6 at 52–73 px (below). Playwright, 43 checks: the React shell's nav links and command palette open the moved pages; row click and Enter; profile save; the JSON export downloads and the page stays; erase asks `confirm()`; customer → React order page; the member picker (typing searches, `aria-expanded`, arrows move `aria-activedescendant`, Enter picks, Escape restores the pick, the chevron opens the list, an outside click closes it, added members drop out of the results); the discount type switches the value label, placeholder, currency field and header badge; create, save, toggle and delete (after `confirm()`); the gift card amount step follows the currency; a price list entry is saved; a duplicate email shows its error; no console errors.
+- **The 6 visual diffs are text-node merging, not a design change.** React renders `{title}{' '}·{' '}{…}` and `+{price}` as several text nodes and Remix as one run, so glyph positions shift by a subpixel (customer detail on mobile, VIP price list). The HTML text is identical.
+- **The member picker is a custom ARIA combobox island** (`CustomerPicker`). `@remix-run/ui/combobox` filters the options it has and closes when nothing matches, so it cannot show server results with "Searching…" and "No customers" rows. It keeps Headless UI's behavior: focus or click on the input only preloads the results, while typing, ArrowDown or the chevron button opens the list, and closing restores the picked label.
+- **Island children are serialized into the page, and `unsafeHTML` does not survive that.** An icon passed as children to an island (the discount list's delete button) threw "Invalid innerHTML prop" when it hydrated. Pass plain data instead (`ConfirmButton`'s `icon` prop) and let the island render the icon.
+- **`confirm()` before destructive actions is kept** with a small `ConfirmButton` island; without JavaScript the form submits directly, as the React buttons' `onClick` did.
+- **Downloads posted from a form need `data-rmx-document` on the form** (the customer data export), like the CSV links in 5.3, or `run()` would treat the JSON response as a frame.
+- **Unexpected errors in the editors go through `handleError`** and re-render the form with its `400`; known errors (duplicate email or code, validation) keep their messages.
 
 ### Phase 6: Remove React Router, React, and Vite
 
