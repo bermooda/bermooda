@@ -244,3 +244,22 @@ The lists, editors and detail pages under `/admin/customers` (with `/admin/custo
 - The React route modules of these pages are gone, and so are `#/components/admin/{customer,customer-group,company,price-list,gift-card,discount}-editor`, `#/components/admin/customer-member-combobox` and `#/components/admin/form/combobox` (it had no other user). The handlers are in `app/routes/admin/{customers,customer-groups,companies,price-lists,gift-cards,discounts}/` (`index.js`, `new.js`, `$id.js`, and `customers/search.js`); the views are `app/ui/admin/*-page.jsx`.
 - `GET /admin/customers/search` still answers `{ customers: [{ id, email, name }] }` for `q`, `limit` and repeated `exclude`; it now needs an admin session through the Remix admin middleware (a signed-out request redirects to sign-in, as before).
 - New shared admin pieces: `NewLink` (`#/ui/admin/primary-link`), `EditorActions` and `BackLink` (`#/ui/admin/editor-actions`), and the islands `ConfirmButton`, `CustomerPicker`, `DiscountTypeFields`/`DiscountTypeLabel` and `GiftCardAmountFields` in `app/ui/admin/public/`.
+
+### Categories, collections, pages, menus and channels
+
+The lists and editors under `/admin/categories`, `/admin/collections`, `/admin/pages`, `/admin/menus` and `/admin/channels` are Remix pages in the Remix shell.
+
+#### Shop owners
+
+- **Reordering categories** works as before, by dragging a row's grip or with the keyboard (focus the grip, Space or Enter to pick it up, arrow keys to move it among its siblings, Space or Enter to drop, Escape to cancel). A drop saves the order and the list comes back with the new positions.
+- **Locale tabs** in the category and page editors switch the fields shown, as before. The page editor saves the shown locale only, as before, and stays on it after saving; each locale's fields keep their own values while you switch.
+- **Menus**: the menu pills now always show the chosen menu's items (the editor could keep the previous menu's items until a reload). Items are reordered by drag or keyboard, as categories are.
+- Collections and channels: an unexpected error while saving shows as an error message on the form instead of the error page. Delete still asks with the browser's confirmation dialog.
+
+#### Custom code
+
+- The React route modules of these pages are gone, and so are `#/components/admin/{category,collection,page,channel}-editor`. The handlers are in `app/routes/admin/{categories,collections,pages,menus,channels}/`; the views are `app/ui/admin/*-page.jsx`.
+- `#/core/collections` has `parseCollectionAdminForm(formData)` and `loadCollectionAdminEditorOptions(selectedProductIds)`, the form parsing and options the collection editor routes used to inline.
+- Moved to `app/ui/admin/public/` so islands can render them: `FormSection` (`#/ui/admin/public/form-section`) and `Badge` (`#/ui/admin/public/badge`; `#/ui/admin/badge` still exports it).
+- `createSortable` (`#/ui/public/sortable`) is the reorder behavior of the kit `SortableList`, for islands that render their own rows. New admin islands: `CategoryTree`, `LocaleTabs`, `CollectionItemsSection`/`CollectionTypeBadge` and `MenuItems`; `SlugField` and `SeoFields` are ported to `#/ui/admin/slug-field` and `#/ui/admin/seo-fields`.
+- Kit icons render their paths as `<path>` elements instead of `innerHTML` (same markup), so an icon can be passed to an island, as children or inside other props.
