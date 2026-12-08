@@ -223,3 +223,24 @@ The signed-in admin chrome (sidebar, user menu, color mode, mobile drawer, comma
 - The admin list components have Remix ports in `app/ui/admin/` (`table`, `card`, `stat`, `badge` with `OrderStatusBadge`, `empty-state`, `toolbar`, `pagination`, `filter-pills`, `search-field`, `breadcrumbs`); the React ones stay for the pages that have not moved. `Pagination` takes the list's query string (`search`) instead of `onPageChange`, and `FilterPills` options are links (`href`).
 - `getAdminSlotBlockComponents(slotName, slotProps)` (`#/core/admin/slots/index.server`) returns the blocks of a slot that render, as `{ pluginId, component }`, for Remix admin pages; `AdminSlotBlocks` (`#/ui/admin/slot-blocks`) renders them.
 - `REMIX_ADMIN_PAGES` and `isRemixAdminPage(href)` (`#/components/admin/nav-config/remix-pages`) list the admin pages Remix serves, for React code that links to them: the React shell's nav links and command palette load those pages as documents. A test keeps the list equal to the Remix route map.
+
+### Customers, customer groups, companies, price lists, gift cards and discounts
+
+The lists, editors and detail pages under `/admin/customers` (with `/admin/customers/search`), `/admin/customer-groups`, `/admin/companies`, `/admin/price-lists`, `/admin/gift-cards` and `/admin/discounts` are Remix pages in the Remix shell.
+
+#### Shop owners
+
+- **Saving, adding and deleting post the form**: the editors and detail pages show the same success and error messages as before. An unexpected error (a database failure, say) now shows as an error message on the form instead of the error page.
+- The discount list's activate and delete buttons post the form and return to the same list, search and page included.
+- Delete and erase still ask with the browser's confirmation dialog.
+- The member picker of customer groups and companies searches customers as you type, as before; arrow keys, Enter and Escape work in it.
+
+#### Plugin authors
+
+- `customer.detail` blocks render as Remix components on the customer page, so their islands work there, and receive the same `customer` prop. A block that throws or renders nothing is left out.
+
+#### Custom code
+
+- The React route modules of these pages are gone, and so are `#/components/admin/{customer,customer-group,company,price-list,gift-card,discount}-editor`, `#/components/admin/customer-member-combobox` and `#/components/admin/form/combobox` (it had no other user). The handlers are in `app/routes/admin/{customers,customer-groups,companies,price-lists,gift-cards,discounts}/` (`index.js`, `new.js`, `$id.js`, and `customers/search.js`); the views are `app/ui/admin/*-page.jsx`.
+- `GET /admin/customers/search` still answers `{ customers: [{ id, email, name }] }` for `q`, `limit` and repeated `exclude`; it now needs an admin session through the Remix admin middleware (a signed-out request redirects to sign-in, as before).
+- New shared admin pieces: `NewLink` (`#/ui/admin/primary-link`), `EditorActions` and `BackLink` (`#/ui/admin/editor-actions`), and the islands `ConfirmButton`, `CustomerPicker`, `DiscountTypeFields`/`DiscountTypeLabel` and `GiftCardAmountFields` in `app/ui/admin/public/`.
