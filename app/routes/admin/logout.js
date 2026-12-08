@@ -3,11 +3,11 @@
 
 import { createController } from 'remix/router';
 
-import logger from '#/utils/logger.server';
-import { adminAuth } from '#/libs/auth/admin/index.server';
-import { redirectWithCookies } from '#/libs/auth/admin/pages.server';
+import logger from '#/utils/logger.server.js';
+import { adminAuth } from '#/libs/auth/admin/index.server.js';
+import { redirectWithCookies } from '#/libs/auth/admin/pages.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 /**
  * Signs out and redirects to `/admin/login`, clearing the session cookies

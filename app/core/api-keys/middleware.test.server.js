@@ -2,7 +2,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#/core/api-keys/index.server', () => ({
+vi.mock('#/core/api-keys/index.server.js', () => ({
   validateApiKey: vi.fn(),
   apiKeyCanAccessAdminApi: vi.fn((scopes) =>
     (scopes ?? []).some((s) => s === 'admin' || s.includes(':'))
@@ -17,12 +17,12 @@ vi.mock('#/core/api-keys/index.server', () => ({
 import {
   apiKeyCanAccessAdminApi,
   validateApiKey,
-} from '#/core/api-keys/index.server';
+} from '#/core/api-keys/index.server.js';
 import {
   adminApiKeyContext,
   adminApiKeyMiddleware,
   requireAdminApiScope,
-} from '#/core/api-keys/middleware.server';
+} from '#/core/api-keys/middleware.server.js';
 
 /**
  * Runs a middleware the way the router does.

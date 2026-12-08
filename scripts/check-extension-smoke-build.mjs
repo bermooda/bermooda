@@ -48,11 +48,11 @@ function checkServerLoadsExtension() {
   const tmp = mkdtempSync(join(tmpdir(), 'bermooda-smoke-'));
   const script = `
     import { createRequire } from 'node:module';
-    const { discoverThemes } = await import('#/core/themes/index.server');
+    const { discoverThemes } = await import('#/core/themes/index.server.js');
     await discoverThemes();
     const theme = await import('./app/themes/${fixturePkg.bermooda.slug}/index.js');
     const require = createRequire(${JSON.stringify(join(THEME_DIR, 'index.js'))});
-    const { assets } = await import('#/assets.server');
+    const { assets } = await import('#/assets.server.js');
     const served = {};
     for (const path of ${JSON.stringify(ASSET_PROBES)}) {
       const response = await assets.fetch(new Request('http://shop.test' + path));

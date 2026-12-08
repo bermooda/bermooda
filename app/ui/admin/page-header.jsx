@@ -2,7 +2,7 @@
 // The admin page top: breadcrumbs, title, subtitle and actions (port of
 // app/components/admin/page-header.jsx, same markup and classes).
 
-import { cx } from '#/ui/public/cx';
+import { cx } from '#/ui/public/cx.js';
 
 /**
  * Stacks on mobile, a row on `sm+`. With `sticky` the title/actions row pins

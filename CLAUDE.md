@@ -17,7 +17,7 @@ bermooda is moving fully to Remix v3 and dropping React and React Router. See th
 - **Native Remix handlers** live in `app/routes/**` next to the legacy modules. The named export `routes` of `app/routes.js` is the Remix route map; it mirrors the file tree, and a node's leaves are its methods (`index`/`show` GET, `create`/`action` POST, `update` PATCH, `replace` PUT, `destroy` DELETE). Each handler module (`.js`) default-exports `createController(routes.<node>, { middleware?, actions })`; a group's `_layout.js` exports its `middleware` and `controllers`; `app/router.js` maps them (`mapController` answers missing methods with `405` + `Allow`). Return error responses, never throw them. Route tests use `fetchApp` from `#/test/helpers/router`. A URL that moves leaves the React Router config in the same change.
 - For Remix v3 APIs, read the docs of the installed version: `node_modules/remix/INDEX.md` and `node_modules/remix/guides/`. Do not rely on memory or web results: Remix v3 differs from Remix 1/2 and from React Router.
 - A change that affects shops, themes or plugins adds a note to [docs/upgrading/remix-v3.md](docs/upgrading/remix-v3.md).
-- Node ≥ 24.3. `npm start` and `npm run dev:server` run `server.js` from source under the Node loader hooks in `scripts/node-loader/` (which resolve `#/…` and extensionless imports). Server code finds themes, plugins and catalogs at runtime with `#/core/extensions/discovery.server`; do not add `import.meta.glob` on the server.
+- Node ≥ 24.3. `npm start` and `npm run dev:server` run `server.js` from source with `remix/node-tsx` and the hooks in `scripts/node-loader/` (which resolve the `#/…` and extensionless imports of installed themes and plugins; the shop's own code resolves natively). Server code finds themes, plugins and catalogs at runtime with `#/core/extensions/discovery.server`; do not add `import.meta.glob` on the server.
 
 ## Core
 
@@ -27,9 +27,9 @@ bermooda is moving fully to Remix v3 and dropping React and React Router. See th
 
 ## Imports and logging
 
-- For imports inside `app/`, use the `#/*` alias instead of deep relative paths (`#/*` maps to `./app/`: [vite.config.js](vite.config.js) for Vite, `scripts/node-loader/` for Node).
+- For imports inside `app/`, use the `#/*` alias instead of deep relative paths (`#/*` maps to `./app/*` through the `imports` field of [package.json](package.json)).
 - **Exception — themes and plugins:** inside `app/themes/<slug>/` and `app/plugins/<slug>/`, import sibling files in the same theme/plugin with **relative** paths. Keep `#/…` only for core app modules (`#/core`, `#/components`, `#/libs`, `#/utils`, etc.). Outside themes/plugins, continue to load them via `#/themes/…` and `#/plugins/…`.
-- Do not include file extensions in imports (except `.json` when required).
+- Name the file in every relative and `#/` import, extension included (`#/core/cart/index.server.js`, `./page.jsx`, `./folder/index.js`); Node resolves them natively. `oxlint` enforces it outside themes and plugins. Import JSON with `with { type: 'json' }`.
 - On the server, use `#/utils/logger.server` for logging; avoid `console.log`.
 
 ## Validation

@@ -5,7 +5,7 @@
 
 import { unsafeHTML } from 'remix/component';
 
-import { serializeJsonLd } from '#/core/seo/input';
+import { serializeJsonLd } from '#/core/seo/input/index.js';
 
 /**
  * @typedef {{ title?: string, name?: string, property?: string, content?: string, tagName?: 'link', rel?: string, href?: string, hrefLang?: string }} MetaTag

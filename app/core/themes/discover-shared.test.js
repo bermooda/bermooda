@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildMergedThemeManifest,
   indexThemeManifest,
-} from '#/core/themes/discover-shared';
+} from '#/core/themes/discover-shared.js';
 
 const validPkg = {
   name: '@bermooda/theme-aurora',

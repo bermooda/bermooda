@@ -1,16 +1,16 @@
 // app/core/subscriptions/index.server.js
 // Recurring billing foundation (Stripe subscription mode).
 
-import logger from '#/utils/logger.server';
-import prisma from '#/libs/prisma.server';
+import logger from '#/utils/logger.server.js';
+import prisma from '#/libs/prisma.server.js';
 import {
   buildPaginationMeta,
   buildPrismaPagination,
   parseListPagination,
   readQueryParam,
-} from '#/libs/prisma/pagination/index.server';
-import { loadProductTitleMap } from '#/core/catalog/translations.server';
-import { listRecentVariantsForInventory } from '#/core/inventory/index.server';
+} from '#/libs/prisma/pagination/index.server.js';
+import { loadProductTitleMap } from '#/core/catalog/translations.server.js';
+import { listRecentVariantsForInventory } from '#/core/inventory/index.server.js';
 
 export const SUBSCRIPTION_INTERVALS = ['day', 'week', 'month', 'year'];
 

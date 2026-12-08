@@ -1,7 +1,7 @@
 // app/core/reporting/shared.server.js
 // Shared constants and query helpers for reporting.
 
-import { DEFAULT_LOCALE } from '#/core/i18n/locales';
+import { DEFAULT_LOCALE } from '#/core/i18n/locales.js';
 
 export const PAID_ORDER_STATUSES = ['paid', 'fulfilled', 'refunded'];
 

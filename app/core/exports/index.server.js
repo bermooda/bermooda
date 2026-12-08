@@ -15,7 +15,7 @@ export {
   serializeExportRun,
   serializeScheduledExport,
   getExportRun,
-} from '#/core/exports/csv.server';
+} from '#/core/exports/csv.server.js';
 
 export {
   exportOrdersCsv,
@@ -24,7 +24,7 @@ export {
   exportInventoryCsv,
   generateExport,
   resolveExportDownload,
-} from '#/core/exports/generators.server';
+} from '#/core/exports/generators.server.js';
 
 export {
   createScheduledExport,
@@ -32,4 +32,4 @@ export {
   getScheduledExport,
   deleteScheduledExport,
   runScheduledExport,
-} from '#/core/exports/scheduled.server';
+} from '#/core/exports/scheduled.server.js';

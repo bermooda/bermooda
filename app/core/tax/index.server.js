@@ -1,8 +1,8 @@
 // app/core/tax/index.server.js
 // Tax provider registry + built-in simple-percent adapter.
 
-import { get as settingsGet } from '#/core/settings/index.server';
-import { loadTaxConfig } from '#/core/tax/input';
+import { get as settingsGet } from '#/core/settings/index.server.js';
+import { loadTaxConfig } from '#/core/tax/input.js';
 
 export {
   DEFAULT_TAX_MODE,
@@ -10,7 +10,7 @@ export {
   loadTaxConfig,
   normalizeTaxRegion,
   parseTaxSettingsInput,
-} from '#/core/tax/input';
+} from '#/core/tax/input.js';
 
 /**
  * Load tax mode and regions from admin settings (`tax.mode`, `tax.regions`).

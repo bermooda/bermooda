@@ -7,8 +7,8 @@
 
 import { clientEntry, on, ref } from 'remix/component';
 
-import { ErrorAlert } from '#/ui/admin/public/alert';
-import { buttonClassName } from '#/ui/public/button';
+import { ErrorAlert } from '#/ui/admin/public/alert.jsx';
+import { buttonClassName } from '#/ui/public/button.jsx';
 
 const DIGITS = 6;
 const COOLDOWN_SECONDS = 60;

@@ -5,9 +5,9 @@ import { redirect } from 'remix/response/redirect';
 import {
   appendCartTokenCookie,
   getCartTokenFromRequest,
-} from '#/utils/cart-cookie.server';
-import { getCustomerSession } from '#/libs/auth/customer/index.server';
-import { handleError } from '#/libs/error/index.server';
+} from '#/utils/cart-cookie.server.js';
+import { getCustomerSession } from '#/libs/auth/customer/index.server.js';
+import { handleError } from '#/libs/error/index.server.js';
 import {
   addLine,
   createCart,
@@ -15,10 +15,10 @@ import {
   removeLine,
   setCartCurrency,
   updateQuantity,
-} from '#/core/cart/index.server';
-import { resolveChannelFromRequest } from '#/core/channels/index.server';
-import { loadStorefrontPageContext } from '#/core/storefront/page-context.server';
-import { getSlotBlocksMap } from '#/core/themes/index.server';
+} from '#/core/cart/index.server.js';
+import { resolveChannelFromRequest } from '#/core/channels/index.server.js';
+import { loadStorefrontPageContext } from '#/core/storefront/page-context.server.js';
+import { getSlotBlocksMap } from '#/core/themes/index.server.js';
 
 /**
  * Cart page: the shopper's cart (from the cart cookie) and slot blocks.

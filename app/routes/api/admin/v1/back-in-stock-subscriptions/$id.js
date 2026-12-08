@@ -4,13 +4,13 @@
 
 import { createController } from 'remix/router';
 
-import { createDomainErrorMapper } from '#/libs/api/admin/index.server';
+import { createDomainErrorMapper } from '#/libs/api/admin/index.server.js';
 import {
   deleteBackInStockSubscription,
   getBackInStockSubscription,
-} from '#/core/back-in-stock/index.server';
+} from '#/core/back-in-stock/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 const mapSubscriptionError = createDomainErrorMapper({
   notFound: ['NOT_FOUND'],

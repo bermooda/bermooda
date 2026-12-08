@@ -1,6 +1,6 @@
-import logger from '#/utils/logger.server';
-import { sendErrorAlert } from '#/libs/alerting/index.server';
-import { buildHandleErrorAlert } from '#/libs/alerting/shared/index.server';
+import logger from '#/utils/logger.server.js';
+import { sendErrorAlert } from '#/libs/alerting/index.server.js';
+import { buildHandleErrorAlert } from '#/libs/alerting/shared/index.server.js';
 
 /**
  * Router middleware that turns an error thrown further down the chain into a

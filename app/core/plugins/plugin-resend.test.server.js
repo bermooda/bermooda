@@ -42,10 +42,10 @@ const PACKAGE_DIR = dirname(
  */
 function childScript(appDir) {
   return `
-    const { listExtensions } = await import('#/core/extensions/discovery.server');
-    const plugins = await import('#/core/plugins/index.server');
-    const { __discoverPluginsFrom, registry } = await import('#/core/plugins/registry.server');
-    const email = await import('#/libs/email/index.server');
+    const { listExtensions } = await import('#/core/extensions/discovery.server.js');
+    const plugins = await import('#/core/plugins/index.server.js');
+    const { __discoverPluginsFrom, registry } = await import('#/core/plugins/registry.server.js');
+    const email = await import('#/libs/email/index.server.js');
     const id = ${JSON.stringify(PLUGIN_ID)};
 
     await __discoverPluginsFrom(

@@ -2,15 +2,15 @@
 
 import { createController } from 'remix/router';
 
-import { parseAdminUiPagination } from '#/libs/api/admin-ui/index.server';
+import { parseAdminUiPagination } from '#/libs/api/admin-ui/index.server.js';
 import {
   countCustomersWithOrders,
   listCustomers,
-} from '#/core/customers/index.server';
+} from '#/core/customers/index.server.js';
 
-import { routes } from '#/routes';
-import { AdminCustomersPage } from '#/ui/admin/customers-page';
-import { renderAdminPage } from '#/ui/admin/page.server';
+import { routes } from '#/routes.js';
+import { AdminCustomersPage } from '#/ui/admin/customers-page.jsx';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
 
 const PAGE_SIZE = 20;
 

@@ -1,9 +1,9 @@
 // app/core/pricing/index.server.js
 // B2B price lists and customer-group-aware variant pricing.
 
-import prisma from '#/libs/prisma.server';
-import { loadProductTitleMap } from '#/core/catalog/translations.server';
-import { getChannelPriceOverride } from '#/core/channels/index.server';
+import prisma from '#/libs/prisma.server.js';
+import { loadProductTitleMap } from '#/core/catalog/translations.server.js';
+import { getChannelPriceOverride } from '#/core/channels/index.server.js';
 
 /**
  * Whether a price list is active for the given timestamp.

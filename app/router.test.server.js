@@ -10,10 +10,10 @@ const { sendErrorAlert, logger } = vi.hoisted(() => ({
   logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn(), debug: vi.fn() },
 }));
 
-vi.mock('#/utils/logger.server', () => ({ default: logger }));
-vi.mock('#/libs/alerting/index.server', () => ({ sendErrorAlert }));
+vi.mock('#/utils/logger.server.js', () => ({ default: logger }));
+vi.mock('#/libs/alerting/index.server.js', () => ({ sendErrorAlert }));
 
-import { BROTLI_QUALITY, createAppRouter } from '#/router';
+import { BROTLI_QUALITY, createAppRouter } from '#/router.js';
 
 /** @type {string} */
 let publicDir;
@@ -187,7 +187,7 @@ describe('createAppRouter', () => {
   });
 
   it('falls back to plain text when the error page itself fails', async () => {
-    const page = await import('#/ui/page.server');
+    const page = await import('#/ui/page.server.jsx');
     const spy = vi
       .spyOn(page, 'renderErrorPage')
       .mockRejectedValue(new Error('render failed'));

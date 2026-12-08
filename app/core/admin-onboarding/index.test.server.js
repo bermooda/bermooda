@@ -6,7 +6,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // Mock prisma — hoisted before any module under test imports it
 // ---------------------------------------------------------------------------
 
-vi.mock('#/libs/prisma.server', () => {
+vi.mock('#/libs/prisma.server.js', () => {
   const tx = {
     user: { create: vi.fn() },
     setting: { create: vi.fn() },
@@ -32,7 +32,7 @@ vi.mock('bcryptjs', () => ({
 
 import bcrypt from 'bcryptjs';
 
-import prisma from '#/libs/prisma.server';
+import prisma from '#/libs/prisma.server.js';
 import {
   isOnboardingAvailable,
   validateOnboardingInput,
@@ -41,8 +41,8 @@ import {
   parseOnboardingFormData,
   onboardingFormFieldsForReplay,
   mapOnboardingActionError,
-} from '#/core/admin-onboarding/index.server';
-import { SETTING_KEYS } from '#/core/settings/keys';
+} from '#/core/admin-onboarding/index.server.js';
+import { SETTING_KEYS } from '#/core/settings/keys.js';
 
 // ---------------------------------------------------------------------------
 // Helpers

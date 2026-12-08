@@ -1,19 +1,19 @@
 // app/core/returns/index.server.js
 // Returns/RMA service: customer and admin flows, restock on receipt.
 
-import logger from '#/utils/logger.server';
-import prisma from '#/libs/prisma.server';
+import logger from '#/utils/logger.server.js';
+import prisma from '#/libs/prisma.server.js';
 import {
   buildPaginationMeta,
   buildPrismaPagination,
   parseListPagination,
   readQueryParam,
-} from '#/libs/prisma/pagination/index.server';
-import { queueEmit } from '#/core/events/job.server';
-import { incrementInventory } from '#/core/inventory/index.server';
-import { inventoryItemsFromLines } from '#/core/inventory/items';
-import { createRefund } from '#/core/orders/refunds.server';
-import { issueStoreCredit } from '#/core/store-credit/index.server';
+} from '#/libs/prisma/pagination/index.server.js';
+import { queueEmit } from '#/core/events/job.server.js';
+import { incrementInventory } from '#/core/inventory/index.server.js';
+import { inventoryItemsFromLines } from '#/core/inventory/items/index.js';
+import { createRefund } from '#/core/orders/refunds.server.js';
+import { issueStoreCredit } from '#/core/store-credit/index.server.js';
 
 export const RETURN_STATUSES = [
   'requested',

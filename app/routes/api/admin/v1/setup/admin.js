@@ -8,16 +8,16 @@ import { createController } from 'remix/router';
 import {
   jsonUnexpectedError,
   parseJsonBody,
-} from '#/libs/api/admin/index.server';
-import { rateLimitMiddleware } from '#/libs/rate-limit.server';
+} from '#/libs/api/admin/index.server.js';
+import { rateLimitMiddleware } from '#/libs/rate-limit.server.js';
 import {
   checkSetupAdminToken,
   createSetupAdmin,
   mapSetupAdminError,
   parseSetupAdminInput,
-} from '#/core/setup/index.server';
+} from '#/core/setup/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 async function action({ request }) {
   const tokenError = await checkSetupAdminToken(request);

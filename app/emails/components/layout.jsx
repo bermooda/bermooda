@@ -4,15 +4,15 @@
 
 import { unsafeHTML } from 'remix/component';
 
-import config, { PLATFORM_NAME } from '#/libs/config';
+import config, { PLATFORM_NAME } from '#/libs/config/index.js';
 import {
   Body,
   Button,
   Container,
   Preview,
   Section,
-} from '#/emails/components/primitives';
-import { BUTTON_ROW, CARD, TEXT } from '#/emails/components/styles';
+} from '#/emails/components/primitives.jsx';
+import { BUTTON_ROW, CARD, TEXT } from '#/emails/components/styles.js';
 
 /** Dark-mode overrides for clients that support `prefers-color-scheme`. */
 const DARK_MODE_CSS = `

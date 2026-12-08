@@ -5,24 +5,24 @@
 import { redirect } from 'remix/response/redirect';
 import { createController } from 'remix/router';
 
-import config from '#/libs/config';
-import { adminAuth } from '#/libs/auth/admin/index.server';
+import config from '#/libs/config/index.js';
+import { adminAuth } from '#/libs/auth/admin/index.server.js';
 import {
   callAdminAuth,
   redirectWithCookies,
-} from '#/libs/auth/admin/pages.server';
-import { handleError } from '#/libs/error/index.server';
-import { rateLimitMiddleware } from '#/libs/rate-limit.server';
+} from '#/libs/auth/admin/pages.server.js';
+import { handleError } from '#/libs/error/index.server.js';
+import { rateLimitMiddleware } from '#/libs/rate-limit.server.js';
 import {
   createFirstAdmin,
   mapOnboardingActionError,
   parseOnboardingFormData,
   resolveAdminEntryMode,
-} from '#/core/admin-onboarding/index.server';
+} from '#/core/admin-onboarding/index.server.js';
 
-import { routes } from '#/routes';
-import { AdminLoginPage, AdminOnboardingPage } from '#/ui/admin/auth-pages';
-import { renderAdminAuthPage } from '#/ui/admin/page.server';
+import { routes } from '#/routes.js';
+import { AdminLoginPage, AdminOnboardingPage } from '#/ui/admin/auth-pages.jsx';
+import { renderAdminAuthPage } from '#/ui/admin/page.server.jsx';
 
 const META = { title: 'Admin', description: 'Admin panel entry' };
 

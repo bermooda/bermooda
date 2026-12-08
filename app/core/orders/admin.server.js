@@ -1,16 +1,16 @@
 // app/core/orders/admin.server.js
 // Admin order list/load/serialize/status/notes/cancel helpers.
 
-import logger from '#/utils/logger.server';
-import prisma from '#/libs/prisma.server';
+import logger from '#/utils/logger.server.js';
+import prisma from '#/libs/prisma.server.js';
 import {
   buildPaginationMeta,
   buildPrismaPagination,
-} from '#/libs/prisma/pagination/index.server';
-import { emitBefore } from '#/core/events/index.server';
-import { queueEmit } from '#/core/events/job.server';
-import { incrementInventory } from '#/core/inventory/index.server';
-import { inventoryItemsFromLines } from '#/core/inventory/items';
+} from '#/libs/prisma/pagination/index.server.js';
+import { emitBefore } from '#/core/events/index.server.js';
+import { queueEmit } from '#/core/events/job.server.js';
+import { incrementInventory } from '#/core/inventory/index.server.js';
+import { inventoryItemsFromLines } from '#/core/inventory/items/index.js';
 
 const DEFAULT_ORDER_LIST_LIMIT = 20;
 const MAX_ORDER_LIST_RESULTS = 100;

@@ -2,15 +2,15 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#/utils/logger.server', () => ({
+vi.mock('#/utils/logger.server.js', () => ({
   default: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
 
-vi.mock('#/core/settings/index.server', () => ({
+vi.mock('#/core/settings/index.server.js', () => ({
   get: vi.fn().mockResolvedValue('noop'),
 }));
 
-import logger from '#/utils/logger.server';
+import logger from '#/utils/logger.server.js';
 import {
   _registry,
   formatAddressValidationError,
@@ -26,9 +26,9 @@ import {
   resolveAddressValidationProvider,
   unregisterProvider,
   validateAddress,
-} from '#/core/address-validation/index.server';
-import { get as settingsGet } from '#/core/settings/index.server';
-import { SETTING_KEYS } from '#/core/settings/keys';
+} from '#/core/address-validation/index.server.js';
+import { get as settingsGet } from '#/core/settings/index.server.js';
+import { SETTING_KEYS } from '#/core/settings/keys.js';
 
 beforeEach(() => {
   _registry.clear();

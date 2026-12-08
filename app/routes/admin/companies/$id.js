@@ -6,12 +6,12 @@ import {
   addCompanyMember,
   getCompany,
   parseAddCompanyMemberForm,
-} from '#/core/b2b/index.server';
+} from '#/core/b2b/index.server.js';
 
-import { routes } from '#/routes';
-import { AdminCompanyPage } from '#/ui/admin/companies-page';
-import { renderAdminPage } from '#/ui/admin/page.server';
-import { renderStatusPage } from '#/ui/page.server';
+import { routes } from '#/routes.js';
+import { AdminCompanyPage } from '#/ui/admin/companies-page.jsx';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
+import { renderStatusPage } from '#/ui/page.server.jsx';
 
 /**
  * @param {import('remix/router').RequestContext} context

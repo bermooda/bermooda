@@ -2,7 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#/utils/logger.server', () => ({
+vi.mock('#/utils/logger.server.js', () => ({
   default: {
     child: vi.fn(() => ({
       info: vi.fn(),
@@ -12,7 +12,7 @@ vi.mock('#/utils/logger.server', () => ({
   },
 }));
 
-import { paypalProvider } from '#/core/payments/paypal/index.server';
+import { paypalProvider } from '#/core/payments/paypal/index.server.js';
 
 describe('paypalProvider', () => {
   beforeEach(() => {
@@ -85,7 +85,7 @@ describe('paypalProvider amounts', () => {
       links: [{ rel: 'approve', href: 'https://paypal.test/approve' }],
     });
     const { paypalProvider: provider } =
-      await import('#/core/payments/paypal/index.server');
+      await import('#/core/payments/paypal/index.server.js');
 
     await provider.createCheckoutSession({
       amountCents: 100000,
@@ -104,7 +104,7 @@ describe('paypalProvider amounts', () => {
   it('sends refund amounts at the currency precision', async () => {
     const fetchMock = stubPayPalFetch({ id: 'rf_1', status: 'COMPLETED' });
     const { paypalProvider: provider } =
-      await import('#/core/payments/paypal/index.server');
+      await import('#/core/payments/paypal/index.server.js');
 
     await provider.createRefund({
       paymentIntentId: 'cap_1',

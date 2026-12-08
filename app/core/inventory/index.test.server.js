@@ -2,38 +2,38 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#/libs/prisma.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({
   default: {
     $transaction: vi.fn(),
   },
 }));
 
-vi.mock('#/core/events/job.server', () => ({
+vi.mock('#/core/events/job.server.js', () => ({
   queueEmit: vi.fn(),
 }));
 
-vi.mock('#/core/inventory/locations/index.server', () => ({
+vi.mock('#/core/inventory/locations/index.server.js', () => ({
   getTotalAvailableQuantity: vi.fn(),
   decrementLocationLevels: vi.fn(),
   incrementLocationLevels: vi.fn(),
 }));
 
-vi.mock('#/core/inventory/tracking/index.server', () => ({
+vi.mock('#/core/inventory/tracking/index.server.js', () => ({
   filterTrackedInventoryItems: vi.fn(),
 }));
 
-import prisma from '#/libs/prisma.server';
-import { queueEmit } from '#/core/events/job.server';
+import prisma from '#/libs/prisma.server.js';
+import { queueEmit } from '#/core/events/job.server.js';
 import {
   decrementInventory,
   incrementInventory,
-} from '#/core/inventory/index.server';
+} from '#/core/inventory/index.server.js';
 import {
   decrementLocationLevels,
   getTotalAvailableQuantity,
   incrementLocationLevels,
-} from '#/core/inventory/locations/index.server';
-import { filterTrackedInventoryItems } from '#/core/inventory/tracking/index.server';
+} from '#/core/inventory/locations/index.server.js';
+import { filterTrackedInventoryItems } from '#/core/inventory/tracking/index.server.js';
 
 const txClient = {};
 

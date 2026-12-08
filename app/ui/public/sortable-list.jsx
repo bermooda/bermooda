@@ -10,9 +10,9 @@
 
 import { clientEntry, ref } from 'remix/component';
 
-import { cx } from '#/ui/public/cx';
-import { Bars3Icon } from '#/ui/public/icons/outline-24';
-import { createSortable } from '#/ui/public/sortable';
+import { cx } from '#/ui/public/cx.js';
+import { Bars3Icon } from '#/ui/public/icons/outline-24.js';
+import { createSortable } from '#/ui/public/sortable.js';
 
 export const REORDER_EVENT = 'sortable:reorder';
 
@@ -23,7 +23,7 @@ export const REORDER_EVENT = 'sortable:reorder';
  *   (server-rendered; elements may use `css()` but no other mixins)
  */
 
-/** @typedef {import('#/ui/public/sortable').SortableLabels} SortableLabels */
+/** @typedef {import('#/ui/public/sortable.js').SortableLabels} SortableLabels */
 
 /**
  * @param {import('remix/component').Handle<{

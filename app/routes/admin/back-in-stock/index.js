@@ -7,13 +7,13 @@ import {
   deleteBackInStockSubscription,
   loadBackInStockAdminIndexData,
   parseDeleteSubscriptionFromForm,
-} from '#/core/back-in-stock/index.server';
+} from '#/core/back-in-stock/index.server.js';
 
-import { routes } from '#/routes';
-import { AdminBackInStockPage } from '#/ui/admin/back-in-stock-page';
-import { filterHref } from '#/ui/admin/filter-pills';
-import { redirectToList } from '#/ui/admin/list.server';
-import { renderAdminPage } from '#/ui/admin/page.server';
+import { routes } from '#/routes.js';
+import { AdminBackInStockPage } from '#/ui/admin/back-in-stock-page.jsx';
+import { filterHref } from '#/ui/admin/filter-pills.jsx';
+import { redirectToList } from '#/ui/admin/list.server.js';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
 
 const PAGE_SIZE = 20;
 const TAB_KEYS = ['pending', 'notified', 'all'];

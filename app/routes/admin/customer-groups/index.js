@@ -2,11 +2,11 @@
 
 import { createController } from 'remix/router';
 
-import { listCustomerGroups } from '#/core/pricing/index.server';
+import { listCustomerGroups } from '#/core/pricing/index.server.js';
 
-import { routes } from '#/routes';
-import { AdminCustomerGroupsPage } from '#/ui/admin/customer-groups-page';
-import { renderAdminPage } from '#/ui/admin/page.server';
+import { routes } from '#/routes.js';
+import { AdminCustomerGroupsPage } from '#/ui/admin/customer-groups-page.jsx';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
 
 export default createController(routes.admin.customerGroups, {
   actions: {

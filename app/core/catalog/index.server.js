@@ -4,23 +4,26 @@
 import {
   getCachedResult,
   invalidateCachePrefix,
-} from '#/utils/cache/index.server';
-import logger from '#/utils/logger.server';
-import prisma from '#/libs/prisma.server';
-import { localizeEntity } from '#/core/catalog/locale.server';
+} from '#/utils/cache/index.server.js';
+import logger from '#/utils/logger.server.js';
+import prisma from '#/libs/prisma.server.js';
+import { localizeEntity } from '#/core/catalog/locale.server.js';
 import {
   getTranslations,
   setTranslation,
   toTranslationMap,
   withTranslations,
-} from '#/core/catalog/translations.server';
+} from '#/core/catalog/translations.server.js';
 import {
   applyChannelPricesToProducts,
   buildChannelPublishedWhere,
   isProductPublishedOnChannel,
-} from '#/core/channels/index.server';
-import { queueEmit } from '#/core/events/job.server';
-import { deleteMedia, uploadAndCreateMedia } from '#/core/storage/index.server';
+} from '#/core/channels/index.server.js';
+import { queueEmit } from '#/core/events/job.server.js';
+import {
+  deleteMedia,
+  uploadAndCreateMedia,
+} from '#/core/storage/index.server.js';
 
 export { getTranslations, setTranslation };
 

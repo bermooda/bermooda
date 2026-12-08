@@ -8,14 +8,14 @@
 
 import { clientEntry, on, ref } from 'remix/component';
 
-import { Badge } from '#/ui/admin/public/badge';
-import { cx } from '#/ui/public/cx';
+import { Badge } from '#/ui/admin/public/badge.jsx';
+import { cx } from '#/ui/public/cx.js';
 import {
   Bars3Icon,
   PencilSquareIcon,
   TrashIcon,
-} from '#/ui/public/icons/outline-24';
-import { createSortable } from '#/ui/public/sortable';
+} from '#/ui/public/icons/outline-24.js';
+import { createSortable } from '#/ui/public/sortable.js';
 
 /**
  * @typedef {{
@@ -79,7 +79,7 @@ export function reorderCategoryTree(tree, parentId, orderedIds) {
  *     confirmDelete: string,
  *     confirmDeleteWithChildren: string,
  *     confirmDeleteWithChildrenOne: string,
- *     sortable: import('#/ui/public/sortable').SortableLabels,
+ *     sortable: import('#/ui/public/sortable.js').SortableLabels,
  *   },
  * }>} handle labels with `{name}`, `{count}` and `{position}` placeholders
  */

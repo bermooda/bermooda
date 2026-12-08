@@ -3,9 +3,9 @@
 
 import { useContext, useMemo } from 'react';
 
-import { I18nContext } from '#/core/i18n/context';
-import { DEFAULT_LOCALE } from '#/core/i18n/locales';
-import { translate } from '#/core/i18n/translate';
+import { I18nContext } from '#/core/i18n/context.js';
+import { DEFAULT_LOCALE } from '#/core/i18n/locales.js';
+import { translate } from '#/core/i18n/translate.js';
 
 export {
   ADMIN_AVAILABLE_LOCALES,
@@ -17,8 +17,8 @@ export {
   normalizeLocaleList,
   parseCookieLocale,
   pickEnabledLocale,
-} from '#/core/i18n/locales';
-export { resolveMessageKey, translate } from '#/core/i18n/translate';
+} from '#/core/i18n/locales.js';
+export { resolveMessageKey, translate } from '#/core/i18n/translate.js';
 
 /**
  * React hook that returns the `t` translation function from the nearest

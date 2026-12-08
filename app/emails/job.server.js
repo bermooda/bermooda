@@ -1,8 +1,8 @@
-import config from '#/libs/config';
-import logger from '#/utils/logger.server';
-import prisma from '#/libs/prisma.server';
-import { createThrottledJob, defineQueueJob } from '#/libs/queue.server';
-import { on } from '#/core/events/index.server';
+import config from '#/libs/config/index.js';
+import logger from '#/utils/logger.server.js';
+import prisma from '#/libs/prisma.server.js';
+import { createThrottledJob, defineQueueJob } from '#/libs/queue.server.js';
+import { on } from '#/core/events/index.server.js';
 import {
   sendPasswordResetEmail,
   sendStaffInviteEmail,
@@ -15,8 +15,8 @@ import {
   sendReturnReceivedEmail,
   sendCustomerWelcomeEmail,
   sendAbandonedCartEmail,
-} from '#/emails/index.server';
-import { resolveAuthEmailLocale } from '#/emails/locale.server';
+} from '#/emails/index.server.jsx';
+import { resolveAuthEmailLocale } from '#/emails/locale.server.js';
 
 const verifyEmailJob = defineQueueJob('verify_email', {
   process: async (taskData) => {

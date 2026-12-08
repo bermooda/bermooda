@@ -1,25 +1,28 @@
-import config, { PLATFORM_NAME } from '#/libs/config';
-import logger from '#/utils/logger.server';
-import { sendEmail } from '#/libs/email/index.server';
-import { get as settingsGet, SETTING_KEYS } from '#/core/settings/index.server';
-import { emailT } from '#/emails/i18n.server';
-import { resolveAuthEmailLocale } from '#/emails/locale.server';
-import { renderEmail } from '#/emails/render.server';
-import AbandonedCartEmail from '#/emails/shop/abandoned-cart';
-import BackInStockEmail from '#/emails/shop/back-in-stock';
-import CustomerWelcomeEmail from '#/emails/shop/customer-welcome';
-import OrderConfirmationEmail from '#/emails/shop/order-confirmation';
-import OrderDeliveredEmail from '#/emails/shop/order-delivered';
-import OrderRefundedEmail from '#/emails/shop/order-refunded';
-import OrderShippedEmail from '#/emails/shop/order-shipped';
-import PasswordResetAdminEmail from '#/emails/shop/password-reset-admin';
-import PasswordResetCustomerEmail from '#/emails/shop/password-reset-customer';
-import ReturnReceivedEmail from '#/emails/shop/return-received';
-import StaffInviteEmail from '#/emails/shop/staff-invite';
-import ResetPasswordTemplate from '#/emails/templates/reset-password.server';
-import TwoFactorOtpTemplate from '#/emails/templates/two-factor-otp.server';
-import VerifyEmailTemplate from '#/emails/templates/verify-email.server';
-import WelcomeEmail from '#/emails/templates/welcome.server';
+import config, { PLATFORM_NAME } from '#/libs/config/index.js';
+import logger from '#/utils/logger.server.js';
+import { sendEmail } from '#/libs/email/index.server.js';
+import {
+  get as settingsGet,
+  SETTING_KEYS,
+} from '#/core/settings/index.server.js';
+import { emailT } from '#/emails/i18n.server.js';
+import { resolveAuthEmailLocale } from '#/emails/locale.server.js';
+import { renderEmail } from '#/emails/render.server.js';
+import AbandonedCartEmail from '#/emails/shop/abandoned-cart.jsx';
+import BackInStockEmail from '#/emails/shop/back-in-stock.jsx';
+import CustomerWelcomeEmail from '#/emails/shop/customer-welcome.jsx';
+import OrderConfirmationEmail from '#/emails/shop/order-confirmation.jsx';
+import OrderDeliveredEmail from '#/emails/shop/order-delivered.jsx';
+import OrderRefundedEmail from '#/emails/shop/order-refunded.jsx';
+import OrderShippedEmail from '#/emails/shop/order-shipped.jsx';
+import PasswordResetAdminEmail from '#/emails/shop/password-reset-admin.jsx';
+import PasswordResetCustomerEmail from '#/emails/shop/password-reset-customer.jsx';
+import ReturnReceivedEmail from '#/emails/shop/return-received.jsx';
+import StaffInviteEmail from '#/emails/shop/staff-invite.jsx';
+import ResetPasswordTemplate from '#/emails/templates/reset-password.server.jsx';
+import TwoFactorOtpTemplate from '#/emails/templates/two-factor-otp.server.jsx';
+import VerifyEmailTemplate from '#/emails/templates/verify-email.server.jsx';
+import WelcomeEmail from '#/emails/templates/welcome.server.jsx';
 
 /**
  * Merchant shop brand for shop-facing email chrome. Falls back to the platform name.
@@ -43,7 +46,7 @@ async function resolveShopBrandName() {
  * @param {string} [options.html] ready-made HTML, instead of a template
  * @param {string} [options.text]
  * @param {string} [options.logMessage]
- * @returns {Promise<{ success: true, data: import('#/libs/email-types.server').EmailSendResult }>}
+ * @returns {Promise<{ success: true, data: import('#/libs/email-types.server.js').EmailSendResult }>}
  */
 async function deliver({
   to,
@@ -60,7 +63,7 @@ async function deliver({
     throw new Error('Email requires either a template or html content');
   }
 
-  /** @type {import('#/libs/email-types.server').EmailMessage} */
+  /** @type {import('#/libs/email-types.server.js').EmailMessage} */
   const message = {
     from: config.email.fromNoReply,
     to,

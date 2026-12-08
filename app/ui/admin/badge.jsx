@@ -3,10 +3,10 @@
 // app/components/admin/badge.jsx and order-status-badge.jsx, unchanged
 // (`Badge` itself lives in `public/badge.jsx`, for islands).
 
-import { Badge } from '#/ui/admin/public/badge';
-import { getT } from '#/ui/app-context';
+import { Badge } from '#/ui/admin/public/badge.jsx';
+import { getT } from '#/ui/app-context.jsx';
 
-/** @typedef {import('#/ui/admin/public/badge').BadgeTone} BadgeTone */
+/** @typedef {import('#/ui/admin/public/badge.jsx').BadgeTone} BadgeTone */
 
 export { Badge };
 

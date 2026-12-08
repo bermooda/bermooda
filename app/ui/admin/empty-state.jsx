@@ -2,7 +2,7 @@
 // Zero-data state of lists and panels: the markup and class strings of
 // app/components/admin/empty-state.jsx, unchanged.
 
-import { cx } from '#/ui/public/cx';
+import { cx } from '#/ui/public/cx.js';
 
 /**
  * @param {import('remix/component').Handle<{

@@ -6,7 +6,7 @@ const { mockSettingsGet } = vi.hoisted(() => ({
   mockSettingsGet: vi.fn(),
 }));
 
-vi.mock('#/core/settings/index.server', () => ({
+vi.mock('#/core/settings/index.server.js', () => ({
   get: mockSettingsGet,
 }));
 
@@ -21,7 +21,7 @@ import {
   registerProvider,
   resolveRegionRate,
   simplePercentProvider,
-} from '#/core/tax/index.server';
+} from '#/core/tax/index.server.js';
 
 function makeAddress(country, state) {
   return state ? { country, state } : { country };

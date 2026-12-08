@@ -2,16 +2,16 @@
 // /admin/audit-log: the paginated audit trail with action and entity type
 // filters (port of app/routes/admin/audit-log.jsx, same markup and classes).
 
-import { EmptyState } from '#/ui/admin/empty-state';
-import { formatDateTime } from '#/ui/admin/format';
-import { PageHeader } from '#/ui/admin/page-header';
-import { Pagination } from '#/ui/admin/pagination';
-import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table';
-import { Toolbar, ToolbarGroup } from '#/ui/admin/toolbar';
-import { getT } from '#/ui/app-context';
-import { Button } from '#/ui/public/button';
-import { Input } from '#/ui/public/form';
-import { ClipboardDocumentListIcon } from '#/ui/public/icons/outline-24';
+import { EmptyState } from '#/ui/admin/empty-state.jsx';
+import { formatDateTime } from '#/ui/admin/format.js';
+import { PageHeader } from '#/ui/admin/page-header.jsx';
+import { Pagination } from '#/ui/admin/pagination.jsx';
+import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table.jsx';
+import { Toolbar, ToolbarGroup } from '#/ui/admin/toolbar.jsx';
+import { getT } from '#/ui/app-context.jsx';
+import { Button } from '#/ui/public/button.jsx';
+import { Input } from '#/ui/public/form.jsx';
+import { ClipboardDocumentListIcon } from '#/ui/public/icons/outline-24.js';
 
 /**
  * @typedef {object} AuditLogEntry

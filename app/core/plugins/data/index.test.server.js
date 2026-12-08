@@ -7,7 +7,7 @@ const { mockPluginData } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock('#/libs/prisma.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({
   default: {
     pluginData: mockPluginData,
   },
@@ -16,7 +16,7 @@ vi.mock('#/libs/prisma.server', () => ({
 import {
   readPluginData,
   writePluginData,
-} from '#/core/plugins/data/index.server';
+} from '#/core/plugins/data/index.server.js';
 
 describe('plugin data helpers', () => {
   beforeEach(() => {

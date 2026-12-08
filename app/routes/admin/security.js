@@ -3,16 +3,16 @@
 
 import { createController } from 'remix/router';
 
-import { adminAuth, adminAuthContext } from '#/libs/auth/admin/index.server';
-import { callAdminAuth } from '#/libs/auth/admin/pages.server';
-import { handleError } from '#/libs/error/index.server';
-import { rateLimitMiddleware } from '#/libs/rate-limit.server';
-import { isAdminEmailReady } from '#/core/auth/email-ready.server';
+import { adminAuth, adminAuthContext } from '#/libs/auth/admin/index.server.js';
+import { callAdminAuth } from '#/libs/auth/admin/pages.server.js';
+import { handleError } from '#/libs/error/index.server.js';
+import { rateLimitMiddleware } from '#/libs/rate-limit.server.js';
+import { isAdminEmailReady } from '#/core/auth/email-ready.server.js';
 
-import { routes } from '#/routes';
-import { AdminShellKey, renderAdminPage } from '#/ui/admin/page.server';
-import { AdminSecurityPage } from '#/ui/admin/security-page';
-import { getRequestAppContext } from '#/ui/page.server';
+import { routes } from '#/routes.js';
+import { AdminShellKey, renderAdminPage } from '#/ui/admin/page.server.jsx';
+import { AdminSecurityPage } from '#/ui/admin/security-page.jsx';
+import { getRequestAppContext } from '#/ui/page.server.jsx';
 
 /**
  * @param {import('remix/router').RequestContext} context

@@ -7,14 +7,14 @@ import { createController } from 'remix/router';
 import {
   createDomainErrorMapper,
   parseJsonBody,
-} from '#/libs/api/admin/index.server';
+} from '#/libs/api/admin/index.server.js';
 import {
   getCustomerConsentSummary,
   parseUpdateConsentInput,
   updateCustomerConsent,
-} from '#/core/gdpr/index.server';
+} from '#/core/gdpr/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 const mapGdprError = createDomainErrorMapper({
   notFound: ['NOT_FOUND'],

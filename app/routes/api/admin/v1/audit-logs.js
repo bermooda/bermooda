@@ -3,10 +3,13 @@
 
 import { createController } from 'remix/router';
 
-import { listAuditLogs, parseAuditListParams } from '#/core/audit/index.server';
-import { DOMAIN_EVENTS } from '#/core/events/names';
+import {
+  listAuditLogs,
+  parseAuditListParams,
+} from '#/core/audit/index.server.js';
+import { DOMAIN_EVENTS } from '#/core/events/names/index.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 async function index({ request }) {
   const url = new URL(request.url);

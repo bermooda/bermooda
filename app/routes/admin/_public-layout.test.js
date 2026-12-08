@@ -10,16 +10,16 @@ const { api } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock('#/libs/auth/admin/index.server', async (importOriginal) => ({
+vi.mock('#/libs/auth/admin/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   adminAuth: { api },
 }));
-vi.mock('#/core/admin-onboarding/index.server', async (importOriginal) => ({
+vi.mock('#/core/admin-onboarding/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   resolveAdminEntryMode: vi.fn(),
   createFirstAdmin: vi.fn(),
 }));
-vi.mock('#/core/i18n/index.server', async (importOriginal) => ({
+vi.mock('#/core/i18n/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   getAdminRequestLocale: vi.fn(async () => 'en'),
   // The core English catalog, without the theme and plugin overlays (which
@@ -30,7 +30,7 @@ vi.mock('#/core/i18n/index.server', async (importOriginal) => ({
     return JSON.parse(await readFile(url, 'utf8'));
   }),
 }));
-vi.mock('#/libs/rate-limit.server', async (importOriginal) => ({
+vi.mock('#/libs/rate-limit.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   rateLimitMiddleware: () => (_context, next) => next(),
 }));
@@ -38,9 +38,9 @@ vi.mock('#/libs/rate-limit.server', async (importOriginal) => ({
 import {
   createFirstAdmin,
   resolveAdminEntryMode,
-} from '#/core/admin-onboarding/index.server';
+} from '#/core/admin-onboarding/index.server.js';
 
-import { fetchApp } from '#/test/helpers/router';
+import { fetchApp } from '#/test/helpers/router.js';
 
 /** @param {string} path @param {Record<string, string>} fields */
 function post(path, fields) {

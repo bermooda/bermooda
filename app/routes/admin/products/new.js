@@ -4,19 +4,19 @@
 import { redirect } from 'remix/response/redirect';
 import { createController } from 'remix/router';
 
-import { handleAdminActionError } from '#/libs/api/admin-ui/index.server';
-import { getAdminSlotBlockComponents } from '#/core/admin/slots/index.server';
+import { handleAdminActionError } from '#/libs/api/admin-ui/index.server.js';
+import { getAdminSlotBlockComponents } from '#/core/admin/slots/index.server.js';
 import {
   createBlankProduct,
   loadAdminProductEditorContext,
   NEW_VARIANT_ID,
   persistAdminProduct,
   validatePrimarySlug,
-} from '#/core/catalog/admin-product-form.server';
+} from '#/core/catalog/admin-product-form.server.js';
 
-import { routes } from '#/routes';
-import { renderAdminPage } from '#/ui/admin/page.server';
-import { AdminProductEditorPage } from '#/ui/admin/products-page';
+import { routes } from '#/routes.js';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
+import { AdminProductEditorPage } from '#/ui/admin/products-page.jsx';
 
 /**
  * @param {import('remix/router').RequestContext} context

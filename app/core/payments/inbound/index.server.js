@@ -1,9 +1,9 @@
 // Inbound payment-provider webhook processing (POST /webhooks/:provider).
 
-import logger from '#/utils/logger.server';
-import prisma from '#/libs/prisma.server';
-import { queueEmit } from '#/core/events/job.server';
-import { getProvider } from '#/core/payments/index.server';
+import logger from '#/utils/logger.server.js';
+import prisma from '#/libs/prisma.server.js';
+import { queueEmit } from '#/core/events/job.server.js';
+import { getProvider } from '#/core/payments/index.server.js';
 
 /**
  * Resolve a payment provider id or throw a 404 domain error.

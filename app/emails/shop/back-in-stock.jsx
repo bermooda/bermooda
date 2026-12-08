@@ -1,11 +1,11 @@
-import config from '#/libs/config';
+import config from '#/libs/config/index.js';
 import EmailLayout, {
   Card,
   EmailButton,
   Text,
-} from '#/emails/components/layout';
-import { BUTTON_ROW_TOP } from '#/emails/components/styles';
-import { emailT } from '#/emails/i18n.server';
+} from '#/emails/components/layout.jsx';
+import { BUTTON_ROW_TOP } from '#/emails/components/styles.js';
+import { emailT } from '#/emails/i18n.server.js';
 
 /**
  * @param {import('remix/component').Handle<{

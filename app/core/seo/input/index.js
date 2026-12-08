@@ -1,7 +1,7 @@
 // app/core/seo/input/index.js
 // Shared SEO settings parsing for admin forms and APIs.
 
-import { SETTING_KEYS } from '#/core/settings/keys';
+import { SETTING_KEYS } from '#/core/settings/keys.js';
 
 export const DEFAULT_TITLE_TEMPLATE = '{pageTitle} | {shopName}';
 
@@ -38,7 +38,7 @@ export function truncateMetaDescription(text, maxLength = 160) {
   return trimmed.slice(0, maxLength);
 }
 
-import { resolveCatalogMediaUrl } from '#/core/storage/media';
+import { resolveCatalogMediaUrl } from '#/core/storage/media/index.js';
 
 /**
  * Resolve the first media URL from catalog entities.

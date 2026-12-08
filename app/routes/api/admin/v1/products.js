@@ -10,10 +10,10 @@ import {
   parseAdminListPagination,
   parseBooleanQueryParam,
   parseJsonBody,
-} from '#/libs/api/admin/index.server';
-import { listProducts, createProduct } from '#/core/catalog/index.server';
+} from '#/libs/api/admin/index.server.js';
+import { listProducts, createProduct } from '#/core/catalog/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 async function index({ request }) {
   const url = new URL(request.url);

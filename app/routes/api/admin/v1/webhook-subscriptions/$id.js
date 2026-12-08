@@ -9,15 +9,15 @@ import {
   createDomainErrorMapper,
   jsonDomainError,
   parseJsonBody,
-} from '#/libs/api/admin/index.server';
+} from '#/libs/api/admin/index.server.js';
 import {
   getSubscription,
   deleteSubscription,
   listDeliveries,
   updateSubscription,
-} from '#/core/webhooks/index.server';
+} from '#/core/webhooks/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 const mapWebhookSubscriptionError = createDomainErrorMapper({
   notFound: ['NOT_FOUND'],

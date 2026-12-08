@@ -1,4 +1,4 @@
-import Tabs from '#/components/admin/tabs';
+import Tabs from '#/components/admin/tabs.jsx';
 
 /**
  * Tab bar for switching editor locales.

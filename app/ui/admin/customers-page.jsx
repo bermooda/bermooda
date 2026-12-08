@@ -3,28 +3,28 @@
 // app/routes/admin/customers/{index,$id}.jsx and
 // app/components/admin/customer-editor.jsx, same markup and classes).
 
-import { Badge, OrderStatusBadge } from '#/ui/admin/badge';
-import { Breadcrumbs } from '#/ui/admin/breadcrumbs';
-import { EditorActions } from '#/ui/admin/editor-actions';
-import { EmptyState } from '#/ui/admin/empty-state';
-import { formatShortDate } from '#/ui/admin/format';
-import { PageHeader } from '#/ui/admin/page-header';
-import { Pagination } from '#/ui/admin/pagination';
-import { NewLink } from '#/ui/admin/primary-link';
-import { ErrorAlert, SuccessAlert } from '#/ui/admin/public/alert';
-import { ConfirmButton } from '#/ui/admin/public/confirm-button';
-import { FormSection } from '#/ui/admin/public/form-section';
-import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table';
-import { SearchField } from '#/ui/admin/search-field';
-import { AdminSlotBlocks } from '#/ui/admin/slot-blocks';
-import { Stat } from '#/ui/admin/stat';
-import { Toolbar, ToolbarGroup } from '#/ui/admin/toolbar';
-import { getFormatPrice, getT } from '#/ui/app-context';
-import { Button, buttonClassName } from '#/ui/public/button';
-import { cx } from '#/ui/public/cx';
-import { Field, Input } from '#/ui/public/form';
-import { UserGroupIcon } from '#/ui/public/icons/outline-24';
-import { PendingButton } from '#/ui/public/pending-button';
+import { Badge, OrderStatusBadge } from '#/ui/admin/badge.jsx';
+import { Breadcrumbs } from '#/ui/admin/breadcrumbs.jsx';
+import { EditorActions } from '#/ui/admin/editor-actions.jsx';
+import { EmptyState } from '#/ui/admin/empty-state.jsx';
+import { formatShortDate } from '#/ui/admin/format.js';
+import { PageHeader } from '#/ui/admin/page-header.jsx';
+import { Pagination } from '#/ui/admin/pagination.jsx';
+import { NewLink } from '#/ui/admin/primary-link.jsx';
+import { ErrorAlert, SuccessAlert } from '#/ui/admin/public/alert.jsx';
+import { ConfirmButton } from '#/ui/admin/public/confirm-button.jsx';
+import { FormSection } from '#/ui/admin/public/form-section.jsx';
+import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table.jsx';
+import { SearchField } from '#/ui/admin/search-field.jsx';
+import { AdminSlotBlocks } from '#/ui/admin/slot-blocks.jsx';
+import { Stat } from '#/ui/admin/stat.jsx';
+import { Toolbar, ToolbarGroup } from '#/ui/admin/toolbar.jsx';
+import { getFormatPrice, getT } from '#/ui/app-context.jsx';
+import { Button, buttonClassName } from '#/ui/public/button.jsx';
+import { cx } from '#/ui/public/cx.js';
+import { Field, Input } from '#/ui/public/form.jsx';
+import { UserGroupIcon } from '#/ui/public/icons/outline-24.js';
+import { PendingButton } from '#/ui/public/pending-button.jsx';
 
 /**
  * @param {import('remix/component').Handle<{

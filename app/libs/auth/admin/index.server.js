@@ -4,8 +4,8 @@ import { twoFactor } from 'better-auth/plugins';
 import { redirect } from 'remix/response/redirect';
 import { createContextKey } from 'remix/router';
 
-import config, { PLATFORM_NAME } from '#/libs/config';
-import logger from '#/utils/logger.server';
+import config, { PLATFORM_NAME } from '#/libs/config/index.js';
+import logger from '#/utils/logger.server.js';
 import {
   buildAuthAdvancedConfig,
   buildAuthLoggerConfig,
@@ -16,15 +16,15 @@ import {
   createSocialCallbackRedirectHook,
   getTrustedOrigins,
   pickAuthUserContextFields,
-} from '#/libs/auth/shared/index.server';
-import prisma from '#/libs/prisma.server';
-import { getBetterAuthProvider } from '#/libs/prisma/provider/index.server';
-import { checkRateLimit } from '#/libs/rate-limit.server';
+} from '#/libs/auth/shared/index.server.js';
+import prisma from '#/libs/prisma.server.js';
+import { getBetterAuthProvider } from '#/libs/prisma/provider/index.server.js';
+import { checkRateLimit } from '#/libs/rate-limit.server.js';
 import {
   queuePasswordResetEmail,
   queueStaffInviteEmail,
   queueTwoFactorOtp,
-} from '#/emails/job.server';
+} from '#/emails/job.server.js';
 
 const ADMIN_AUTH_BASE_URL = config.baseUrl + config.auth.adminBasePath;
 

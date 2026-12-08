@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { jsonPaymentWebhookError } from './index.server';
+import { jsonPaymentWebhookError } from './index.server.js';
 
 describe('jsonPaymentWebhookError', () => {
   it('maps verification failures to a generic message', async () => {

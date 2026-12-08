@@ -1,7 +1,7 @@
 // app/core/events/handlers.server.js
 // In-process handler registry + sync dispatch (used by the domain_event job).
 
-import logger from '#/utils/logger.server';
+import logger from '#/utils/logger.server.js';
 
 /** @type {Map<string, Function[]>} */
 const handlers = new Map();

@@ -1,13 +1,13 @@
 import { createController } from 'remix/router';
 
-import { parseJsonBody } from '#/libs/api/admin/index.server';
+import { parseJsonBody } from '#/libs/api/admin/index.server.js';
 import {
   getLoyaltyConfig,
   parseLoyaltySettingsInput,
   updateLoyaltySettings,
-} from '#/core/loyalty/index.server';
+} from '#/core/loyalty/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 async function index() {
   const config = await getLoyaltyConfig();

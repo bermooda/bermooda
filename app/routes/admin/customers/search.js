@@ -4,9 +4,9 @@
 
 import { createController } from 'remix/router';
 
-import { listCustomers } from '#/core/customers/index.server';
+import { listCustomers } from '#/core/customers/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 50;

@@ -3,28 +3,28 @@
 // app/routes/admin/pages/index.jsx and app/components/admin/page-editor.jsx,
 // same markup and classes).
 
-import { Badge } from '#/ui/admin/badge';
-import { Breadcrumbs } from '#/ui/admin/breadcrumbs';
-import { EditorActions } from '#/ui/admin/editor-actions';
-import { EmptyState } from '#/ui/admin/empty-state';
-import { FilterPills } from '#/ui/admin/filter-pills';
-import { PageHeader } from '#/ui/admin/page-header';
-import { Pagination } from '#/ui/admin/pagination';
-import { NewLink } from '#/ui/admin/primary-link';
-import { ErrorAlert, SuccessAlert } from '#/ui/admin/public/alert';
-import { ConfirmButton } from '#/ui/admin/public/confirm-button';
-import { FormSection } from '#/ui/admin/public/form-section';
-import { LocaleTabs } from '#/ui/admin/public/locale-tabs';
-import { SlugField } from '#/ui/admin/public/slug-field';
-import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table';
-import { SearchField } from '#/ui/admin/search-field';
-import { SeoFields } from '#/ui/admin/seo-fields';
-import { Stat } from '#/ui/admin/stat';
-import { Toolbar, ToolbarGroup } from '#/ui/admin/toolbar';
-import { getT } from '#/ui/app-context';
-import { cx } from '#/ui/public/cx';
-import { Field, Input, Select, Textarea } from '#/ui/public/form';
-import { DocumentTextIcon } from '#/ui/public/icons/outline-24';
+import { Badge } from '#/ui/admin/badge.jsx';
+import { Breadcrumbs } from '#/ui/admin/breadcrumbs.jsx';
+import { EditorActions } from '#/ui/admin/editor-actions.jsx';
+import { EmptyState } from '#/ui/admin/empty-state.jsx';
+import { FilterPills } from '#/ui/admin/filter-pills.jsx';
+import { PageHeader } from '#/ui/admin/page-header.jsx';
+import { Pagination } from '#/ui/admin/pagination.jsx';
+import { NewLink } from '#/ui/admin/primary-link.jsx';
+import { ErrorAlert, SuccessAlert } from '#/ui/admin/public/alert.jsx';
+import { ConfirmButton } from '#/ui/admin/public/confirm-button.jsx';
+import { FormSection } from '#/ui/admin/public/form-section.jsx';
+import { LocaleTabs } from '#/ui/admin/public/locale-tabs.jsx';
+import { SlugField } from '#/ui/admin/public/slug-field.jsx';
+import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table.jsx';
+import { SearchField } from '#/ui/admin/search-field.jsx';
+import { SeoFields } from '#/ui/admin/seo-fields.jsx';
+import { Stat } from '#/ui/admin/stat.jsx';
+import { Toolbar, ToolbarGroup } from '#/ui/admin/toolbar.jsx';
+import { getT } from '#/ui/app-context.jsx';
+import { cx } from '#/ui/public/cx.js';
+import { Field, Input, Select, Textarea } from '#/ui/public/form.jsx';
+import { DocumentTextIcon } from '#/ui/public/icons/outline-24.js';
 
 /**
  * @param {string | Date} iso

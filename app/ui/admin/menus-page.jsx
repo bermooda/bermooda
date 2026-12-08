@@ -2,16 +2,16 @@
 // /admin/menus (port of app/routes/admin/menus/index.jsx, same markup and
 // classes).
 
-import { Card } from '#/ui/admin/card';
-import { FilterPills } from '#/ui/admin/filter-pills';
-import { PageHeader } from '#/ui/admin/page-header';
-import { SuccessAlert } from '#/ui/admin/public/alert';
-import { MenuItems } from '#/ui/admin/public/menu-items';
-import { sortableLabels } from '#/ui/admin/sortable-labels';
-import { Toolbar } from '#/ui/admin/toolbar';
-import { getT } from '#/ui/app-context';
-import { Field, Input } from '#/ui/public/form';
-import { PendingButton } from '#/ui/public/pending-button';
+import { Card } from '#/ui/admin/card.jsx';
+import { FilterPills } from '#/ui/admin/filter-pills.jsx';
+import { PageHeader } from '#/ui/admin/page-header.jsx';
+import { SuccessAlert } from '#/ui/admin/public/alert.jsx';
+import { MenuItems } from '#/ui/admin/public/menu-items.jsx';
+import { sortableLabels } from '#/ui/admin/sortable-labels.js';
+import { Toolbar } from '#/ui/admin/toolbar.jsx';
+import { getT } from '#/ui/app-context.jsx';
+import { Field, Input } from '#/ui/public/form.jsx';
+import { PendingButton } from '#/ui/public/pending-button.jsx';
 
 /**
  * @param {import('remix/component').Handle<{

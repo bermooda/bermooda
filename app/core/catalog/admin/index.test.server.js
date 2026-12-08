@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#/libs/prisma.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({
   default: {
     product: {
       count: vi.fn(),
@@ -27,21 +27,21 @@ vi.mock('#/libs/prisma.server', () => ({
   },
 }));
 
-vi.mock('#/core/catalog/translations.server', () => ({
+vi.mock('#/core/catalog/translations.server.js', () => ({
   loadCategoryTitleMap: vi.fn(),
   loadProductTitleMap: vi.fn(),
   setTranslation: vi.fn(),
 }));
 
-vi.mock('#/core/catalog/index.server', () => ({
+vi.mock('#/core/catalog/index.server.js', () => ({
   setSlug: vi.fn(),
 }));
 
-vi.mock('#/core/settings/index.server', () => ({
+vi.mock('#/core/settings/index.server.js', () => ({
   get: vi.fn(),
 }));
 
-import prisma from '#/libs/prisma.server';
+import prisma from '#/libs/prisma.server.js';
 import {
   createCategoryFromAdminInput,
   loadCategoryAdminTreeData,
@@ -49,14 +49,14 @@ import {
   parseCategoryCreateInput,
   reorderCategory,
   setCategorySiblingOrder,
-} from '#/core/catalog/admin/index.server';
-import { setSlug } from '#/core/catalog/index.server';
+} from '#/core/catalog/admin/index.server.js';
+import { setSlug } from '#/core/catalog/index.server.js';
 import {
   loadCategoryTitleMap,
   loadProductTitleMap,
   setTranslation,
-} from '#/core/catalog/translations.server';
-import { get } from '#/core/settings/index.server';
+} from '#/core/catalog/translations.server.js';
+import { get } from '#/core/settings/index.server.js';
 
 describe('catalog admin helpers', () => {
   beforeEach(() => {

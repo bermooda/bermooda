@@ -5,8 +5,8 @@
 
 import { clientEntry, on, ref } from 'remix/component';
 
-import { Button } from '#/ui/public/button';
-import { Dialog } from '#/ui/public/dialog';
+import { Button } from '#/ui/public/button.jsx';
+import { Dialog } from '#/ui/public/dialog.jsx';
 
 /**
  * @param {import('remix/component').Handle<{

@@ -4,13 +4,13 @@
 
 import { createController } from 'remix/router';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 import {
   renderFixture,
   renderFixtureIndex,
   runFixtureAction,
-} from '#/ui/fixtures/pages.server';
-import { renderNotFoundPage } from '#/ui/page.server';
+} from '#/ui/fixtures/pages.server.jsx';
+import { renderNotFoundPage } from '#/ui/page.server.jsx';
 
 export default createController(routes.dev.ui, {
   actions: {

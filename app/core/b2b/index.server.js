@@ -18,7 +18,7 @@ export {
   addCompanyMember,
   listCustomersForCompanyForm,
   loadCompanyAdminIndexData,
-} from '#/core/b2b/companies.server';
+} from '#/core/b2b/companies.server.js';
 
 export {
   QUOTE_STATUSES,
@@ -40,4 +40,4 @@ export {
   acceptQuote,
   listVariantsForQuoteForm,
   loadQuoteAdminIndexData,
-} from '#/core/b2b/quotes.server';
+} from '#/core/b2b/quotes.server.js';

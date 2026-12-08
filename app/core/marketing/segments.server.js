@@ -1,10 +1,10 @@
 // app/core/marketing/segments.server.js
 // Marketing segment parsers, CRUD, and customer matching.
 
-import prisma from '#/libs/prisma.server';
-import { buildPrismaPagination } from '#/libs/prisma/pagination/index.server';
-import { hasMarketingConsent } from '#/core/gdpr/index.server';
-import { notFound } from '#/core/marketing/shared.server';
+import prisma from '#/libs/prisma.server.js';
+import { buildPrismaPagination } from '#/libs/prisma/pagination/index.server.js';
+import { hasMarketingConsent } from '#/core/gdpr/index.server.js';
+import { notFound } from '#/core/marketing/shared.server.js';
 
 const SEGMENT_LIST_INCLUDE = {
   _count: { select: { campaigns: true } },

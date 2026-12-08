@@ -6,7 +6,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // Mocks — must be hoisted before imports
 // ---------------------------------------------------------------------------
 
-vi.mock('#/libs/prisma.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({
   default: {
     cart: {
       findUnique: vi.fn(),
@@ -19,37 +19,37 @@ vi.mock('#/libs/prisma.server', () => ({
   },
 }));
 
-vi.mock('#/core/cart/index.server', () => ({
+vi.mock('#/core/cart/index.server.js', () => ({
   lockCart: vi.fn(),
 }));
 
-vi.mock('#/core/pricing/index.server', () => ({
+vi.mock('#/core/pricing/index.server.js', () => ({
   applyPriceListToCartLines: vi.fn(),
   resolveCustomerGroupIds: vi.fn(),
 }));
 
-vi.mock('#/core/discounts/index.server', () => ({
+vi.mock('#/core/discounts/index.server.js', () => ({
   resolvePromotions: vi.fn(),
 }));
 
-vi.mock('#/core/shipping/index.server', () => ({
+vi.mock('#/core/shipping/index.server.js', () => ({
   getAllQuotes: vi.fn(),
   resolveShippingOption: vi.fn(),
 }));
 
-vi.mock('#/core/tax/index.server', () => ({
+vi.mock('#/core/tax/index.server.js', () => ({
   computeActiveTax: vi.fn(),
 }));
 
-vi.mock('#/core/gift-cards/index.server', () => ({
+vi.mock('#/core/gift-cards/index.server.js', () => ({
   resolveGiftCardRedemption: vi.fn(),
 }));
 
-vi.mock('#/core/events/index.server', () => ({
+vi.mock('#/core/events/index.server.js', () => ({
   emitBefore: vi.fn(),
 }));
 
-vi.mock('#/core/events/job.server', () => ({
+vi.mock('#/core/events/job.server.js', () => ({
   queueEmit: vi.fn(),
 }));
 
@@ -57,25 +57,25 @@ vi.mock('#/core/events/job.server', () => ({
 // Imports (after mocks)
 // ---------------------------------------------------------------------------
 
-import prisma from '#/libs/prisma.server';
-import { lockCart } from '#/core/cart/index.server';
+import prisma from '#/libs/prisma.server.js';
+import { lockCart } from '#/core/cart/index.server.js';
 import {
   createCheckoutSession,
   createCheckoutSessionFromCartToken,
   updateCheckoutSession,
-} from '#/core/checkout/pipeline.server';
-import { computeTotals } from '#/core/checkout/totals.server';
-import { resolvePromotions } from '#/core/discounts/index.server';
-import { emitBefore } from '#/core/events/index.server';
-import { queueEmit } from '#/core/events/job.server';
+} from '#/core/checkout/pipeline.server.js';
+import { computeTotals } from '#/core/checkout/totals.server.js';
+import { resolvePromotions } from '#/core/discounts/index.server.js';
+import { emitBefore } from '#/core/events/index.server.js';
+import { queueEmit } from '#/core/events/job.server.js';
 import {
   applyPriceListToCartLines,
   resolveCustomerGroupIds,
-} from '#/core/pricing/index.server';
-import { resolveShippingOption } from '#/core/shipping/index.server';
-import { computeActiveTax } from '#/core/tax/index.server';
+} from '#/core/pricing/index.server.js';
+import { resolveShippingOption } from '#/core/shipping/index.server.js';
+import { computeActiveTax } from '#/core/tax/index.server.js';
 
-import { makeCart } from '#/test/factories/cart';
+import { makeCart } from '#/test/factories/cart.js';
 
 function makeTotalsCart(overrides = {}) {
   return makeCart({

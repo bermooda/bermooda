@@ -1,4 +1,4 @@
-import { isHookAbort } from '#/core/events/index.server';
+import { isHookAbort } from '#/core/events/index.server.js';
 
 /**
  * Map a hook veto error to a JSON response.

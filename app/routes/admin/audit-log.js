@@ -3,11 +3,14 @@
 
 import { createController } from 'remix/router';
 
-import { listAuditLogs, parseAuditListParams } from '#/core/audit/index.server';
+import {
+  listAuditLogs,
+  parseAuditListParams,
+} from '#/core/audit/index.server.js';
 
-import { routes } from '#/routes';
-import { AdminAuditLogPage } from '#/ui/admin/audit-log-page';
-import { renderAdminPage } from '#/ui/admin/page.server';
+import { routes } from '#/routes.js';
+import { AdminAuditLogPage } from '#/ui/admin/audit-log-page.jsx';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
 
 export default createController(routes.admin.auditLog, {
   actions: {

@@ -3,19 +3,19 @@
 
 import { createController } from 'remix/router';
 
-import { adminFormErrorMessage } from '#/libs/api/admin-ui/index.server';
+import { adminFormErrorMessage } from '#/libs/api/admin-ui/index.server.js';
 import {
   IMPORT_TYPES,
   resolveImportTemplate,
   runImport,
   serializeImportResult,
   validateImportType,
-} from '#/core/imports/index.server';
+} from '#/core/imports/index.server.js';
 
-import { routes } from '#/routes';
-import { AdminImportPage } from '#/ui/admin/import-page';
-import { renderAdminPage } from '#/ui/admin/page.server';
-import { renderStatusPage } from '#/ui/page.server';
+import { routes } from '#/routes.js';
+import { AdminImportPage } from '#/ui/admin/import-page.jsx';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
+import { renderStatusPage } from '#/ui/page.server.jsx';
 
 /**
  * @param {import('remix/router').RequestContext} context

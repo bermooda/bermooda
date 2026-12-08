@@ -1,12 +1,12 @@
 // app/core/plugins/blocks.server.js
 // Slot block contribution from enabled plugins.
 
-import { getEnabledPluginIds } from '#/core/plugins/lifecycle.server';
+import { getEnabledPluginIds } from '#/core/plugins/lifecycle.server.js';
 import {
   listRegisteredPlugins,
   registry,
-} from '#/core/plugins/registry.server';
-import { get as settingsGet } from '#/core/settings/index.server';
+} from '#/core/plugins/registry.server.js';
+import { get as settingsGet } from '#/core/settings/index.server.js';
 
 /**
  * Return admin and storefront slot blocks contributed by enabled plugins.

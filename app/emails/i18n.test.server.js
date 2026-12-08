@@ -5,7 +5,7 @@ import {
   clearEmailMessagesCache,
   emailT,
   loadEmailMessages,
-} from '#/emails/i18n.server';
+} from '#/emails/i18n.server.js';
 import deCatalog from '#/emails/i18n/de.json' with { type: 'json' };
 import enCatalog from '#/emails/i18n/en.json' with { type: 'json' };
 import frCatalog from '#/emails/i18n/fr.json' with { type: 'json' };

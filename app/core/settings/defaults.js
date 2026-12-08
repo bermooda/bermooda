@@ -1,7 +1,7 @@
 // app/core/settings/defaults.js
 // Client-safe default values for shop settings.
 
-import { DEFAULT_LOCALE } from '#/core/i18n/locales';
+import { DEFAULT_LOCALE } from '#/core/i18n/locales.js';
 
 export const DEFAULT_CURRENCY = 'USD';
 

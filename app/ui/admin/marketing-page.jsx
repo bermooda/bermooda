@@ -4,15 +4,15 @@
 // app/components/admin/marketing-{segment,campaign,sequence}-editor.jsx, same
 // markup and classes).
 
-import { Breadcrumbs } from '#/ui/admin/breadcrumbs';
-import { Card, CardHeader } from '#/ui/admin/card';
-import { EditorActions } from '#/ui/admin/editor-actions';
-import { PageHeader } from '#/ui/admin/page-header';
-import { ErrorAlert } from '#/ui/admin/public/alert';
-import { FormSection } from '#/ui/admin/public/form-section';
-import { getT } from '#/ui/app-context';
-import { Field, Input, Select, Textarea } from '#/ui/public/form';
-import { PlusIcon } from '#/ui/public/icons/outline-24';
+import { Breadcrumbs } from '#/ui/admin/breadcrumbs.jsx';
+import { Card, CardHeader } from '#/ui/admin/card.jsx';
+import { EditorActions } from '#/ui/admin/editor-actions.jsx';
+import { PageHeader } from '#/ui/admin/page-header.jsx';
+import { ErrorAlert } from '#/ui/admin/public/alert.jsx';
+import { FormSection } from '#/ui/admin/public/form-section.jsx';
+import { getT } from '#/ui/app-context.jsx';
+import { Field, Input, Select, Textarea } from '#/ui/public/form.jsx';
+import { PlusIcon } from '#/ui/public/icons/outline-24.js';
 
 const MARKETING_HREF = '/admin/marketing';
 const NEW_SEGMENT_HREF = '/admin/marketing/segments/new';

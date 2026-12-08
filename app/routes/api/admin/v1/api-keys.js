@@ -7,14 +7,14 @@ import { createController } from 'remix/router';
 import {
   createDomainErrorMapper,
   parseJsonBody,
-} from '#/libs/api/admin/index.server';
+} from '#/libs/api/admin/index.server.js';
 import {
   createApiKey,
   listApiKeys,
   parseApiKeyListParams,
-} from '#/core/api-keys/index.server';
+} from '#/core/api-keys/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 const mapApiKeyError = createDomainErrorMapper({
   badRequest: [

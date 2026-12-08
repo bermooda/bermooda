@@ -1,16 +1,16 @@
 // app/core/checkout/pipeline.server.js
 // Single-page checkout session pipeline.
 
-import prisma from '#/libs/prisma.server';
-import { lockCart } from '#/core/cart/index.server';
+import prisma from '#/libs/prisma.server.js';
+import { lockCart } from '#/core/cart/index.server.js';
 import {
   buildComputeTotalsParams,
   CHECKOUT_CART_INCLUDE,
   CHECKOUT_STEP,
-} from '#/core/checkout/session.server';
-import { computeTotals } from '#/core/checkout/totals.server';
-import { emitBefore } from '#/core/events/index.server';
-import { queueEmit } from '#/core/events/job.server';
+} from '#/core/checkout/session.server.js';
+import { computeTotals } from '#/core/checkout/totals.server.js';
+import { emitBefore } from '#/core/events/index.server.js';
+import { queueEmit } from '#/core/events/job.server.js';
 
 // ---------------------------------------------------------------------------
 // createCheckoutSession

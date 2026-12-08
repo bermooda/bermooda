@@ -10,10 +10,13 @@ import {
   parseAdminListPagination,
   parseBooleanQueryParam,
   parseJsonBody,
-} from '#/libs/api/admin/index.server';
-import { listDiscounts, createDiscount } from '#/core/discounts/index.server';
+} from '#/libs/api/admin/index.server.js';
+import {
+  listDiscounts,
+  createDiscount,
+} from '#/core/discounts/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 async function index({ request }) {
   const url = new URL(request.url);

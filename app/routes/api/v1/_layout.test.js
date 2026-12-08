@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { __resetRateLimits } from '#/utils/rate-limit/index.server';
-import { RATE_LIMITS } from '#/libs/rate-limit.server';
+import { __resetRateLimits } from '#/utils/rate-limit/index.server.js';
+import { RATE_LIMITS } from '#/libs/rate-limit.server.js';
 
-import { fetchApp } from '#/test/helpers/router';
+import { fetchApp } from '#/test/helpers/router.js';
 
 beforeEach(() => {
   __resetRateLimits();

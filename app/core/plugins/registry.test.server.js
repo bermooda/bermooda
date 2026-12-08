@@ -5,11 +5,11 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#/utils/logger.server', () => ({
+vi.mock('#/utils/logger.server.js', () => ({
   default: { info: vi.fn(), error: vi.fn(), warn: vi.fn() },
 }));
 
-import logger from '#/utils/logger.server';
+import logger from '#/utils/logger.server.js';
 import {
   __discoverPluginsFrom,
   __resetRegistry,
@@ -17,7 +17,7 @@ import {
   listRegisteredPlugins,
   resolvePluginAdminRoute,
   resolvePluginStorefrontRoute,
-} from '#/core/plugins/registry.server';
+} from '#/core/plugins/registry.server.js';
 
 /**
  * @param {string} slug

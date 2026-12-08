@@ -1,23 +1,23 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
-vi.mock('#/libs/api/public/index.server', async (importOriginal) => ({
+vi.mock('#/libs/api/public/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   parseJsonBody: vi.fn(),
 }));
 
-vi.mock('#/core/cart/index.server', () => ({
+vi.mock('#/core/cart/index.server.js', () => ({
   createCart: vi.fn(),
 }));
 
-vi.mock('#/core/channels/index.server', () => ({
+vi.mock('#/core/channels/index.server.js', () => ({
   resolveChannelFromRequest: vi.fn(),
 }));
 
-import { parseJsonBody } from '#/libs/api/public/index.server';
-import { createCart } from '#/core/cart/index.server';
-import { resolveChannelFromRequest } from '#/core/channels/index.server';
+import { parseJsonBody } from '#/libs/api/public/index.server.js';
+import { createCart } from '#/core/cart/index.server.js';
+import { resolveChannelFromRequest } from '#/core/channels/index.server.js';
 
-import { fetchApp } from '#/test/helpers/router';
+import { fetchApp } from '#/test/helpers/router.js';
 
 describe('POST /api/v1/cart', () => {
   beforeEach(() => {

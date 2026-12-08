@@ -1,22 +1,24 @@
-// Synchronous Node module hooks (`module.registerHooks`) that let today's
-// Vite-flavored `app/` source run directly on Node, with `remix/node-tsx`
-// transforming JSX. Registered by `./register.mjs`. In-thread hooks compose
-// with node-tsx and `remix/node-hmr`, which use the same API.
+// Synchronous Node module hooks (`module.registerHooks`) for installed themes
+// and plugins, registered with `remix/node-tsx` by `./register.mjs`.
 //
-// They cover the Vite-only features `app/` still relies on:
-//   1. `#/…` aliases (Vite `resolve.alias`)
-//   2. extensionless and directory-index specifiers
-//   3. JSON imports without `with { type: 'json' }`
-//   4. `import.meta.env.{SSR,DEV,PROD}`
+// The shop's own code runs on Node as it is: imports name their file
+// (`#/core/money.server.js`), and `#/*` maps to `app/*` through the `imports`
+// field of the shop's package.json. Extensions cannot rely on that field:
+// Node resolves a `#` specifier against the importing file's nearest
+// package.json, which for `app/themes/<slug>/` is the theme's own, and a
+// package's `imports` cannot point outside its folder. So for code under
+// `app/themes/*/` and `app/plugins/*/` these hooks keep what themes and plugins
+// were written against:
 //
-// `import.meta.glob` is not supported: the server discovers themes, plugins
-// and catalogs at runtime (`#/core/extensions/discovery.server`). The globs
-// left in `app/` feed the browser and sit behind `import.meta.env.SSR`.
+//   1. `#/…` specifiers resolve into the shop's `app/`;
+//   2. specifiers may leave out the extension or name a directory
+//      (`#/core/storefront/sdk`, `./components/page`), probed in
+//      {@link EXTENSIONS} order, then `index` + each extension;
+//   3. JSON imports need no `with { type: 'json' }`.
 //
-// Temporary: Phase 6 of the Remix v3 migration codemods imports to explicit
-// extensions and maps `#/*` through package.json "imports", then deletes
-// this folder
-// (docs/superpowers/plans/2026-12-03-remix-v3-migration.md).
+// `load` also rejects an extension whose package.json lacks
+// `"type": "module"` with the fix, and returns first-party sources as text,
+// which `remix/node-hmr` needs to watch them for dev restarts.
 
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -48,8 +50,9 @@ function isFile(file) {
 }
 
 /**
- * Resolves a path the way Vite does: the file itself, then each of
- * {@link EXTENSIONS}, then `index` + each extension inside a directory.
+ * Resolves a path the way extensions were written against: the file itself,
+ * then each of {@link EXTENSIONS}, then `index` + each extension inside a
+ * directory.
  *
  * @param {string} file absolute path, with or without an extension
  * @returns {string | null} the matching file, or null
@@ -65,14 +68,26 @@ export function probe(file) {
 }
 
 /**
- * Whether `url` is first-party source (not inside any `node_modules`), which
- * is the only code written against Vite's resolution rules.
+ * Whether `url` is source of an installed theme or plugin: a file under an
+ * `app/themes/<slug>/` or `app/plugins/<slug>/` folder (the shop's, or another
+ * `app/` such as a test's), not inside any `node_modules`.
  *
  * @param {string | undefined} url
  * @returns {boolean}
  */
+export function isExtensionSourceUrl(url) {
+  if (!url?.startsWith('file:') || url.includes('/node_modules/')) {
+    return false;
+  }
+  return /\/app\/(?:themes|plugins)\/[^/]+\//.test(url);
+}
+
+/**
+ * @param {string} url
+ * @returns {boolean} first-party source: a `file:` URL outside `node_modules`
+ */
 function isSourceUrl(url) {
-  return Boolean(url?.startsWith('file:') && !url.includes('/node_modules/'));
+  return url.startsWith('file:') && !url.includes('/node_modules/');
 }
 
 /**
@@ -81,14 +96,15 @@ function isSourceUrl(url) {
  * @param {(specifier: string, context?: object) => { url: string }} nextResolve
  */
 export function resolve(specifier, context, nextResolve) {
+  if (!isExtensionSourceUrl(context.parentURL)) {
+    return nextResolve(specifier, context);
+  }
+
   /** @type {string | null} */
   let target = null;
   if (specifier.startsWith('#/')) {
     target = probe(path.join(appDir, specifier.slice(2)));
-  } else if (
-    (specifier.startsWith('./') || specifier.startsWith('../')) &&
-    isSourceUrl(context.parentURL)
-  ) {
+  } else if (specifier.startsWith('./') || specifier.startsWith('../')) {
     const absolute = path.resolve(
       path.dirname(fileURLToPath(/** @type {string} */ (context.parentURL))),
       specifier
@@ -100,11 +116,7 @@ export function resolve(specifier, context, nextResolve) {
     ? { url: pathToFileURL(target).href, shortCircuit: true }
     : nextResolve(specifier, context);
 
-  if (
-    result.url.endsWith('.json') &&
-    !context.importAttributes?.type &&
-    isSourceUrl(context.parentURL)
-  ) {
+  if (result.url.endsWith('.json') && !context.importAttributes?.type) {
     return {
       ...result,
       importAttributes: { ...context.importAttributes, type: 'json' },
@@ -113,38 +125,15 @@ export function resolve(specifier, context, nextResolve) {
   return result;
 }
 
-const ENV_FLAG = /\bimport\.meta\.env\.(SSR|DEV|PROD)\b/g;
-
-/**
- * Rewrites Vite's compile-time `import.meta.env` flags into literals, so a
- * browser-only branch (`if (!import.meta.env.SSR)`) is dead code on Node.
- *
- * @param {string} source module source
- * @param {{ production: boolean }} options
- * @returns {string} the rewritten source, or `source` when nothing matched
- */
-export function rewriteViteMeta(source, { production }) {
-  const flags = {
-    SSR: 'true',
-    DEV: String(!production),
-    PROD: String(production),
-  };
-  return source.replace(
-    ENV_FLAG,
-    (_, key) => flags[/** @type {'SSR' | 'DEV' | 'PROD'} */ (key)]
-  );
-}
-
 const EXTENSION_SOURCE = /^(themes|plugins)\/([^/]+)\/.*\.[cm]?[jt]sx?$/;
 
 /** @type {Map<string, boolean>} package.json path → declares "type": "module" */
 const esmPackages = new Map();
 
 /**
- * Themes and plugins are ES modules (Vite treated them as such). Node and
- * node-tsx pick the format from the nearest package.json, so a package
- * without `"type": "module"` fails with a bare syntax error. Fail with the
- * fix instead.
+ * Themes and plugins are ES modules. Node and node-tsx pick the format from
+ * the nearest package.json, so a package without `"type": "module"` fails
+ * with a bare syntax error. Fail with the fix instead.
  *
  * @param {string} relative path inside app/, POSIX separators
  */
@@ -174,9 +163,8 @@ export function assertExtensionIsModule(relative) {
 const utf8 = new TextDecoder();
 
 /**
- * For first-party ES modules: rejects non-ESM extension packages, rewrites
- * Vite's `import.meta` features in `app/`, and always returns the source as a
- * string (Node's default loader returns bytes for `.js`), which
+ * Rejects non-ESM extension packages, and returns first-party ES module
+ * sources as text (Node's default loader returns bytes for `.js`), which
  * `remix/node-hmr` needs to track the module for dev restarts.
  *
  * @param {string} url
@@ -185,25 +173,21 @@ const utf8 = new TextDecoder();
  */
 export function load(url, context, nextLoad) {
   const appUrl = pathToFileURL(path.join(appDir, path.sep)).href;
-  const inApp = isSourceUrl(url) && url.startsWith(appUrl);
-  if (inApp) assertExtensionIsModule(url.slice(appUrl.length));
+  if (isSourceUrl(url) && url.startsWith(appUrl)) {
+    assertExtensionIsModule(url.slice(appUrl.length));
+  }
 
   const result = nextLoad(url, context);
   if (
     !isSourceUrl(url) ||
     result.format !== 'module' ||
-    result.source == null
+    result.source == null ||
+    typeof result.source === 'string'
   ) {
     return result;
   }
-  let source =
-    typeof result.source === 'string'
-      ? result.source
-      : utf8.decode(/** @type {Uint8Array} */ (result.source));
-  if (inApp && source.includes('import.meta.env')) {
-    source = rewriteViteMeta(source, {
-      production: process.env.NODE_ENV === 'production',
-    });
-  }
-  return { ...result, source };
+  return {
+    ...result,
+    source: utf8.decode(/** @type {Uint8Array} */ (result.source)),
+  };
 }

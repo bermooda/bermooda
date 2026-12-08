@@ -4,13 +4,13 @@
 
 import { createController } from 'remix/router';
 
-import { createDomainErrorMapper } from '#/libs/api/admin/index.server';
+import { createDomainErrorMapper } from '#/libs/api/admin/index.server.js';
 import {
   deleteWishlistItem,
   getWishlistItem,
-} from '#/core/wishlists/index.server';
+} from '#/core/wishlists/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 const mapWishlistError = createDomainErrorMapper({
   notFound: ['NOT_FOUND'],

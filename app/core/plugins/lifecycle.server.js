@@ -1,23 +1,23 @@
 // app/core/plugins/lifecycle.server.js
 // Enable/disable, persisted enabled state, and plugin ordering.
 
-import { invalidateCachePrefix } from '#/utils/cache/index.server';
-import logger from '#/utils/logger.server';
-import { isHookAbort, off, on } from '#/core/events/index.server';
-import { isBeforeHookEvent } from '#/core/events/names';
-import { buildLifecycleCtx } from '#/core/plugins/ctx.server';
+import { invalidateCachePrefix } from '#/utils/cache/index.server.js';
+import logger from '#/utils/logger.server.js';
+import { isHookAbort, off, on } from '#/core/events/index.server.js';
+import { isBeforeHookEvent } from '#/core/events/names/index.js';
+import { buildLifecycleCtx } from '#/core/plugins/ctx.server.js';
 import {
   registerProvidersForPlugin,
   unregisterProvidersForPlugin,
-} from '#/core/plugins/providers.server';
+} from '#/core/plugins/providers.server.js';
 import {
   listRegisteredPlugins,
   registry,
-} from '#/core/plugins/registry.server';
+} from '#/core/plugins/registry.server.js';
 import {
   get as settingsGet,
   set as settingsSet,
-} from '#/core/settings/index.server';
+} from '#/core/settings/index.server.js';
 
 /**
  * Returns persisted enabled plugin ids.

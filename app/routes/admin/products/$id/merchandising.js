@@ -8,17 +8,17 @@ import {
   createProductAttribute,
   deleteProductAttribute,
   listProductAttributes,
-} from '#/core/catalog/attributes.server';
-import { getProduct } from '#/core/catalog/index.server';
+} from '#/core/catalog/attributes.server.js';
+import { getProduct } from '#/core/catalog/index.server.js';
 import {
   listProductRelations,
   setProductRelations,
-} from '#/core/catalog/relations.server';
+} from '#/core/catalog/relations.server.js';
 
-import { routes } from '#/routes';
-import { renderAdminPage } from '#/ui/admin/page.server';
-import { AdminProductMerchandisingPage } from '#/ui/admin/products-page';
-import { renderStatusPage } from '#/ui/page.server';
+import { routes } from '#/routes.js';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
+import { AdminProductMerchandisingPage } from '#/ui/admin/products-page.jsx';
+import { renderStatusPage } from '#/ui/page.server.jsx';
 
 /**
  * @param {import('remix/router').RequestContext} context

@@ -2,7 +2,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#/libs/prisma.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({
   default: {
     order: { findUnique: vi.fn() },
     return: {
@@ -18,24 +18,24 @@ vi.mock('#/libs/prisma.server', () => ({
   },
 }));
 
-vi.mock('#/core/events/job.server', () => ({ queueEmit: vi.fn() }));
-vi.mock('#/core/inventory/index.server', () => ({
+vi.mock('#/core/events/job.server.js', () => ({ queueEmit: vi.fn() }));
+vi.mock('#/core/inventory/index.server.js', () => ({
   incrementInventory: vi.fn(),
 }));
-vi.mock('#/core/orders/refunds.server', () => ({
+vi.mock('#/core/orders/refunds.server.js', () => ({
   createRefund: vi.fn(),
 }));
-vi.mock('#/core/store-credit/index.server', () => ({
+vi.mock('#/core/store-credit/index.server.js', () => ({
   issueStoreCredit: vi.fn(),
 }));
-vi.mock('#/utils/logger.server', () => ({
+vi.mock('#/utils/logger.server.js', () => ({
   default: { info: vi.fn(), error: vi.fn(), warn: vi.fn() },
 }));
 
-import prisma from '#/libs/prisma.server';
-import { queueEmit } from '#/core/events/job.server';
-import { incrementInventory } from '#/core/inventory/index.server';
-import { createRefund } from '#/core/orders/refunds.server';
+import prisma from '#/libs/prisma.server.js';
+import { queueEmit } from '#/core/events/job.server.js';
+import { incrementInventory } from '#/core/inventory/index.server.js';
+import { createRefund } from '#/core/orders/refunds.server.js';
 import {
   approveReturn,
   buildReturnWhere,
@@ -52,8 +52,8 @@ import {
   receiveReturn,
   requestReturn,
   serializeReturn,
-} from '#/core/returns/index.server';
-import { issueStoreCredit } from '#/core/store-credit/index.server';
+} from '#/core/returns/index.server.js';
+import { issueStoreCredit } from '#/core/store-credit/index.server.js';
 
 const ORDER = {
   id: 'order-1',

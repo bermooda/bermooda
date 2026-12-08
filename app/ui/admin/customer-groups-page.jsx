@@ -4,22 +4,22 @@
 // app/routes/admin/customer-groups/{index,$id}.jsx and
 // app/components/admin/customer-group-editor.jsx, same markup and classes).
 
-import { Badge } from '#/ui/admin/badge';
-import { Breadcrumbs } from '#/ui/admin/breadcrumbs';
-import { BackLink, EditorActions } from '#/ui/admin/editor-actions';
-import { EmptyState } from '#/ui/admin/empty-state';
-import { PageHeader } from '#/ui/admin/page-header';
-import { NewLink } from '#/ui/admin/primary-link';
-import { ErrorAlert, SuccessAlert } from '#/ui/admin/public/alert';
-import { CustomerPicker } from '#/ui/admin/public/customer-picker';
-import { FormSection } from '#/ui/admin/public/form-section';
-import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table';
-import { SearchField } from '#/ui/admin/search-field';
-import { Toolbar, ToolbarGroup } from '#/ui/admin/toolbar';
-import { getT } from '#/ui/app-context';
-import { Button } from '#/ui/public/button';
-import { Field, Input } from '#/ui/public/form';
-import { UserGroupIcon } from '#/ui/public/icons/outline-24';
+import { Badge } from '#/ui/admin/badge.jsx';
+import { Breadcrumbs } from '#/ui/admin/breadcrumbs.jsx';
+import { BackLink, EditorActions } from '#/ui/admin/editor-actions.jsx';
+import { EmptyState } from '#/ui/admin/empty-state.jsx';
+import { PageHeader } from '#/ui/admin/page-header.jsx';
+import { NewLink } from '#/ui/admin/primary-link.jsx';
+import { ErrorAlert, SuccessAlert } from '#/ui/admin/public/alert.jsx';
+import { CustomerPicker } from '#/ui/admin/public/customer-picker.jsx';
+import { FormSection } from '#/ui/admin/public/form-section.jsx';
+import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table.jsx';
+import { SearchField } from '#/ui/admin/search-field.jsx';
+import { Toolbar, ToolbarGroup } from '#/ui/admin/toolbar.jsx';
+import { getT } from '#/ui/app-context.jsx';
+import { Button } from '#/ui/public/button.jsx';
+import { Field, Input } from '#/ui/public/form.jsx';
+import { UserGroupIcon } from '#/ui/public/icons/outline-24.js';
 
 /**
  * @param {import('remix/component').Handle<{

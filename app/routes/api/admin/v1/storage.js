@@ -3,9 +3,9 @@
 
 import { createController } from 'remix/router';
 
-import { loadStorageStatus } from '#/core/storage/index.server';
+import { loadStorageStatus } from '#/core/storage/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 async function index() {
   return Response.json(loadStorageStatus());

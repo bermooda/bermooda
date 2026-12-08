@@ -2,7 +2,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#/libs/prisma.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({
   default: {
     customerGroupMember: { findUnique: vi.fn() },
     order: { findMany: vi.fn() },
@@ -36,15 +36,15 @@ vi.mock('#/libs/prisma.server', () => ({
   },
 }));
 
-vi.mock('#/emails/index.server', () => ({
+vi.mock('#/emails/index.server.jsx', () => ({
   sendCampaignEmail: vi.fn(),
 }));
 
-vi.mock('#/emails/job.server', () => ({
+vi.mock('#/emails/job.server.js', () => ({
   queueAbandonedCart: vi.fn(),
 }));
 
-import prisma from '#/libs/prisma.server';
+import prisma from '#/libs/prisma.server.js';
 import {
   createSegment,
   customerMatchesSegment,
@@ -56,7 +56,7 @@ import {
   parseSegmentRulesFromForm,
   parseSegmentRulesInput,
   parseUpdateAbandonedCartSequenceInput,
-} from '#/core/marketing/index.server';
+} from '#/core/marketing/index.server.js';
 
 beforeEach(() => {
   vi.clearAllMocks();

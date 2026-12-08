@@ -7,7 +7,7 @@ import {
   PLATFORM_NAME,
   resolveBaseUrl,
   resolveDevPort,
-} from '#/libs/config';
+} from '#/libs/config/index.js';
 
 describe('resolveDevPort', () => {
   it('defaults to 3000 when PORT is unset', () => {

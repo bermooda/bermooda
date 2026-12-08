@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Tags each response with the rate-limit policies it passed.
-vi.mock('#/libs/rate-limit.server', async (importOriginal) => ({
+vi.mock('#/libs/rate-limit.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   rateLimitMiddleware: (policy) => async (_context, next) => {
     const response = await next();
@@ -10,27 +10,27 @@ vi.mock('#/libs/rate-limit.server', async (importOriginal) => ({
   },
 }));
 
-vi.mock('#/libs/error/index.server', () => ({
+vi.mock('#/libs/error/index.server.js', () => ({
   handleError: vi.fn(),
 }));
 
-vi.mock('#/libs/prisma.server', () => ({ default: {} }));
+vi.mock('#/libs/prisma.server.js', () => ({ default: {} }));
 
-vi.mock('#/core/admin-onboarding/index.server', async (importOriginal) => ({
+vi.mock('#/core/admin-onboarding/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   isOnboardingAvailable: vi.fn(),
 }));
 
-vi.mock('#/core/setup/index.server', async (importOriginal) => ({
+vi.mock('#/core/setup/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   createSetupAdmin: vi.fn(),
 }));
 
-import { handleError } from '#/libs/error/index.server';
-import { isOnboardingAvailable } from '#/core/admin-onboarding/index.server';
-import { createSetupAdmin } from '#/core/setup/index.server';
+import { handleError } from '#/libs/error/index.server.js';
+import { isOnboardingAvailable } from '#/core/admin-onboarding/index.server.js';
+import { createSetupAdmin } from '#/core/setup/index.server.js';
 
-import { fetchApp } from '#/test/helpers/router';
+import { fetchApp } from '#/test/helpers/router.js';
 
 const URL = 'http://shop.example/api/admin/v1/setup/admin';
 const BODY = {

@@ -3,7 +3,7 @@
 import { redirect } from 'remix/response/redirect';
 import { createController } from 'remix/router';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 export default createController(routes.admin.login, {
   actions: {

@@ -1,12 +1,12 @@
 // Storefront CMS pages.
 
-import { getPageBySlug } from '#/core/content/index.server';
+import { getPageBySlug } from '#/core/content/index.server.js';
 import {
   buildBreadcrumbJsonLd,
   buildPageMeta,
   buildWebPageJsonLd,
-} from '#/core/seo/index.server';
-import { loadStorefrontPageContext } from '#/core/storefront/page-context.server';
+} from '#/core/seo/index.server.js';
+import { loadStorefrontPageContext } from '#/core/storefront/page-context.server.js';
 
 /**
  * Published CMS page. A 404 response when it does not exist.

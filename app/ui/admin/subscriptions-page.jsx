@@ -4,20 +4,20 @@
 // and app/components/admin/subscription-plan-editor.jsx, same markup and
 // classes): subscription plans and the plan editor.
 
-import { Badge } from '#/ui/admin/badge';
-import { Breadcrumbs } from '#/ui/admin/breadcrumbs';
-import { EditorActions } from '#/ui/admin/editor-actions';
-import { EmptyState } from '#/ui/admin/empty-state';
-import { PageHeader } from '#/ui/admin/page-header';
-import { Pagination } from '#/ui/admin/pagination';
-import { NewLink } from '#/ui/admin/primary-link';
-import { ErrorAlert } from '#/ui/admin/public/alert';
-import { FormSection } from '#/ui/admin/public/form-section';
-import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table';
-import { Toolbar, ToolbarGroup } from '#/ui/admin/toolbar';
-import { getT } from '#/ui/app-context';
-import { Field, Input, Select } from '#/ui/public/form';
-import { ArrowPathIcon } from '#/ui/public/icons/outline-24';
+import { Badge } from '#/ui/admin/badge.jsx';
+import { Breadcrumbs } from '#/ui/admin/breadcrumbs.jsx';
+import { EditorActions } from '#/ui/admin/editor-actions.jsx';
+import { EmptyState } from '#/ui/admin/empty-state.jsx';
+import { PageHeader } from '#/ui/admin/page-header.jsx';
+import { Pagination } from '#/ui/admin/pagination.jsx';
+import { NewLink } from '#/ui/admin/primary-link.jsx';
+import { ErrorAlert } from '#/ui/admin/public/alert.jsx';
+import { FormSection } from '#/ui/admin/public/form-section.jsx';
+import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table.jsx';
+import { Toolbar, ToolbarGroup } from '#/ui/admin/toolbar.jsx';
+import { getT } from '#/ui/app-context.jsx';
+import { Field, Input, Select } from '#/ui/public/form.jsx';
+import { ArrowPathIcon } from '#/ui/public/icons/outline-24.js';
 
 /**
  * @typedef {{

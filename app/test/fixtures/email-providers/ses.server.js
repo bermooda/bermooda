@@ -3,7 +3,7 @@ import { SESClient, SendEmailCommand } from '@aws-sdk/client-ses';
 import {
   getPluginSettingSecret,
   getPluginSettingValue,
-} from '#/core/plugins/settings.server';
+} from '#/core/plugins/settings.server.js';
 
 const PLUGIN_ID = '@bermooda/plugin-aws-ses';
 
@@ -13,15 +13,15 @@ const PLUGIN_ID = '@bermooda/plugin-aws-ses';
  * Credentials and region are configured under Admin → Plugins → Amazon SES
  * (encrypted at rest for access keys).
  *
- * @returns {import('#/libs/email-types.server').EmailProvider}
+ * @returns {import('#/libs/email-types.server.js').EmailProvider}
  */
 export function createSesEmailProvider() {
   return {
     id: 'ses',
     name: 'Amazon SES',
     /**
-     * @param {import('#/libs/email-types.server').EmailMessage} message
-     * @returns {Promise<import('#/libs/email-types.server').EmailSendResult>}
+     * @param {import('#/libs/email-types.server.js').EmailMessage} message
+     * @returns {Promise<import('#/libs/email-types.server.js').EmailSendResult>}
      */
     async send(message) {
       const [regionRaw, accessKeyId, secretAccessKey] = await Promise.all([

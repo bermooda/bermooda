@@ -2,17 +2,17 @@
 
 import { createController } from 'remix/router';
 
-import { loadProductTitleMap } from '#/core/catalog/translations.server';
-import { listRecentVariantsForInventory } from '#/core/inventory/index.server';
+import { loadProductTitleMap } from '#/core/catalog/translations.server.js';
+import { listRecentVariantsForInventory } from '#/core/inventory/index.server.js';
 import {
   getPriceList,
   upsertPriceListEntry,
-} from '#/core/pricing/index.server';
+} from '#/core/pricing/index.server.js';
 
-import { routes } from '#/routes';
-import { renderAdminPage } from '#/ui/admin/page.server';
-import { AdminPriceListPage } from '#/ui/admin/price-lists-page';
-import { renderStatusPage } from '#/ui/page.server';
+import { routes } from '#/routes.js';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
+import { AdminPriceListPage } from '#/ui/admin/price-lists-page.jsx';
+import { renderStatusPage } from '#/ui/page.server.jsx';
 
 /**
  * @param {import('remix/router').RequestContext} context

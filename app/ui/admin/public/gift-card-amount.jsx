@@ -5,7 +5,7 @@
 
 import { clientEntry, on } from 'remix/component';
 
-import { Field, Input, Select } from '#/ui/public/form';
+import { Field, Input, Select } from '#/ui/public/form.jsx';
 
 /**
  * @param {import('remix/component').Handle<{

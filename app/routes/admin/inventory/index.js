@@ -9,12 +9,12 @@ import {
   listLocations,
   listRecentVariantsForInventory,
   setInventoryLevelQuantity,
-} from '#/core/inventory/index.server';
+} from '#/core/inventory/index.server.js';
 
-import { routes } from '#/routes';
-import { AdminInventoryPage } from '#/ui/admin/inventory-page';
-import { redirectToList } from '#/ui/admin/list.server';
-import { renderAdminPage } from '#/ui/admin/page.server';
+import { routes } from '#/routes.js';
+import { AdminInventoryPage } from '#/ui/admin/inventory-page.jsx';
+import { redirectToList } from '#/ui/admin/list.server.js';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
 
 /**
  * @param {import('remix/router').RequestContext} context

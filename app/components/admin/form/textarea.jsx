@@ -1,4 +1,4 @@
-import { controlClassName } from '#/components/admin/form/input';
+import { controlClassName } from '#/components/admin/form/input.jsx';
 
 /**
  * Textarea

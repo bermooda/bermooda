@@ -4,8 +4,8 @@
 import { unsafeHTML } from 'remix/component';
 import { ImportMap } from 'remix/component/server';
 
-import { getAppContext } from '#/ui/app-context';
-import { cx } from '#/ui/public/cx';
+import { getAppContext } from '#/ui/app-context.jsx';
+import { cx } from '#/ui/public/cx.js';
 
 const HTML_CLASS =
   'dark:bg-dark-950 dark:text-dark-300 text-zinc-950 antialiased md:bg-zinc-100';

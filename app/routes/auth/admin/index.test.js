@@ -1,10 +1,10 @@
-import '#/libs/auth/test-setup.server';
+import '#/libs/auth/test-setup.server.js';
 import { describe, expect, it } from 'vitest';
 
-import { adminAuth } from '#/libs/auth/admin/index.server';
-import { checkRateLimit } from '#/libs/rate-limit.server';
+import { adminAuth } from '#/libs/auth/admin/index.server.js';
+import { checkRateLimit } from '#/libs/rate-limit.server.js';
 
-import { fetchApp } from '#/test/helpers/router';
+import { fetchApp } from '#/test/helpers/router.js';
 
 describe('/admin/auth/*', () => {
   it('answers every method with the admin Better Auth handler', async () => {

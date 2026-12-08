@@ -2,12 +2,12 @@
 
 import { createController } from 'remix/router';
 
-import { parseAdminSearchParams } from '#/libs/api/admin-ui/index.server';
-import { loadProductsAdminIndexData } from '#/core/catalog/admin/index.server';
+import { parseAdminSearchParams } from '#/libs/api/admin-ui/index.server.js';
+import { loadProductsAdminIndexData } from '#/core/catalog/admin/index.server.js';
 
-import { routes } from '#/routes';
-import { renderAdminPage } from '#/ui/admin/page.server';
-import { AdminProductsPage } from '#/ui/admin/products-page';
+import { routes } from '#/routes.js';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
+import { AdminProductsPage } from '#/ui/admin/products-page.jsx';
 
 const PAGE_SIZE = 20;
 

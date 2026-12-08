@@ -7,17 +7,17 @@ import { createController } from 'remix/router';
 import {
   createDomainErrorMapper,
   parseJsonBody,
-} from '#/libs/api/admin/index.server';
-import { getCustomer } from '#/core/customers/index.server';
+} from '#/libs/api/admin/index.server.js';
+import { getCustomer } from '#/core/customers/index.server.js';
 import {
   addToWishlist,
   listWishlistItems,
   parseWishlistListParams,
   parseWishlistMutationFromJson,
   removeFromWishlist,
-} from '#/core/wishlists/index.server';
+} from '#/core/wishlists/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 const mapWishlistError = createDomainErrorMapper({
   notFound: ['NOT_FOUND'],

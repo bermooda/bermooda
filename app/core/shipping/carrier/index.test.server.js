@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { carrierProvider } from '#/core/shipping/carrier/index.server';
+import { carrierProvider } from '#/core/shipping/carrier/index.server.js';
 
 function makeCart(lines = [{ priceCentsSnapshot: 2000, quantity: 1 }]) {
   return { lines };

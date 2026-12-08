@@ -1,4 +1,4 @@
-import '#/libs/auth/test-setup.server';
+import '#/libs/auth/test-setup.server.js';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -6,7 +6,7 @@ import {
   getLocalNetworkUrl,
   getTrustedOrigins,
   pickAuthUserContextFields,
-} from '#/libs/auth/shared/index.server';
+} from '#/libs/auth/shared/index.server.js';
 
 describe('getLocalNetworkUrl', () => {
   it('returns null when no external IPv4 interfaces are available', () => {

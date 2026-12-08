@@ -3,12 +3,15 @@
 import { redirect } from 'remix/response/redirect';
 import { createController } from 'remix/router';
 
-import { handleError } from '#/libs/error/index.server';
-import { createPage, parseCreatePageInput } from '#/core/content/index.server';
+import { handleError } from '#/libs/error/index.server.js';
+import {
+  createPage,
+  parseCreatePageInput,
+} from '#/core/content/index.server.js';
 
-import { routes } from '#/routes';
-import { renderAdminPage } from '#/ui/admin/page.server';
-import { AdminPageEditorPage } from '#/ui/admin/pages-page';
+import { routes } from '#/routes.js';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
+import { AdminPageEditorPage } from '#/ui/admin/pages-page.jsx';
 
 /**
  * @param {import('remix/router').RequestContext} context

@@ -4,20 +4,20 @@
 
 import { createContextKey } from 'remix/router';
 
-import { getCustomerSession } from '#/libs/auth/customer/index.server';
-import { loadStorefrontPageContext } from '#/core/storefront/page-context.server';
-import { getStorefrontComponent } from '#/core/themes/storefront-components';
+import { getCustomerSession } from '#/libs/auth/customer/index.server.js';
+import { loadStorefrontPageContext } from '#/core/storefront/page-context.server.js';
+import { getStorefrontComponent } from '#/core/themes/storefront-components/index.js';
 
-import { ErrorPage } from '#/ui/error-page';
-import { renderPage } from '#/ui/page.server';
-import { StorefrontContext } from '#/ui/storefront/context';
-import { StorefrontHead, metaTitle } from '#/ui/storefront/head';
+import { ErrorPage } from '#/ui/error-page.jsx';
+import { renderPage } from '#/ui/page.server.jsx';
+import { StorefrontContext } from '#/ui/storefront/context.jsx';
+import { StorefrontHead, metaTitle } from '#/ui/storefront/head.jsx';
 
 /**
  * Request context key for the storefront layout data (`getStorefront(handle)`
  * in theme components). The storefront middleware sets it.
  *
- * @type {import('remix/router').ContextKey<import('#/ui/storefront/context').StorefrontContextValue>}
+ * @type {import('remix/router').ContextKey<import('#/ui/storefront/context.jsx').StorefrontContextValue>}
  */
 export const StorefrontKey = createContextKey();
 
@@ -28,7 +28,7 @@ export const StorefrontKey = createContextKey();
  * @property {string | ((data: Record<string, any>) => string)} [title]
  *   when `data.metaTags` has no title
  * @property {string} [description]
- * @property {import('#/ui/storefront/head').MetaTag[]} [metaTags] when
+ * @property {import('#/ui/storefront/head.jsx').MetaTag[]} [metaTags] when
  *   `data.metaTags` is missing
  * @property {boolean} [account] the protected account area: wrap the page
  *   in the theme's `AccountLayout` and pass it the signed-in `customer`

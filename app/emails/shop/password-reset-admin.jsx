@@ -1,11 +1,11 @@
-import { PLATFORM_NAME } from '#/libs/config';
+import { PLATFORM_NAME } from '#/libs/config/index.js';
 import EmailLayout, {
   Card,
   EmailButton,
   Text,
-} from '#/emails/components/layout';
-import { TEXT_SM_MUTED } from '#/emails/components/styles';
-import { emailT } from '#/emails/i18n.server';
+} from '#/emails/components/layout.jsx';
+import { TEXT_SM_MUTED } from '#/emails/components/styles.js';
+import { emailT } from '#/emails/i18n.server.js';
 
 /**
  * @param {import('remix/component').Handle<{

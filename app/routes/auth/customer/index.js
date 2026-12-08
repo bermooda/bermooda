@@ -3,10 +3,10 @@
 
 import { createController } from 'remix/router';
 
-import { customerAuthHandler } from '#/libs/auth/customer/index.server';
-import { rateLimitMiddleware } from '#/libs/rate-limit.server';
+import { customerAuthHandler } from '#/libs/auth/customer/index.server.js';
+import { rateLimitMiddleware } from '#/libs/rate-limit.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 export default createController(routes.auth.customer, {
   middleware: [rateLimitMiddleware('auth')],

@@ -1,5 +1,3 @@
-import path from 'path';
-
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
@@ -18,10 +16,6 @@ export default defineConfig({
             'app/routes/**/*.test.js',
           ],
           setupFiles: ['./app/test-setup.js'],
-          alias: {
-            '#': path.resolve('./app'),
-            '#bermooda.config': path.resolve('./bermooda.config.js'),
-          },
         },
       },
       {
@@ -37,10 +31,6 @@ export default defineConfig({
             'scripts/**/*.test.mjs',
           ],
           setupFiles: ['./app/test-setup.js'],
-          alias: {
-            '#': path.resolve('./app'),
-            '#bermooda.config': path.resolve('./bermooda.config.js'),
-          },
         },
       },
     ],

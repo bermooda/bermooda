@@ -3,10 +3,10 @@
 
 import { createController } from 'remix/router';
 
-import { createDomainErrorMapper } from '#/libs/api/admin/index.server';
-import { exportCustomerData } from '#/core/gdpr/index.server';
+import { createDomainErrorMapper } from '#/libs/api/admin/index.server.js';
+import { exportCustomerData } from '#/core/gdpr/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 const mapDataExportError = createDomainErrorMapper({
   notFound: ['NOT_FOUND'],

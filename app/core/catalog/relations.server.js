@@ -1,7 +1,7 @@
 // app/core/catalog/relations.server.js
 // Related, cross-sell, and upsell product links.
 
-import prisma from '#/libs/prisma.server';
+import prisma from '#/libs/prisma.server.js';
 
 export const RELATION_TYPES = ['related', 'cross_sell', 'upsell'];
 

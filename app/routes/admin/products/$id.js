@@ -7,23 +7,23 @@ import { createController } from 'remix/router';
 import {
   handleAdminActionError,
   isDomainError,
-} from '#/libs/api/admin-ui/index.server';
-import { getAdminSlotBlockComponents } from '#/core/admin/slots/index.server';
+} from '#/libs/api/admin-ui/index.server.js';
+import { getAdminSlotBlockComponents } from '#/core/admin/slots/index.server.js';
 import {
   loadAdminProductEditorContext,
   persistAdminProduct,
-} from '#/core/catalog/admin-product-form.server';
-import { loadAdminProductEditorData } from '#/core/catalog/admin/index.server';
+} from '#/core/catalog/admin-product-form.server.js';
+import { loadAdminProductEditorData } from '#/core/catalog/admin/index.server.js';
 import {
   deleteProduct,
   detachMedia,
   uploadProductMedia,
-} from '#/core/catalog/index.server';
+} from '#/core/catalog/index.server.js';
 
-import { routes } from '#/routes';
-import { renderAdminPage } from '#/ui/admin/page.server';
-import { AdminProductEditorPage } from '#/ui/admin/products-page';
-import { renderStatusPage } from '#/ui/page.server';
+import { routes } from '#/routes.js';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
+import { AdminProductEditorPage } from '#/ui/admin/products-page.jsx';
+import { renderStatusPage } from '#/ui/page.server.jsx';
 
 /**
  * @param {import('remix/router').RequestContext} context

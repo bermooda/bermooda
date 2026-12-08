@@ -6,11 +6,11 @@ import { createController } from 'remix/router';
 import {
   createDomainErrorMapper,
   parseJsonBody,
-} from '#/libs/api/admin/index.server';
-import { requireAdminApiScope } from '#/core/api-keys/middleware.server';
-import { setInventoryLevelQuantity } from '#/core/inventory/index.server';
+} from '#/libs/api/admin/index.server.js';
+import { requireAdminApiScope } from '#/core/api-keys/middleware.server.js';
+import { setInventoryLevelQuantity } from '#/core/inventory/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 const mapInventoryError = createDomainErrorMapper({
   badRequest: ['INVENTORY_INVALID'],

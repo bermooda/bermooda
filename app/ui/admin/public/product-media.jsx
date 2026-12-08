@@ -8,9 +8,9 @@
 
 import { clientEntry, on } from 'remix/component';
 
-import { ErrorAlert } from '#/ui/admin/public/alert';
-import { cx } from '#/ui/public/cx';
-import { PhotoIcon, TrashIcon } from '#/ui/public/icons/outline-24';
+import { ErrorAlert } from '#/ui/admin/public/alert.jsx';
+import { cx } from '#/ui/public/cx.js';
+import { PhotoIcon, TrashIcon } from '#/ui/public/icons/outline-24.js';
 
 const UPLOAD_FORM = 'product-media-upload-form';
 const DELETE_FORM = 'product-media-delete-form';

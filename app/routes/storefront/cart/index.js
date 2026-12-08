@@ -2,10 +2,10 @@
 
 import { createController } from 'remix/router';
 
-import { loadCartPage, cartPageAction } from '#/core/storefront/cart.server';
+import { loadCartPage, cartPageAction } from '#/core/storefront/cart.server.js';
 
-import { routes } from '#/routes';
-import { storefrontPage } from '#/ui/storefront/page.server';
+import { routes } from '#/routes.js';
+import { storefrontPage } from '#/ui/storefront/page.server.jsx';
 
 const page = storefrontPage('CartPage', {
   load: loadCartPage,

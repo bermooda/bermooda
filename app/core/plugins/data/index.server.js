@@ -1,4 +1,4 @@
-import prisma from '#/libs/prisma.server';
+import prisma from '#/libs/prisma.server.js';
 
 /**
  * Reads a JSON value from plugin-scoped storage.

@@ -2,7 +2,7 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-vi.mock('#/libs/prisma.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({
   default: {
     setting: {
       findUnique: vi.fn(),
@@ -11,7 +11,7 @@ vi.mock('#/libs/prisma.server', () => ({
   },
 }));
 
-vi.mock('#/utils/cache/index.server', () => ({
+vi.mock('#/utils/cache/index.server.js', () => ({
   getCachedResult: vi.fn(async (_k, cb) => cb()),
   invalidateCacheKey: vi.fn(),
 }));
@@ -19,9 +19,9 @@ vi.mock('#/utils/cache/index.server', () => ({
 import {
   getCachedResult,
   invalidateCacheKey,
-} from '#/utils/cache/index.server';
-import prisma from '#/libs/prisma.server';
-import { SETTING_DEFAULTS } from '#/core/settings/defaults';
+} from '#/utils/cache/index.server.js';
+import prisma from '#/libs/prisma.server.js';
+import { SETTING_DEFAULTS } from '#/core/settings/defaults.js';
 import {
   applyAdminSettingsPatch,
   get,
@@ -35,7 +35,7 @@ import {
   seedDefaults,
   set,
   setMany,
-} from '#/core/settings/index.server';
+} from '#/core/settings/index.server.js';
 
 beforeEach(() => {
   vi.clearAllMocks();

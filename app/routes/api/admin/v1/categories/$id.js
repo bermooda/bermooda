@@ -9,14 +9,14 @@ import {
   createDomainErrorMapper,
   jsonResourceOr404,
   parseJsonBody,
-} from '#/libs/api/admin/index.server';
-import prisma from '#/libs/prisma.server';
-import { deleteCategoryRecursive } from '#/core/catalog/admin/index.server';
-import { getCategory, updateCategory } from '#/core/catalog/index.server';
-import { get } from '#/core/settings/index.server';
-import { SETTING_KEYS } from '#/core/settings/keys';
+} from '#/libs/api/admin/index.server.js';
+import prisma from '#/libs/prisma.server.js';
+import { deleteCategoryRecursive } from '#/core/catalog/admin/index.server.js';
+import { getCategory, updateCategory } from '#/core/catalog/index.server.js';
+import { get } from '#/core/settings/index.server.js';
+import { SETTING_KEYS } from '#/core/settings/keys.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 const mapCategoryError = createDomainErrorMapper({
   notFound: ['CATEGORY_NOT_FOUND'],

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildCartTokenCookie,
   getCartTokenFromRequest,
-} from '#/utils/cart-cookie.server';
+} from '#/utils/cart-cookie.server.js';
 
 describe('cart_token cookie', () => {
   it('is HttpOnly and Secure with a 30-day max age', () => {

@@ -14,11 +14,11 @@ const { prismaMock } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock('#/libs/prisma.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({
   default: prismaMock,
 }));
 
-import { pickupProvider } from '#/core/shipping/pickup/index.server';
+import { pickupProvider } from '#/core/shipping/pickup/index.server.js';
 
 describe('pickupProvider.getQuotes', () => {
   beforeEach(() => {

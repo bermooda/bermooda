@@ -7,10 +7,10 @@
 // (`clientEntry`) cannot: each hydrates as its own root, without the server
 // tree's context. Pass them translated labels and formatted prices as props.
 
-import { formatPrice } from '#/core/currency/format';
-import { DEFAULT_LOCALE } from '#/core/i18n/locales';
-import { translate } from '#/core/i18n/translate';
-import { DEFAULT_CURRENCY } from '#/core/settings/defaults';
+import { formatPrice } from '#/core/currency/format.js';
+import { DEFAULT_LOCALE } from '#/core/i18n/locales.js';
+import { translate } from '#/core/i18n/translate.js';
+import { DEFAULT_CURRENCY } from '#/core/settings/defaults.js';
 
 /**
  * @typedef {object} AppContextValue

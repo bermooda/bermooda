@@ -2,12 +2,12 @@
 
 import { createController } from 'remix/router';
 
-import { parseAdminSearchParams } from '#/libs/api/admin-ui/index.server';
-import { listGiftCards } from '#/core/gift-cards/index.server';
+import { parseAdminSearchParams } from '#/libs/api/admin-ui/index.server.js';
+import { listGiftCards } from '#/core/gift-cards/index.server.js';
 
-import { routes } from '#/routes';
-import { AdminGiftCardsPage } from '#/ui/admin/gift-cards-page';
-import { renderAdminPage } from '#/ui/admin/page.server';
+import { routes } from '#/routes.js';
+import { AdminGiftCardsPage } from '#/ui/admin/gift-cards-page.jsx';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
 
 const PAGE_SIZE = 20;
 

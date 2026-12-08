@@ -9,13 +9,13 @@ import {
   QUICK_ACTIONS,
 } from '#/components/admin/nav-config/index.js';
 
-import { CommandPalette } from '#/ui/admin/public/command-palette';
+import { CommandPalette } from '#/ui/admin/public/command-palette.jsx';
 import {
   MobileSidebar,
   OpenSidebarButton,
   SidebarContent,
-} from '#/ui/admin/public/sidebar';
-import { getColorMode, getT } from '#/ui/app-context';
+} from '#/ui/admin/public/sidebar.jsx';
+import { getColorMode, getT } from '#/ui/app-context.jsx';
 
 /**
  * @typedef {object} AdminShellValue

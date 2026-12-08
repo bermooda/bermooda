@@ -7,18 +7,18 @@
 
 import { createController } from 'remix/router';
 
-import { handleError } from '#/libs/error/index.server';
-import { renderPluginHtml } from '#/core/plugins/html.server';
+import { handleError } from '#/libs/error/index.server.js';
+import { renderPluginHtml } from '#/core/plugins/html.server.js';
 import {
   getRegisteredPluginBySlug,
   loadPluginSettings,
   savePluginSettings,
-} from '#/core/plugins/index.server';
-import { resolvePluginAdminRoute } from '#/core/plugins/routes';
+} from '#/core/plugins/index.server.js';
+import { resolvePluginAdminRoute } from '#/core/plugins/routes/index.js';
 
-import { routes } from '#/routes';
-import { renderAdminPage } from '#/ui/admin/page.server';
-import { AdminPluginPage } from '#/ui/admin/plugin-page';
+import { routes } from '#/routes.js';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
+import { AdminPluginPage } from '#/ui/admin/plugin-page.jsx';
 
 /**
  * The params plugin loaders, actions and components get: `pluginId`, the

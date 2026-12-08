@@ -3,11 +3,11 @@
 // `Component`, or a status message, inside the theme's `Layout`. The only
 // route-owned `Layout`: plugin pages are not theme pages.
 
-import { getStorefrontComponent } from '#/core/themes/storefront-components';
+import { getStorefrontComponent } from '#/core/themes/storefront-components/index.js';
 
-import { renderPage } from '#/ui/page.server';
-import { StorefrontContext } from '#/ui/storefront/context';
-import { StorefrontKey } from '#/ui/storefront/page.server';
+import { renderPage } from '#/ui/page.server.jsx';
+import { StorefrontContext } from '#/ui/storefront/context.jsx';
+import { StorefrontKey } from '#/ui/storefront/page.server.jsx';
 
 /**
  * @param {import('remix/component').Handle<{ title: string, children?: import('remix/component').RemixNode }>} handle

@@ -6,7 +6,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // Mock prisma — must be hoisted before imports that use it
 // ---------------------------------------------------------------------------
 
-vi.mock('#/libs/prisma.server', () => {
+vi.mock('#/libs/prisma.server.js', () => {
   const tx = {
     address: {
       updateMany: vi.fn(),
@@ -44,7 +44,7 @@ vi.mock('#/libs/prisma.server', () => {
   return { default: prisma };
 });
 
-import prisma from '#/libs/prisma.server';
+import prisma from '#/libs/prisma.server.js';
 import {
   buildCustomerSearchWhere,
   pickCustomerProfileFields,
@@ -59,7 +59,7 @@ import {
   setDefaultAddress,
   listOrders,
   getOrder,
-} from '#/core/customers/index.server';
+} from '#/core/customers/index.server.js';
 
 // ---------------------------------------------------------------------------
 // Helpers

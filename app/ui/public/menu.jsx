@@ -11,7 +11,7 @@
 import * as menu from '@remix-run/ui/menu';
 import { navigate, on } from 'remix/component';
 
-import { cx } from '#/ui/public/cx';
+import { cx } from '#/ui/public/cx.js';
 
 /**
  * One menu: a `MenuButton` and its `MenuItems`.

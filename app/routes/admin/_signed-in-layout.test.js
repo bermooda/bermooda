@@ -9,7 +9,7 @@ const { api, emailReady } = vi.hoisted(() => ({
   emailReady: { value: true },
 }));
 
-vi.mock('#/libs/auth/admin/index.server', async (importOriginal) => {
+vi.mock('#/libs/auth/admin/index.server.js', async (importOriginal) => {
   const original = await importOriginal();
   const { redirect } = await import('remix/response/redirect');
   return {
@@ -27,10 +27,10 @@ vi.mock('#/libs/auth/admin/index.server', async (importOriginal) => {
     },
   };
 });
-vi.mock('#/core/auth/email-ready.server', () => ({
+vi.mock('#/core/auth/email-ready.server.js', () => ({
   isAdminEmailReady: () => emailReady.value,
 }));
-vi.mock('#/core/i18n/index.server', async (importOriginal) => ({
+vi.mock('#/core/i18n/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   getAdminRequestLocale: vi.fn(async () => 'en'),
   loadMessages: vi.fn(async () => {
@@ -39,12 +39,12 @@ vi.mock('#/core/i18n/index.server', async (importOriginal) => ({
     return JSON.parse(await readFile(url, 'utf8'));
   }),
 }));
-vi.mock('#/libs/rate-limit.server', async (importOriginal) => ({
+vi.mock('#/libs/rate-limit.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   rateLimitMiddleware: () => (_context, next) => next(),
 }));
 
-import { fetchApp } from '#/test/helpers/router';
+import { fetchApp } from '#/test/helpers/router.js';
 
 const ADMIN = { id: 'u1', name: 'Ada Lovelace', email: 'ada@example.com' };
 

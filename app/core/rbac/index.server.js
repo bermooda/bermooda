@@ -1,24 +1,24 @@
 // app/core/rbac/index.server.js
 // Granular role-based access control for admin users and API keys.
 
-import config from '#/libs/config';
-import { isValidEmail, normalizeEmail } from '#/utils/email';
-import { adminAuth } from '#/libs/auth/admin/index.server';
-import prisma from '#/libs/prisma.server';
-import { DEFAULT_MAX_LIST_RESULTS } from '#/libs/prisma/pagination/index.server';
-import { isAdminEmailReady } from '#/core/auth/email-ready.server';
+import config from '#/libs/config/index.js';
+import { isValidEmail, normalizeEmail } from '#/utils/email.js';
+import { adminAuth } from '#/libs/auth/admin/index.server.js';
+import prisma from '#/libs/prisma.server.js';
+import { DEFAULT_MAX_LIST_RESULTS } from '#/libs/prisma/pagination/index.server.js';
+import { isAdminEmailReady } from '#/core/auth/email-ready.server.js';
 import {
   ADMIN_ROLES,
   ADMIN_WILDCARD,
   DEFAULT_ROLE_PERMISSIONS,
-} from '#/core/rbac/defaults';
+} from '#/core/rbac/defaults.js';
 
 export {
   ADMIN_ROLES,
   ADMIN_WILDCARD,
   DEFAULT_ROLE_PERMISSIONS,
   SETTINGS_MANAGE_PERMISSION,
-} from '#/core/rbac/defaults';
+} from '#/core/rbac/defaults.js';
 
 /** @typedef {'read' | 'write' | 'delete' | 'manage'} PermissionAction */
 

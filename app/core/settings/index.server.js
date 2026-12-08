@@ -4,27 +4,27 @@
 import {
   getCachedResult,
   invalidateCacheKey,
-} from '#/utils/cache/index.server';
-import prisma from '#/libs/prisma.server';
-import { parseAddressValidationSettingsInput } from '#/core/address-validation/input';
-import { resolveAddressValidationProvider } from '#/core/address-validation/registry.server';
-import { normalizeLocaleList } from '#/core/i18n/locales';
+} from '#/utils/cache/index.server.js';
+import prisma from '#/libs/prisma.server.js';
+import { parseAddressValidationSettingsInput } from '#/core/address-validation/input.js';
+import { resolveAddressValidationProvider } from '#/core/address-validation/registry.server.js';
+import { normalizeLocaleList } from '#/core/i18n/locales.js';
 import {
   parseSeoSettingsInput,
   seoSettingsToKeyValues,
   serializeSeoSettings,
-} from '#/core/seo/input';
+} from '#/core/seo/input/index.js';
 import {
   DEFAULT_CURRENCIES,
   DEFAULT_CURRENCY,
   DEFAULT_STOREFRONT_LOCALES,
   SETTING_DEFAULTS,
-} from '#/core/settings/defaults';
-import { SETTING_KEYS } from '#/core/settings/keys';
-import { parseAdminShippingZonesInput } from '#/core/shipping/zones-input';
-import { parseTaxSettingsInput } from '#/core/tax/input';
+} from '#/core/settings/defaults.js';
+import { SETTING_KEYS } from '#/core/settings/keys.js';
+import { parseAdminShippingZonesInput } from '#/core/shipping/zones-input.js';
+import { parseTaxSettingsInput } from '#/core/tax/input.js';
 
-export { SETTING_KEYS } from '#/core/settings/keys';
+export { SETTING_KEYS } from '#/core/settings/keys.js';
 export {
   AVAILABLE_CURRENCIES,
   DEFAULT_CURRENCIES,
@@ -32,7 +32,7 @@ export {
   DEFAULT_LOCALES,
   DEFAULT_STOREFRONT_LOCALES,
   SETTING_DEFAULTS,
-} from '#/core/settings/defaults';
+} from '#/core/settings/defaults.js';
 
 const CURRENCY_RE = /^[A-Z]{3}$/;
 

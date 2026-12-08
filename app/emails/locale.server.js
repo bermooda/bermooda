@@ -1,9 +1,12 @@
 // app/emails/locale.server.js
 // Resolve locale for auth emails (settings + optional customer preference).
 
-import prisma from '#/libs/prisma.server';
-import { isValidLocaleTag } from '#/core/i18n';
-import { get as settingsGet, SETTING_KEYS } from '#/core/settings/index.server';
+import prisma from '#/libs/prisma.server.js';
+import { isValidLocaleTag } from '#/core/i18n/index.js';
+import {
+  get as settingsGet,
+  SETTING_KEYS,
+} from '#/core/settings/index.server.js';
 
 /**
  * Resolves locale for auth transactional emails.

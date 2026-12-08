@@ -1,7 +1,7 @@
 import { Telegraf } from 'telegraf';
 
-import logger from '#/utils/logger.server';
-import { normalizeErrorAlert } from '#/libs/alerting/shared/index.server';
+import logger from '#/utils/logger.server.js';
+import { normalizeErrorAlert } from '#/libs/alerting/shared/index.server.js';
 
 /**
  * @typedef {Object} TelegramConfig
@@ -76,7 +76,7 @@ class TelegramNotifier {
 
   /**
    * Send an error message to Telegram
-   * @param {import('#/libs/alerting-types.server').ErrorAlert|string|Error} errorData - Error data to send
+   * @param {import('#/libs/alerting-types.server.js').ErrorAlert|string|Error} errorData - Error data to send
    * @param {NotificationOptions} [options={}] - Notification options
    * @returns {Promise<boolean>} - Returns true if message was sent successfully
    */
@@ -177,7 +177,7 @@ class TelegramNotifier {
 
   /**
    * Format error message for Telegram
-   * @param {import('#/libs/alerting-types.server').ErrorAlert|string|Error} errorData - Error data
+   * @param {import('#/libs/alerting-types.server.js').ErrorAlert|string|Error} errorData - Error data
    * @param {NotificationOptions} options - Notification options
    * @returns {string} - Formatted message
    * @private

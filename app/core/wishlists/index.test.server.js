@@ -2,7 +2,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#/libs/prisma.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({
   default: {
     wishlist: {
       findFirst: vi.fn(),
@@ -20,22 +20,22 @@ vi.mock('#/libs/prisma.server', () => ({
   },
 }));
 
-vi.mock('#/core/catalog/translations.server', () => ({
+vi.mock('#/core/catalog/translations.server.js', () => ({
   loadProductTitleMap: vi.fn(),
   loadProductSlugMap: vi.fn(),
 }));
 
-vi.mock('#/core/customers/index.server', () => ({
+vi.mock('#/core/customers/index.server.js', () => ({
   getCustomer: vi.fn(),
 }));
 
-import prisma from '#/libs/prisma.server';
-import { containsFilter } from '#/libs/prisma/filters/index.server';
+import prisma from '#/libs/prisma.server.js';
+import { containsFilter } from '#/libs/prisma/filters/index.server.js';
 import {
   loadProductSlugMap,
   loadProductTitleMap,
-} from '#/core/catalog/translations.server';
-import { getCustomer } from '#/core/customers/index.server';
+} from '#/core/catalog/translations.server.js';
+import { getCustomer } from '#/core/customers/index.server.js';
 import {
   addToWishlist,
   buildWishlistItemWhere,
@@ -53,7 +53,7 @@ import {
   parseWishlistMutationInput,
   removeFromWishlist,
   serializeWishlistItem,
-} from '#/core/wishlists/index.server';
+} from '#/core/wishlists/index.server.js';
 
 beforeEach(() => {
   vi.clearAllMocks();

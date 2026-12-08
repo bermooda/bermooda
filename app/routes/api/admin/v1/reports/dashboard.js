@@ -6,9 +6,9 @@ import { createController } from 'remix/router';
 import {
   getDashboardReport,
   parseReportParams,
-} from '#/core/reporting/index.server';
+} from '#/core/reporting/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 async function index({ request }) {
   const url = new URL(request.url);

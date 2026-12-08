@@ -17,8 +17,8 @@ const { mockPrisma } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock('#/libs/prisma.server', () => ({ default: mockPrisma }));
-vi.mock('#/utils/logger.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({ default: mockPrisma }));
+vi.mock('#/utils/logger.server.js', () => ({
   default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
@@ -34,7 +34,7 @@ import {
   registerProvider,
   search,
   setDefaultProvider,
-} from '#/core/search/index.server';
+} from '#/core/search/index.server.js';
 
 // ---------------------------------------------------------------------------
 // Helpers

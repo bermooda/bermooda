@@ -2,37 +2,37 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-vi.mock('#/libs/config', () => ({
+vi.mock('#/libs/config/index.js', () => ({
   default: { baseUrl: 'https://shop.example' },
 }));
 
-vi.mock('#/libs/prisma.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({
   default: {
     slug: { findMany: vi.fn() },
   },
 }));
 
-vi.mock('#/core/settings/index.server', () => ({
+vi.mock('#/core/settings/index.server.js', () => ({
   get: vi.fn(),
   getMany: vi.fn(),
 }));
 
-vi.mock('#/core/catalog/index.server', () => ({
+vi.mock('#/core/catalog/index.server.js', () => ({
   listProducts: vi.fn(),
 }));
 
-vi.mock('#/core/collections/index.server', () => ({
+vi.mock('#/core/collections/index.server.js', () => ({
   listCollections: vi.fn(),
 }));
 
-vi.mock('#/core/content/index.server', () => ({
+vi.mock('#/core/content/index.server.js', () => ({
   listPublishedPages: vi.fn(),
 }));
 
-import prisma from '#/libs/prisma.server';
-import { listProducts } from '#/core/catalog/index.server';
-import { listCollections } from '#/core/collections/index.server';
-import { listPublishedPages } from '#/core/content/index.server';
+import prisma from '#/libs/prisma.server.js';
+import { listProducts } from '#/core/catalog/index.server.js';
+import { listCollections } from '#/core/collections/index.server.js';
+import { listPublishedPages } from '#/core/content/index.server.js';
 import {
   buildCanonicalUrl,
   buildProductJsonLd,
@@ -43,13 +43,13 @@ import {
   formatPageTitle,
   normalizeTwitterHandle,
   resolveRobotsMeta,
-} from '#/core/seo/index.server';
-import { serializeJsonLd } from '#/core/seo/input';
+} from '#/core/seo/index.server.js';
+import { serializeJsonLd } from '#/core/seo/input/index.js';
 import {
   get as settingsGet,
   getMany as settingsGetMany,
-} from '#/core/settings/index.server';
-import { SETTING_KEYS } from '#/core/settings/keys';
+} from '#/core/settings/index.server.js';
+import { SETTING_KEYS } from '#/core/settings/keys.js';
 
 const request = new Request('https://shop.example/products/foo');
 
@@ -274,7 +274,7 @@ describe('buildSiteMeta', () => {
 
 describe('buildAlternateLinks', () => {
   it('returns hreflang links for each locale slug row', async () => {
-    const { buildAlternateLinks } = await import('#/core/seo/index.server');
+    const { buildAlternateLinks } = await import('#/core/seo/index.server.js');
     prisma.slug.findMany.mockResolvedValue([
       { locale: 'en' },
       { locale: 'de' },

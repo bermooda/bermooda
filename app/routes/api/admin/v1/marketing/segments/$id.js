@@ -8,14 +8,14 @@ import { createController } from 'remix/router';
 import {
   createDomainErrorMapper,
   parseJsonBody,
-} from '#/libs/api/admin/index.server';
+} from '#/libs/api/admin/index.server.js';
 import {
   deleteSegment,
   getSegment,
   updateSegment,
-} from '#/core/marketing/index.server';
+} from '#/core/marketing/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 const mapSegmentError = createDomainErrorMapper({
   notFound: ['NOT_FOUND'],

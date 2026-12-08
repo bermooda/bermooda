@@ -4,92 +4,94 @@ const sideEffectImports = vi.hoisted(() => ({
   eventsJobLoaded: vi.fn(),
 }));
 
-vi.mock('#/core/events/index.server', () => ({ on: vi.fn() }));
-vi.mock('#/libs/auth/customer/index.server', () => ({
+vi.mock('#/core/events/index.server.js', () => ({ on: vi.fn() }));
+vi.mock('#/libs/auth/customer/index.server.js', () => ({
   setOnCustomerRegistered: vi.fn(),
 }));
-vi.mock('#/core/orders/index.server', () => ({
+vi.mock('#/core/orders/index.server.js', () => ({
   registerPaymentEventHandlers: vi.fn(),
 }));
-vi.mock('#/core/payments/index.server', () => ({ registerProvider: vi.fn() }));
-vi.mock('#/core/address-validation/index.server', () => ({
+vi.mock('#/core/payments/index.server.js', () => ({
+  registerProvider: vi.fn(),
+}));
+vi.mock('#/core/address-validation/index.server.js', () => ({
   registerProvider: vi.fn(),
   noopProvider: { name: 'No-op' },
 }));
-vi.mock('#/core/payments/manual/index.server', () => ({
+vi.mock('#/core/payments/manual/index.server.js', () => ({
   manualProvider: { name: 'Manual' },
 }));
-vi.mock('#/core/payments/paypal/index.server', () => ({
+vi.mock('#/core/payments/paypal/index.server.js', () => ({
   paypalProvider: { name: 'PayPal' },
 }));
-vi.mock('#/core/payments/stripe.server', () => ({
+vi.mock('#/core/payments/stripe.server.js', () => ({
   stripeProvider: { name: 'Stripe' },
   stripeElementProvider: { name: 'Card on site' },
 }));
-vi.mock('#/core/payments/klarna.server', () => ({
+vi.mock('#/core/payments/klarna.server.js', () => ({
   klarnaProvider: { name: 'Klarna' },
 }));
-vi.mock('#/core/webhooks/index.server', () => ({
+vi.mock('#/core/webhooks/index.server.js', () => ({
   registerWebhookSubscribers: vi.fn(),
 }));
-vi.mock('#/core/audit/index.server', () => ({
+vi.mock('#/core/audit/index.server.js', () => ({
   registerAuditSubscribers: vi.fn(),
 }));
-vi.mock('#/core/back-in-stock/index.server', () => ({
+vi.mock('#/core/back-in-stock/index.server.js', () => ({
   registerBackInStockSubscribers: vi.fn(),
 }));
-vi.mock('#/core/loyalty/index.server', () => ({
+vi.mock('#/core/loyalty/index.server.js', () => ({
   registerLoyaltySubscribers: vi.fn(),
 }));
-vi.mock('#/core/plugins/index.server', () => ({
+vi.mock('#/core/plugins/index.server.js', () => ({
   discoverPlugins: vi.fn(),
   enablePersistedPlugins: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock('#/core/rbac/index.server', () => ({
+vi.mock('#/core/rbac/index.server.js', () => ({
   seedRolePermissions: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock('#/core/settings/index.server', () => ({
+vi.mock('#/core/settings/index.server.js', () => ({
   seedDefaults: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock('#/core/channels/index.server', () => ({
+vi.mock('#/core/channels/index.server.js', () => ({
   seedDefaultChannel: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock('#/core/marketing/job.server', () => ({
+vi.mock('#/core/marketing/job.server.js', () => ({
   queueAbandonedCartSequence: vi.fn(),
 }));
-vi.mock('#/core/marketing/index.server', () => ({
+vi.mock('#/core/marketing/index.server.js', () => ({
   seedDefaultAbandonedCartSequences: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock('#/emails/index.server', () => ({
+vi.mock('#/emails/index.server.jsx', () => ({
   sendCampaignEmail: vi.fn(),
 }));
-vi.mock('#/emails/job.server', () => ({
+vi.mock('#/emails/job.server.js', () => ({
   queueAbandonedCart: vi.fn(),
 }));
-vi.mock('#/core/shipping/index.server', () => ({
+vi.mock('#/core/shipping/index.server.js', () => ({
   registerProvider: vi.fn(),
   flatRateProvider: { name: 'Flat Rate' },
 }));
-vi.mock('#/core/shipping/carrier/index.server', () => ({
+vi.mock('#/core/shipping/carrier/index.server.js', () => ({
   carrierProvider: { name: 'Carrier' },
 }));
-vi.mock('#/core/shipping/pickup/index.server', () => ({
+vi.mock('#/core/shipping/pickup/index.server.js', () => ({
   pickupProvider: { name: 'Store Pickup' },
 }));
-vi.mock('#/core/tax/index.server', () => ({
+vi.mock('#/core/tax/index.server.js', () => ({
   registerProvider: vi.fn(),
   simplePercentProvider: { name: 'Simple Percent' },
   automaticTaxProvider: { name: 'Automatic Tax' },
 }));
-vi.mock('#/core/tax/taxjar.server', () => ({
+vi.mock('#/core/tax/taxjar.server.js', () => ({
   taxJarProvider: { name: 'TaxJar' },
 }));
-vi.mock('#/core/search/index.server', () => ({
+vi.mock('#/core/search/index.server.js', () => ({
   registerProvider: vi.fn(),
   dbProvider: { name: 'Database' },
 }));
-vi.mock('#/core/themes/index.server', () => ({ discoverThemes: vi.fn() }));
-vi.mock('#/utils/logger.server', () => ({
+vi.mock('#/core/themes/index.server.js', () => ({ discoverThemes: vi.fn() }));
+vi.mock('#/utils/logger.server.js', () => ({
   default: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
@@ -121,21 +123,21 @@ describe('bootstrap.server', () => {
 
     vi.resetModules();
     sideEffectImports.eventsJobLoaded.mockClear();
-    vi.doMock('#/core/events/job.server', () => {
+    vi.doMock('#/core/events/job.server.js', () => {
       sideEffectImports.eventsJobLoaded();
       return { queueEmit: vi.fn() };
     });
 
-    const bootstrap = await import('#/core/bootstrap/index.server');
-    const payments = await import('#/core/payments/index.server');
-    const shipping = await import('#/core/shipping/index.server');
-    const tax = await import('#/core/tax/index.server');
-    const search = await import('#/core/search/index.server');
-    const themes = await import('#/core/themes/index.server');
-    const orders = await import('#/core/orders/index.server');
-    const audit = await import('#/core/audit/index.server');
-    const backInStock = await import('#/core/back-in-stock/index.server');
-    const loyalty = await import('#/core/loyalty/index.server');
+    const bootstrap = await import('#/core/bootstrap/index.server.js');
+    const payments = await import('#/core/payments/index.server.js');
+    const shipping = await import('#/core/shipping/index.server.js');
+    const tax = await import('#/core/tax/index.server.js');
+    const search = await import('#/core/search/index.server.js');
+    const themes = await import('#/core/themes/index.server.js');
+    const orders = await import('#/core/orders/index.server.js');
+    const audit = await import('#/core/audit/index.server.js');
+    const backInStock = await import('#/core/back-in-stock/index.server.js');
+    const loyalty = await import('#/core/loyalty/index.server.js');
 
     registerBuiltins = bootstrap.registerBuiltins;
     __resetBootstrap = bootstrap.__resetBootstrap;
@@ -149,11 +151,11 @@ describe('bootstrap.server', () => {
     registerBackInStockSubscribers = backInStock.registerBackInStockSubscribers;
     registerLoyaltySubscribers = loyalty.registerLoyaltySubscribers;
 
-    const customerAuth = await import('#/libs/auth/customer/index.server');
+    const customerAuth = await import('#/libs/auth/customer/index.server.js');
     setOnCustomerRegistered = customerAuth.setOnCustomerRegistered;
 
     const addressValidation =
-      await import('#/core/address-validation/index.server');
+      await import('#/core/address-validation/index.server.js');
     registerAddressValidation = addressValidation.registerProvider;
   });
 
@@ -246,8 +248,8 @@ describe('bootstrap.server', () => {
   });
 
   it('whenReady runs initializeAsync once and shares the promise', async () => {
-    const bootstrap = await import('#/core/bootstrap/index.server');
-    const plugins = await import('#/core/plugins/index.server');
+    const bootstrap = await import('#/core/bootstrap/index.server.js');
+    const plugins = await import('#/core/plugins/index.server.js');
 
     const first = bootstrap.whenReady();
     const second = bootstrap.whenReady();
@@ -257,9 +259,9 @@ describe('bootstrap.server', () => {
   });
 
   it('whenReady waits for theme and plugin discovery before enabling plugins', async () => {
-    const bootstrap = await import('#/core/bootstrap/index.server');
-    const plugins = await import('#/core/plugins/index.server');
-    const themes = await import('#/core/themes/index.server');
+    const bootstrap = await import('#/core/bootstrap/index.server.js');
+    const plugins = await import('#/core/plugins/index.server.js');
+    const themes = await import('#/core/themes/index.server.js');
     /** @type {string[]} */
     const calls = [];
     themes.discoverThemes.mockImplementation(async () => {
@@ -280,8 +282,8 @@ describe('bootstrap.server', () => {
   });
 
   it('whenReady rejects when discovery fails', async () => {
-    const bootstrap = await import('#/core/bootstrap/index.server');
-    const plugins = await import('#/core/plugins/index.server');
+    const bootstrap = await import('#/core/bootstrap/index.server.js');
+    const plugins = await import('#/core/plugins/index.server.js');
     plugins.discoverPlugins.mockRejectedValueOnce(
       new Error('Duplicate plugin slug "dup"')
     );

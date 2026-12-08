@@ -6,7 +6,7 @@ import {
   getSocketAddress,
   parseTrustedProxies,
   setSocketAddress,
-} from '#/utils/request/index.server';
+} from '#/utils/request/index.server.js';
 
 /**
  * @param {Record<string, string>} headers

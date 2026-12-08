@@ -6,13 +6,13 @@ import { createController } from 'remix/router';
 import {
   createDomainErrorMapper,
   parseJsonBody,
-} from '#/libs/api/admin/index.server';
+} from '#/libs/api/admin/index.server.js';
 import {
   parseRequestReturnInput,
   requestReturn,
-} from '#/core/returns/index.server';
+} from '#/core/returns/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 const mapReturnError = createDomainErrorMapper({
   notFound: ['NOT_FOUND'],

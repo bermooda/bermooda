@@ -21,7 +21,7 @@ const mocks = vi.hoisted(() => ({
   loggerError: vi.fn(),
 }));
 
-vi.mock('#/libs/auth/admin/index.server', async (importOriginal) => {
+vi.mock('#/libs/auth/admin/index.server.js', async (importOriginal) => {
   const original = await importOriginal();
   const { redirect } = await import('remix/response/redirect');
   return {
@@ -34,7 +34,7 @@ vi.mock('#/libs/auth/admin/index.server', async (importOriginal) => {
     },
   };
 });
-vi.mock('#/core/i18n/index.server', async (importOriginal) => ({
+vi.mock('#/core/i18n/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   getAdminRequestLocale: vi.fn(async () => 'en'),
   loadMessages: vi.fn(async () => {
@@ -43,7 +43,7 @@ vi.mock('#/core/i18n/index.server', async (importOriginal) => ({
     return JSON.parse(await readFile(url, 'utf8'));
   }),
 }));
-vi.mock('#/core/marketing/index.server', async (importOriginal) => ({
+vi.mock('#/core/marketing/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   listSegments: mocks.listSegments,
   listCampaigns: mocks.listCampaigns,
@@ -53,26 +53,26 @@ vi.mock('#/core/marketing/index.server', async (importOriginal) => ({
   createCampaign: mocks.createCampaign,
   createAbandonedCartSequence: mocks.createAbandonedCartSequence,
 }));
-vi.mock('#/core/marketing/job.server', async (importOriginal) => ({
+vi.mock('#/core/marketing/job.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   queueAbandonedCartSequence: mocks.queueAbandonedCartSequence,
 }));
-vi.mock('#/core/pricing/index.server', async (importOriginal) => ({
+vi.mock('#/core/pricing/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   listCustomerGroups: mocks.listCustomerGroups,
 }));
-vi.mock('#/core/imports/index.server', async (importOriginal) => ({
+vi.mock('#/core/imports/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   runImport: mocks.runImport,
 }));
-vi.mock('#/core/pos/index.server', async (importOriginal) => ({
+vi.mock('#/core/pos/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   loadPosAdminIndexData: mocks.loadPosAdminIndexData,
   openPosSession: mocks.openPosSession,
   closePosSession: mocks.closePosSession,
   createPosDraftOrder: mocks.createPosDraftOrder,
 }));
-vi.mock('#/utils/logger.server', () => ({
+vi.mock('#/utils/logger.server.js', () => ({
   default: {
     error: mocks.loggerError,
     warn: vi.fn(),
@@ -80,12 +80,12 @@ vi.mock('#/utils/logger.server', () => ({
     debug: vi.fn(),
   },
 }));
-vi.mock('#/libs/alerting/index.server', async (importOriginal) => ({
+vi.mock('#/libs/alerting/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   sendErrorAlert: vi.fn(),
 }));
 
-import { fetchApp } from '#/test/helpers/router';
+import { fetchApp } from '#/test/helpers/router.js';
 
 const ADMIN = { id: 'u1', name: 'Ada Lovelace', email: 'ada@example.com' };
 

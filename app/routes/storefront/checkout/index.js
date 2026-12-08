@@ -5,10 +5,10 @@ import { createController } from 'remix/router';
 import {
   loadCheckoutPage,
   checkoutPageAction,
-} from '#/core/storefront/checkout.server';
+} from '#/core/storefront/checkout.server.js';
 
-import { routes } from '#/routes';
-import { storefrontPage } from '#/ui/storefront/page.server';
+import { routes } from '#/routes.js';
+import { storefrontPage } from '#/ui/storefront/page.server.jsx';
 
 const page = storefrontPage('CheckoutLayout', {
   load: loadCheckoutPage,

@@ -1,19 +1,19 @@
-import { getPluginSettingSecret } from '#/core/plugins/settings.server';
+import { getPluginSettingSecret } from '#/core/plugins/settings.server.js';
 
 const PLUGIN_ID = '@bermooda/plugin-sendgrid';
 
 /**
  * Built-in SendGrid email provider adapter (HTTP API, no SDK).
  *
- * @returns {import('#/libs/email-types.server').EmailProvider}
+ * @returns {import('#/libs/email-types.server.js').EmailProvider}
  */
 export function createSendGridEmailProvider() {
   return {
     id: 'sendgrid',
     name: 'SendGrid',
     /**
-     * @param {import('#/libs/email-types.server').EmailMessage} message
-     * @returns {Promise<import('#/libs/email-types.server').EmailSendResult>}
+     * @param {import('#/libs/email-types.server.js').EmailMessage} message
+     * @returns {Promise<import('#/libs/email-types.server.js').EmailSendResult>}
      */
     async send(message) {
       const apiKey = await getPluginSettingSecret(PLUGIN_ID, 'apiKey');

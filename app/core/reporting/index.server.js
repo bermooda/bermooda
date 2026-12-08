@@ -9,13 +9,13 @@ export {
   buildCreatedAtFilter,
   buildPaidOrderWhere,
   parseReportParams,
-} from '#/core/reporting/shared.server';
+} from '#/core/reporting/shared.server.js';
 
 export {
   getSalesOverTime,
   getSalesByProduct,
   getSalesByCategory,
-} from '#/core/reporting/sales.server';
+} from '#/core/reporting/sales.server.js';
 
 export {
   getOverviewMetrics,
@@ -23,11 +23,11 @@ export {
   getCustomerMetrics,
   getOpsMetrics,
   getDashboardReport,
-} from '#/core/reporting/kpis.server';
+} from '#/core/reporting/kpis.server.js';
 
 export {
   LOW_STOCK_THRESHOLD,
   getInventoryMetrics,
-} from '#/core/reporting/inventory.server';
+} from '#/core/reporting/inventory.server.js';
 
-export { getExportMetrics } from '#/core/reporting/export-metrics.server';
+export { getExportMetrics } from '#/core/reporting/export-metrics.server.js';

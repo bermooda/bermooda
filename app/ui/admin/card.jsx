@@ -2,7 +2,7 @@
 // Content panels: the markup and class strings of
 // app/components/admin/card.jsx, unchanged.
 
-import { cx } from '#/ui/public/cx';
+import { cx } from '#/ui/public/cx.js';
 
 /**
  * A surface with a hairline border; `padded` (default) adds the inner

@@ -2,7 +2,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#/libs/prisma.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({
   default: {
     order: { findMany: vi.fn() },
     productVariant: { findMany: vi.fn() },
@@ -28,7 +28,7 @@ vi.mock('#/libs/prisma.server', () => ({
   },
 }));
 
-import prisma from '#/libs/prisma.server';
+import prisma from '#/libs/prisma.server.js';
 import {
   buildCsv,
   csvCell,
@@ -45,7 +45,7 @@ import {
   rowToObject,
   runScheduledExport,
   validateExportType,
-} from '#/core/exports/index.server';
+} from '#/core/exports/index.server.js';
 
 describe('exports', () => {
   beforeEach(() => {

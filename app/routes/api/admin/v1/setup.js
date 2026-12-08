@@ -3,10 +3,10 @@
 
 import { createController } from 'remix/router';
 
-import { rateLimitMiddleware } from '#/libs/rate-limit.server';
-import { getSetupStatus } from '#/core/setup/index.server';
+import { rateLimitMiddleware } from '#/libs/rate-limit.server.js';
+import { getSetupStatus } from '#/core/setup/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 async function index() {
   const setup = await getSetupStatus();

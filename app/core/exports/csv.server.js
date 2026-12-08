@@ -1,7 +1,7 @@
 // app/core/exports/csv.server.js
 // CSV helpers, validation/parse helpers, and serialize helpers for exports.
 
-import prisma from '#/libs/prisma.server';
+import prisma from '#/libs/prisma.server.js';
 
 export const EXPORT_TYPES = ['orders', 'products', 'customers', 'inventory'];
 export const EXPORT_SCHEDULES = ['daily', 'weekly', 'monthly'];

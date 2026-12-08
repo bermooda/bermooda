@@ -2,7 +2,7 @@
 // A URL slug input with a leading "/" (port of
 // app/components/admin/slug-field, same markup and classes).
 
-import { Field, Input } from '#/ui/public/form';
+import { Field, Input } from '#/ui/public/form.jsx';
 
 /**
  * @param {import('remix/component').Handle<{

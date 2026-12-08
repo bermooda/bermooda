@@ -6,10 +6,10 @@ import { createController } from 'remix/router';
 import {
   jsonListResponse,
   parseAdminListPagination,
-} from '#/libs/api/admin/index.server';
-import { listCustomers } from '#/core/customers/index.server';
+} from '#/libs/api/admin/index.server.js';
+import { listCustomers } from '#/core/customers/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 async function index({ request }) {
   const url = new URL(request.url);

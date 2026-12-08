@@ -3,9 +3,9 @@
 
 import bcrypt from 'bcryptjs';
 
-import { isValidEmail, normalizeEmail } from '#/utils/email';
-import prisma from '#/libs/prisma.server';
-import { SETTING_KEYS } from '#/core/settings/keys';
+import { isValidEmail, normalizeEmail } from '#/utils/email.js';
+import prisma from '#/libs/prisma.server.js';
+import { SETTING_KEYS } from '#/core/settings/keys.js';
 
 export const ADMIN_ONBOARDING_MIN_PASSWORD_LENGTH = 12;
 

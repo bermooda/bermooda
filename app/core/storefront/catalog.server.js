@@ -3,19 +3,22 @@
 import {
   parseCatalogSearchParams,
   parseStorefrontSearchParams,
-} from '#/core/catalog/filter-params';
-import { getCategoryBySlug, listCategories } from '#/core/catalog/index.server';
-import { resolveChannelFromRequest } from '#/core/channels/index.server';
-import { getCollectionByHandle } from '#/core/collections/index.server';
-import { attachReviewSummaries } from '#/core/reviews/index.server';
-import { search } from '#/core/search/index.server';
+} from '#/core/catalog/filter-params.js';
+import {
+  getCategoryBySlug,
+  listCategories,
+} from '#/core/catalog/index.server.js';
+import { resolveChannelFromRequest } from '#/core/channels/index.server.js';
+import { getCollectionByHandle } from '#/core/collections/index.server.js';
+import { attachReviewSummaries } from '#/core/reviews/index.server.js';
+import { search } from '#/core/search/index.server.js';
 import {
   buildBreadcrumbJsonLd,
   buildCategoryMeta,
   buildCollectionMeta,
-} from '#/core/seo/index.server';
-import { loadStorefrontPageContext } from '#/core/storefront/page-context.server';
-import { getSlotBlocksMap } from '#/core/themes/index.server';
+} from '#/core/seo/index.server.js';
+import { loadStorefrontPageContext } from '#/core/storefront/page-context.server.js';
+import { getSlotBlocksMap } from '#/core/themes/index.server.js';
 
 /**
  * Category page with filtered, sorted products. A 404 response when the

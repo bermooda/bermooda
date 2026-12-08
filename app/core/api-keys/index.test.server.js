@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // Mock prisma — must be hoisted before other imports
 // ---------------------------------------------------------------------------
 
-vi.mock('#/libs/prisma.server', () => {
+vi.mock('#/libs/prisma.server.js', () => {
   const apiKey = {
     create: vi.fn(),
     findUnique: vi.fn(),
@@ -18,7 +18,7 @@ vi.mock('#/libs/prisma.server', () => {
   return { default: { apiKey } };
 });
 
-import prisma from '#/libs/prisma.server';
+import prisma from '#/libs/prisma.server.js';
 
 import {
   API_KEY_SCOPES,
@@ -31,7 +31,7 @@ import {
   revokeApiKey,
   serializeApiKey,
   validateApiKey,
-} from './index.server';
+} from './index.server.js';
 
 beforeEach(() => {
   vi.clearAllMocks();

@@ -2,7 +2,7 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-vi.mock('#/libs/prisma.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({
   default: {
     subscriptionPlan: {
       findMany: vi.fn(),
@@ -23,20 +23,20 @@ vi.mock('#/libs/prisma.server', () => ({
   },
 }));
 
-vi.mock('#/utils/logger.server', () => ({
+vi.mock('#/utils/logger.server.js', () => ({
   default: { info: vi.fn(), error: vi.fn() },
 }));
 
-vi.mock('#/core/inventory/index.server', () => ({
+vi.mock('#/core/inventory/index.server.js', () => ({
   listRecentVariantsForInventory: vi.fn(),
 }));
 
-vi.mock('#/core/catalog/translations.server', () => ({
+vi.mock('#/core/catalog/translations.server.js', () => ({
   loadProductTitleMap: vi.fn(),
 }));
 
-import prisma from '#/libs/prisma.server';
-import { loadProductTitleMap } from '#/core/catalog/translations.server';
+import prisma from '#/libs/prisma.server.js';
+import { loadProductTitleMap } from '#/core/catalog/translations.server.js';
 import {
   buildPlanWhere,
   buildSubscriptionWhere,
@@ -58,7 +58,7 @@ import {
   SUBSCRIPTION_INTERVALS,
   SUBSCRIPTION_STATUSES,
   updateSubscriptionPlan,
-} from '#/core/subscriptions/index.server';
+} from '#/core/subscriptions/index.server.js';
 
 beforeEach(() => {
   vi.clearAllMocks();

@@ -6,10 +6,10 @@
 
 import { clientEntry, navigate, on, ref } from 'remix/component';
 
-import { cx } from '#/ui/public/cx';
-import { Dialog } from '#/ui/public/dialog';
-import * as outline from '#/ui/public/icons/outline-24';
-import { MagnifyingGlassIcon } from '#/ui/public/icons/outline-24';
+import { cx } from '#/ui/public/cx.js';
+import { Dialog } from '#/ui/public/dialog.jsx';
+import * as outline from '#/ui/public/icons/outline-24.js';
+import { MagnifyingGlassIcon } from '#/ui/public/icons/outline-24.js';
 
 /**
  * @typedef {object} CommandItem

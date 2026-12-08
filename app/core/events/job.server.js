@@ -2,9 +2,9 @@
 // LiteQuu worker for durable domain-event post-hook dispatch.
 // Callers import queueEmit from this module (not from index.server).
 
-import logger from '#/utils/logger.server';
-import { defineQueueJob } from '#/libs/queue.server';
-import { dispatchHandlers } from '#/core/events/handlers.server';
+import logger from '#/utils/logger.server.js';
+import { defineQueueJob } from '#/libs/queue.server.js';
+import { dispatchHandlers } from '#/core/events/handlers.server.js';
 
 const domainEventJob = defineQueueJob('domain_event', {
   /**

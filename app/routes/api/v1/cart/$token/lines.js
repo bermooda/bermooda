@@ -6,10 +6,10 @@ import {
   cartNotFoundResponse,
   jsonDomainError,
   parseJsonBody,
-} from '#/libs/api/public/index.server';
-import { addLine, getCart } from '#/core/cart/index.server';
+} from '#/libs/api/public/index.server.js';
+import { addLine, getCart } from '#/core/cart/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 async function create({ request, params }) {
   const parsed = await parseJsonBody(request);

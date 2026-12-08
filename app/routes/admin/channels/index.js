@@ -3,18 +3,18 @@
 
 import { createController } from 'remix/router';
 
-import { handleError } from '#/libs/error/index.server';
+import { handleError } from '#/libs/error/index.server.js';
 import {
   loadChannelAdminIndexData,
   parseChannelAdminAction,
   setChannelPriceOverride,
   updateChannel,
-} from '#/core/channels/index.server';
+} from '#/core/channels/index.server.js';
 
-import { routes } from '#/routes';
-import { AdminChannelsPage } from '#/ui/admin/channels-page';
-import { redirectToList } from '#/ui/admin/list.server';
-import { renderAdminPage } from '#/ui/admin/page.server';
+import { routes } from '#/routes.js';
+import { AdminChannelsPage } from '#/ui/admin/channels-page.jsx';
+import { redirectToList } from '#/ui/admin/list.server.js';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
 
 /**
  * @param {import('remix/router').RequestContext} context

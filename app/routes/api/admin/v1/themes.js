@@ -7,9 +7,9 @@ import { createController } from 'remix/router';
 import {
   createDomainErrorMapper,
   parseJsonBody,
-} from '#/libs/api/admin/index.server';
-import { get } from '#/core/settings/index.server';
-import { SETTING_KEYS } from '#/core/settings/keys';
+} from '#/libs/api/admin/index.server.js';
+import { get } from '#/core/settings/index.server.js';
+import { SETTING_KEYS } from '#/core/settings/keys.js';
 import {
   getRegisteredTheme,
   listRegisteredThemes,
@@ -17,9 +17,9 @@ import {
   resolveActiveTheme,
   saveThemeSettingsValues,
   setActiveTheme,
-} from '#/core/themes/index.server';
+} from '#/core/themes/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 const mapThemeError = createDomainErrorMapper({
   notFound: ['THEME_NOT_FOUND'],

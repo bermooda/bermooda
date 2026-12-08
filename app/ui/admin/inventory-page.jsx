@@ -4,19 +4,19 @@
 // app/components/admin/inventory-location-editor.jsx, same markup and
 // classes): stock per variant and location, and the new location form.
 
-import { Badge } from '#/ui/admin/badge';
-import { Breadcrumbs } from '#/ui/admin/breadcrumbs';
-import { EditorActions } from '#/ui/admin/editor-actions';
-import { EmptyState } from '#/ui/admin/empty-state';
-import { PageHeader } from '#/ui/admin/page-header';
-import { NewLink } from '#/ui/admin/primary-link';
-import { ErrorAlert } from '#/ui/admin/public/alert';
-import { FormSection } from '#/ui/admin/public/form-section';
-import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table';
-import { getT } from '#/ui/app-context';
-import { Button } from '#/ui/public/button';
-import { Field, Input } from '#/ui/public/form';
-import { BuildingStorefrontIcon } from '#/ui/public/icons/outline-24';
+import { Badge } from '#/ui/admin/badge.jsx';
+import { Breadcrumbs } from '#/ui/admin/breadcrumbs.jsx';
+import { EditorActions } from '#/ui/admin/editor-actions.jsx';
+import { EmptyState } from '#/ui/admin/empty-state.jsx';
+import { PageHeader } from '#/ui/admin/page-header.jsx';
+import { NewLink } from '#/ui/admin/primary-link.jsx';
+import { ErrorAlert } from '#/ui/admin/public/alert.jsx';
+import { FormSection } from '#/ui/admin/public/form-section.jsx';
+import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table.jsx';
+import { getT } from '#/ui/app-context.jsx';
+import { Button } from '#/ui/public/button.jsx';
+import { Field, Input } from '#/ui/public/form.jsx';
+import { BuildingStorefrontIcon } from '#/ui/public/icons/outline-24.js';
 
 /**
  * @param {import('remix/component').Handle<{

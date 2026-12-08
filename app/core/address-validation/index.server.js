@@ -1,16 +1,16 @@
 // app/core/address-validation/index.server.js
 // Pluggable address validation provider registry.
 
-import logger from '#/utils/logger.server';
-import { DEFAULT_ADDRESS_VALIDATION_PROVIDER } from '#/core/address-validation/input';
-import { getProvider } from '#/core/address-validation/registry.server';
-import { get as settingsGet } from '#/core/settings/index.server';
-import { SETTING_KEYS } from '#/core/settings/keys';
+import logger from '#/utils/logger.server.js';
+import { DEFAULT_ADDRESS_VALIDATION_PROVIDER } from '#/core/address-validation/input.js';
+import { getProvider } from '#/core/address-validation/registry.server.js';
+import { get as settingsGet } from '#/core/settings/index.server.js';
+import { SETTING_KEYS } from '#/core/settings/keys.js';
 
 export {
   DEFAULT_ADDRESS_VALIDATION_PROVIDER,
   parseAddressValidationSettingsInput,
-} from '#/core/address-validation/input';
+} from '#/core/address-validation/input.js';
 export {
   _registry,
   listProvidersWithDetails,
@@ -18,7 +18,7 @@ export {
   registerProvider,
   resolveAddressValidationProvider,
   unregisterProvider,
-} from '#/core/address-validation/registry.server';
+} from '#/core/address-validation/registry.server.js';
 
 // ---------------------------------------------------------------------------
 // Input helpers

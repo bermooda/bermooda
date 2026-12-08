@@ -7,7 +7,7 @@
 import { jsx } from 'remix/component/jsx-runtime';
 import { renderToString } from 'remix/component/server';
 
-import logger from '#/utils/logger.server';
+import logger from '#/utils/logger.server.js';
 
 /**
  * Renders a plugin component with `props` to HTML. A component that throws

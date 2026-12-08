@@ -2,7 +2,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#/libs/prisma.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({
   default: {
     backInStockSubscription: {
       upsert: vi.fn(),
@@ -16,20 +16,20 @@ vi.mock('#/libs/prisma.server', () => ({
   },
 }));
 
-vi.mock('#/emails/index.server', () => ({
+vi.mock('#/emails/index.server.jsx', () => ({
   sendBackInStockEmail: vi.fn(),
 }));
 
-vi.mock('#/utils/logger.server', () => ({
+vi.mock('#/utils/logger.server.js', () => ({
   default: { info: vi.fn(), error: vi.fn() },
 }));
 
-vi.mock('#/core/catalog/translations.server', () => ({
+vi.mock('#/core/catalog/translations.server.js', () => ({
   loadProductTitleMap: vi.fn(),
 }));
 
-import prisma from '#/libs/prisma.server';
-import { containsFilter } from '#/libs/prisma/filters/index.server';
+import prisma from '#/libs/prisma.server.js';
+import { containsFilter } from '#/libs/prisma/filters/index.server.js';
 import {
   buildSubscriptionWhere,
   deleteBackInStockSubscription,
@@ -43,9 +43,9 @@ import {
   serializeBackInStockSubscription,
   subscribeBackInStock,
   SUBSCRIPTION_STATUSES,
-} from '#/core/back-in-stock/index.server';
-import { loadProductTitleMap } from '#/core/catalog/translations.server';
-import { sendBackInStockEmail } from '#/emails/index.server';
+} from '#/core/back-in-stock/index.server.js';
+import { loadProductTitleMap } from '#/core/catalog/translations.server.js';
+import { sendBackInStockEmail } from '#/emails/index.server.jsx';
 
 beforeEach(() => {
   vi.clearAllMocks();

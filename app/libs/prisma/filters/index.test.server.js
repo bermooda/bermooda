@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   containsFilter,
   equalsFilter,
-} from '#/libs/prisma/filters/index.server';
+} from '#/libs/prisma/filters/index.server.js';
 
 describe('prisma filters', () => {
   const originalProvider = process.env.DATABASE_PROVIDER;

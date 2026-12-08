@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { SEVERITY } from '#/libs/alerting-types.server';
+import { SEVERITY } from '#/libs/alerting-types.server.js';
 import {
   buildHandleErrorAlert,
   isAlertsEnabled,
   normalizeErrorAlert,
-} from '#/libs/alerting/shared/index.server';
+} from '#/libs/alerting/shared/index.server.js';
 
 describe('isAlertsEnabled', () => {
   it('returns false in development', () => {

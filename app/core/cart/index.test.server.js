@@ -2,7 +2,7 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-vi.mock('#/libs/prisma.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({
   default: {
     cart: {
       create: vi.fn(),
@@ -31,20 +31,20 @@ vi.mock('#/libs/prisma.server', () => ({
   },
 }));
 
-vi.mock('#/utils/logger.server', () => ({
+vi.mock('#/utils/logger.server.js', () => ({
   default: { info: vi.fn(), error: vi.fn() },
 }));
 
-vi.mock('#/core/pricing/index.server', () => ({
+vi.mock('#/core/pricing/index.server.js', () => ({
   getCustomerGroupIds: vi.fn(),
   resolveVariantPrice: vi.fn(),
 }));
 
-vi.mock('#/core/events/job.server', () => ({
+vi.mock('#/core/events/job.server.js', () => ({
   queueEmit: vi.fn(),
 }));
 
-import prisma from '#/libs/prisma.server';
+import prisma from '#/libs/prisma.server.js';
 import {
   createCart,
   addLine,
@@ -56,9 +56,9 @@ import {
   unlockCart,
   deleteCart,
   setCartCurrency,
-} from '#/core/cart/index.server';
-import { queueEmit } from '#/core/events/job.server';
-import { resolveVariantPrice } from '#/core/pricing/index.server';
+} from '#/core/cart/index.server.js';
+import { queueEmit } from '#/core/events/job.server.js';
+import { resolveVariantPrice } from '#/core/pricing/index.server.js';
 
 beforeEach(() => {
   vi.clearAllMocks();

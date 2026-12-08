@@ -12,7 +12,7 @@ const mockTx = {
   customer: { update: vi.fn() },
 };
 
-vi.mock('#/libs/prisma.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({
   default: {
     customer: {
       findUnique: vi.fn(),
@@ -25,7 +25,7 @@ vi.mock('#/libs/prisma.server', () => ({
   },
 }));
 
-import prisma from '#/libs/prisma.server';
+import prisma from '#/libs/prisma.server.js';
 import {
   DEFAULT_CONSENT,
   parseConsent,
@@ -38,7 +38,7 @@ import {
   exportCustomerData,
   eraseCustomer,
   updateCustomerConsent,
-} from '#/core/gdpr/index.server';
+} from '#/core/gdpr/index.server.js';
 
 describe('gdpr', () => {
   beforeEach(() => {

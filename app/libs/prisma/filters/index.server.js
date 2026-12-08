@@ -1,7 +1,7 @@
 // app/libs/prisma/filters/index.server.js
 // Cross-database Prisma filter helpers (SQLite vs Postgres case sensitivity).
 
-import { isPostgres } from '#/libs/prisma/provider/index.server';
+import { isPostgres } from '#/libs/prisma/provider/index.server.js';
 
 /**
  * Build a case-insensitive `contains` filter when supported.

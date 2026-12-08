@@ -1,15 +1,15 @@
 // app/core/reporting/sales.server.js
 // Sales analytics: over-time, by product, by category.
 
-import prisma from '#/libs/prisma.server';
-import { loadCategoryTitleMap } from '#/core/catalog/translations.server';
-import { DEFAULT_LOCALE } from '#/core/i18n/locales';
+import prisma from '#/libs/prisma.server.js';
+import { loadCategoryTitleMap } from '#/core/catalog/translations.server.js';
+import { DEFAULT_LOCALE } from '#/core/i18n/locales.js';
 import {
   DEFAULT_REPORT_LIMIT,
   MAX_REPORT_LIMIT,
   buildPaidOrderWhere,
   buildPaidOrderLineWhere,
-} from '#/core/reporting/shared.server';
+} from '#/core/reporting/shared.server.js';
 
 /**
  * Daily sales buckets for the date range.

@@ -5,7 +5,7 @@ import {
   parseCollectionRulesFromForm,
   parseCollectionRulesInput,
   productMatchesCollectionRules,
-} from '#/core/collections/rules/index.server';
+} from '#/core/collections/rules/index.server.js';
 
 const baseProduct = {
   tags: [{ tag: { name: 'sale' } }, { tag: { name: 'featured' } }],

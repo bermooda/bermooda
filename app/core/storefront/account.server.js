@@ -2,10 +2,10 @@
 
 import { redirect } from 'remix/response/redirect';
 
-import { getCustomerSession } from '#/libs/auth/customer/index.server';
-import { buildLoginRedirectUrl } from '#/libs/auth/shared/index.server';
-import { handleError } from '#/libs/error/index.server';
-import { parseAddressInput } from '#/core/address-validation/index.server';
+import { getCustomerSession } from '#/libs/auth/customer/index.server.js';
+import { buildLoginRedirectUrl } from '#/libs/auth/shared/index.server.js';
+import { handleError } from '#/libs/error/index.server.js';
+import { parseAddressInput } from '#/core/address-validation/index.server.js';
 import {
   listOrders,
   getOrder,
@@ -15,25 +15,25 @@ import {
   deleteAddress,
   setDefaultAddress,
   updateCustomer,
-} from '#/core/customers/index.server';
+} from '#/core/customers/index.server.js';
 import {
   getCustomerLoyaltySummary,
   getOrCreateReferralCode,
   listLoyaltyTransactions,
-} from '#/core/loyalty/index.server';
+} from '#/core/loyalty/index.server.js';
 import {
   parseReturnLinesFromForm,
   requestReturn,
-} from '#/core/returns/index.server';
-import { loadStorefrontPageContext } from '#/core/storefront/page-context.server';
-import { getSlotBlocksMap } from '#/core/themes/index.server';
+} from '#/core/returns/index.server.js';
+import { loadStorefrontPageContext } from '#/core/storefront/page-context.server.js';
+import { getSlotBlocksMap } from '#/core/themes/index.server.js';
 import {
   addToWishlist,
   listWishlistItems,
   mapWishlistActionError,
   parseWishlistFromForm,
   removeFromWishlist,
-} from '#/core/wishlists/index.server';
+} from '#/core/wishlists/index.server.js';
 
 /**
  * Account dashboard: recent orders and slot blocks.

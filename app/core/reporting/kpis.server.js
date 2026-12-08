@@ -1,21 +1,21 @@
 // app/core/reporting/kpis.server.js
 // Overview KPIs, customers, ops, and dashboard aggregates.
 
-import prisma from '#/libs/prisma.server';
-import { loadProductTitleMap } from '#/core/catalog/translations.server';
-import { LOW_STOCK_THRESHOLD } from '#/core/reporting/inventory.server';
+import prisma from '#/libs/prisma.server.js';
+import { loadProductTitleMap } from '#/core/catalog/translations.server.js';
+import { LOW_STOCK_THRESHOLD } from '#/core/reporting/inventory.server.js';
 import {
   getSalesByCategory,
   getSalesByProduct,
   getSalesOverTime,
-} from '#/core/reporting/sales.server';
+} from '#/core/reporting/sales.server.js';
 import {
   DEFAULT_REPORT_LIMIT,
   MAX_REPORT_LIMIT,
   PAID_ORDER_STATUSES,
   parseDateRange,
   buildCreatedAtFilter,
-} from '#/core/reporting/shared.server';
+} from '#/core/reporting/shared.server.js';
 
 const REFUND_COMPLETED_STATUSES = ['completed', 'succeeded', 'paid'];
 

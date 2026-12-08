@@ -6,30 +6,30 @@ import {
   registerProvider as registerEmailProvider,
   setActiveProvider as setActiveEmailProvider,
   unregisterProvider as unregisterEmailProvider,
-} from '#/libs/email/index.server';
+} from '#/libs/email/index.server.js';
 import {
   registerProvider as registerAddressValidationProvider,
   unregisterProvider as unregisterAddressValidationProvider,
-} from '#/core/address-validation/index.server';
+} from '#/core/address-validation/index.server.js';
 import {
   registerProvider as registerPaymentProvider,
   unregisterProvider as unregisterPaymentProvider,
-} from '#/core/payments/index.server';
-import { defineProviders } from '#/core/plugins/define.server';
+} from '#/core/payments/index.server.js';
+import { defineProviders } from '#/core/plugins/define.server.js';
 import {
   getDefaultProviderId as getDefaultSearchProviderId,
   registerProvider as registerSearchProvider,
   setDefaultProvider as setDefaultSearchProvider,
   unregisterProvider as unregisterSearchProvider,
-} from '#/core/search/index.server';
+} from '#/core/search/index.server.js';
 import {
   registerProvider as registerShippingProvider,
   unregisterProvider as unregisterShippingProvider,
-} from '#/core/shipping/index.server';
+} from '#/core/shipping/index.server.js';
 import {
   registerProvider as registerTaxProvider,
   unregisterProvider as unregisterTaxProvider,
-} from '#/core/tax/index.server';
+} from '#/core/tax/index.server.js';
 
 /**
  * @typedef {{ type: string, id: string, previousDefaultId?: string | null }} WiredProvider

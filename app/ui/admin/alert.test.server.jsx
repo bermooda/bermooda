@@ -1,7 +1,7 @@
 import { renderToString } from 'remix/component/server';
 import { describe, expect, it } from 'vitest';
 
-import { ErrorAlert, SuccessAlert } from '#/ui/admin/public/alert';
+import { ErrorAlert, SuccessAlert } from '#/ui/admin/public/alert.jsx';
 
 /** @param {any} node */
 async function tags(node) {

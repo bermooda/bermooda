@@ -9,7 +9,7 @@ vi.mock('nodemailer', () => ({
   },
 }));
 
-vi.mock('#/libs/config', () => ({
+vi.mock('#/libs/config/index.js', () => ({
   default: {
     email: {
       fromNoReply: 'Shop <noreply@example.com>',
@@ -18,7 +18,7 @@ vi.mock('#/libs/config', () => ({
   },
 }));
 
-vi.mock('#/utils/logger.server', () => ({
+vi.mock('#/utils/logger.server.js', () => ({
   default: {
     info: vi.fn(),
     error: vi.fn(),
@@ -27,12 +27,12 @@ vi.mock('#/utils/logger.server', () => ({
   },
 }));
 
-import config from '#/libs/config';
+import config from '#/libs/config/index.js';
 import {
   __resetNodemailerTransporter,
   createNodemailerEmailProvider,
   resolveNodemailerTransportOptions,
-} from '#/libs/email/nodemailer.server';
+} from '#/libs/email/nodemailer.server.js';
 
 const sampleMessage = {
   from: 'Shop <noreply@example.com>',

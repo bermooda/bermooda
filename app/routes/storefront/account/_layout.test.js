@@ -6,26 +6,26 @@ const { components, rendered } = vi.hoisted(() => ({
   rendered: vi.fn(),
 }));
 
-vi.mock('#/libs/auth/customer/index.server', async (importOriginal) => ({
+vi.mock('#/libs/auth/customer/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   getCustomerSession: vi.fn(),
 }));
-vi.mock('#/core/storefront/layout.server', async (importOriginal) => ({
+vi.mock('#/core/storefront/layout.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   loadStorefrontLayout: vi.fn(),
 }));
-vi.mock('#/core/themes/index.server', async (importOriginal) => ({
+vi.mock('#/core/themes/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   preloadStorefrontTheme: vi.fn(),
 }));
-vi.mock('#/core/storefront/page-context.server', async (importOriginal) => ({
+vi.mock('#/core/storefront/page-context.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   loadStorefrontPageContext: vi.fn(),
 }));
-vi.mock('#/core/themes/storefront-components', () => ({
+vi.mock('#/core/themes/storefront-components/index.js', () => ({
   getStorefrontComponent: vi.fn((name) => components.get(name)),
 }));
-vi.mock('#/core/storefront/account.server', async (importOriginal) => ({
+vi.mock('#/core/storefront/account.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   loadAccountDashboard: vi.fn(),
 }));
@@ -33,13 +33,13 @@ vi.mock('#/core/storefront/account.server', async (importOriginal) => ({
 import {
   customerAuth,
   getCustomerSession,
-} from '#/libs/auth/customer/index.server';
-import { loadAccountDashboard } from '#/core/storefront/account.server';
-import { loadStorefrontLayout } from '#/core/storefront/layout.server';
-import { loadStorefrontPageContext } from '#/core/storefront/page-context.server';
-import { preloadStorefrontTheme } from '#/core/themes/index.server';
+} from '#/libs/auth/customer/index.server.js';
+import { loadAccountDashboard } from '#/core/storefront/account.server.js';
+import { loadStorefrontLayout } from '#/core/storefront/layout.server.js';
+import { loadStorefrontPageContext } from '#/core/storefront/page-context.server.js';
+import { preloadStorefrontTheme } from '#/core/themes/index.server.js';
 
-import { fetchApp } from '#/test/helpers/router';
+import { fetchApp } from '#/test/helpers/router.js';
 
 /** @param {string} name */
 function testComponent(name) {

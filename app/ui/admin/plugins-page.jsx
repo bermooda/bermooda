@@ -3,15 +3,15 @@
 // classes): the plugins (email providers first) with enable/disable and a
 // link to their settings, and the block order of their storefront slots.
 
-import { Card } from '#/ui/admin/card';
-import { EmptyState } from '#/ui/admin/empty-state';
-import { PageHeader } from '#/ui/admin/page-header';
-import { Badge } from '#/ui/admin/public/badge';
-import { PanelTabs } from '#/ui/admin/public/panel-tabs';
-import { PluginOrder } from '#/ui/admin/public/plugin-order';
-import { sortableLabels } from '#/ui/admin/sortable-labels';
-import { getT } from '#/ui/app-context';
-import { PendingButton } from '#/ui/public/pending-button';
+import { Card } from '#/ui/admin/card.jsx';
+import { EmptyState } from '#/ui/admin/empty-state.jsx';
+import { PageHeader } from '#/ui/admin/page-header.jsx';
+import { Badge } from '#/ui/admin/public/badge.jsx';
+import { PanelTabs } from '#/ui/admin/public/panel-tabs.jsx';
+import { PluginOrder } from '#/ui/admin/public/plugin-order.jsx';
+import { sortableLabels } from '#/ui/admin/sortable-labels.js';
+import { getT } from '#/ui/app-context.jsx';
+import { PendingButton } from '#/ui/public/pending-button.jsx';
 
 /**
  * @typedef {{

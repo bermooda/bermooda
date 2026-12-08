@@ -5,11 +5,11 @@ import { createController } from 'remix/router';
 import {
   loadAccountWishlistPage,
   accountWishlistAction,
-} from '#/core/storefront/account.server';
+} from '#/core/storefront/account.server.js';
 
-import { routes } from '#/routes';
-import { middleware } from '#/routes/storefront/account/_layout';
-import { storefrontPage } from '#/ui/storefront/page.server';
+import { routes } from '#/routes.js';
+import { middleware } from '#/routes/storefront/account/_layout.js';
+import { storefrontPage } from '#/ui/storefront/page.server.jsx';
 
 const page = storefrontPage('AccountWishlistPage', {
   load: loadAccountWishlistPage,

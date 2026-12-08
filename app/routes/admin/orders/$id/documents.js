@@ -8,9 +8,9 @@ import {
   generateInvoicePdf,
   loadOrderForInvoice,
   mapDocumentErrorResponse,
-} from '#/core/documents/index.server';
+} from '#/core/documents/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 export default createController(routes.admin.orders.$id.documents, {
   actions: {

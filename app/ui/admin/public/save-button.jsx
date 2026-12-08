@@ -6,8 +6,8 @@
 
 import { clientEntry, on } from 'remix/component';
 
-import { buttonClassName } from '#/ui/public/button';
-import { CheckIcon } from '#/ui/public/icons/outline-24';
+import { buttonClassName } from '#/ui/public/button.jsx';
+import { CheckIcon } from '#/ui/public/icons/outline-24.js';
 
 /**
  * @param {import('remix/component').Handle<{

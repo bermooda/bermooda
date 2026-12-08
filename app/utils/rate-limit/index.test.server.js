@@ -6,7 +6,7 @@ import {
   __rateLimitBucketCount,
   __resetRateLimits,
   consumeRateLimit,
-} from '#/utils/rate-limit/index.server';
+} from '#/utils/rate-limit/index.server.js';
 
 describe('rate-limit', () => {
   beforeEach(() => {

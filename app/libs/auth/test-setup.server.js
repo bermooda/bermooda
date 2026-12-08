@@ -43,7 +43,7 @@ vi.mock('better-auth/api', () => ({
   createAuthMiddleware: vi.fn((fn) => fn),
 }));
 
-vi.mock('#/libs/prisma.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({
   default: {
     user: { findFirst: vi.fn() },
     session: { findFirst: vi.fn() },
@@ -51,17 +51,17 @@ vi.mock('#/libs/prisma.server', () => ({
   },
 }));
 
-vi.mock('#/libs/rate-limit.server', () => ({
+vi.mock('#/libs/rate-limit.server.js', () => ({
   checkRateLimit: vi.fn(() => null),
   rateLimitMiddleware: vi.fn((policy) => {
     return async function rateLimitMiddlewareHandler(context, next) {
-      const { checkRateLimit } = await import('#/libs/rate-limit.server');
+      const { checkRateLimit } = await import('#/libs/rate-limit.server.js');
       return checkRateLimit(context.request, policy) ?? next();
     };
   }),
 }));
 
-vi.mock('#/utils/logger.server', () => ({
+vi.mock('#/utils/logger.server.js', () => ({
   default: {
     info: vi.fn(),
     error: vi.fn(),
@@ -71,7 +71,7 @@ vi.mock('#/utils/logger.server', () => ({
   },
 }));
 
-vi.mock('#/emails/job.server', () => ({
+vi.mock('#/emails/job.server.js', () => ({
   queuePasswordResetEmail: vi.fn(),
   queueStaffInviteEmail: vi.fn(),
   queueTwoFactorOtp: vi.fn(),
@@ -79,11 +79,11 @@ vi.mock('#/emails/job.server', () => ({
   queueCustomerWelcomeEmail: vi.fn(),
 }));
 
-vi.mock('#/core/events/job.server', () => ({
+vi.mock('#/core/events/job.server.js', () => ({
   queueEmit: vi.fn(),
 }));
 
-vi.mock('#/libs/config', () => ({
+vi.mock('#/libs/config/index.js', () => ({
   PLATFORM_NAME: 'bermooda',
   resolveDevPort: () => 3000,
   default: {

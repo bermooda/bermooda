@@ -3,15 +3,15 @@
 import { jsx } from 'remix/component/jsx-runtime';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#/core/plugins/index.server', () => ({
+vi.mock('#/core/plugins/index.server.js', () => ({
   getPluginBlocksForSlot: vi.fn(),
 }));
 
 import {
   ADMIN_SLOT_NAMES,
   getAdminSlotBlockComponents,
-} from '#/core/admin/slots/index.server';
-import { getPluginBlocksForSlot } from '#/core/plugins/index.server';
+} from '#/core/admin/slots/index.server.js';
+import { getPluginBlocksForSlot } from '#/core/plugins/index.server.js';
 
 /** A plugin block (`remix/component`). */
 function Widget(handle) {

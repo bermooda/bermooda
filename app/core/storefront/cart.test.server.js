@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
-vi.mock('#/core/cart/index.server', () => ({
+vi.mock('#/core/cart/index.server.js', () => ({
   createCart: vi.fn(),
   getCart: vi.fn(),
   addLine: vi.fn(),
@@ -9,23 +9,23 @@ vi.mock('#/core/cart/index.server', () => ({
   updateQuantity: vi.fn(),
 }));
 
-vi.mock('#/core/channels/index.server', () => ({
+vi.mock('#/core/channels/index.server.js', () => ({
   resolveChannelFromRequest: vi.fn(),
 }));
 
-vi.mock('#/core/currency/index.server', () => ({
+vi.mock('#/core/currency/index.server.js', () => ({
   getRequestCurrency: vi.fn().mockResolvedValue('USD'),
 }));
 
-vi.mock('#/core/i18n/index.server', () => ({
+vi.mock('#/core/i18n/index.server.js', () => ({
   getRequestLocale: vi.fn().mockResolvedValue('en'),
 }));
 
-vi.mock('#/libs/auth/customer/index.server', () => ({
+vi.mock('#/libs/auth/customer/index.server.js', () => ({
   getCustomerSession: vi.fn().mockResolvedValue(null),
 }));
 
-vi.mock('#/core/themes/index.server', () => ({
+vi.mock('#/core/themes/index.server.js', () => ({
   preloadStorefrontTheme: vi.fn().mockResolvedValue('default'),
   getSlotBlocksMap: vi.fn().mockResolvedValue({}),
   getRegisteredTheme: vi.fn().mockReturnValue(null),
@@ -37,9 +37,9 @@ import {
   createCart,
   getCart,
   setCartCurrency,
-} from '#/core/cart/index.server';
-import { resolveChannelFromRequest } from '#/core/channels/index.server';
-import { cartPageAction, loadCartPage } from '#/core/storefront/cart.server';
+} from '#/core/cart/index.server.js';
+import { resolveChannelFromRequest } from '#/core/channels/index.server.js';
+import { cartPageAction, loadCartPage } from '#/core/storefront/cart.server.js';
 
 describe('cartPageAction', () => {
   beforeEach(() => {

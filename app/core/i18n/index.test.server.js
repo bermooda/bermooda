@@ -3,12 +3,12 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#/utils/cache/index.server', () => ({
+vi.mock('#/utils/cache/index.server.js', () => ({
   getCachedResult: vi.fn(async (_k, cb) => cb()),
 }));
 
-vi.mock('#/core/settings/index.server', async () => {
-  const { normalizeLocaleList } = await import('#/core/i18n/locales');
+vi.mock('#/core/settings/index.server.js', async () => {
+  const { normalizeLocaleList } = await import('#/core/i18n/locales.js');
   const get = vi.fn();
   return {
     get,
@@ -18,15 +18,15 @@ vi.mock('#/core/settings/index.server', async () => {
   };
 });
 
-vi.mock('#/utils/logger.server', () => ({
+vi.mock('#/utils/logger.server.js', () => ({
   default: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 
-vi.mock('#/libs/auth/customer/index.server', () => ({
+vi.mock('#/libs/auth/customer/index.server.js', () => ({
   getCustomerSession: vi.fn(),
 }));
 
-vi.mock('#/libs/prisma.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({
   default: {
     customer: {
       findUnique: vi.fn(),
@@ -40,7 +40,7 @@ vi.mock('fs', () => ({
   readFileSync: vi.fn(),
 }));
 
-vi.mock('#/core/extensions/discovery.server', async () => {
+vi.mock('#/core/extensions/discovery.server.js', async () => {
   const catalogs = {};
   for (const locale of ['de', 'en', 'fr']) {
     catalogs[locale] = (
@@ -52,19 +52,19 @@ vi.mock('#/core/extensions/discovery.server', async () => {
   return { readJsonCatalogs: () => catalogs };
 });
 
-vi.mock('#/core/themes/index.server', () => ({
+vi.mock('#/core/themes/index.server.js', () => ({
   getRegisteredTheme: vi.fn(),
 }));
 
-vi.mock('#/core/plugins/index.server', () => ({
+vi.mock('#/core/plugins/index.server.js', () => ({
   getRegisteredPlugin: vi.fn(),
 }));
 
 import { readFileSync } from 'fs';
 
-import logger from '#/utils/logger.server';
-import { getCustomerSession } from '#/libs/auth/customer/index.server';
-import prisma from '#/libs/prisma.server';
+import logger from '#/utils/logger.server.js';
+import { getCustomerSession } from '#/libs/auth/customer/index.server.js';
+import prisma from '#/libs/prisma.server.js';
 import {
   appendLocaleCookie,
   getAdminRequestLocale,
@@ -72,10 +72,10 @@ import {
   loadMessages,
   loadStorefrontMessages,
   resolveLocale,
-} from '#/core/i18n/index.server';
-import { getRegisteredPlugin } from '#/core/plugins/index.server';
-import { get as settingsGet } from '#/core/settings/index.server';
-import { getRegisteredTheme } from '#/core/themes/index.server';
+} from '#/core/i18n/index.server.js';
+import { getRegisteredPlugin } from '#/core/plugins/index.server.js';
+import { get as settingsGet } from '#/core/settings/index.server.js';
+import { getRegisteredTheme } from '#/core/themes/index.server.js';
 
 function makeRequest({ cookie = '', acceptLanguage = '' } = {}) {
   const headers = new Headers();

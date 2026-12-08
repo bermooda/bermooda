@@ -3,23 +3,26 @@
 import { redirect } from 'remix/response/redirect';
 import { createController } from 'remix/router';
 
-import { handleError } from '#/libs/error/index.server';
-import { currencyInputStep, parseDecimalToCents } from '#/core/currency/format';
+import { handleError } from '#/libs/error/index.server.js';
+import {
+  currencyInputStep,
+  parseDecimalToCents,
+} from '#/core/currency/format.js';
 import {
   getIssueGiftCardInputError,
   issueGiftCard,
   parseIssueGiftCardInput,
-} from '#/core/gift-cards/index.server';
+} from '#/core/gift-cards/index.server.js';
 import {
   DEFAULT_CURRENCY,
   SETTING_KEYS,
   get as getSetting,
   getEnabledCurrencies,
-} from '#/core/settings/index.server';
+} from '#/core/settings/index.server.js';
 
-import { routes } from '#/routes';
-import { AdminNewGiftCardPage } from '#/ui/admin/gift-cards-page';
-import { renderAdminPage } from '#/ui/admin/page.server';
+import { routes } from '#/routes.js';
+import { AdminNewGiftCardPage } from '#/ui/admin/gift-cards-page.jsx';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
 
 /**
  * @param {import('remix/router').RequestContext} context

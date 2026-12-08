@@ -4,19 +4,19 @@
 // markup and classes), and /admin/reports/schedules/new (port of
 // app/components/admin/scheduled-export-editor.jsx).
 
-import { Breadcrumbs } from '#/ui/admin/breadcrumbs';
-import { Card, CardHeader } from '#/ui/admin/card';
-import { PageHeader } from '#/ui/admin/page-header';
-import { ErrorAlert } from '#/ui/admin/public/alert';
-import { FormSection } from '#/ui/admin/public/form-section';
-import { Table, TBody, Td, Th, THead } from '#/ui/admin/public/table';
-import { Stat } from '#/ui/admin/stat';
-import { Toolbar } from '#/ui/admin/toolbar';
-import { getFormatPrice, getT } from '#/ui/app-context';
-import { Button } from '#/ui/public/button';
-import { Field, Input, Select } from '#/ui/public/form';
-import { PlusIcon } from '#/ui/public/icons/outline-24';
-import { PendingButton } from '#/ui/public/pending-button';
+import { Breadcrumbs } from '#/ui/admin/breadcrumbs.jsx';
+import { Card, CardHeader } from '#/ui/admin/card.jsx';
+import { PageHeader } from '#/ui/admin/page-header.jsx';
+import { ErrorAlert } from '#/ui/admin/public/alert.jsx';
+import { FormSection } from '#/ui/admin/public/form-section.jsx';
+import { Table, TBody, Td, Th, THead } from '#/ui/admin/public/table.jsx';
+import { Stat } from '#/ui/admin/stat.jsx';
+import { Toolbar } from '#/ui/admin/toolbar.jsx';
+import { getFormatPrice, getT } from '#/ui/app-context.jsx';
+import { Button } from '#/ui/public/button.jsx';
+import { Field, Input, Select } from '#/ui/public/form.jsx';
+import { PlusIcon } from '#/ui/public/icons/outline-24.js';
+import { PendingButton } from '#/ui/public/pending-button.jsx';
 
 /**
  * A report table in a card (`rows` of display values), or `empty`.

@@ -2,15 +2,15 @@
 // /admin/wishlists: wishlist items with search and removal (port of
 // app/routes/admin/wishlists/index.jsx, same markup and classes).
 
-import { EmptyState } from '#/ui/admin/empty-state';
-import { formatShortDate } from '#/ui/admin/format';
-import { PageHeader } from '#/ui/admin/page-header';
-import { Pagination } from '#/ui/admin/pagination';
-import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table';
-import { SearchField } from '#/ui/admin/search-field';
-import { Toolbar, ToolbarGroup } from '#/ui/admin/toolbar';
-import { getT } from '#/ui/app-context';
-import { HeartIcon } from '#/ui/public/icons/outline-24';
+import { EmptyState } from '#/ui/admin/empty-state.jsx';
+import { formatShortDate } from '#/ui/admin/format.js';
+import { PageHeader } from '#/ui/admin/page-header.jsx';
+import { Pagination } from '#/ui/admin/pagination.jsx';
+import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table.jsx';
+import { SearchField } from '#/ui/admin/search-field.jsx';
+import { Toolbar, ToolbarGroup } from '#/ui/admin/toolbar.jsx';
+import { getT } from '#/ui/app-context.jsx';
+import { HeartIcon } from '#/ui/public/icons/outline-24.js';
 
 /**
  * @param {import('remix/component').Handle<{

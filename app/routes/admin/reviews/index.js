@@ -9,13 +9,13 @@ import {
   moderateReview,
   parseReviewListParams,
   parseReviewModerationFromForm,
-} from '#/core/reviews/index.server';
+} from '#/core/reviews/index.server.js';
 
-import { routes } from '#/routes';
-import { filterHref } from '#/ui/admin/filter-pills';
-import { redirectToList } from '#/ui/admin/list.server';
-import { renderAdminPage } from '#/ui/admin/page.server';
-import { AdminReviewsPage } from '#/ui/admin/reviews-page';
+import { routes } from '#/routes.js';
+import { filterHref } from '#/ui/admin/filter-pills.jsx';
+import { redirectToList } from '#/ui/admin/list.server.js';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
+import { AdminReviewsPage } from '#/ui/admin/reviews-page.jsx';
 
 const PAGE_SIZE = 20;
 const TAB_KEYS = ['pending', 'approved', 'rejected', 'all'];

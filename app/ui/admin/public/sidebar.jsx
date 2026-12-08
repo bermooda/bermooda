@@ -10,8 +10,8 @@
 
 import { clientEntry, on, ref } from 'remix/component';
 
-import { isDark, toggleColorMode } from '#/ui/admin/public/color-mode';
-import * as outline from '#/ui/public/icons/outline-24';
+import { isDark, toggleColorMode } from '#/ui/admin/public/color-mode.js';
+import * as outline from '#/ui/public/icons/outline-24.js';
 import {
   ArrowRightStartOnRectangleIcon,
   Bars3Icon,
@@ -23,15 +23,15 @@ import {
   ShieldCheckIcon,
   SunIcon,
   XMarkIcon,
-} from '#/ui/public/icons/outline-24';
-import { UserIcon as UserIconSolid } from '#/ui/public/icons/solid-24';
+} from '#/ui/public/icons/outline-24.js';
+import { UserIcon as UserIconSolid } from '#/ui/public/icons/solid-24.js';
 import {
   Menu,
   MenuButton,
   MenuItem,
   MenuItems,
   MenuSeparator,
-} from '#/ui/public/menu';
+} from '#/ui/public/menu.jsx';
 
 /**
  * @typedef {object} SidebarGroup

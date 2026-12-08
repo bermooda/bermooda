@@ -1,31 +1,31 @@
 // Storefront product page: data, reviews, wishlist and back-in-stock forms.
 
-import { getCustomerSession } from '#/libs/auth/customer/index.server';
+import { getCustomerSession } from '#/libs/auth/customer/index.server.js';
 import {
   parseSubscribeFromForm,
   subscribeBackInStock,
-} from '#/core/back-in-stock/index.server';
-import { getProductBySlug } from '#/core/catalog/index.server';
-import { resolveChannelFromRequest } from '#/core/channels/index.server';
+} from '#/core/back-in-stock/index.server.js';
+import { getProductBySlug } from '#/core/catalog/index.server.js';
+import { resolveChannelFromRequest } from '#/core/channels/index.server.js';
 import {
   createReview,
   getReviewSummary,
   listReviewsForProduct,
-} from '#/core/reviews/index.server';
+} from '#/core/reviews/index.server.js';
 import {
   buildBreadcrumbJsonLd,
   buildProductJsonLd,
   buildProductMeta,
-} from '#/core/seo/index.server';
-import { loadStorefrontPageContext } from '#/core/storefront/page-context.server';
-import { getSlotBlocksMap } from '#/core/themes/index.server';
+} from '#/core/seo/index.server.js';
+import { loadStorefrontPageContext } from '#/core/storefront/page-context.server.js';
+import { getSlotBlocksMap } from '#/core/themes/index.server.js';
 import {
   addToWishlist,
   getWishlistedVariantIds,
   mapWishlistActionError,
   parseWishlistFromForm,
   removeFromWishlist,
-} from '#/core/wishlists/index.server';
+} from '#/core/wishlists/index.server.js';
 
 /**
  * Product page with reviews, wishlist state, slot blocks, JSON-LD and meta

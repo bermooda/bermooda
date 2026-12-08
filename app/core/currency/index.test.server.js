@@ -2,11 +2,11 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-vi.mock('#/core/channels/index.server', () => ({
+vi.mock('#/core/channels/index.server.js', () => ({
   resolveChannelFromRequest: vi.fn(),
 }));
 
-vi.mock('#/core/settings/index.server', () => ({
+vi.mock('#/core/settings/index.server.js', () => ({
   DEFAULT_CURRENCY: 'USD',
   SETTING_KEYS: { DEFAULT_CURRENCY: 'defaultCurrency' },
   get: vi.fn(),
@@ -14,7 +14,7 @@ vi.mock('#/core/settings/index.server', () => ({
 }));
 
 // Import after mocks are registered
-import { resolveChannelFromRequest } from '#/core/channels/index.server';
+import { resolveChannelFromRequest } from '#/core/channels/index.server.js';
 import {
   centsPerMinorUnit,
   centsToInputValue,
@@ -26,15 +26,15 @@ import {
   isCentsAtCurrencyPrecision,
   parseDecimalToCents,
   roundCentsToCurrency,
-} from '#/core/currency/format';
+} from '#/core/currency/format.js';
 import {
   getRequestCurrency,
   setCurrencyCookie,
-} from '#/core/currency/index.server';
+} from '#/core/currency/index.server.js';
 import {
   getEnabledCurrencies,
   get as settingsGet,
-} from '#/core/settings/index.server';
+} from '#/core/settings/index.server.js';
 
 // ---------------------------------------------------------------------------
 // Helpers

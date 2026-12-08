@@ -5,11 +5,11 @@ import { redirect } from 'remix/response/redirect';
 import {
   getCustomerSession,
   customerAuth,
-} from '#/libs/auth/customer/index.server';
+} from '#/libs/auth/customer/index.server.js';
 import {
   loadStorefrontPageContext,
   parseReturnTo,
-} from '#/core/storefront/page-context.server';
+} from '#/core/storefront/page-context.server.js';
 
 /**
  * Calls a Better Auth endpoint of the customer instance as a `Response`.

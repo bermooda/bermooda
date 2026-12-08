@@ -3,10 +3,10 @@
 
 import { createController } from 'remix/router';
 
-import { adminAuthHandler } from '#/libs/auth/admin/index.server';
-import { rateLimitMiddleware } from '#/libs/rate-limit.server';
+import { adminAuthHandler } from '#/libs/auth/admin/index.server.js';
+import { rateLimitMiddleware } from '#/libs/rate-limit.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 export default createController(routes.auth.admin, {
   middleware: [rateLimitMiddleware('auth')],

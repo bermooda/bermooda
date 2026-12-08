@@ -3,16 +3,16 @@
 import { redirect } from 'remix/response/redirect';
 import { createController } from 'remix/router';
 
-import { adminFormErrorMessage } from '#/libs/api/admin-ui/index.server';
+import { adminFormErrorMessage } from '#/libs/api/admin-ui/index.server.js';
 import {
   createCampaign,
   listSegments,
   parseCreateCampaignInput,
-} from '#/core/marketing/index.server';
+} from '#/core/marketing/index.server.js';
 
-import { routes } from '#/routes';
-import { AdminMarketingCampaignPage } from '#/ui/admin/marketing-page';
-import { renderAdminPage } from '#/ui/admin/page.server';
+import { routes } from '#/routes.js';
+import { AdminMarketingCampaignPage } from '#/ui/admin/marketing-page.jsx';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
 
 /**
  * @param {import('remix/router').RequestContext} context

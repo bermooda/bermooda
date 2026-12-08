@@ -1,15 +1,15 @@
 // app/core/pos/index.server.js
 // Point-of-sale draft orders for in-store checkout.
 
-import logger from '#/utils/logger.server';
-import prisma from '#/libs/prisma.server';
+import logger from '#/utils/logger.server.js';
+import prisma from '#/libs/prisma.server.js';
 import {
   buildPaginationMeta,
   buildPrismaPagination,
   parseListPagination,
   readQueryParam,
-} from '#/libs/prisma/pagination/index.server';
-import { listLocations } from '#/core/inventory/index.server';
+} from '#/libs/prisma/pagination/index.server.js';
+import { listLocations } from '#/core/inventory/index.server.js';
 
 export const POS_SESSION_STATUSES = ['open', 'closed'];
 export const POS_ORDER_STATUSES = ['draft', 'completed'];

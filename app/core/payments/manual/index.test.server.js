@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { manualProvider } from '#/core/payments/manual/index.server';
+import { manualProvider } from '#/core/payments/manual/index.server.js';
 
 describe('manualProvider', () => {
   it('does not require redirect', () => {

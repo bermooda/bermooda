@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('#/core/seo/index.server', () => ({ buildSitemapXml: vi.fn() }));
+vi.mock('#/core/seo/index.server.js', () => ({ buildSitemapXml: vi.fn() }));
 
-import { buildSitemapXml } from '#/core/seo/index.server';
+import { buildSitemapXml } from '#/core/seo/index.server.js';
 
-import { fetchApp } from '#/test/helpers/router';
+import { fetchApp } from '#/test/helpers/router.js';
 
 describe('GET /sitemap.xml', () => {
   it('serves the sitemap with its byte length', async () => {

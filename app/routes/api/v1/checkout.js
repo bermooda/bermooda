@@ -2,10 +2,13 @@
 
 import { createController } from 'remix/router';
 
-import { jsonDomainError, parseJsonBody } from '#/libs/api/public/index.server';
-import { createCheckoutSessionFromCartToken } from '#/core/checkout/index.server';
+import {
+  jsonDomainError,
+  parseJsonBody,
+} from '#/libs/api/public/index.server.js';
+import { createCheckoutSessionFromCartToken } from '#/core/checkout/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 async function create({ request }) {
   const parsed = await parseJsonBody(request);

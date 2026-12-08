@@ -1,10 +1,10 @@
-// Lets Node run the shop's `app/` source:
+// Lets Node run the shop's `app/` source and its installed extensions:
 //   node --import ./scripts/node-loader/register.mjs server.js
 //
-// `remix/node-tsx` transforms JSX (React's automatic runtime where no
-// `tsconfig.json` sets `jsxImportSource`), and `./hooks.mjs` adds the Vite
-// resolution features `app/` still uses. Hooks registered later run first, so
-// ours see node-tsx's output.
+// `remix/node-tsx` transforms JSX (the runtime the nearest `tsconfig.json`
+// names), and `./hooks.mjs` resolves the imports themes and plugins are
+// written with. Hooks registered later run first, so ours see node-tsx's
+// output.
 
 import { registerHooks } from 'node:module';
 

@@ -2,7 +2,7 @@
 // The accent "New …" link of admin lists, in the page header and in the
 // empty state: the markup and class strings of the React list pages.
 
-import { PlusIcon } from '#/ui/public/icons/outline-24';
+import { PlusIcon } from '#/ui/public/icons/outline-24.js';
 
 const CLASSES = {
   header:

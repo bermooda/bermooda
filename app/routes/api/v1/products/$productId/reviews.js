@@ -1,14 +1,17 @@
 import { createController } from 'remix/router';
 
-import { jsonDomainError, parseJsonBody } from '#/libs/api/public/index.server';
+import {
+  jsonDomainError,
+  parseJsonBody,
+} from '#/libs/api/public/index.server.js';
 import {
   createReview,
   listReviewsForProduct,
   parseReviewListParams,
   resolveReviewErrorStatus,
-} from '#/core/reviews/index.server';
+} from '#/core/reviews/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 async function index({ request, params }) {
   const url = new URL(request.url);

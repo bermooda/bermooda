@@ -6,16 +6,16 @@ import { createController } from 'remix/router';
 import {
   parseAdminListPagination,
   parseJsonBody,
-} from '#/libs/api/admin/index.server';
-import { getCustomer } from '#/core/customers/index.server';
+} from '#/libs/api/admin/index.server.js';
+import { getCustomer } from '#/core/customers/index.server.js';
 import {
   getCustomerStoreCreditSummary,
   issueStoreCredit,
   listLedgerEntries,
   parseIssueStoreCreditInput,
-} from '#/core/store-credit/index.server';
+} from '#/core/store-credit/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 async function loadCustomerOr404(customerId) {
   const customer = await getCustomer(customerId);

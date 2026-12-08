@@ -25,4 +25,4 @@ alwaysApply: false
 ## Shared boundaries
 
 - Keep data-layer workflows in routes and `app/core`, not in generic hooks/utils.
-- Use `#/*` imports and omit extensions.
+- Use `#/*` imports that name the file, extension included.

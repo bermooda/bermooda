@@ -1,18 +1,18 @@
 // app/core/back-in-stock/index.server.js
 // Back-in-stock subscriptions and notifications.
 
-import { isValidEmail, normalizeEmail } from '#/utils/email';
-import logger from '#/utils/logger.server';
-import prisma from '#/libs/prisma.server';
-import { containsFilter } from '#/libs/prisma/filters/index.server';
+import { isValidEmail, normalizeEmail } from '#/utils/email.js';
+import logger from '#/utils/logger.server.js';
+import prisma from '#/libs/prisma.server.js';
+import { containsFilter } from '#/libs/prisma/filters/index.server.js';
 import {
   buildPaginationMeta,
   buildPrismaPagination,
   parseListPagination,
   readQueryParam,
-} from '#/libs/prisma/pagination/index.server';
-import { loadProductTitleMap } from '#/core/catalog/translations.server';
-import { sendBackInStockEmail } from '#/emails/index.server';
+} from '#/libs/prisma/pagination/index.server.js';
+import { loadProductTitleMap } from '#/core/catalog/translations.server.js';
+import { sendBackInStockEmail } from '#/emails/index.server.jsx';
 
 export const SUBSCRIPTION_STATUSES = ['pending', 'notified', 'all'];
 

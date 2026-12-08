@@ -3,17 +3,17 @@
 import { redirect } from 'remix/response/redirect';
 import { createController } from 'remix/router';
 
-import { adminFormErrorMessage } from '#/libs/api/admin-ui/index.server';
+import { adminFormErrorMessage } from '#/libs/api/admin-ui/index.server.js';
 import {
   createQuote,
   listCompanies,
   listVariantsForQuoteForm,
   parseCreateQuoteForm,
-} from '#/core/b2b/index.server';
+} from '#/core/b2b/index.server.js';
 
-import { routes } from '#/routes';
-import { renderAdminPage } from '#/ui/admin/page.server';
-import { AdminNewQuotePage } from '#/ui/admin/quotes-page';
+import { routes } from '#/routes.js';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
+import { AdminNewQuotePage } from '#/ui/admin/quotes-page.jsx';
 
 /**
  * @param {import('remix/router').RequestContext} context

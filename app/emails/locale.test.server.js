@@ -1,12 +1,12 @@
 // app/emails/locale.test.server.js
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#/core/settings/index.server', () => ({
+vi.mock('#/core/settings/index.server.js', () => ({
   get: vi.fn(),
   SETTING_KEYS: { DEFAULT_LOCALE: 'defaultLocale' },
 }));
 
-vi.mock('#/libs/prisma.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({
   default: {
     customer: {
       findUnique: vi.fn(),
@@ -14,9 +14,9 @@ vi.mock('#/libs/prisma.server', () => ({
   },
 }));
 
-import prisma from '#/libs/prisma.server';
-import { get as settingsGet } from '#/core/settings/index.server';
-import { resolveAuthEmailLocale } from '#/emails/locale.server';
+import prisma from '#/libs/prisma.server.js';
+import { get as settingsGet } from '#/core/settings/index.server.js';
+import { resolveAuthEmailLocale } from '#/emails/locale.server.js';
 
 describe('resolveAuthEmailLocale', () => {
   beforeEach(() => {

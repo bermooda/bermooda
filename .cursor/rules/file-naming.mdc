@@ -27,4 +27,4 @@ alwaysApply: false
 
 - Inside `app/`, import with the `#/*` alias.
 - Inside `app/themes/<slug>/` and `app/plugins/<slug>/`, use relative imports for sibling theme/plugin modules; keep `#/…` for core app modules.
-- Do not include file extensions in imports (except `.json` when required).
+- Name the file in every relative and `#/` import, extension included (`#/core/cart/index.server.js`, `./folder/index.js`); `oxlint` enforces it outside themes and plugins. Import JSON with `with { type: 'json' }`.

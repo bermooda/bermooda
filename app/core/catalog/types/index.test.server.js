@@ -2,15 +2,15 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#/libs/prisma.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({
   default: {
     productVariant: { findUnique: vi.fn() },
     bundleItem: { findMany: vi.fn() },
   },
 }));
 
-import prisma from '#/libs/prisma.server';
-import { expandBundleInventoryItems } from '#/core/catalog/types/index.server';
+import prisma from '#/libs/prisma.server.js';
+import { expandBundleInventoryItems } from '#/core/catalog/types/index.server.js';
 
 beforeEach(() => {
   vi.clearAllMocks();

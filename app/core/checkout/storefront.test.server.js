@@ -1,51 +1,51 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#/core/address-validation/index.server', () => ({
+vi.mock('#/core/address-validation/index.server.js', () => ({
   normalizeAddressForSession: vi.fn(),
   parseAddressInput: vi.fn(),
 }));
-vi.mock('#/core/checkout/index.server', () => ({
+vi.mock('#/core/checkout/index.server.js', () => ({
   buildComputeTotalsParams: vi.fn(() => ({})),
   getCheckoutSession: vi.fn(),
   parseCheckoutSessionFields: vi.fn(() => ({ shippingAddress: null })),
   normaliseCheckoutSessionForDisplay: vi.fn((session) => session),
   updateCheckoutSession: vi.fn(),
 }));
-vi.mock('#/core/checkout/totals.server', () => ({
+vi.mock('#/core/checkout/totals.server.js', () => ({
   computeTotals: vi.fn().mockResolvedValue({ totalCents: 0 }),
 }));
-vi.mock('#/core/currency/index.server', () => ({
+vi.mock('#/core/currency/index.server.js', () => ({
   getRequestCurrency: vi.fn().mockResolvedValue('USD'),
 }));
-vi.mock('#/core/i18n/index.server', () => ({
+vi.mock('#/core/i18n/index.server.js', () => ({
   getRequestLocale: vi.fn().mockResolvedValue('en'),
 }));
-vi.mock('#/core/loyalty/index.server', () => ({
+vi.mock('#/core/loyalty/index.server.js', () => ({
   getCustomerLoyaltySummary: vi.fn(),
 }));
-vi.mock('#/core/orders/place.server', () => ({
+vi.mock('#/core/orders/place.server.js', () => ({
   attachPaymentIntent: vi.fn(),
   placeOrder: vi.fn(),
 }));
-vi.mock('#/core/payments/index.server', () => ({
+vi.mock('#/core/payments/index.server.js', () => ({
   createPaymentIntent: vi.fn(),
   createPaymentSession: vi.fn(),
   getProvider: vi.fn(),
   listProvidersWithDetails: vi.fn(() => []),
 }));
-vi.mock('#/core/shipping/index.server', () => ({
+vi.mock('#/core/shipping/index.server.js', () => ({
   getAllQuotes: vi.fn(),
   resolveShippingOption: vi.fn(),
 }));
-vi.mock('#/core/store-credit/index.server', () => ({
+vi.mock('#/core/store-credit/index.server.js', () => ({
   getCustomerStoreCreditSummary: vi.fn(),
 }));
-vi.mock('#/core/themes/index.server', () => ({
+vi.mock('#/core/themes/index.server.js', () => ({
   getSlotBlocksMap: vi.fn().mockResolvedValue({}),
 }));
 
-import { loadCheckoutDisplayData } from '#/core/checkout/storefront.server';
-import { getRequestCurrency } from '#/core/currency/index.server';
+import { loadCheckoutDisplayData } from '#/core/checkout/storefront.server.js';
+import { getRequestCurrency } from '#/core/currency/index.server.js';
 
 describe('loadCheckoutDisplayData', () => {
   beforeEach(() => {

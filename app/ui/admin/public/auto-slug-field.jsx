@@ -6,8 +6,8 @@
 
 import { clientEntry } from 'remix/component';
 
-import { SlugField } from '#/ui/admin/public/slug-field';
-import { slugify } from '#/ui/public/slugify';
+import { SlugField } from '#/ui/admin/public/slug-field.jsx';
+import { slugify } from '#/ui/public/slugify.js';
 
 /**
  * @param {import('remix/component').Handle<{

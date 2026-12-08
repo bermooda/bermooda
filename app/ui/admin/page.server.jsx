@@ -4,16 +4,19 @@
 
 import { createContextKey } from 'remix/router';
 
-import { getThemeFromRequest } from '#/utils/theme.server';
+import { getThemeFromRequest } from '#/utils/theme.server.js';
 import {
   adminAuthContext,
   adminAuthMiddleware,
-} from '#/libs/auth/admin/index.server';
-import { getAdminRequestLocale, loadMessages } from '#/core/i18n/index.server';
+} from '#/libs/auth/admin/index.server.js';
+import {
+  getAdminRequestLocale,
+  loadMessages,
+} from '#/core/i18n/index.server.js';
 
-import { AdminShell } from '#/ui/admin/shell';
-import { createAppContextValue } from '#/ui/app-context';
-import { AppContextKey, renderPage } from '#/ui/page.server';
+import { AdminShell } from '#/ui/admin/shell.jsx';
+import { createAppContextValue } from '#/ui/app-context.jsx';
+import { AppContextKey, renderPage } from '#/ui/page.server.jsx';
 
 /**
  * Middleware of the public admin pages (sign-in, password, 2FA): the admin
@@ -73,7 +76,7 @@ export function renderAdminAuthPage(context, Page, props, options) {
  * user, the current path, the command palette shortcut). `adminMiddleware`
  * sets it.
  *
- * @type {import('remix/router').ContextKey<import('#/ui/admin/shell').AdminShellValue>}
+ * @type {import('remix/router').ContextKey<import('#/ui/admin/shell.jsx').AdminShellValue>}
  */
 export const AdminShellKey = createContextKey();
 

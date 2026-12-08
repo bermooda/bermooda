@@ -32,7 +32,7 @@ const mocks = vi.hoisted(() => ({
   sendErrorAlert: vi.fn(),
 }));
 
-vi.mock('#/libs/auth/admin/index.server', async (importOriginal) => {
+vi.mock('#/libs/auth/admin/index.server.js', async (importOriginal) => {
   const original = await importOriginal();
   const { redirect } = await import('remix/response/redirect');
   return {
@@ -45,7 +45,7 @@ vi.mock('#/libs/auth/admin/index.server', async (importOriginal) => {
     },
   };
 });
-vi.mock('#/core/i18n/index.server', async (importOriginal) => ({
+vi.mock('#/core/i18n/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   getAdminRequestLocale: vi.fn(async () => 'en'),
   loadMessages: vi.fn(async () => {
@@ -54,7 +54,7 @@ vi.mock('#/core/i18n/index.server', async (importOriginal) => ({
     return JSON.parse(await readFile(url, 'utf8'));
   }),
 }));
-vi.mock('#/core/settings/index.server', async (importOriginal) => ({
+vi.mock('#/core/settings/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   getAdminSettingsSnapshot: mocks.getAdminSettingsSnapshot,
   saveGeneralSettings: mocks.saveGeneralSettings,
@@ -66,48 +66,48 @@ vi.mock('#/core/settings/index.server', async (importOriginal) => ({
   saveAddressValidationSettings: mocks.saveAddressValidationSettings,
   set: mocks.set,
 }));
-vi.mock('#/core/rbac/index.server', async (importOriginal) => ({
+vi.mock('#/core/rbac/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   listAdminUsers: mocks.listAdminUsers,
   requirePermission: mocks.requirePermission,
   updateAdminUserRole: mocks.updateAdminUserRole,
   createAdminStaffUser: mocks.createAdminStaffUser,
 }));
-vi.mock('#/core/storage/index.server', async (importOriginal) => ({
+vi.mock('#/core/storage/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   uploadMedia: mocks.uploadMedia,
 }));
-vi.mock('#/core/api-keys/index.server', async (importOriginal) => ({
+vi.mock('#/core/api-keys/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   listApiKeys: mocks.listApiKeys,
   revokeApiKey: mocks.revokeApiKey,
   createApiKey: mocks.createApiKey,
 }));
-vi.mock('#/core/audit/index.server', async (importOriginal) => ({
+vi.mock('#/core/audit/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   recordAdminAudit: mocks.recordAdminAudit,
 }));
-vi.mock('#/core/webhooks/index.server', async (importOriginal) => ({
+vi.mock('#/core/webhooks/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   listSubscriptions: mocks.listSubscriptions,
   deleteSubscription: mocks.deleteSubscription,
   updateSubscription: mocks.updateSubscription,
   createSubscription: mocks.createSubscription,
 }));
-vi.mock('#/core/loyalty/index.server', async (importOriginal) => ({
+vi.mock('#/core/loyalty/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   getLoyaltyConfig: mocks.getLoyaltyConfig,
   updateLoyaltySettings: mocks.updateLoyaltySettings,
 }));
-vi.mock('#/utils/logger.server', () => ({
+vi.mock('#/utils/logger.server.js', () => ({
   default: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
-vi.mock('#/libs/alerting/index.server', async (importOriginal) => ({
+vi.mock('#/libs/alerting/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   sendErrorAlert: mocks.sendErrorAlert,
 }));
 
-import { fetchApp } from '#/test/helpers/router';
+import { fetchApp } from '#/test/helpers/router.js';
 
 const ADMIN = { id: 'u1', name: 'Ada Lovelace', email: 'ada@example.com' };
 

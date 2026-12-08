@@ -8,14 +8,14 @@ import {
   createDomainErrorMapper,
   jsonUnexpectedError,
   parseOptionalJsonBody,
-} from '#/libs/api/admin/index.server';
-import { rateLimitMiddleware } from '#/libs/rate-limit.server';
+} from '#/libs/api/admin/index.server.js';
+import { rateLimitMiddleware } from '#/libs/rate-limit.server.js';
 import {
   checkSetupToken,
   createBootstrapApiKey,
-} from '#/core/setup/index.server';
+} from '#/core/setup/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 const CONFLICT_CODES = ['BOOTSTRAP_KEY_EXISTS'];
 const BAD_REQUEST_CODES = [

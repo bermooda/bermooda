@@ -1,10 +1,10 @@
 import { renderToString } from 'remix/component/server';
 import { describe, expect, it } from 'vitest';
 
-import { AppContext, createAppContextValue } from '#/ui/app-context';
-import { Document } from '#/ui/document';
+import { AppContext, createAppContextValue } from '#/ui/app-context.jsx';
+import { Document } from '#/ui/document.jsx';
 
-/** @type {import('#/ui/document').DocumentAssets} */
+/** @type {import('#/ui/document.jsx').DocumentAssets} */
 const assets = {
   scriptEntry: {
     href: '/_assets/app/ui/public/entry.js',

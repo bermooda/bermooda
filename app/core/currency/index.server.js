@@ -1,13 +1,13 @@
 // app/core/currency/index.server.js
 
-import { readCookie, serializeCookie } from '#/utils/cookies/index.server';
-import { resolveChannelFromRequest } from '#/core/channels/index.server';
+import { readCookie, serializeCookie } from '#/utils/cookies/index.server.js';
+import { resolveChannelFromRequest } from '#/core/channels/index.server.js';
 import {
   DEFAULT_CURRENCY,
   SETTING_KEYS,
   get as settingsGet,
   getEnabledCurrencies,
-} from '#/core/settings/index.server';
+} from '#/core/settings/index.server.js';
 
 const CURRENCY_RE = /^[A-Z]{3}$/;
 const CURRENCY_COOKIE = 'currency';

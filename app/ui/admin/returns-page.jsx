@@ -2,16 +2,16 @@
 // /admin/returns (port of app/routes/admin/returns/index.jsx, same markup and
 // classes): the returns with status filter pills; each row opens its order.
 
-import { ReturnStatusBadge } from '#/ui/admin/badge';
-import { EmptyState } from '#/ui/admin/empty-state';
-import { FilterPills } from '#/ui/admin/filter-pills';
-import { formatShortDate } from '#/ui/admin/format';
-import { PageHeader } from '#/ui/admin/page-header';
-import { Pagination } from '#/ui/admin/pagination';
-import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table';
-import { Toolbar, ToolbarGroup } from '#/ui/admin/toolbar';
-import { getT } from '#/ui/app-context';
-import { ArrowUturnLeftIcon } from '#/ui/public/icons/outline-24';
+import { ReturnStatusBadge } from '#/ui/admin/badge.jsx';
+import { EmptyState } from '#/ui/admin/empty-state.jsx';
+import { FilterPills } from '#/ui/admin/filter-pills.jsx';
+import { formatShortDate } from '#/ui/admin/format.js';
+import { PageHeader } from '#/ui/admin/page-header.jsx';
+import { Pagination } from '#/ui/admin/pagination.jsx';
+import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table.jsx';
+import { Toolbar, ToolbarGroup } from '#/ui/admin/toolbar.jsx';
+import { getT } from '#/ui/app-context.jsx';
+import { ArrowUturnLeftIcon } from '#/ui/public/icons/outline-24.js';
 
 /**
  * @param {string} status

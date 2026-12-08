@@ -3,31 +3,31 @@
 import {
   normalizeAddressForSession,
   parseAddressInput,
-} from '#/core/address-validation/index.server';
+} from '#/core/address-validation/index.server.js';
 import {
   buildComputeTotalsParams,
   getCheckoutSession,
   parseCheckoutSessionFields,
   normaliseCheckoutSessionForDisplay,
   updateCheckoutSession,
-} from '#/core/checkout/index.server';
-import { computeTotals } from '#/core/checkout/totals.server';
-import { getRequestCurrency } from '#/core/currency/index.server';
-import { getRequestLocale } from '#/core/i18n/index.server';
-import { getCustomerLoyaltySummary } from '#/core/loyalty/index.server';
-import { attachPaymentIntent, placeOrder } from '#/core/orders/place.server';
+} from '#/core/checkout/index.server.js';
+import { computeTotals } from '#/core/checkout/totals.server.js';
+import { getRequestCurrency } from '#/core/currency/index.server.js';
+import { getRequestLocale } from '#/core/i18n/index.server.js';
+import { getCustomerLoyaltySummary } from '#/core/loyalty/index.server.js';
+import { attachPaymentIntent, placeOrder } from '#/core/orders/place.server.js';
 import {
   createPaymentIntent,
   createPaymentSession,
   getProvider as getPaymentProvider,
   listProvidersWithDetails,
-} from '#/core/payments/index.server';
+} from '#/core/payments/index.server.js';
 import {
   getAllQuotes,
   resolveShippingOption,
-} from '#/core/shipping/index.server';
-import { getCustomerStoreCreditSummary } from '#/core/store-credit/index.server';
-import { getSlotBlocksMap } from '#/core/themes/index.server';
+} from '#/core/shipping/index.server.js';
+import { getCustomerStoreCreditSummary } from '#/core/store-credit/index.server.js';
+import { getSlotBlocksMap } from '#/core/themes/index.server.js';
 
 /**
  * @param {Record<string, unknown>} rawData

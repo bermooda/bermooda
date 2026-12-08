@@ -7,8 +7,8 @@
 
 import { clientEntry, on, ref } from 'remix/component';
 
-import { cx } from '#/ui/public/cx';
-import { PhotoIcon, TrashIcon } from '#/ui/public/icons/outline-24';
+import { cx } from '#/ui/public/cx.js';
+import { PhotoIcon, TrashIcon } from '#/ui/public/icons/outline-24.js';
 
 const UPLOAD_FORM = 'seo-image-upload-form';
 const REMOVE_FORM = 'seo-image-remove-form';

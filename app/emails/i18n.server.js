@@ -1,8 +1,8 @@
 // app/emails/i18n.server.js
 // Flat-key message catalogs for shop transactional emails.
 
-import { readJsonCatalogs } from '#/core/extensions/discovery.server';
-import { translate } from '#/core/i18n/translate';
+import { readJsonCatalogs } from '#/core/extensions/discovery.server.js';
+import { translate } from '#/core/i18n/translate.js';
 
 /**
  * Email catalogs by locale (`./i18n/<locale>.json`), read once at startup.

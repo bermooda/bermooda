@@ -2,7 +2,7 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-vi.mock('#/libs/prisma.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({
   default: {
     review: {
       findMany: vi.fn(),
@@ -19,11 +19,11 @@ vi.mock('#/libs/prisma.server', () => ({
   },
 }));
 
-vi.mock('#/utils/logger.server', () => ({
+vi.mock('#/utils/logger.server.js', () => ({
   default: { info: vi.fn(), error: vi.fn() },
 }));
 
-import prisma from '#/libs/prisma.server';
+import prisma from '#/libs/prisma.server.js';
 import {
   buildReviewWhere,
   createReview,
@@ -41,7 +41,7 @@ import {
   resolveReviewErrorStatus,
   REVIEW_STATUSES,
   serializeReview,
-} from '#/core/reviews/index.server';
+} from '#/core/reviews/index.server.js';
 
 beforeEach(() => {
   vi.clearAllMocks();

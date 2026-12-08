@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { controlClassName } from '#/components/admin/form/input';
+import { controlClassName } from '#/components/admin/form/input.jsx';
 
 /** @param {string} classes */
 const tokens = (classes) => classes.split(/\s+/);

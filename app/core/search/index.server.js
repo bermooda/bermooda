@@ -24,14 +24,14 @@
 //     availability: { inStock, total }
 //   }
 
-import logger from '#/utils/logger.server';
-import prisma from '#/libs/prisma.server';
-import { containsFilter } from '#/libs/prisma/filters/index.server';
-import { localizeEntity } from '#/core/catalog/locale.server';
+import logger from '#/utils/logger.server.js';
+import prisma from '#/libs/prisma.server.js';
+import { containsFilter } from '#/libs/prisma/filters/index.server.js';
+import { localizeEntity } from '#/core/catalog/locale.server.js';
 import {
   applyChannelPricesToProducts,
   buildChannelPublishedWhere,
-} from '#/core/channels/index.server';
+} from '#/core/channels/index.server.js';
 
 // ---------------------------------------------------------------------------
 // Registry

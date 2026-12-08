@@ -2,7 +2,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#/libs/prisma.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({
   default: {
     giftCard: {
       findUnique: vi.fn(),
@@ -15,7 +15,7 @@ vi.mock('#/libs/prisma.server', () => ({
   },
 }));
 
-import prisma from '#/libs/prisma.server';
+import prisma from '#/libs/prisma.server.js';
 import {
   buildGiftCardSearchWhere,
   getGiftCardByCode,
@@ -26,7 +26,7 @@ import {
   parseIssueGiftCardInput,
   redeemGiftCard,
   resolveGiftCardRedemption,
-} from '#/core/gift-cards/index.server';
+} from '#/core/gift-cards/index.server.js';
 
 beforeEach(() => {
   vi.clearAllMocks();

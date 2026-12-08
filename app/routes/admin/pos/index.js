@@ -3,8 +3,8 @@
 
 import { createController } from 'remix/router';
 
-import { adminFormErrorMessage } from '#/libs/api/admin-ui/index.server';
-import { adminAuthContext } from '#/libs/auth/admin/index.server';
+import { adminFormErrorMessage } from '#/libs/api/admin-ui/index.server.js';
+import { adminAuthContext } from '#/libs/auth/admin/index.server.js';
 import {
   closePosSession,
   createPosDraftOrder,
@@ -13,11 +13,11 @@ import {
   parseCloseSessionFromForm,
   parseCreateDraftOrderFromForm,
   parseOpenSessionFromForm,
-} from '#/core/pos/index.server';
+} from '#/core/pos/index.server.js';
 
-import { routes } from '#/routes';
-import { renderAdminPage } from '#/ui/admin/page.server';
-import { AdminPosPage } from '#/ui/admin/pos-page';
+import { routes } from '#/routes.js';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
+import { AdminPosPage } from '#/ui/admin/pos-page.jsx';
 
 /**
  * @param {import('remix/router').RequestContext} context

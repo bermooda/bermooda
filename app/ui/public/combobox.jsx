@@ -10,8 +10,8 @@
 import * as combobox from '@remix-run/ui/combobox';
 import { ref } from 'remix/component';
 
-import { controlClassName } from '#/ui/public/form';
-import { CheckIcon, ChevronUpDownIcon } from '#/ui/public/icons/solid-20';
+import { controlClassName } from '#/ui/public/form.jsx';
+import { CheckIcon, ChevronUpDownIcon } from '#/ui/public/icons/solid-20.js';
 
 /**
  * @typedef {object} ComboboxOption

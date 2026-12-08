@@ -1,13 +1,13 @@
 // Admin catalog loaders and mutations for HTML admin routes.
 
-import prisma from '#/libs/prisma.server';
-import { setSlug } from '#/core/catalog/index.server';
+import prisma from '#/libs/prisma.server.js';
+import { setSlug } from '#/core/catalog/index.server.js';
 import {
   loadCategoryTitleMap,
   loadProductTitleMap,
   setTranslation,
-} from '#/core/catalog/translations.server';
-import { get } from '#/core/settings/index.server';
+} from '#/core/catalog/translations.server.js';
+import { get } from '#/core/settings/index.server.js';
 
 const DEFAULT_LIST_LOCALE = 'en';
 

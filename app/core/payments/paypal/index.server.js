@@ -1,9 +1,9 @@
 // app/core/payments/paypal/index.server.js
 // PayPal payment provider adapter (Orders API v2).
 
-import logger from '#/utils/logger.server';
-import { summarizeCartLines } from '#/core/cart/lines';
-import { centsToMajorUnitString } from '#/core/currency/format';
+import logger from '#/utils/logger.server.js';
+import { summarizeCartLines } from '#/core/cart/lines/index.js';
+import { centsToMajorUnitString } from '#/core/currency/format.js';
 
 const log = logger.child({ provider: 'paypal' });
 

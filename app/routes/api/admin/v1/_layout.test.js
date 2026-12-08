@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Tags each response with the rate-limit policies it passed.
-vi.mock('#/libs/rate-limit.server', async (importOriginal) => ({
+vi.mock('#/libs/rate-limit.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   rateLimitMiddleware: (policy) => async (_context, next) => {
     const response = await next();
@@ -10,31 +10,31 @@ vi.mock('#/libs/rate-limit.server', async (importOriginal) => ({
   },
 }));
 
-vi.mock('#/core/api-keys/index.server', async (importOriginal) => ({
+vi.mock('#/core/api-keys/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   validateApiKey: vi.fn(),
 }));
 
-vi.mock('#/core/audit/index.server', async (importOriginal) => ({
+vi.mock('#/core/audit/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   recordApiKeyAudit: vi.fn(),
 }));
 
-vi.mock('#/core/subscriptions/index.server', async (importOriginal) => ({
+vi.mock('#/core/subscriptions/index.server.js', async (importOriginal) => ({
   ...(await importOriginal()),
   createSubscriptionPlan: vi.fn(),
   parseCreatePlanInput: vi.fn((body) => body),
   updateSubscriptionPlan: vi.fn(),
 }));
 
-import { validateApiKey } from '#/core/api-keys/index.server';
-import { recordApiKeyAudit } from '#/core/audit/index.server';
+import { validateApiKey } from '#/core/api-keys/index.server.js';
+import { recordApiKeyAudit } from '#/core/audit/index.server.js';
 import {
   createSubscriptionPlan,
   updateSubscriptionPlan,
-} from '#/core/subscriptions/index.server';
+} from '#/core/subscriptions/index.server.js';
 
-import { fetchApp } from '#/test/helpers/router';
+import { fetchApp } from '#/test/helpers/router.js';
 
 const API_KEY = { id: 'key-1', label: 'Test', scopes: ['admin'] };
 const AUTH = { Authorization: 'Bearer berm_test' };

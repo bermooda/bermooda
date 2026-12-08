@@ -1,12 +1,12 @@
-import config from '#/libs/config';
-import { cartLineTotal } from '#/core/cart/lines';
-import { formatPrice } from '#/core/currency/format';
+import config from '#/libs/config/index.js';
+import { cartLineTotal } from '#/core/cart/lines/index.js';
+import { formatPrice } from '#/core/currency/format.js';
 import EmailLayout, {
   Card,
   EmailButton,
   Text,
-} from '#/emails/components/layout';
-import { Column, Row } from '#/emails/components/primitives';
+} from '#/emails/components/layout.jsx';
+import { Column, Row } from '#/emails/components/primitives.jsx';
 import {
   BUTTON_ROW_TOP,
   CELL_AMOUNT,
@@ -14,8 +14,8 @@ import {
   LINE_ROW_TIGHT,
   TEXT_MB_2,
   TEXT_SM_LABEL,
-} from '#/emails/components/styles';
-import { emailT } from '#/emails/i18n.server';
+} from '#/emails/components/styles.js';
+import { emailT } from '#/emails/i18n.server.js';
 
 /**
  * @param {import('remix/component').Handle<{

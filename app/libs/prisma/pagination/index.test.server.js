@@ -6,7 +6,7 @@ import {
   normalizePagination,
   parseListPagination,
   readQueryParam,
-} from '#/libs/prisma/pagination/index.server';
+} from '#/libs/prisma/pagination/index.server.js';
 
 describe('prisma pagination', () => {
   it('reads params from URLSearchParams', () => {

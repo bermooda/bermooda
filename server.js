@@ -11,12 +11,12 @@ import * as http from 'node:http';
 
 import { createRequestListener } from 'remix/node-fetch-server';
 
-import { resolveDevPort } from '#/libs/config/port';
-import logger from '#/utils/logger.server';
-import { setSocketAddress } from '#/utils/request/index.server';
-import { registerBuiltins, whenReady } from '#/core/bootstrap/index.server';
+import { resolveDevPort } from '#/libs/config/port.js';
+import logger from '#/utils/logger.server.js';
+import { setSocketAddress } from '#/utils/request/index.server.js';
+import { registerBuiltins, whenReady } from '#/core/bootstrap/index.server.js';
 
-import { createAppRouter } from '#/router';
+import { createAppRouter } from '#/router.js';
 
 // Register providers, themes and event subscribers once per process, and
 // finish async bootstrap (persisted plugins) before taking requests.

@@ -2,26 +2,26 @@
 
 import { redirect } from 'remix/response/redirect';
 
-import { readCookie, serializeCookie } from '#/utils/cookies/index.server';
-import { getCustomerSession } from '#/libs/auth/customer/index.server';
-import { buildLoginRedirectUrl } from '#/libs/auth/shared/index.server';
-import { resolveChannelFromRequest } from '#/core/channels/index.server';
-import { getMenuByHandle } from '#/core/content/index.server';
-import { getRequestCurrency } from '#/core/currency/index.server';
+import { readCookie, serializeCookie } from '#/utils/cookies/index.server.js';
+import { getCustomerSession } from '#/libs/auth/customer/index.server.js';
+import { buildLoginRedirectUrl } from '#/libs/auth/shared/index.server.js';
+import { resolveChannelFromRequest } from '#/core/channels/index.server.js';
+import { getMenuByHandle } from '#/core/content/index.server.js';
+import { getRequestCurrency } from '#/core/currency/index.server.js';
 import {
   loadStorefrontMessages,
   resolveLocale,
-} from '#/core/i18n/index.server';
+} from '#/core/i18n/index.server.js';
 import {
   normalizeReferralCode,
   settleReferral,
-} from '#/core/loyalty/index.server';
+} from '#/core/loyalty/index.server.js';
 import {
   getEnabledCurrencies,
   getEnabledLocales,
-} from '#/core/settings/index.server';
-import { loadStorefrontPageContext } from '#/core/storefront/page-context.server';
-import { getSlotBlocksMap } from '#/core/themes/index.server';
+} from '#/core/settings/index.server.js';
+import { loadStorefrontPageContext } from '#/core/storefront/page-context.server.js';
+import { getSlotBlocksMap } from '#/core/themes/index.server.js';
 
 const REF_COOKIE = 'bermooda_ref';
 const REF_MAX_AGE = 30 * 24 * 60 * 60; // 30 days

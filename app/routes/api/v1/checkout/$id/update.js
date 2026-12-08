@@ -2,14 +2,17 @@
 
 import { createController } from 'remix/router';
 
-import { jsonDomainError, parseJsonBody } from '#/libs/api/public/index.server';
+import {
+  jsonDomainError,
+  parseJsonBody,
+} from '#/libs/api/public/index.server.js';
 import {
   normalizeAddressForSession,
   parseAddressJson,
-} from '#/core/address-validation/index.server';
-import { updateCheckoutSession } from '#/core/checkout/index.server';
+} from '#/core/address-validation/index.server.js';
+import { updateCheckoutSession } from '#/core/checkout/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 async function action({ request, params }) {
   const parsed = await parseJsonBody(request);

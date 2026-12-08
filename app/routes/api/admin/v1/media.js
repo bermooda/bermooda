@@ -4,11 +4,11 @@
 
 import { createController } from 'remix/router';
 
-import { createDomainErrorMapper } from '#/libs/api/admin/index.server';
-import { requireAdminApiScope } from '#/core/api-keys/middleware.server';
-import { uploadAndCreateMedia } from '#/core/storage/index.server';
+import { createDomainErrorMapper } from '#/libs/api/admin/index.server.js';
+import { requireAdminApiScope } from '#/core/api-keys/middleware.server.js';
+import { uploadAndCreateMedia } from '#/core/storage/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 const mapMediaError = createDomainErrorMapper({
   badRequest: ['FILE_REQUIRED', 'INVALID_FILE', 'STORAGE_NOT_CONFIGURED'],

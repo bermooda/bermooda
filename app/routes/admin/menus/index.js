@@ -3,16 +3,16 @@
 
 import { createController } from 'remix/router';
 
-import { handleError } from '#/libs/error/index.server';
+import { handleError } from '#/libs/error/index.server.js';
 import {
   loadMenuEditorData,
   parseMenuFormInput,
   upsertMenu,
-} from '#/core/content/index.server';
+} from '#/core/content/index.server.js';
 
-import { routes } from '#/routes';
-import { AdminMenusPage } from '#/ui/admin/menus-page';
-import { renderAdminPage } from '#/ui/admin/page.server';
+import { routes } from '#/routes.js';
+import { AdminMenusPage } from '#/ui/admin/menus-page.jsx';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
 
 /**
  * @param {import('remix/router').RequestContext} context

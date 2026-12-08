@@ -4,14 +4,14 @@ const { mockProcessPaymentProviderWebhook } = vi.hoisted(() => ({
   mockProcessPaymentProviderWebhook: vi.fn(),
 }));
 
-vi.mock('#/core/payments/inbound/index.server', () => ({
+vi.mock('#/core/payments/inbound/index.server.js', () => ({
   processPaymentProviderWebhook: mockProcessPaymentProviderWebhook,
 }));
 
-import { __resetRateLimits } from '#/utils/rate-limit/index.server';
-import { RATE_LIMITS } from '#/libs/rate-limit.server';
+import { __resetRateLimits } from '#/utils/rate-limit/index.server.js';
+import { RATE_LIMITS } from '#/libs/rate-limit.server.js';
 
-import { fetchApp } from '#/test/helpers/router';
+import { fetchApp } from '#/test/helpers/router.js';
 
 /** @param {string} [provider] @param {string} [method] */
 function deliver(provider = 'stripe', method = 'POST') {

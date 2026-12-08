@@ -1,7 +1,7 @@
 // app/core/shipping/pickup/index.server.js
 // BOPIS (buy online, pick up in store) shipping provider.
 
-import prisma from '#/libs/prisma.server';
+import prisma from '#/libs/prisma.server.js';
 
 /**
  * Return true when every cart line has sufficient stock at the location.

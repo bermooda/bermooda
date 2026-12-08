@@ -1,6 +1,6 @@
 // Theme cookie utilities for server-side color-mode detection.
 
-import { readCookie } from '#/utils/cookies';
+import { readCookie } from '#/utils/cookies/index.js';
 
 const THEME_COOKIE_NAME = 'theme';
 

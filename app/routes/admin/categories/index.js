@@ -2,17 +2,17 @@
 
 import { createController } from 'remix/router';
 
-import { handleAdminActionError } from '#/libs/api/admin-ui/index.server';
+import { handleAdminActionError } from '#/libs/api/admin-ui/index.server.js';
 import {
   deleteCategoryRecursive,
   loadCategoryAdminTreeData,
   setCategorySiblingOrder,
-} from '#/core/catalog/admin/index.server';
+} from '#/core/catalog/admin/index.server.js';
 
-import { routes } from '#/routes';
-import { AdminCategoriesPage } from '#/ui/admin/categories-page';
-import { redirectToList } from '#/ui/admin/list.server';
-import { renderAdminPage } from '#/ui/admin/page.server';
+import { routes } from '#/routes.js';
+import { AdminCategoriesPage } from '#/ui/admin/categories-page.jsx';
+import { redirectToList } from '#/ui/admin/list.server.js';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
 
 /**
  * @param {import('remix/router').RequestContext} context

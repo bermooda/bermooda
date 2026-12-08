@@ -1,26 +1,26 @@
 // app/core/orders/place.server.js
 // Transactional order placement from checkout.
 
-import logger from '#/utils/logger.server';
-import prisma from '#/libs/prisma.server';
-import { cartLineTotal } from '#/core/cart/lines';
-import { expandBundleInventoryItems } from '#/core/catalog/types/index.server';
-import { CHECKOUT_STEP } from '#/core/checkout/session';
+import logger from '#/utils/logger.server.js';
+import prisma from '#/libs/prisma.server.js';
+import { cartLineTotal } from '#/core/cart/lines/index.js';
+import { expandBundleInventoryItems } from '#/core/catalog/types/index.server.js';
+import { CHECKOUT_STEP } from '#/core/checkout/session.js';
 import {
   buildComputeTotalsParams,
   CHECKOUT_CART_INCLUDE,
   parseCheckoutSessionFields,
-} from '#/core/checkout/session.server';
-import { computeTotals } from '#/core/checkout/totals.server';
-import { persistOrderDiscounts } from '#/core/discounts/index.server';
-import { emitBefore } from '#/core/events/index.server';
-import { queueEmit } from '#/core/events/job.server';
-import { redeemGiftCard } from '#/core/gift-cards/index.server';
-import { decrementInventory } from '#/core/inventory/index.server';
-import { inventoryItemsFromLines } from '#/core/inventory/items';
-import { redeemLoyaltyPoints } from '#/core/loyalty/index.server';
-import { getEnabledCurrencies } from '#/core/settings/index.server';
-import { redeemStoreCredit } from '#/core/store-credit/index.server';
+} from '#/core/checkout/session.server.js';
+import { computeTotals } from '#/core/checkout/totals.server.js';
+import { persistOrderDiscounts } from '#/core/discounts/index.server.js';
+import { emitBefore } from '#/core/events/index.server.js';
+import { queueEmit } from '#/core/events/job.server.js';
+import { redeemGiftCard } from '#/core/gift-cards/index.server.js';
+import { decrementInventory } from '#/core/inventory/index.server.js';
+import { inventoryItemsFromLines } from '#/core/inventory/items/index.js';
+import { redeemLoyaltyPoints } from '#/core/loyalty/index.server.js';
+import { getEnabledCurrencies } from '#/core/settings/index.server.js';
+import { redeemStoreCredit } from '#/core/store-credit/index.server.js';
 
 /**
  * @param {object} order

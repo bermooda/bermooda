@@ -6,12 +6,12 @@ import {
   addCustomerToGroup,
   getCustomerGroup,
   removeCustomerFromGroup,
-} from '#/core/pricing/index.server';
+} from '#/core/pricing/index.server.js';
 
-import { routes } from '#/routes';
-import { AdminCustomerGroupPage } from '#/ui/admin/customer-groups-page';
-import { renderAdminPage } from '#/ui/admin/page.server';
-import { renderStatusPage } from '#/ui/page.server';
+import { routes } from '#/routes.js';
+import { AdminCustomerGroupPage } from '#/ui/admin/customer-groups-page.jsx';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
+import { renderStatusPage } from '#/ui/page.server.jsx';
 
 /**
  * @param {import('remix/router').RequestContext} context

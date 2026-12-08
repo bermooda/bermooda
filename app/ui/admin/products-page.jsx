@@ -4,38 +4,41 @@
 // app/routes/admin/products/{index,$id/merchandising}.jsx and
 // app/components/admin/product-editor.jsx, same markup and classes).
 
-import { centsToInputValue, currencyInputStep } from '#/core/currency/format';
+import {
+  centsToInputValue,
+  currencyInputStep,
+} from '#/core/currency/format.js';
 
-import { Badge } from '#/ui/admin/badge';
-import { Breadcrumbs } from '#/ui/admin/breadcrumbs';
-import { EditorActions } from '#/ui/admin/editor-actions';
-import { EmptyState } from '#/ui/admin/empty-state';
-import { PageHeader } from '#/ui/admin/page-header';
-import { Pagination } from '#/ui/admin/pagination';
-import { NewLink } from '#/ui/admin/primary-link';
-import { ErrorAlert, SuccessAlert } from '#/ui/admin/public/alert';
-import { AutoSlugField } from '#/ui/admin/public/auto-slug-field';
-import { CategoryPicker } from '#/ui/admin/public/category-picker';
-import { ConfirmButton } from '#/ui/admin/public/confirm-button';
-import { FormSection } from '#/ui/admin/public/form-section';
-import { LocaleTabs } from '#/ui/admin/public/locale-tabs';
+import { Badge } from '#/ui/admin/badge.jsx';
+import { Breadcrumbs } from '#/ui/admin/breadcrumbs.jsx';
+import { EditorActions } from '#/ui/admin/editor-actions.jsx';
+import { EmptyState } from '#/ui/admin/empty-state.jsx';
+import { PageHeader } from '#/ui/admin/page-header.jsx';
+import { Pagination } from '#/ui/admin/pagination.jsx';
+import { NewLink } from '#/ui/admin/primary-link.jsx';
+import { ErrorAlert, SuccessAlert } from '#/ui/admin/public/alert.jsx';
+import { AutoSlugField } from '#/ui/admin/public/auto-slug-field.jsx';
+import { CategoryPicker } from '#/ui/admin/public/category-picker.jsx';
+import { ConfirmButton } from '#/ui/admin/public/confirm-button.jsx';
+import { FormSection } from '#/ui/admin/public/form-section.jsx';
+import { LocaleTabs } from '#/ui/admin/public/locale-tabs.jsx';
 import {
   ProductMedia,
   ProductMediaForms,
-} from '#/ui/admin/public/product-media';
-import { ProductOptions } from '#/ui/admin/public/product-options';
-import { SlugField } from '#/ui/admin/public/slug-field';
-import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table';
-import { SearchField } from '#/ui/admin/search-field';
-import { SeoFields } from '#/ui/admin/seo-fields';
-import { AdminSlotBlocks } from '#/ui/admin/slot-blocks';
-import { Stat } from '#/ui/admin/stat';
-import { Toolbar, ToolbarGroup } from '#/ui/admin/toolbar';
-import { getT } from '#/ui/app-context';
-import { Button } from '#/ui/public/button';
-import { Field, Input, Textarea } from '#/ui/public/form';
-import { CubeIcon } from '#/ui/public/icons/outline-24';
-import { PendingButton } from '#/ui/public/pending-button';
+} from '#/ui/admin/public/product-media.jsx';
+import { ProductOptions } from '#/ui/admin/public/product-options.jsx';
+import { SlugField } from '#/ui/admin/public/slug-field.jsx';
+import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table.jsx';
+import { SearchField } from '#/ui/admin/search-field.jsx';
+import { SeoFields } from '#/ui/admin/seo-fields.jsx';
+import { AdminSlotBlocks } from '#/ui/admin/slot-blocks.jsx';
+import { Stat } from '#/ui/admin/stat.jsx';
+import { Toolbar, ToolbarGroup } from '#/ui/admin/toolbar.jsx';
+import { getT } from '#/ui/app-context.jsx';
+import { Button } from '#/ui/public/button.jsx';
+import { Field, Input, Textarea } from '#/ui/public/form.jsx';
+import { CubeIcon } from '#/ui/public/icons/outline-24.js';
+import { PendingButton } from '#/ui/public/pending-button.jsx';
 
 /**
  * @param {string | Date} iso

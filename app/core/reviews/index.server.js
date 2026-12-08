@@ -1,15 +1,15 @@
 // app/core/reviews/index.server.js
 // Product reviews and ratings.
 
-import logger from '#/utils/logger.server';
-import prisma from '#/libs/prisma.server';
+import logger from '#/utils/logger.server.js';
+import prisma from '#/libs/prisma.server.js';
 import {
   buildPaginationMeta,
   buildPrismaPagination,
   parseListPagination,
   readQueryParam,
-} from '#/libs/prisma/pagination/index.server';
-import { loadProductTitleMap } from '#/core/catalog/translations.server';
+} from '#/libs/prisma/pagination/index.server.js';
+import { loadProductTitleMap } from '#/core/catalog/translations.server.js';
 
 export const REVIEW_STATUSES = ['pending', 'approved', 'rejected'];
 

@@ -3,6 +3,7 @@
 // production): one page per primitive, for trying them out and for
 // `npm run visual:ui`, which screenshots and drives them.
 
+import { EditorFormPage } from '#/ui/fixtures/editor-form-page.jsx';
 import {
   CATEGORIES,
   DEFAULT_VALUES,
@@ -10,8 +11,7 @@ import {
   readEditorForm,
   STATUSES,
   validateEditorForm,
-} from '#/ui/fixtures/editor-form';
-import { EditorFormPage } from '#/ui/fixtures/editor-form-page';
+} from '#/ui/fixtures/editor-form.js';
 import {
   ComboboxDemo,
   DialogDemo,
@@ -19,18 +19,18 @@ import {
   PopoverDemo,
   TabsDemo,
   ToastDemo,
-} from '#/ui/fixtures/public/demos';
-import { renderPage } from '#/ui/page.server';
-import { Button, Spinner } from '#/ui/public/button';
-import { ConfirmForm } from '#/ui/public/confirm-form';
-import { FetcherForm } from '#/ui/public/fetcher-form';
-import { Field, Input, Select, Textarea } from '#/ui/public/form';
-import * as outline24 from '#/ui/public/icons/outline-24';
-import * as solid20 from '#/ui/public/icons/solid-20';
-import * as solid24 from '#/ui/public/icons/solid-24';
-import { PendingButton } from '#/ui/public/pending-button';
-import { SortableList } from '#/ui/public/sortable-list';
-import { Toaster } from '#/ui/public/toast';
+} from '#/ui/fixtures/public/demos.jsx';
+import { renderPage } from '#/ui/page.server.jsx';
+import { Button, Spinner } from '#/ui/public/button.jsx';
+import { ConfirmForm } from '#/ui/public/confirm-form.jsx';
+import { FetcherForm } from '#/ui/public/fetcher-form.jsx';
+import { Field, Input, Select, Textarea } from '#/ui/public/form.jsx';
+import * as outline24 from '#/ui/public/icons/outline-24.js';
+import * as solid20 from '#/ui/public/icons/solid-20.js';
+import * as solid24 from '#/ui/public/icons/solid-24.js';
+import { PendingButton } from '#/ui/public/pending-button.jsx';
+import { SortableList } from '#/ui/public/sortable-list.jsx';
+import { Toaster } from '#/ui/public/toast.jsx';
 
 /**
  * @typedef {object} Fixture

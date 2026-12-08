@@ -3,15 +3,15 @@
 
 import { createController } from 'remix/router';
 
-import { createDomainErrorMapper } from '#/libs/api/admin/index.server';
+import { createDomainErrorMapper } from '#/libs/api/admin/index.server.js';
 import {
   listReturns,
   parseReturnListParams,
   RETURN_RESOLUTIONS,
   RETURN_STATUSES,
-} from '#/core/returns/index.server';
+} from '#/core/returns/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 const mapReturnListError = createDomainErrorMapper({
   badRequest: ['INVALID_RETURN_STATUS'],

@@ -4,18 +4,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const getActiveProviderId = vi.fn();
 
-vi.mock('#/libs/config', () => ({
+vi.mock('#/libs/config/index.js', () => ({
   default: {
     email: { fromNoReply: 'shop <noreply@example.com>' },
   },
 }));
 
-vi.mock('#/libs/email/index.server', () => ({
+vi.mock('#/libs/email/index.server.js', () => ({
   getActiveProviderId: (...args) => getActiveProviderId(...args),
 }));
 
-import config from '#/libs/config';
-import { isAdminEmailReady } from '#/core/auth/email-ready.server';
+import config from '#/libs/config/index.js';
+import { isAdminEmailReady } from '#/core/auth/email-ready.server.js';
 
 describe('isAdminEmailReady', () => {
   beforeEach(() => {

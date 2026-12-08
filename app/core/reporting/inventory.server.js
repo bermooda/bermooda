@@ -1,15 +1,15 @@
 // app/core/reporting/inventory.server.js
 // Inventory snapshot analytics for reporting.
 
-import prisma from '#/libs/prisma.server';
-import { loadProductTitleMap } from '#/core/catalog/translations.server';
+import prisma from '#/libs/prisma.server.js';
+import { loadProductTitleMap } from '#/core/catalog/translations.server.js';
 import {
   DEFAULT_REPORT_LIMIT,
   MAX_REPORT_LIMIT,
-} from '#/core/reporting/shared.server';
-import { DEFAULT_CURRENCY } from '#/core/settings/defaults';
-import { get } from '#/core/settings/index.server';
-import { SETTING_KEYS } from '#/core/settings/keys';
+} from '#/core/reporting/shared.server.js';
+import { DEFAULT_CURRENCY } from '#/core/settings/defaults.js';
+import { get } from '#/core/settings/index.server.js';
+import { SETTING_KEYS } from '#/core/settings/keys.js';
 
 export const LOW_STOCK_THRESHOLD = 5;
 

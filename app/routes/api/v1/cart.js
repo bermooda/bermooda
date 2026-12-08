@@ -2,11 +2,11 @@
 
 import { createController } from 'remix/router';
 
-import { parseJsonBody } from '#/libs/api/public/index.server';
-import { createCart } from '#/core/cart/index.server';
-import { resolveChannelFromRequest } from '#/core/channels/index.server';
+import { parseJsonBody } from '#/libs/api/public/index.server.js';
+import { createCart } from '#/core/cart/index.server.js';
+import { resolveChannelFromRequest } from '#/core/channels/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 async function create({ request }) {
   const parsed = await parseJsonBody(request, { defaultValue: {} });

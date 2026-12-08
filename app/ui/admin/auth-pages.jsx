@@ -5,11 +5,11 @@
 // own URL; the handlers in app/routes/admin/ re-render them with
 // `actionData`.
 
-import { AuthLayout } from '#/ui/admin/auth-layout';
-import { ErrorAlert, SuccessAlert } from '#/ui/admin/public/alert';
-import { Verify2faForm } from '#/ui/admin/public/verify-2fa-form';
-import { getT } from '#/ui/app-context';
-import { PendingButton } from '#/ui/public/pending-button';
+import { AuthLayout } from '#/ui/admin/auth-layout.jsx';
+import { ErrorAlert, SuccessAlert } from '#/ui/admin/public/alert.jsx';
+import { Verify2faForm } from '#/ui/admin/public/verify-2fa-form.jsx';
+import { getT } from '#/ui/app-context.jsx';
+import { PendingButton } from '#/ui/public/pending-button.jsx';
 
 const INPUT =
   'bg-surface text-text border-border placeholder:text-text-muted/70 focus:border-accent focus:ring-accent/40 block w-full rounded-md border px-3 py-1.5 text-base outline-none focus:ring-2 sm:text-sm/6';

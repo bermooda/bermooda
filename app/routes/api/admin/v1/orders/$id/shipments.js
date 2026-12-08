@@ -3,11 +3,14 @@
 
 import { createController } from 'remix/router';
 
-import { jsonDomainError, parseJsonBody } from '#/libs/api/admin/index.server';
-import { jsonActionError } from '#/core/events/http.server';
-import { addShipment } from '#/core/orders/index.server';
+import {
+  jsonDomainError,
+  parseJsonBody,
+} from '#/libs/api/admin/index.server.js';
+import { jsonActionError } from '#/core/events/http.server.js';
+import { addShipment } from '#/core/orders/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 async function create({ request, params }) {
   const parsed = await parseJsonBody(request);

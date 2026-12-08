@@ -5,19 +5,19 @@
 import { renderToString } from 'remix/component/server';
 import { createContextKey } from 'remix/router';
 
-import { getThemeFromRequest } from '#/utils/theme.server';
+import { getThemeFromRequest } from '#/utils/theme.server.js';
 
-import { getDocumentAssets } from '#/assets.server';
-import { AppContext, createAppContextValue } from '#/ui/app-context';
-import { Document } from '#/ui/document';
-import { ErrorPage, NotFoundPage } from '#/ui/error-page';
+import { getDocumentAssets } from '#/assets.server.js';
+import { AppContext, createAppContextValue } from '#/ui/app-context.jsx';
+import { Document } from '#/ui/document.jsx';
+import { ErrorPage, NotFoundPage } from '#/ui/error-page.jsx';
 
 /**
  * Request context key for the page's `AppContextValue`. Surface middleware
  * (storefront, admin) sets it once it knows the locale, catalog and currency;
  * without it pages render in the default locale with an empty catalog.
  *
- * @type {import('remix/router').ContextKey<import('#/ui/app-context').AppContextValue>}
+ * @type {import('remix/router').ContextKey<import('#/ui/app-context.jsx').AppContextValue>}
  */
 export const AppContextKey = createContextKey();
 
@@ -26,7 +26,7 @@ export const AppContextKey = createContextKey();
  * defaults with the color mode from the `theme` cookie.
  *
  * @param {import('remix/router').RequestContext} context
- * @returns {import('#/ui/app-context').AppContextValue}
+ * @returns {import('#/ui/app-context.jsx').AppContextValue}
  */
 export function getRequestAppContext(context) {
   if (context.has(AppContextKey)) return context.get(AppContextKey);

@@ -2,7 +2,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#/libs/prisma.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({
   default: {
     variantPrice: { findUnique: vi.fn(), findMany: vi.fn() },
     priceList: { findMany: vi.fn(), findUnique: vi.fn() },
@@ -11,17 +11,17 @@ vi.mock('#/libs/prisma.server', () => ({
   },
 }));
 
-vi.mock('#/core/channels/index.server', () => ({
+vi.mock('#/core/channels/index.server.js', () => ({
   getChannelPriceOverride: vi.fn(),
 }));
 
-vi.mock('#/core/catalog/translations.server', () => ({
+vi.mock('#/core/catalog/translations.server.js', () => ({
   loadProductTitleMap: vi.fn(),
 }));
 
-import prisma from '#/libs/prisma.server';
-import { loadProductTitleMap } from '#/core/catalog/translations.server';
-import { getChannelPriceOverride } from '#/core/channels/index.server';
+import prisma from '#/libs/prisma.server.js';
+import { loadProductTitleMap } from '#/core/catalog/translations.server.js';
+import { getChannelPriceOverride } from '#/core/channels/index.server.js';
 import {
   applyPriceListToCartLines,
   buildPriceListGroupWhere,
@@ -32,7 +32,7 @@ import {
   resolveCustomerGroupIds,
   resolveVariantPrice,
   resolveVariantPrices,
-} from '#/core/pricing/index.server';
+} from '#/core/pricing/index.server.js';
 
 beforeEach(() => {
   vi.clearAllMocks();

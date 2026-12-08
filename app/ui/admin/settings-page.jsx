@@ -6,32 +6,32 @@
 // section's form posts its `intent`, and the page comes back on that
 // section with its result.
 
-import { LOCALE_LABELS, LOCALE_OPTIONS } from '#/core/i18n/locales';
-import { AVAILABLE_CURRENCIES } from '#/core/settings/defaults';
+import { LOCALE_LABELS, LOCALE_OPTIONS } from '#/core/i18n/locales.js';
+import { AVAILABLE_CURRENCIES } from '#/core/settings/defaults.js';
 
-import { Breadcrumbs } from '#/ui/admin/breadcrumbs';
-import { Card } from '#/ui/admin/card';
-import { EmptyState } from '#/ui/admin/empty-state';
-import { formatShortDate } from '#/ui/admin/format';
-import { PageHeader } from '#/ui/admin/page-header';
-import { NewLink } from '#/ui/admin/primary-link';
-import { ErrorAlert, SuccessAlert } from '#/ui/admin/public/alert';
-import { AutoSubmitSelect } from '#/ui/admin/public/auto-submit-select';
-import { Badge } from '#/ui/admin/public/badge';
-import { EnabledDefaultTable } from '#/ui/admin/public/enabled-default-table';
-import { FormSection } from '#/ui/admin/public/form-section';
-import { PanelTabs } from '#/ui/admin/public/panel-tabs';
-import { SaveButton } from '#/ui/admin/public/save-button';
-import { SeoImageUploader } from '#/ui/admin/public/seo-image';
-import { ShippingZones } from '#/ui/admin/public/shipping-zones';
-import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table';
-import { TaxFields } from '#/ui/admin/public/tax-fields';
-import { Toolbar, ToolbarGroup } from '#/ui/admin/toolbar';
-import { getT } from '#/ui/app-context';
-import { cx } from '#/ui/public/cx';
-import { controlClassName, Field, Input } from '#/ui/public/form';
-import { UserPlusIcon, UsersIcon } from '#/ui/public/icons/outline-24';
-import { PendingButton } from '#/ui/public/pending-button';
+import { Breadcrumbs } from '#/ui/admin/breadcrumbs.jsx';
+import { Card } from '#/ui/admin/card.jsx';
+import { EmptyState } from '#/ui/admin/empty-state.jsx';
+import { formatShortDate } from '#/ui/admin/format.js';
+import { PageHeader } from '#/ui/admin/page-header.jsx';
+import { NewLink } from '#/ui/admin/primary-link.jsx';
+import { ErrorAlert, SuccessAlert } from '#/ui/admin/public/alert.jsx';
+import { AutoSubmitSelect } from '#/ui/admin/public/auto-submit-select.jsx';
+import { Badge } from '#/ui/admin/public/badge.jsx';
+import { EnabledDefaultTable } from '#/ui/admin/public/enabled-default-table.jsx';
+import { FormSection } from '#/ui/admin/public/form-section.jsx';
+import { PanelTabs } from '#/ui/admin/public/panel-tabs.jsx';
+import { SaveButton } from '#/ui/admin/public/save-button.jsx';
+import { SeoImageUploader } from '#/ui/admin/public/seo-image.jsx';
+import { ShippingZones } from '#/ui/admin/public/shipping-zones.jsx';
+import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table.jsx';
+import { TaxFields } from '#/ui/admin/public/tax-fields.jsx';
+import { Toolbar, ToolbarGroup } from '#/ui/admin/toolbar.jsx';
+import { getT } from '#/ui/app-context.jsx';
+import { cx } from '#/ui/public/cx.js';
+import { controlClassName, Field, Input } from '#/ui/public/form.jsx';
+import { UserPlusIcon, UsersIcon } from '#/ui/public/icons/outline-24.js';
+import { PendingButton } from '#/ui/public/pending-button.jsx';
 
 /**
  * @typedef {(key: string, params?: Record<string, unknown>) => string} Translate

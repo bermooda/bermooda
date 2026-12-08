@@ -3,20 +3,20 @@
 // the recent orders (port of app/routes/admin/dashboard.jsx, same markup and
 // classes).
 
-import { OrderStatusBadge } from '#/ui/admin/badge';
-import { EmptyState } from '#/ui/admin/empty-state';
-import { formatShortDate } from '#/ui/admin/format';
-import { PageHeader } from '#/ui/admin/page-header';
-import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table';
-import { AdminSlotBlocks } from '#/ui/admin/slot-blocks';
-import { Stat } from '#/ui/admin/stat';
-import { getFormatPrice, getT } from '#/ui/app-context';
+import { OrderStatusBadge } from '#/ui/admin/badge.jsx';
+import { EmptyState } from '#/ui/admin/empty-state.jsx';
+import { formatShortDate } from '#/ui/admin/format.js';
+import { PageHeader } from '#/ui/admin/page-header.jsx';
+import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table.jsx';
+import { AdminSlotBlocks } from '#/ui/admin/slot-blocks.jsx';
+import { Stat } from '#/ui/admin/stat.jsx';
+import { getFormatPrice, getT } from '#/ui/app-context.jsx';
 import {
   ArchiveBoxXMarkIcon,
   BanknotesIcon,
   ExclamationTriangleIcon,
   ShoppingBagIcon,
-} from '#/ui/public/icons/outline-24';
+} from '#/ui/public/icons/outline-24.js';
 
 /**
  * @typedef {object} RecentOrder

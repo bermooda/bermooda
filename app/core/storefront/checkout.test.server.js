@@ -1,18 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#/libs/auth/customer/index.server', () => ({
+vi.mock('#/libs/auth/customer/index.server.js', () => ({
   getCustomerSession: vi.fn().mockResolvedValue(null),
 }));
-vi.mock('#/libs/error/index.server', () => ({
+vi.mock('#/libs/error/index.server.js', () => ({
   handleError: vi.fn(() => ({ error: 'handled' })),
 }));
-vi.mock('#/core/address-validation/index.server', () => ({
+vi.mock('#/core/address-validation/index.server.js', () => ({
   normalizeAddressForSession: vi.fn(),
 }));
-vi.mock('#/core/cart/index.server', () => ({
+vi.mock('#/core/cart/index.server.js', () => ({
   getCart: vi.fn(),
 }));
-vi.mock('#/core/checkout/index.server', () => ({
+vi.mock('#/core/checkout/index.server.js', () => ({
   buildComputeTotalsParams: vi.fn(),
   createCheckoutSession: vi.fn(),
   getCheckoutSession: vi.fn(),
@@ -21,23 +21,23 @@ vi.mock('#/core/checkout/index.server', () => ({
   parseCheckoutSessionFields: vi.fn(),
   updateCheckoutSession: vi.fn(),
 }));
-vi.mock('#/core/checkout/storefront.server', () => ({
+vi.mock('#/core/checkout/storefront.server.js', () => ({
   buildCheckoutPayload: vi.fn(() => ({ shippingOptionId: 'standard' })),
   buildSessionUpdateData: vi.fn(),
   loadCheckoutDisplayData: vi.fn(),
   persistCheckoutSessionForPlaceOrder: vi.fn(),
   resolveCheckoutPlaceOrderResult: vi.fn(),
 }));
-vi.mock('#/core/checkout/totals.server', () => ({
+vi.mock('#/core/checkout/totals.server.js', () => ({
   computeTotals: vi.fn(),
 }));
-vi.mock('#/core/orders/index.server', () => ({
+vi.mock('#/core/orders/index.server.js', () => ({
   getOrderByOrderNumber: vi.fn(),
 }));
-vi.mock('#/core/shipping/index.server', () => ({
+vi.mock('#/core/shipping/index.server.js', () => ({
   getAllQuotes: vi.fn(),
 }));
-vi.mock('#/core/storefront/page-context.server', () => ({
+vi.mock('#/core/storefront/page-context.server.js', () => ({
   loadStorefrontPageContext: vi.fn().mockResolvedValue({
     themeId: 'default',
     locale: 'en',
@@ -45,17 +45,17 @@ vi.mock('#/core/storefront/page-context.server', () => ({
   }),
 }));
 
-import { handleError } from '#/libs/error/index.server';
-import { getCheckoutSession } from '#/core/checkout/index.server';
+import { handleError } from '#/libs/error/index.server.js';
+import { getCheckoutSession } from '#/core/checkout/index.server.js';
 import {
   buildSessionUpdateData,
   resolveCheckoutPlaceOrderResult,
-} from '#/core/checkout/storefront.server';
-import { getOrderByOrderNumber } from '#/core/orders/index.server';
+} from '#/core/checkout/storefront.server.js';
+import { getOrderByOrderNumber } from '#/core/orders/index.server.js';
 import {
   checkoutPageAction,
   loadThankYouPage,
-} from '#/core/storefront/checkout.server';
+} from '#/core/storefront/checkout.server.js';
 
 function placeOrderRequest() {
   const form = new FormData();

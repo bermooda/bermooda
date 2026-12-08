@@ -1,10 +1,10 @@
-import { getRequestCurrency } from '#/core/currency/index.server';
-import { getRequestLocale } from '#/core/i18n/index.server';
+import { getRequestCurrency } from '#/core/currency/index.server.js';
+import { getRequestLocale } from '#/core/i18n/index.server.js';
 import {
   getRegisteredTheme,
   loadThemeSettings,
   preloadStorefrontTheme,
-} from '#/core/themes/index.server';
+} from '#/core/themes/index.server.js';
 
 /**
  * @param {Request} request

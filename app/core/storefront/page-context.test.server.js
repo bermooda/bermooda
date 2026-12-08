@@ -1,30 +1,30 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
-vi.mock('#/core/currency/index.server', () => ({
+vi.mock('#/core/currency/index.server.js', () => ({
   getRequestCurrency: vi.fn().mockResolvedValue('USD'),
 }));
 
-vi.mock('#/core/i18n/index.server', () => ({
+vi.mock('#/core/i18n/index.server.js', () => ({
   getRequestLocale: vi.fn().mockResolvedValue('en'),
 }));
 
-vi.mock('#/core/themes/index.server', () => ({
+vi.mock('#/core/themes/index.server.js', () => ({
   preloadStorefrontTheme: vi.fn().mockResolvedValue('default'),
   getRegisteredTheme: vi.fn().mockReturnValue(null),
   loadThemeSettings: vi.fn().mockResolvedValue({}),
 }));
 
-import { getRequestCurrency } from '#/core/currency/index.server';
-import { getRequestLocale } from '#/core/i18n/index.server';
+import { getRequestCurrency } from '#/core/currency/index.server.js';
+import { getRequestLocale } from '#/core/i18n/index.server.js';
 import {
   loadStorefrontPageContext,
   parseReturnTo,
-} from '#/core/storefront/page-context.server';
+} from '#/core/storefront/page-context.server.js';
 import {
   getRegisteredTheme,
   loadThemeSettings,
   preloadStorefrontTheme,
-} from '#/core/themes/index.server';
+} from '#/core/themes/index.server.js';
 
 describe('storefront page context', () => {
   beforeEach(() => {

@@ -1,9 +1,9 @@
 // app/core/orders/payment-handlers.server.js
 // Domain-event subscribers for payment lifecycle → order status.
 
-import logger from '#/utils/logger.server';
-import { queueEmit } from '#/core/events/job.server';
-import { cancelOrder, updateOrderStatus } from '#/core/orders/admin.server';
+import logger from '#/utils/logger.server.js';
+import { queueEmit } from '#/core/events/job.server.js';
+import { cancelOrder, updateOrderStatus } from '#/core/orders/admin.server.js';
 
 /**
  * Register domain-event subscribers for payment lifecycle events.

@@ -2,9 +2,9 @@
 
 import { createController } from 'remix/router';
 
-import { listProvidersWithDetails } from '#/core/address-validation/index.server';
+import { listProvidersWithDetails } from '#/core/address-validation/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 async function index() {
   return Response.json({ providers: listProvidersWithDetails() });

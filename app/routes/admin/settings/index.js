@@ -5,18 +5,18 @@
 
 import { createController } from 'remix/router';
 
-import { adminAuthContext } from '#/libs/auth/admin/index.server';
-import { handleError } from '#/libs/error/index.server';
-import { listProvidersWithDetails as listAddressValidationProviders } from '#/core/address-validation/index.server';
-import { getAdminRequestLocale } from '#/core/i18n/index.server';
-import { ADMIN_AVAILABLE_LOCALES } from '#/core/i18n/locales';
+import { adminAuthContext } from '#/libs/auth/admin/index.server.js';
+import { handleError } from '#/libs/error/index.server.js';
+import { listProvidersWithDetails as listAddressValidationProviders } from '#/core/address-validation/index.server.js';
+import { getAdminRequestLocale } from '#/core/i18n/index.server.js';
+import { ADMIN_AVAILABLE_LOCALES } from '#/core/i18n/locales.js';
 import {
   listAdminUsers,
   requirePermission,
   SETTINGS_MANAGE_PERMISSION,
   updateAdminUserRole,
-} from '#/core/rbac/index.server';
-import { parseSeoSettingsFormData } from '#/core/seo/input';
+} from '#/core/rbac/index.server.js';
+import { parseSeoSettingsFormData } from '#/core/seo/input/index.js';
 import {
   getAdminSettingsSnapshot,
   saveAddressValidationSettings,
@@ -27,12 +27,15 @@ import {
   saveShippingSettings,
   saveTaxSettings,
   set,
-} from '#/core/settings/index.server';
-import { parseUploadFileInput, uploadMedia } from '#/core/storage/index.server';
+} from '#/core/settings/index.server.js';
+import {
+  parseUploadFileInput,
+  uploadMedia,
+} from '#/core/storage/index.server.js';
 
-import { routes } from '#/routes';
-import { renderAdminPage } from '#/ui/admin/page.server';
-import { AdminSettingsPage } from '#/ui/admin/settings-page';
+import { routes } from '#/routes.js';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
+import { AdminSettingsPage } from '#/ui/admin/settings-page.jsx';
 
 /** The section each intent's form is in. */
 const SECTION_BY_INTENT = {

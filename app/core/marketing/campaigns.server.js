@@ -1,16 +1,16 @@
 // app/core/marketing/campaigns.server.js
 // Marketing campaign parsers, CRUD, and send.
 
-import logger from '#/utils/logger.server';
-import prisma from '#/libs/prisma.server';
-import { buildPrismaPagination } from '#/libs/prisma/pagination/index.server';
+import logger from '#/utils/logger.server.js';
+import prisma from '#/libs/prisma.server.js';
+import { buildPrismaPagination } from '#/libs/prisma/pagination/index.server.js';
 import {
   getSegment,
   resolveSegmentCustomers,
   serializeSegment,
-} from '#/core/marketing/segments.server';
-import { notFound } from '#/core/marketing/shared.server';
-import { sendCampaignEmail } from '#/emails/index.server';
+} from '#/core/marketing/segments.server.js';
+import { notFound } from '#/core/marketing/shared.server.js';
+import { sendCampaignEmail } from '#/emails/index.server.jsx';
 
 const CAMPAIGN_LIST_INCLUDE = {
   segment: true,

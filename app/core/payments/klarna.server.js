@@ -1,6 +1,6 @@
 // BNPL payment provider stub (Klarna-style — redirects to manual pending flow).
 
-import logger from '#/utils/logger.server';
+import logger from '#/utils/logger.server.js';
 
 const log = logger.child({ provider: 'klarna' });
 

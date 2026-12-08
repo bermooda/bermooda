@@ -3,16 +3,16 @@
 import { redirect } from 'remix/response/redirect';
 import { createController } from 'remix/router';
 
-import { handleAdminActionError } from '#/libs/api/admin-ui/index.server';
+import { handleAdminActionError } from '#/libs/api/admin-ui/index.server.js';
 import {
   createCategoryFromAdminInput,
   loadCategoryAdminSelectOptions,
   parseCategoryCreateInput,
-} from '#/core/catalog/admin/index.server';
+} from '#/core/catalog/admin/index.server.js';
 
-import { routes } from '#/routes';
-import { AdminCategoryEditorPage } from '#/ui/admin/categories-page';
-import { renderAdminPage } from '#/ui/admin/page.server';
+import { routes } from '#/routes.js';
+import { AdminCategoryEditorPage } from '#/ui/admin/categories-page.jsx';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
 
 /**
  * @param {import('remix/router').RequestContext} context

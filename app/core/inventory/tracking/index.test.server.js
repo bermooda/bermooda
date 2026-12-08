@@ -2,7 +2,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#/libs/prisma.server', () => ({
+vi.mock('#/libs/prisma.server.js', () => ({
   default: {
     productVariant: {
       findMany: vi.fn(),
@@ -10,8 +10,8 @@ vi.mock('#/libs/prisma.server', () => ({
   },
 }));
 
-import prisma from '#/libs/prisma.server';
-import { filterTrackedInventoryItems } from '#/core/inventory/tracking/index.server';
+import prisma from '#/libs/prisma.server.js';
+import { filterTrackedInventoryItems } from '#/core/inventory/tracking/index.server.js';
 
 beforeEach(() => {
   vi.clearAllMocks();

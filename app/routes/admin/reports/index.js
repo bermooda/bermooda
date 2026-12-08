@@ -3,24 +3,24 @@
 
 import { createController } from 'remix/router';
 
-import { adminAuthContext } from '#/libs/auth/admin/index.server';
-import { recordAdminAudit } from '#/core/audit/index.server';
+import { adminAuthContext } from '#/libs/auth/admin/index.server.js';
+import { recordAdminAudit } from '#/core/audit/index.server.js';
 import {
   deleteScheduledExport,
   EXPORT_TYPES,
   listScheduledExports,
-} from '#/core/exports/index.server';
-import { queueScheduledExport } from '#/core/exports/job.server';
+} from '#/core/exports/index.server.js';
+import { queueScheduledExport } from '#/core/exports/job.server.js';
 import {
   getDashboardReport,
   parseReportParams,
-} from '#/core/reporting/index.server';
-import { get } from '#/core/settings/index.server';
+} from '#/core/reporting/index.server.js';
+import { get } from '#/core/settings/index.server.js';
 
-import { routes } from '#/routes';
-import { redirectToList } from '#/ui/admin/list.server';
-import { renderAdminPage } from '#/ui/admin/page.server';
-import { AdminReportsPage } from '#/ui/admin/reports-page';
+import { routes } from '#/routes.js';
+import { redirectToList } from '#/ui/admin/list.server.js';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
+import { AdminReportsPage } from '#/ui/admin/reports-page.jsx';
 
 /**
  * @param {import('remix/router').RequestContext} context

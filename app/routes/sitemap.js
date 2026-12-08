@@ -2,9 +2,9 @@
 
 import { createController } from 'remix/router';
 
-import { buildSitemapXml } from '#/core/seo/index.server';
+import { buildSitemapXml } from '#/core/seo/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 /**
  * Serve sitemap.xml with catalog, CMS, and static routes.

@@ -3,14 +3,14 @@
 
 import { createController } from 'remix/router';
 
-import config from '#/libs/config';
-import logger from '#/utils/logger.server';
-import { adminAuth } from '#/libs/auth/admin/index.server';
-import { rateLimitMiddleware } from '#/libs/rate-limit.server';
+import config from '#/libs/config/index.js';
+import logger from '#/utils/logger.server.js';
+import { adminAuth } from '#/libs/auth/admin/index.server.js';
+import { rateLimitMiddleware } from '#/libs/rate-limit.server.js';
 
-import { routes } from '#/routes';
-import { AdminForgotPasswordPage } from '#/ui/admin/auth-pages';
-import { renderAdminAuthPage } from '#/ui/admin/page.server';
+import { routes } from '#/routes.js';
+import { AdminForgotPasswordPage } from '#/ui/admin/auth-pages.jsx';
+import { renderAdminAuthPage } from '#/ui/admin/page.server.jsx';
 
 const META = {
   title: 'Admin — Forgot Password',

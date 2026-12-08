@@ -1,7 +1,7 @@
 // app/core/i18n/locales.js
 // Client-safe locale constants and parsing helpers.
 
-import { getCookie } from '#/utils/cookies';
+import { getCookie } from '#/utils/cookies/index.js';
 
 export const DEFAULT_LOCALE = 'en';
 

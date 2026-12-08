@@ -15,7 +15,7 @@ const { mockSessionCreate, mockRefundsCreate, mockConstructEvent } = vi.hoisted(
   })
 );
 
-vi.mock('#/utils/logger.server', () => ({
+vi.mock('#/utils/logger.server.js', () => ({
   default: {
     child: vi.fn(() => ({
       info: vi.fn(),
@@ -56,8 +56,8 @@ import {
   createPaymentSession,
   getProvider,
   registerProvider,
-} from '#/core/payments/index.server';
-import { stripeProvider } from '#/core/payments/stripe.server';
+} from '#/core/payments/index.server.js';
+import { stripeProvider } from '#/core/payments/stripe.server.js';
 
 // ---------------------------------------------------------------------------
 // Helpers

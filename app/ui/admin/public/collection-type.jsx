@@ -7,10 +7,10 @@
 
 import { clientEntry, on } from 'remix/component';
 
-import { Badge } from '#/ui/admin/public/badge';
-import { FormSection } from '#/ui/admin/public/form-section';
-import { Button } from '#/ui/public/button';
-import { Field, Input, Select } from '#/ui/public/form';
+import { Badge } from '#/ui/admin/public/badge.jsx';
+import { FormSection } from '#/ui/admin/public/form-section.jsx';
+import { Button } from '#/ui/public/button.jsx';
+import { Field, Input, Select } from '#/ui/public/form.jsx';
 
 const TYPE_SELECT_ID = 'collectionType';
 

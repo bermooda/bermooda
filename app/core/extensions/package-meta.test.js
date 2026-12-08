@@ -6,7 +6,7 @@ import {
   mergeExtensionPackage,
   parseExtensionContract,
   parseExtensionPackage,
-} from '#/core/extensions/package-meta';
+} from '#/core/extensions/package-meta.js';
 
 const validPkg = {
   name: '@acme/demo-plugin',

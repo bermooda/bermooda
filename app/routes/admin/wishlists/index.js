@@ -6,12 +6,12 @@ import {
   deleteWishlistItem,
   loadWishlistAdminIndexData,
   parseDeleteWishlistItemFromForm,
-} from '#/core/wishlists/index.server';
+} from '#/core/wishlists/index.server.js';
 
-import { routes } from '#/routes';
-import { redirectToList } from '#/ui/admin/list.server';
-import { renderAdminPage } from '#/ui/admin/page.server';
-import { AdminWishlistsPage } from '#/ui/admin/wishlists-page';
+import { routes } from '#/routes.js';
+import { redirectToList } from '#/ui/admin/list.server.js';
+import { renderAdminPage } from '#/ui/admin/page.server.jsx';
+import { AdminWishlistsPage } from '#/ui/admin/wishlists-page.jsx';
 
 const PAGE_SIZE = 20;
 

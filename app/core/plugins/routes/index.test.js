@@ -8,7 +8,7 @@ import {
   resolvePluginAdminRoute,
   resolvePluginRouteDescriptor,
   resolvePluginStorefrontRoute,
-} from '#/core/plugins/routes';
+} from '#/core/plugins/routes/index.js';
 
 describe('normalizePluginRoutePath', () => {
   it('strips leading and trailing slashes and query strings', () => {

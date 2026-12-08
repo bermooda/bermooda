@@ -7,14 +7,14 @@ import { createController } from 'remix/router';
 import {
   createDomainErrorMapper,
   parseJsonBody,
-} from '#/libs/api/admin/index.server';
+} from '#/libs/api/admin/index.server.js';
 import {
   getSubscriptionPlan,
   parseUpdatePlanInput,
   updateSubscriptionPlan,
-} from '#/core/subscriptions/index.server';
+} from '#/core/subscriptions/index.server.js';
 
-import { routes } from '#/routes';
+import { routes } from '#/routes.js';
 
 const mapPlanError = createDomainErrorMapper({
   notFound: ['NOT_FOUND'],
