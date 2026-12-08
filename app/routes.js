@@ -8,7 +8,7 @@
 // A URL is in exactly one of them. This module imports only packages, so
 // scripts/lib/route-patterns.mjs can load it with plain Node.
 
-import { index, layout, prefix, route } from '@react-router/dev/routes';
+import { layout, prefix, route } from '@react-router/dev/routes';
 import { del, get, patch, post, put, route as remixRoute } from 'remix/routes';
 
 /**
@@ -33,6 +33,27 @@ export const routes = remixRoute({
       index: get('/dev/ui'),
       show: get('/dev/ui/:fixture'),
       action: post('/dev/ui/:fixture'),
+    },
+  },
+
+  // Admin pages (app/routes/admin/). The public ones (sign-in, password
+  // reset, 2FA) are in app/routes/admin/_public-layout.js.
+  admin: {
+    index: get('/admin'),
+    action: post('/admin'),
+    login: { index: get('/admin/login') },
+    forgotPassword: {
+      index: get('/admin/forgot-password'),
+      action: post('/admin/forgot-password'),
+    },
+    resetPassword: {
+      index: get('/admin/reset-password'),
+      action: post('/admin/reset-password'),
+    },
+    verify2fa: { index: get('/admin/verify-2fa') },
+    logout: {
+      index: get('/admin/logout'),
+      action: post('/admin/logout'),
     },
   },
 
@@ -570,15 +591,6 @@ export const routes = remixRoute({
 export default [
   // Admin panel
   ...prefix('admin', [
-    // Public admin routes (no auth required)
-    layout('routes/admin/public/_layout.jsx', [
-      index('routes/admin/index.jsx'), // /admin → login or onboarding
-      route('login', 'routes/admin/login.jsx'),
-      route('forgot-password', 'routes/admin/forgot-password.jsx'),
-      route('reset-password', 'routes/admin/reset-password.jsx'),
-      route('verify-2fa', 'routes/admin/verify-2fa.jsx'),
-      route('logout', 'routes/admin/logout.jsx'),
-    ]),
     // Authenticated admin routes
     layout('routes/admin/_layout.jsx', [
       route('dashboard', 'routes/admin/dashboard.jsx'),

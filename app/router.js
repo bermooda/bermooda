@@ -3,8 +3,8 @@
 //
 // Native Remix routes are added here phase by phase: `routes` (app/routes.js)
 // names the URLs, and each handler module under app/routes/ default-exports
-// the controller for its node. The admin (`/admin/*`) has not moved yet: it
-// goes to the legacy React Router app via `fallback`
+// the controller for its node. The admin pages that have not moved yet go to
+// the legacy React Router app via `fallback`
 // (docs/superpowers/plans/2026-12-03-remix-v3-migration.md). Every other URL
 // nothing handles gets the storefront theme's 404 page.
 
@@ -21,6 +21,7 @@ import { errorMiddleware } from '#/libs/error/middleware.server';
 
 import { assets } from '#/assets.server';
 import { routes } from '#/routes';
+import * as adminPublic from '#/routes/admin/_public-layout';
 import * as adminApi from '#/routes/api/admin/v1/_layout';
 import setupStatus from '#/routes/api/admin/v1/setup';
 import setupAdmin from '#/routes/api/admin/v1/setup/admin';
@@ -52,16 +53,12 @@ const ONE_HOUR = 'public, max-age=3600';
 export const BROTLI_QUALITY = 4;
 
 /**
- * URL patterns still served by the React Router app: the admin, its
- * single-fetch data requests (`/admin.data`, `/admin/….data`) and the lazy
- * route discovery endpoint.
+ * URL patterns still served by the React Router app: the admin pages that
+ * have not moved, their single-fetch data requests (`/admin/….data`) and the
+ * lazy route discovery endpoint. Remix routes under `/admin/` are more
+ * specific than `/admin/*path`, so they win.
  */
-const FALLBACK_PATTERNS = [
-  '/admin',
-  '/admin.data',
-  '/admin/*path',
-  '/__manifest',
-];
+const FALLBACK_PATTERNS = ['/admin/*path', '/__manifest'];
 
 /**
  * Creates the app router.
@@ -130,6 +127,7 @@ export function createAppRouter({
   mapController(router, routes.storefront.api.setLocale, setLocale);
   mapController(router, routes.storefront.api.setCurrency, setCurrency);
   mapController(router, routes.webhooks.$provider, webhook);
+  mapGroup(router, adminPublic);
   mapController(router, routes.auth.admin, adminAuth);
   mapController(router, routes.auth.customer, customerAuth);
   mapGroup(router, storefrontApi);
