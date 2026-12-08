@@ -24,7 +24,7 @@ import { Toolbar, ToolbarGroup } from '#/ui/admin/toolbar';
 import { getFormatPrice, getT } from '#/ui/app-context';
 import { cx } from '#/ui/public/cx';
 import { Field, Input } from '#/ui/public/form';
-import { CheckIcon, TicketIcon } from '#/ui/public/icons/outline-24';
+import { CheckIcon, TicketIcon, TrashIcon } from '#/ui/public/icons/outline-24';
 
 /**
  * @typedef {object} Discount
@@ -101,9 +101,9 @@ function DiscountActions(handle) {
             })}
             title={t('admin.discounts.index.delete')}
             className="text-text-muted hover:text-danger rounded p-1 disabled:opacity-50"
-            icon="trash"
-            iconClassName="h-4 w-4"
-          />
+          >
+            <TrashIcon className="h-4 w-4" />
+          </ConfirmButton>
         </form>
       </div>
     );
