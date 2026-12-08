@@ -20,6 +20,7 @@ import {
 import { routes } from '#/routes';
 import { renderAdminPage } from '#/ui/admin/page.server';
 import { AdminProductEditorPage } from '#/ui/admin/products-page';
+import { renderStatusPage } from '#/ui/page.server';
 
 /**
  * @param {import('remix/router').RequestContext} context
@@ -29,10 +30,15 @@ import { AdminProductEditorPage } from '#/ui/admin/products-page';
  * }} [submission]
  */
 async function render(context, { actionData, status } = {}) {
-  const [editorData, editorContext] = await Promise.all([
-    loadAdminProductEditorData(context.params.id),
-    loadAdminProductEditorContext(),
-  ]);
+  let editorData;
+  try {
+    editorData = await loadAdminProductEditorData(context.params.id);
+  } catch (err) {
+    // `findUniqueOrThrow`: no product with this id.
+    if (err?.code === 'P2025') return renderStatusPage(context, 404);
+    throw err;
+  }
+  const editorContext = await loadAdminProductEditorContext();
   const slotBlocks = await getAdminSlotBlockComponents('product.editor', {
     product: editorData.product,
     mode: 'edit',

@@ -247,6 +247,16 @@ describe('the product editor', () => {
     );
   });
 
+  it('answers 404 for an unknown product', async () => {
+    mocks.loadAdminProductEditorData.mockRejectedValue(
+      Object.assign(new Error('No record found'), { code: 'P2025' })
+    );
+    const response = await fetchApp('/admin/products/nope');
+    expect(response.status).toBe(404);
+    const posted = await post('/admin/products/nope', { intent: 'save' });
+    expect(posted.status).toBe(404);
+  });
+
   it('saves and says so', async () => {
     const response = await post('/admin/products/p1', {
       'intent': 'save',
