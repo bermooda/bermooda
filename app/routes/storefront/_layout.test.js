@@ -37,6 +37,7 @@ vi.mock('#/core/storefront/content.server.js', () => ({
   loadContentPage: vi.fn(),
 }));
 
+import { dataWithStatus } from '#/libs/error/index.server.js';
 import { cartPageAction, loadCartPage } from '#/core/storefront/cart.server.js';
 import {
   loadCheckoutPage,
@@ -279,12 +280,10 @@ describe('storefront page actions', () => {
     expect(response.headers.getSetCookie()).toContain('locale=en; Path=/');
   });
 
-  it('re-renders a data() result with its status and data as actionData', async () => {
-    cartPageAction.mockResolvedValue({
-      type: 'DataWithResponseInit',
-      data: { error: 'Could not update cart.' },
-      init: { status: 400 },
-    });
+  it('re-renders a dataWithStatus() result with its status and data as actionData', async () => {
+    cartPageAction.mockResolvedValue(
+      dataWithStatus({ error: 'Could not update cart.' }, 400)
+    );
 
     const response = await postCart({ intent: 'update' });
 

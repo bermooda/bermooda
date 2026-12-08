@@ -1,11 +1,37 @@
-import { data } from 'react-router';
-
 import logger from '#/utils/logger.server.js';
 import { sendErrorAlert, SEVERITY } from '#/libs/alerting/index.server.js';
 import { buildHandleErrorAlert } from '#/libs/alerting/shared/index.server.js';
 
+const DATA_WITH_STATUS = Symbol('dataWithStatus');
+
 /**
- * Handle error
+ * Action data with the HTTP status to render it with: what `handleError`
+ * returns. Read `.data` and `.init.status`.
+ *
+ * @template T
+ * @param {T} data
+ * @param {number} status
+ * @returns {{ data: T, init: { status: number } }}
+ */
+export function dataWithStatus(data, status) {
+  return { [DATA_WITH_STATUS]: true, data, init: { status } };
+}
+
+/**
+ * Whether `value` came from `dataWithStatus` (or `handleError`).
+ *
+ * @param {unknown} value
+ * @returns {value is { data: unknown, init: { status: number } }}
+ */
+export function isDataWithStatus(value) {
+  return (
+    value != null && typeof value === 'object' && DATA_WITH_STATUS in value
+  );
+}
+
+/**
+ * Handle error: logs it, sends an alert and returns `dataWithStatus({ error,
+ * success: false }, status)`.
  *
  * @param {Error|unknown} error - The error to handle
  * @param {Object} [options] - Options
@@ -36,11 +62,9 @@ export const handleError = (
     })
   );
 
-  return data(
+  return dataWithStatus(
     { error: userMessage || resolvedMessage, success: false },
-    {
-      status: status || 400,
-    }
+    status || 400
   );
 };
 
