@@ -56,6 +56,12 @@ export const REMIX_ADMIN_PAGES = Object.freeze([
   '/admin/channels',
   '/admin/channels/new',
   '/admin/channels/:id',
+  '/admin/settings',
+  '/admin/settings/users/new',
+  '/admin/api-settings',
+  '/admin/api-settings/keys/new',
+  '/admin/api-settings/webhooks/new',
+  '/admin/loyalty',
 ]);
 
 /**
