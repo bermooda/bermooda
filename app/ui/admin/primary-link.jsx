@@ -1,0 +1,32 @@
+// app/ui/admin/primary-link.jsx
+// The accent "New …" link of admin lists, in the page header and in the
+// empty state: the markup and class strings of the React list pages.
+
+import { adminLinkProps } from '#/ui/admin/remix-paths';
+import { PlusIcon } from '#/ui/public/icons/outline-24';
+
+const CLASSES = {
+  header:
+    'bg-accent text-accent-fg hover:bg-accent-hover focus-visible:outline-accent inline-flex items-center gap-1.5 rounded-md px-3.5 py-2 text-sm font-semibold shadow-sm transition focus-visible:outline focus-visible:outline-offset-2',
+  empty:
+    'bg-accent text-accent-fg hover:bg-accent-hover inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-semibold shadow-sm transition',
+};
+
+/**
+ * @param {import('remix/component').Handle<{
+ *   href: string,
+ *   label: string,
+ *   variant?: 'header' | 'empty',
+ * }>} handle `header`: the page header action; `empty`: the empty state's
+ */
+export function NewLink(handle) {
+  return () => {
+    const { href, label, variant = 'header' } = handle.props;
+    return (
+      <a href={href} className={CLASSES[variant]} {...adminLinkProps(href)}>
+        <PlusIcon className="h-4 w-4" />
+        {label}
+      </a>
+    );
+  };
+}

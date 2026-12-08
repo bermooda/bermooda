@@ -86,6 +86,70 @@ export const routes = remixRoute({
       index: get('/admin/wishlists'),
       action: post('/admin/wishlists'),
     },
+    customers: {
+      index: get('/admin/customers'),
+      new: {
+        index: get('/admin/customers/new'),
+        action: post('/admin/customers/new'),
+      },
+      search: { index: get('/admin/customers/search') },
+      $id: {
+        show: get('/admin/customers/:id'),
+        action: post('/admin/customers/:id'),
+      },
+    },
+    customerGroups: {
+      index: get('/admin/customer-groups'),
+      new: {
+        index: get('/admin/customer-groups/new'),
+        action: post('/admin/customer-groups/new'),
+      },
+      $id: {
+        show: get('/admin/customer-groups/:id'),
+        action: post('/admin/customer-groups/:id'),
+      },
+    },
+    companies: {
+      index: get('/admin/companies'),
+      new: {
+        index: get('/admin/companies/new'),
+        action: post('/admin/companies/new'),
+      },
+      $id: {
+        show: get('/admin/companies/:id'),
+        action: post('/admin/companies/:id'),
+      },
+    },
+    priceLists: {
+      index: get('/admin/price-lists'),
+      new: {
+        index: get('/admin/price-lists/new'),
+        action: post('/admin/price-lists/new'),
+      },
+      $id: {
+        show: get('/admin/price-lists/:id'),
+        action: post('/admin/price-lists/:id'),
+      },
+    },
+    giftCards: {
+      index: get('/admin/gift-cards'),
+      new: {
+        index: get('/admin/gift-cards/new'),
+        action: post('/admin/gift-cards/new'),
+      },
+    },
+    discounts: {
+      index: get('/admin/discounts'),
+      action: post('/admin/discounts'),
+      new: {
+        index: get('/admin/discounts/new'),
+        action: post('/admin/discounts/new'),
+      },
+      $id: {
+        show: get('/admin/discounts/:id'),
+        action: post('/admin/discounts/:id'),
+      },
+    },
   },
 
   // Better Auth APIs, every method (admin staff, shop customers)
@@ -654,32 +718,12 @@ export default [
         'shipments/:id/documents',
         'routes/admin/shipments/$id/documents.jsx'
       ),
-      // Customers (P5-6)
-      route('customers', 'routes/admin/customers/index.jsx'),
-      route('customers/new', 'routes/admin/customers/new.jsx'),
-      route('customers/search', 'routes/admin/customers/search.jsx'),
-      route('customers/:id', 'routes/admin/customers/$id.jsx'),
-      // Discounts (P5-7)
-      route('discounts', 'routes/admin/discounts/index.jsx'),
-      route('discounts/new', 'routes/admin/discounts/new.jsx'),
-      route('discounts/:id', 'routes/admin/discounts/$id.jsx'),
       route('inventory', 'routes/admin/inventory/index.jsx'),
       route('inventory/new', 'routes/admin/inventory/new.jsx'),
-      route('customer-groups', 'routes/admin/customer-groups/index.jsx'),
-      route('customer-groups/new', 'routes/admin/customer-groups/new.jsx'),
-      route('customer-groups/:id', 'routes/admin/customer-groups/$id.jsx'),
-      route('price-lists', 'routes/admin/price-lists/index.jsx'),
-      route('price-lists/new', 'routes/admin/price-lists/new.jsx'),
-      route('price-lists/:id', 'routes/admin/price-lists/$id.jsx'),
-      route('gift-cards', 'routes/admin/gift-cards/index.jsx'),
-      route('gift-cards/new', 'routes/admin/gift-cards/new.jsx'),
       route('subscriptions', 'routes/admin/subscriptions/index.jsx'),
       route('subscriptions/new', 'routes/admin/subscriptions/new.jsx'),
       route('subscriptions/:id', 'routes/admin/subscriptions/$id.jsx'),
       route('pos', 'routes/admin/pos/index.jsx'),
-      route('companies', 'routes/admin/companies/index.jsx'),
-      route('companies/new', 'routes/admin/companies/new.jsx'),
-      route('companies/:id', 'routes/admin/companies/$id.jsx'),
       route('quotes', 'routes/admin/quotes/index.jsx'),
       route('quotes/new', 'routes/admin/quotes/new.jsx'),
       route('quotes/:id', 'routes/admin/quotes/$id.jsx'),
