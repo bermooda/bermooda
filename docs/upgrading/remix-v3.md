@@ -390,3 +390,25 @@ The lists and editors under `/admin/categories`, `/admin/collections`, `/admin/p
 - An admin URL no page handles answers the plain 404 page from the Remix router.
 - `REMIX_ADMIN_PAGES`, `isRemixAdminPage` and `matchesAdminPattern` (`#/components/admin/nav-config/remix-pages`) are removed; `isRemixAdminPath` and `adminLinkProps` in `#/ui/admin/remix-paths` remain.
 - A failed action re-renders the page with `400` (React answered `200`).
+
+## Phase 6: React Router, React and Vite removed
+
+React Router, React and Vite leave bermooda. The Remix router serves every request; nothing is forwarded anymore.
+
+### The React Router app is gone
+
+#### Shop owners
+
+- Pages, the API and the admin work as before.
+- **`npm run build` only builds the stylesheet** (`build/styles/app.css`) after installing extension dependencies. There is no `build/client` or `build/server` anymore; the server runs from source.
+- **`public/` is served by the server itself**, at the site root (`/favicon.svg`, `/assets/images/…`), with a one-hour cache. Deploy it with the rest of the checkout. The Dockerfile now copies `public/` into the image; rebuild your image.
+- `npm run dev:server` no longer starts Vite. Edits to server modules restart the server, and the asset server recompiles browser modules on the next request, as for every Remix page since Phase 3.
+- `/__manifest` (React Router's route discovery) is gone; like any other URL nothing handles, it gets the 404 page.
+
+#### Custom code
+
+- Deleted: `react-router.config.js`, `app/root.jsx`, `app/entry.server.jsx`, and the default export of `app/routes.js` (the React Router config). Add pages to the Remix route map (`routes`) with a controller (see `app/router.js`).
+- `createAppRouter` (`#/router`) no longer takes `fallback` or `clientDir`; `publicDir` (default `public/`) sets the static folder.
+- `authenticate(request)` (`#/libs/auth/admin/index.server`) is removed; use `adminAuthMiddleware` and read the admin with `context.get(adminAuthContext)`. A request without an admin session is redirected to `/admin/login` without the `X-Remix-Reload-Document` header.
+- `#/ui/admin/remix-paths` (`adminLinkProps`, `isRemixAdminPath`) is removed: every admin URL is a Remix page, so links need no `data-rmx-document` (downloads still do). The admin shell no longer passes `documentPaths` to its islands, and command palette items have no `document` flag.
+- `INDEXED_ROUTES` (`app/routes.js`, unused) is removed.
