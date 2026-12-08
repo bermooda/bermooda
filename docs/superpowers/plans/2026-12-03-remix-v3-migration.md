@@ -357,7 +357,7 @@ Port order (simplest first, so the UI kit matures before the hard screens):
 5. **5.5 Order operations**, in two PRs: 5.5a orders (list, detail, documents), returns, shipment documents; 5.5b quotes, subscriptions, inventory.
 6. **5.6 The hard screens**, in two PRs: 5.6a products (list, new, editor with sortable media and variants, merchandising); 5.6b marketing (index, segments, campaigns, sequences), import, POS. The last one deletes the React `_layout.jsx` and the `/admin` entries of `FALLBACK_PATTERNS`.
 
-Progress: 5.1 merged (#258), 5.2 merged (#259). 5.3 merged (#261). 5.4a merged (#262). 5.4b merged (#263). 5.4c merged (#264). 5.4d merged (#265). 5.5a merged (#266). 5.5b merged (#267). 5.6a merged (#268). 5.6b on branch `claude/sleepy-lovelace-02yq0h`.
+Progress: 5.1 merged (#258), 5.2 merged (#259). 5.3 merged (#261). 5.4a merged (#262). 5.4b merged (#263). 5.4c merged (#264). 5.4d merged (#265). 5.5a merged (#266). 5.5b merged (#267). 5.6a merged (#268). 5.6b merged (#269).
 
 Each group PR:
 
@@ -504,17 +504,17 @@ Phase 5 findings:
 4. **6.4 Dependencies:** the §6 removals, oxlint rules that block `react`/`react-router` imports, a dead-code sweep over `app/hooks` and `app/components`, and the UI kit fidelity check (`scripts/ui-kit-visual.mjs` renders React components).
 5. **6.5 Docs:** CLAUDE.md, AGENTS.md and `.cursor/rules/ecommerce-architecture.mdc`.
 
-Progress: 6.1 merged (#270). 6.2 merged (#271). 6.3 on branch `claude/sleepy-lovelace-02yq0h`.
+Progress: 6.1 merged (#270). 6.2 merged (#271). 6.3 merged (#272). 6.4 on branch `claude/sleepy-lovelace-02yq0h`.
 
 - [x] Delete the fallback, `react-router.config.js`, `vite.config.js`, `app/entry.server.jsx`, `app/root.jsx`, and the Vite-only code (`import.meta.env.SSR` branches, the lazy theme globs). (6.1: everything but `vite.config.js`; 6.2: `vite.config.js`. No `import.meta.env` or `import.meta.glob` is left in `app/`; the Node loader's `import.meta.env` rewrite goes with the loader in 6.3.)
-- [ ] _(Phase 0)_ Codemod imports to explicit file extensions and map `#/*` through `package.json` `"imports"`, then delete the Node loader hooks. Update the CLAUDE.md "no file extensions" rule. Move the root `tsconfig`/`jsconfig` to `"jsxImportSource": "remix/component"` and drop the per-folder ones. (6.3: the codemod, `"imports"`, the CLAUDE.md rule and an `import/extensions` lint rule; the loader hooks shrink to extension code, see the 6.3 finding. The root `tsconfig` moves in 6.4, once no React JSX is left for Vitest to compile.)
-- [ ] Remove dependencies (§6). Remove the oxlint React and React Router rules and add rules that block `react` and `react-router` imports in `app/**`, `app/themes/**`, and `app/plugins/**`.
+- [x] _(Phase 0)_ Codemod imports to explicit file extensions and map `#/*` through `package.json` `"imports"`, then delete the Node loader hooks. Update the CLAUDE.md "no file extensions" rule. Move the root `tsconfig`/`jsconfig` to `"jsxImportSource": "remix/component"` and drop the per-folder ones. (6.3: the codemod, `"imports"`, the CLAUDE.md rule and an `import/extensions` lint rule; the loader hooks shrink to extension code, see the 6.3 finding. 6.4: one root `tsconfig.json`; `jsconfig.json`, `app/ui/tsconfig.json` and `app/emails/tsconfig.json` are gone. The loader hooks stay for extension code.)
+- [x] Remove dependencies (§6). Remove the oxlint React and React Router rules and add rules that block `react` and `react-router` imports in `app/**`, `app/themes/**`, and `app/plugins/**`. (6.4: all of §6 but the Phase 7 test packages; `no-restricted-imports` blocks them, `scripts/` included.)
 - [ ] Final CLAUDE.md, AGENTS.md, and `.cursor/rules/ecommerce-architecture.mdc` rewrite: the React Router sections become Remix v3 equivalents (route map, controllers, middleware, islands).
 
 Cleanup (§1.2):
 
 - [x] Delete the Vite-only extension workarounds: `ssr.noExternal` for nested extension dependencies and the shared-graph build config. Keep `install-extension-deps.mjs` and `sync-extension-tw-sources.mjs`. (6.2: `vite.config.js` with `sharedServerGraphPlugin`; nothing listed `ssr.noExternal` anymore, only a comment in `#/core/extensions/deps.server`.)
-- [ ] Remove oxlint rules and `jsconfig` paths that only existed for React and Vite. Run a final dead-code sweep over `app/hooks/` and `app/components/` (React-only hooks such as `use-toaster` and `use-color-mode` are replaced by islands).
+- [x] Remove oxlint rules and `jsconfig` paths that only existed for React and Vite. Run a final dead-code sweep over `app/hooks/` and `app/components/` (React-only hooks such as `use-toaster` and `use-color-mode` are replaced by islands). (6.4: `app/components/` and `app/hooks/` are gone; the nav config moved to `app/ui/admin/`.)
 
 Phase 6 findings:
 
@@ -528,6 +528,13 @@ Phase 6 findings:
 - **6.2 (Vite).** Only `vite.config.js`, the two Vite packages and comments were left. Gates: lint, 179 test files / 1963 tests, build, extension smoke build, `contract:verify` 124/124, `visual:admin` 272/272 within 0.10 %, Playwright 17/17.
 - **6.3 (Node-native modules).** A codemod named the file in 675 files' relative and `#/` imports (it probes `.js`, `.jsx`, `.mjs`, `.ts`, `.tsx`, `.json`, then `index.*`), `package.json` `"imports"` maps `#/*` and `#bermooda.config`, Vitest resolves them without aliases, and oxlint's `import/extensions` (`always`, packages ignored) keeps it that way outside themes and plugins. The loader hooks shrink to extension code (below): `resolve` only acts for importers under `app/themes/<slug>/` or `app/plugins/<slug>/`, and the `import.meta.env` rewrite is gone. The browser side needed nothing: the asset server resolves explicit extensions like extensionless ones.
   - **Gates:** lint, 179 test files / 1960 tests (the loader's tests shrank with it), build, extension smoke build, `contract:verify` 124/124, `visual:admin` 272/272 within 0.10 %, Playwright 17/17. `npm run dev:server` starts, serves `/_assets/app/ui/public/entry.js` and restarts on a server module edit.
+- **6.4 (dependencies).** 16 packages removed (`react`, `react-dom`, `react-router`, `@react-router/dev`, `@react-router/node`, `@headlessui/react`, `@heroicons/react`, `@dnd-kit/react`, `@dnd-kit/helpers`, `clsx`, `sonner`, `@types/react`, `@types/react-dom`, `@testing-library/{dom,react,jest-dom}`), `heroicons` (SVGs, dev) added. `react` stays in `node_modules` as a peer of better-auth and Prisma Studio; nothing of ours imports it.
+  - **`handleError` returned React Router's `data()`.** It now returns `dataWithStatus(data, status)` from `#/libs/error`, the same `{ data, init }` shape, and the storefront page checks `isDataWithStatus` instead of `type === 'DataWithResponseInit'`.
+  - **The icon generator rendered `@heroicons/react`.** It reads the `heroicons` SVG files now and reproduces the committed modules byte for byte (`--check`). It also collects names from kit imports and keeps existing exports, which fixes the Phase 5 finding that a run would drop the default theme's icons. `npm run icons:generate` itself was not run.
+  - **The UI kit fidelity check** (`visual:ui -- fidelity`) compared the editor form with the React admin components; it is removed with them.
+  - **Prisma's client generator reads `tsconfig.json`.** With `moduleResolution: "bundler"` it emits extensionless imports (`./internal/class`), which Node cannot load; with no tsconfig (before) or with `allowImportingTsExtensions`, it keeps `.ts`. The root tsconfig sets `allowImportingTsExtensions`; the regenerated client is identical to the old one.
+  - **Dropping the `plugins` key of `.oxlintrc.json` enables oxlint's default plugins** (unicorn warnings appeared); it is `[]` now, the old set without `react`.
+  - **Gates:** lint, 177 test files / 1952 tests (the React-only tests went with their code), build, extension smoke build, `contract:verify` 124/124, `visual:admin` 272/272 within 0.10 %, Playwright 17/17, `visual:ui -- check` 10/10.
 - **The Node loader cannot go entirely (for 6.3).** Themes and plugins import core modules as `#/core/…`, without extensions (theme-default, plugin-resend). Node resolves `#` imports against the importing file's nearest `package.json`, which is the extension's own, so the shop's `"imports"` field does not apply to them, and an extension's `"imports"` cannot point outside its folder. The shop's own code can move to explicit extensions and `package.json` `"imports"`; a small resolve hook stays for extension code.
 - **The CLI's update list is out of date (for the CLI).** `bermooda update` copies `UPDATE_CORE_PATHS` into a shop that is not a git checkout. The list still names the React Router files and lacks `app/ui` (Phase 3) and `app/assets.server.js`, and an update never deletes files a release dropped.
 
