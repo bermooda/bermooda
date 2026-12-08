@@ -262,6 +262,23 @@ describe('the quote pages', () => {
       expect.objectContaining({ companyId: 'co1' })
     );
   });
+
+  it('hide an unexpected failure behind a message, logged', async () => {
+    mocks.createQuote.mockRejectedValue(new Error('db down'));
+    const response = await post('/admin/quotes/new', {
+      companyId: 'co1',
+      variantId: 'v1',
+      quantity: '1',
+      priceCents: '0',
+      currency: 'USD',
+    });
+    expect(response.status).toBe(400);
+    const page = await response.text();
+    expect(page).toContain('Could not create quote.');
+    expect(page).not.toContain('db down');
+    expect(page).toContain('<title>New quote — Quotes</title>');
+    expect(mocks.loggerError).toHaveBeenCalled();
+  });
 });
 
 describe('the subscription plan pages', () => {
@@ -366,5 +383,19 @@ describe('the inventory pages', () => {
       code: 'popup',
       allowsPickup: true,
     });
+  });
+
+  it('report a taken code', async () => {
+    mocks.createLocation.mockRejectedValue(
+      Object.assign(new Error('Unique constraint failed'), { code: 'P2002' })
+    );
+    const response = await post('/admin/inventory/new', {
+      name: 'Main',
+      code: 'main',
+    });
+    expect(response.status).toBe(400);
+    expect(await response.text()).toContain(
+      'A record with that value already exists.'
+    );
   });
 });

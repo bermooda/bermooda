@@ -51,7 +51,11 @@ async function action(context) {
   }
   try {
     await sendQuote(quoteId);
-  } catch {
+  } catch (err) {
+    adminFormErrorMessage(err, {
+      message: 'Could not update quote.',
+      source: 'admin/quotes',
+    });
     return render(context, 400);
   }
   return redirectToList(context);

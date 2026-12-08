@@ -3,6 +3,7 @@
 import { redirect } from 'remix/response/redirect';
 import { createController } from 'remix/router';
 
+import { adminFormErrorMessage } from '#/libs/api/admin-ui/index.server';
 import { createLocation } from '#/core/inventory/index.server';
 
 import { routes } from '#/routes';
@@ -39,7 +40,15 @@ async function action(context) {
     formData.get('allowsPickup') === 'on' ||
     formData.get('allowsPickup') === 'true';
 
-  await createLocation({ name, code, allowsPickup });
+  try {
+    await createLocation({ name, code, allowsPickup });
+  } catch (err) {
+    const error = adminFormErrorMessage(err, {
+      message: 'Could not create location.',
+      source: 'admin/inventory/new',
+    });
+    return render(context, { actionData: { error }, status: 400 });
+  }
   return redirect(routes.admin.inventory.index.href(), 302);
 }
 

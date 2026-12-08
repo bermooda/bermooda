@@ -4,6 +4,7 @@
 import { redirect } from 'remix/response/redirect';
 import { createController } from 'remix/router';
 
+import { adminFormErrorMessage } from '#/libs/api/admin-ui/index.server';
 import { getQuote, sendQuote } from '#/core/b2b/index.server';
 
 import { routes } from '#/routes';
@@ -46,9 +47,10 @@ async function action(context) {
   try {
     await sendQuote(id);
   } catch (err) {
-    // As in React: the error's own message, whatever it is.
-    const error =
-      /** @type {Error} */ (err).message ?? 'Could not update quote.';
+    const error = adminFormErrorMessage(err, {
+      message: 'Could not update quote.',
+      source: 'admin/quotes/:id',
+    });
     return render(context, { actionData: { error }, status: 400 });
   }
   return redirect(routes.admin.quotes.$id.show.href({ id }), 302);

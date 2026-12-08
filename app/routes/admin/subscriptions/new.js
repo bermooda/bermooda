@@ -3,6 +3,7 @@
 import { redirect } from 'remix/response/redirect';
 import { createController } from 'remix/router';
 
+import { adminFormErrorMessage } from '#/libs/api/admin-ui/index.server';
 import { listRecentVariantsForInventory } from '#/core/inventory/index.server';
 import {
   createSubscriptionPlan,
@@ -39,9 +40,10 @@ async function action(context) {
       302
     );
   } catch (err) {
-    // As in React: the error's own message, whatever it is.
-    const error =
-      /** @type {Error} */ (err).message ?? 'Could not create plan.';
+    const error = adminFormErrorMessage(err, {
+      message: 'Could not create plan.',
+      source: 'admin/subscriptions/new',
+    });
     return render(context, { actionData: { error }, status: 400 });
   }
 }

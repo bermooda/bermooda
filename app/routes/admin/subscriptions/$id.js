@@ -4,6 +4,7 @@
 import { redirect } from 'remix/response/redirect';
 import { createController } from 'remix/router';
 
+import { adminFormErrorMessage } from '#/libs/api/admin-ui/index.server';
 import {
   getSubscriptionPlan,
   parseUpdatePlanInput,
@@ -49,8 +50,10 @@ async function action(context) {
     });
     await updateSubscriptionPlan(context.params.id, input);
   } catch (err) {
-    // As in React: the error's own message, whatever it is.
-    const error = /** @type {Error} */ (err).message ?? 'Could not save plan.';
+    const error = adminFormErrorMessage(err, {
+      message: 'Could not save plan.',
+      source: 'admin/subscriptions/:id',
+    });
     return render(context, { actionData: { error }, status: 400 });
   }
   return redirect(routes.admin.subscriptions.index.href(), 302);
