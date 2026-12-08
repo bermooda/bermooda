@@ -9,8 +9,7 @@ export const DEFAULT_DEV_PORT = 3000;
  * Resolve the port server.js listens on.
  *
  * Prefers `options.port`, then `process.env.PORT`, then {@link DEFAULT_DEV_PORT}.
- * `process` is guarded so this module is safe to import in the browser
- * (Vite does not polyfill `process.env.PORT`).
+ * `process` is guarded so this module is safe to import in the browser.
  *
  * @param {{ port?: string | number | null }} [options]
  * @returns {number}

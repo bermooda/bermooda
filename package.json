@@ -80,7 +80,6 @@
   "devDependencies": {
     "@bermooda/plugin-resend": "https://codeload.github.com/bermooda/plugin-resend/tar.gz/820ba68c6be21b837eac20415f833d5e5d882f2d",
     "@tailwindcss/cli": "4.3.3",
-    "@tailwindcss/vite": "^4.3.3",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/jest-dom": "^7.0.0",
     "@testing-library/react": "^16.3.2",
@@ -92,7 +91,6 @@
     "happy-dom": "^20.11.2",
     "oxfmt": "^0.62.0",
     "oxlint": "^1.77.0",
-    "vite": "^8.2.1",
     "vitest": "^4.1.10"
   },
   "files": [
@@ -118,7 +116,6 @@
     "!scripts/node-loader/*.test.mjs",
     "bermooda.config.example.js",
     "prisma.config.js",
-    "vite.config.js",
     "server.js",
     "Dockerfile",
     ".dockerignore",

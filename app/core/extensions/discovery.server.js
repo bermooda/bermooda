@@ -1,9 +1,9 @@
 // app/core/extensions/discovery.server.js
 // Runtime discovery for the server: finds installed themes and plugins under
 // `app/themes/*/` and `app/plugins/*/` with `fs` and loads their modules with
-// `import()`, and reads JSON message catalogs from a directory. It replaces
-// Vite's `import.meta.glob`, so discovery needs no build step and Node loads
-// each extension from source with its own `node_modules`.
+// `import()`, and reads JSON message catalogs from a directory. Discovery
+// needs no build step, and Node loads each extension from source with its own
+// `node_modules`.
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';

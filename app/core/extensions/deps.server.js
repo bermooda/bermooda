@@ -2,12 +2,9 @@
  * Helpers for theme/plugin npm dependency discovery.
  *
  * Extension packages under `app/themes/<slug>/` and `app/plugins/<slug>/` may
- * declare their own `dependencies`. The shop build resolves those from each
- * extension's nested `node_modules` (Node walk-up from the importing file).
- * Server builds must also list them in Vite `ssr.noExternal` so they are
- * bundled at build time — otherwise Vite externalizes `node_modules` and the
- * runtime resolves from `build/server/`, which only sees the shop root
- * `node_modules`.
+ * declare their own `dependencies`. The server runs extensions from source, so
+ * Node resolves those from each extension's nested `node_modules` (walking up
+ * from the importing file); `npm run extensions:install-deps` installs them.
  */
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
