@@ -357,7 +357,7 @@ Port order (simplest first, so the UI kit matures before the hard screens):
 5. **5.5 Order operations**, in two PRs: 5.5a orders (list, detail, documents), returns, shipment documents; 5.5b quotes, subscriptions, inventory.
 6. **5.6 The hard screens**, in two PRs: 5.6a products (list, new, editor with sortable media and variants, merchandising); 5.6b marketing (index, segments, campaigns, sequences), import, POS. The last one deletes the React `_layout.jsx` and the `/admin` entries of `FALLBACK_PATTERNS`.
 
-Progress: none merged yet.
+Progress: 5.1 implemented on branch `claude/phase-5-admin-auth` (see findings), not merged yet.
 
 Each group PR:
 
@@ -369,7 +369,19 @@ Cleanup (§1.2):
 
 - [ ] Replace per-row `onClick`/`onKeyDown` navigation on `tr[role="link"]` (dashboard, orders, customers, companies, quotes, …) with one delegated handler plus a real link in each row. Same visuals, better accessibility (Spike C pattern).
 - [ ] Fix the mobile-drawer stacking bug (sticky table header painted above the backdrop) by using the native `<dialog>`. Sign off its visual diff.
-- [ ] Replace `console.error` in `routes/admin/reset-password.jsx` with proper error handling. Merge the editor components' repeated form/pending/error patterns into the shared form islands.
+- [x] Replace `console.error` in `routes/admin/reset-password.jsx` with proper error handling (5.1: `handleError`; an unknown token is a user error, not an alert).
+- [ ] Merge the editor components' repeated form/pending/error patterns into the shared form islands.
+
+Phase 5 findings:
+
+- **5.1 (auth pages).** Sign-in posts to `/admin` and signs in on the server (`adminAuth.api.signInEmail` with `asResponse`, cookies passed on; `twoFactorRedirect` goes to `/admin/verify-2fa`), so it works without JavaScript. The 2FA page is an island (`Verify2faForm`) that calls `/admin/auth/two-factor/send-otp` and `verify-otp` like the React auth client did. Gates: lint, 178 test files / 1792 tests, build, extension smoke build, `contract:verify` 124/124 on a fresh database, `visual:admin` 272/272 within 0.10 % (the auth pages are not in it). A separate capture of the auth pages (10 states × light/dark × desktop/mobile, master vs branch): 36/40 identical; the 4 others are the failed-sign-in state, where the password field is now empty after the server round trip. Keyboard: the first digit is focused on load, letters are rejected, digits advance, arrows and Backspace move, a pasted code fills all six, the resend cooldown counts down; same on `master`.
+- **The asset server serves every `public/` folder under `app/`**, so `app/routes/admin/public/_layout.jsx` (React) was downloadable source. Route groups must not live in a folder named `public`; the public admin group is `app/routes/admin/_public-layout.js`.
+- **A client navigation does not render a 5xx page**: `defaultResolveFrame` rejects any `5xx` response ("Failed to resolve frame: 500") and the page stays as it was. Pages that re-render a form with an error use `4xx` (`handleError`'s default 400), even for unexpected errors.
+- **React Router cannot navigate to a URL that moved to Remix.** Its client navigation (a `<Link>`, or a loader's redirect during one) asks `/__manifest` for the route, finds none and renders its own 404. Links from React admin code to moved URLs need `reloadDocument`, and redirects `redirectDocument` (`X-Remix-Reload-Document`), as `authenticate()` now does. Check this for every moved group: the React shell's nav links (`NavLink` in `_layout.jsx`, the command palette) point at pages that move.
+- **Enhanced navigation resets focus** after it commits, which undid the 2FA page's focus on the first digit after the sign-in redirect. The sign-in form sets `data-rmx-reset-focus="manual"`.
+- **Two bugs that are already on `master` break admin 2FA sign-in** (same steps fail against a `master` server on the same database). Not fixed in 5.1; they need a Prisma migration:
+  - better-auth 1.6's two-factor plugin writes `failedVerificationCount` and `lockedUntil` on `TwoFactor`, which the Prisma model lacks, so `verify-otp` answers 500 for any code once a `TwoFactor` row exists.
+  - `Verification.value` is `@unique`, but better-auth stores the user id as the value of both a password reset token and the two-factor sign-in cookie. An admin with an unused reset link who signs in with 2FA gets a 500 (`Unique constraint failed on the fields: (value)`).
 
 ### Phase 6: Remove React Router, React, and Vite
 
