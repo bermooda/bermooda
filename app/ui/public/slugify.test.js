@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { slugify } from '#/utils/slugify';
+import { slugify } from '#/ui/public/slugify';
 
 describe('slugify', () => {
   it('lowercases and hyphenates text', () => {

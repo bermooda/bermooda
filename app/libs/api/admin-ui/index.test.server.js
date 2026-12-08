@@ -13,6 +13,7 @@ import { sendErrorAlert } from '#/libs/alerting/index.server';
 import {
   adminFormErrorMessage,
   handleAdminActionError,
+  isDomainError,
   parseAdminSearchParams,
   parseAdminUiPagination,
 } from '#/libs/api/admin-ui/index.server';
@@ -111,5 +112,15 @@ describe('admin-ui helpers', () => {
     }
     expect(logger.error).toHaveBeenCalledTimes(5);
     expect(sendErrorAlert).toHaveBeenCalledTimes(5);
+  });
+  it('isDomainError tells domain codes from system ones', () => {
+    const coded = (code) => Object.assign(new Error('x'), { code });
+    expect(isDomainError(coded('FILE_REQUIRED'))).toBe(true);
+    expect(isDomainError(coded('NOT_FOUND'))).toBe(true);
+    for (const code of ['P2025', 'ECONNRESET', 'ERR_STREAM', 'SQLITE_FULL']) {
+      expect(isDomainError(coded(code)), code).toBe(false);
+    }
+    expect(isDomainError(new Error('db down'))).toBe(false);
+    expect(isDomainError(null)).toBe(false);
   });
 });

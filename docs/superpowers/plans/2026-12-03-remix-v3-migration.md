@@ -357,7 +357,7 @@ Port order (simplest first, so the UI kit matures before the hard screens):
 5. **5.5 Order operations**, in two PRs: 5.5a orders (list, detail, documents), returns, shipment documents; 5.5b quotes, subscriptions, inventory.
 6. **5.6 The hard screens**, in two PRs: 5.6a products (list, new, editor with sortable media and variants, merchandising); 5.6b marketing (index, segments, campaigns, sequences), import, POS. The last one deletes the React `_layout.jsx` and the `/admin` entries of `FALLBACK_PATTERNS`.
 
-Progress: 5.1 merged (#258), 5.2 merged (#259). 5.3 merged (#261). 5.4a merged (#262). 5.4b merged (#263). 5.4c merged (#264). 5.4d merged (#265). 5.5a merged (#266). 5.5b on branch `claude/sleepy-lovelace-02yq0h`.
+Progress: 5.1 merged (#258), 5.2 merged (#259). 5.3 merged (#261). 5.4a merged (#262). 5.4b merged (#263). 5.4c merged (#264). 5.4d merged (#265). 5.5a merged (#266). 5.5b merged (#267). 5.6a on branch `claude/sleepy-lovelace-02yq0h`.
 
 Each group PR:
 
@@ -458,6 +458,24 @@ Phase 5 findings:
     - An inventory level saves; a negative one answers `400` and is not saved.
     - A taken location code shows the duplicate message and keeps the typed name; a location is then created.
     - No console errors.
+- **5.6a (products).** `/admin/products`, `/admin/products/new`, `/admin/products/:id` and `/admin/products/:id/merchandising` are Remix routes; the React route modules, `#/components/admin/product-editor` and the React admin components with no users left (`badge`, `empty-state`, `pagination`, `search-field`, `seo-fields`, `slug-field`, `stat`, `table`, `toolbar`) are deleted. `admin/locale-tabs` stays: `scripts/ui-kit-visual.mjs` renders it.
+  - **The editor's browser behavior is in islands** in `app/ui/admin/public/`: `AutoSlugField` (the slug follows the title until it is edited), `ProductOptions`, `CategoryPicker` and `ProductMedia`. `slugify` and `SlugField` moved to public folders (`#/ui/public/slugify`, `#/ui/admin/public/slug-field`) so islands can import them.
+  - **Media forms render outside the editor form**, since a form cannot nest in server HTML: the upload and delete forms are hidden siblings (`ProductMediaForms`) and the media controls point at them with `form=`. An upload submits on file pick and keeps the typed values.
+  - **`product.editor` blocks render as Remix components**, the last slot to move, so `getAdminSlotBlocks`, `getAdminSlotBlocksMap` and `#/components/slot-blocks` (static HTML for the React admin) are removed and the plugin guide no longer mentions static blocks.
+  - **React behaviors not ported** (bugs on `master`): the media grid did not show an upload until a reload; switching locale tabs reset typed values; new options kept their `new-` ids after a save; an unknown product answered `500`; a storage failure printed its internals in the media grid. An unknown product now answers the `404` page (its own commit), and an upload failure shows the domain message (`FILE_REQUIRED`, …) or "Upload failed." through the new `isDomainError` (`#/libs/api/admin-ui/index.server`), which `adminFormErrorMessage` now uses (its own commit).
+  - **A submit scrolls to the top and focuses the title**, the Remix default for a form navigation (no admin form overrides it); React kept the scroll position, so after "Save product" at the bottom the success or error alert was out of view.
+  - **Merchandising: an attribute without a name answers `400` with no message**, as React showed none.
+  - **Router tests used `/admin/products` as a React URL**; they use `/admin/marketing` until 5.6b.
+  - **Gates:** lint, 179 test files / 1949 tests, build, extension smoke build, `contract:verify` 124/124 on a fresh database, `visual:admin` 272/272 at 0 px. The baseline reaches only the seeded pages, so after the browser checks a product with an uploaded image, a product with options, the save alert, the taken-slug error on a new product and merchandising with an attribute were captured on `master` and the branch (6 states × light/dark × desktop/mobile). The save and slug-error states differ in scroll position and focus after the submit (above); with those set alike, 23/24 are within 0.10 %. The other is the `mobile-dark` slug-error state at 0.24 %, where the title stays focused. The options and save states differ by 113–163 px: an inventory count changed between the two runs.
+  - **Playwright, 39 checks:**
+    - The React shell's nav links open the moved pages. The list shows the products, a search filters it, a row click opens a product.
+    - The editor focuses the primary title and shows only the primary locale; a locale tab shows its fields and keeps typed values when switching back. A saved slug does not follow the title.
+    - Options and values are added and removed in place; a category toggles its highlight.
+    - Saving shows "Product saved." with the new title, the new option with real ids, the category and the price; saving again does not duplicate the option; all of it survives a reload.
+    - Picking a file uploads it, keeps the typed values and shows no "saved" message; a second upload adds an image, and an image is removed. Publish and unpublish toggle.
+    - The new editor focuses the title and has no uploader; the slug follows the title until edited; a taken slug shows the error and keeps the title, option and price; the product is then created and opened with its option and price.
+    - A merchandising attribute is added and deleted; related products save.
+    - Deleting asks first and goes to the list. An unknown product answers `404`. No console errors.
 
 ### Phase 6: Remove React Router, React, and Vite
 

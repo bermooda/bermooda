@@ -150,6 +150,21 @@ export const routes = remixRoute({
         action: post('/admin/discounts/:id'),
       },
     },
+    products: {
+      index: get('/admin/products'),
+      new: {
+        index: get('/admin/products/new'),
+        action: post('/admin/products/new'),
+      },
+      $id: {
+        show: get('/admin/products/:id'),
+        action: post('/admin/products/:id'),
+        merchandising: {
+          index: get('/admin/products/:id/merchandising'),
+          action: post('/admin/products/:id/merchandising'),
+        },
+      },
+    },
     categories: {
       index: get('/admin/categories'),
       action: post('/admin/categories'),
@@ -828,14 +843,6 @@ export default [
   ...prefix('admin', [
     // Authenticated admin routes
     layout('routes/admin/_layout.jsx', [
-      // Products (P5-3)
-      route('products', 'routes/admin/products/index.jsx'),
-      route('products/new', 'routes/admin/products/new.jsx'),
-      route('products/:id', 'routes/admin/products/$id.jsx'),
-      route(
-        'products/:id/merchandising',
-        'routes/admin/products/$id/merchandising.jsx'
-      ),
       route('import', 'routes/admin/import/index.jsx'),
       route('pos', 'routes/admin/pos/index.jsx'),
       route('marketing', 'routes/admin/marketing/index.jsx'),

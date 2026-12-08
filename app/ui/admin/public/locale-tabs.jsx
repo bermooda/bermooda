@@ -8,6 +8,9 @@
 // `exclusive`: the locales share field names (the page editor posts one
 // locale at a time), so the controls of hidden panels are disabled and only
 // the active locale is posted. Render them disabled on the server too.
+//
+// `shownClass`: a class the shown panel carries in place of `hidden` (the
+// product editor's panels are `block` or `hidden`).
 
 import { clientEntry, on, ref } from 'remix/component';
 
@@ -20,6 +23,7 @@ const CONTROLS = 'input, select, textarea, button';
  *   locales: string[],
  *   active: string,
  *   exclusive?: boolean,
+ *   shownClass?: string,
  * }>} handle `active`: the locale shown first (the server's panels match it)
  */
 export const LocaleTabs = clientEntry(
@@ -40,6 +44,9 @@ export const LocaleTabs = clientEntry(
         const shown =
           /** @type {HTMLElement} */ (panel).dataset.localePanel === active;
         panel.classList.toggle('hidden', !shown);
+        if (handle.props.shownClass) {
+          panel.classList.toggle(handle.props.shownClass, shown);
+        }
         if (handle.props.exclusive) {
           for (const control of panel.querySelectorAll(CONTROLS)) {
             /** @type {HTMLInputElement} */ (control).disabled = !shown;
