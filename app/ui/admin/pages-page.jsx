@@ -301,9 +301,9 @@ export function AdminPageEditorPage(handle) {
           subtitle={subtitle}
         />
 
-        {actionData?.ok ? (
-          <SuccessAlert message={t('admin.pages.editor.saved')} />
-        ) : null}
+        <SuccessAlert
+          message={actionData?.ok ? t('admin.pages.editor.saved') : null}
+        />
         <ErrorAlert message={actionData?.error} />
 
         <form method="post" id="page-editor-form">

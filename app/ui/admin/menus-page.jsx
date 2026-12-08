@@ -90,9 +90,9 @@ export function AdminMenusPage(handle) {
               }}
             />
 
-            {actionData?.ok ? (
-              <SuccessAlert message={t('admin.menus.index.saved')} />
-            ) : null}
+            <SuccessAlert
+              message={actionData?.ok ? t('admin.menus.index.saved') : null}
+            />
 
             <div>
               <PendingButton>{t('admin.menus.index.save')}</PendingButton>

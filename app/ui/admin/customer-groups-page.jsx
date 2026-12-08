@@ -299,15 +299,17 @@ export function AdminCustomerGroupPage(handle) {
         />
 
         <ErrorAlert message={actionData?.error} />
-        {actionData?.ok ? (
-          <SuccessAlert
-            message={t(
-              actionData.intent === 'remove-member'
-                ? 'admin.customerGroups.detail.memberRemoved'
-                : 'admin.customerGroups.detail.memberAdded'
-            )}
-          />
-        ) : null}
+        <SuccessAlert
+          message={
+            actionData?.ok
+              ? t(
+                  actionData.intent === 'remove-member'
+                    ? 'admin.customerGroups.detail.memberRemoved'
+                    : 'admin.customerGroups.detail.memberAdded'
+                )
+              : null
+          }
+        />
 
         <div className="space-y-12">
           <FormSection

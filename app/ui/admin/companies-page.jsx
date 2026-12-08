@@ -344,9 +344,11 @@ export function AdminCompanyPage(handle) {
         />
 
         <ErrorAlert message={actionData?.error} />
-        {actionData?.ok ? (
-          <SuccessAlert message={t('admin.companies.detail.memberAdded')} />
-        ) : null}
+        <SuccessAlert
+          message={
+            actionData?.ok ? t('admin.companies.detail.memberAdded') : null
+          }
+        />
 
         <div className="space-y-12">
           <FormSection

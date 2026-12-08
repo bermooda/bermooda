@@ -383,9 +383,9 @@ export function AdminDiscountEditorPage(handle) {
           subtitle={subtitle}
         />
 
-        {actionData?.ok ? (
-          <SuccessAlert message={t('admin.discounts.editor.saved')} />
-        ) : null}
+        <SuccessAlert
+          message={actionData?.ok ? t('admin.discounts.editor.saved') : null}
+        />
         <ErrorAlert message={actionData?.error} />
 
         <form method="post" id="discount-editor-form">

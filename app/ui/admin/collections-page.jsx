@@ -286,9 +286,9 @@ export function AdminCollectionEditorPage(handle) {
           subtitle={subtitle}
         />
 
-        {actionData?.ok ? (
-          <SuccessAlert message={t('admin.collections.editor.saved')} />
-        ) : null}
+        <SuccessAlert
+          message={actionData?.ok ? t('admin.collections.editor.saved') : null}
+        />
         <ErrorAlert message={actionData?.error} />
 
         <form method="post" id="collection-editor-form">

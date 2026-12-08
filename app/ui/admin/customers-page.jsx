@@ -390,9 +390,9 @@ export function AdminCustomerPage(handle) {
 
         <AdminSlotBlocks blocks={slotBlocks} slotProps={{ customer }} />
 
-        {actionData?.ok ? (
-          <SuccessAlert message={t('admin.customers.detail.saved')} />
-        ) : null}
+        <SuccessAlert
+          message={actionData?.ok ? t('admin.customers.detail.saved') : null}
+        />
         <ErrorAlert message={actionData?.error} />
 
         <div className="space-y-12">
