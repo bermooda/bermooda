@@ -423,3 +423,23 @@ React Router, React and Vite leave bermooda. The Remix router serves every reque
 #### Theme and plugin authors
 
 - Nothing changes. Extension dependencies still install into the extension's own `node_modules` (`npm run extensions:install-deps`), and the server loads them from there. The `ssr.noExternal` bundling workaround was already unused.
+
+### Imports name their files
+
+The shop's own code now runs on Node without import rewriting: every relative and `#/` import names its file, extension included, and `#/*` maps to `./app/*` through the `imports` field of `package.json`.
+
+#### Shop owners
+
+- Nothing to do unless you changed code under `app/` (outside `app/themes` and `app/plugins`).
+- `scripts/node-loader/` stays, and `npm start` still loads it, but it only resolves imports of installed themes and plugins.
+
+#### Theme and plugin authors
+
+- Nothing changes: inside `app/themes/<slug>/` and `app/plugins/<slug>/`, `#/core/…` and relative imports may still leave out the extension or name a folder, and JSON imports need no attribute. Node resolves an extension's `#` imports against the extension's own `package.json`, so the shop resolves them for you.
+- Naming the file (`#/core/storefront/sdk.js`, `./components/page.jsx`) works too, and is what the shop's code does now.
+
+#### Custom code
+
+- Imports in the shop's code must name the file: `#/core/cart/index.server.js`, not `#/core/cart/index.server`; `./folder/index.js`, not `./folder`. Node fails with `ERR_MODULE_NOT_FOUND` (or `ERR_UNSUPPORTED_DIR_IMPORT`) otherwise, and `npm run lint` reports `import/extensions`. To convert your files, replace each extensionless specifier with the file it resolves to.
+- Vitest resolves `#/*` through `package.json` too; `vitest.config.js` has no alias anymore.
+- The Node loader no longer rewrites `import.meta.env.{SSR,DEV,PROD}` (nothing in `app/` used them since Phase 4).
