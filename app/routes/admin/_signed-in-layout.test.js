@@ -76,12 +76,11 @@ describe('admin shell', () => {
     expect(html).toContain('Ada'); // first name in the user menu
     expect(html).toContain('ada@example.com');
     expect(html).toContain('Open command palette (Ctrl+K)');
-    // Links to pages React Router still serves load the document.
-    expect(html).toMatch(
-      /<a[^>]*href="\/admin\/dashboard"[^>]*data-rmx-document/
-    );
+    // The logo links to the dashboard, which Remix serves: no document load
+    // (links to React pages get one, see overview-pages.test.js).
+    expect(html).toMatch(/<a[^>]*href="\/admin\/dashboard"/);
     expect(html).not.toMatch(
-      /<a[^>]*href="\/admin\/security"[^>]*data-rmx-document/
+      /<a[^>]*href="\/admin\/dashboard"[^>]*data-rmx-document/
     );
   });
 

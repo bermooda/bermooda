@@ -32,6 +32,23 @@ export async function getAdminSlotBlocks(slotName, slotProps = {}) {
 }
 
 /**
+ * The plugin blocks of an admin slot as components (`{ pluginId, component }`)
+ * for the Remix admin, which renders them with `slotProps` (islands work).
+ * Blocks that throw or render nothing with these props are left out (the
+ * error is logged), so one plugin cannot break an admin page, as with
+ * `getAdminSlotBlocks`.
+ *
+ * @param {string} slotName
+ * @param {Record<string, unknown>} [slotProps]
+ * @returns {Promise<Array<{ pluginId: string, component: Function }>>}
+ */
+export async function getAdminSlotBlockComponents(slotName, slotProps = {}) {
+  const blocks = await getPluginBlocksForSlot(slotName);
+  const rendered = await renderSlotBlocksHtml(blocks, slotProps);
+  return blocks.filter((_block, index) => rendered[index].html !== '');
+}
+
+/**
  * A slot-keyed map of `getAdminSlotBlocks` for the given slots, all rendered
  * with the same `slotProps`.
  *

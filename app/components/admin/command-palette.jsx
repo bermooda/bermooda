@@ -11,6 +11,7 @@ import {
   getAllCommandItems,
   groupCommandItems,
 } from '#/components/admin/nav-config';
+import { isRemixAdminPage } from '#/components/admin/nav-config/remix-pages';
 
 /**
  * Command palette overlay for keyboard-driven admin navigation.
@@ -95,6 +96,12 @@ export default function CommandPalette({ open, onOpenChange }) {
 
     if (item.external) {
       window.open(item.href, '_blank', 'noopener,noreferrer');
+      return;
+    }
+
+    // React Router cannot navigate to the pages Remix serves.
+    if (isRemixAdminPage(item.href)) {
+      window.location.assign(item.href);
       return;
     }
 

@@ -9,6 +9,7 @@ vi.mock('#/core/plugins/index.server', () => ({
 
 import {
   ADMIN_SLOT_NAMES,
+  getAdminSlotBlockComponents,
   getAdminSlotBlocks,
   getAdminSlotBlocksMap,
 } from '#/core/admin/slots/index.server';
@@ -48,6 +49,34 @@ describe('getAdminSlotBlocks', () => {
     expect(blocks).toEqual([
       { pluginId: 'demo-plugin', html: '<p>Orders: 42</p>' },
     ]);
+  });
+});
+
+describe('getAdminSlotBlockComponents', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('returns the components of the blocks that render with the slot props', async () => {
+    function Broken() {
+      return () => {
+        throw new Error('boom');
+      };
+    }
+    function Empty() {
+      return () => null;
+    }
+    getPluginBlocksForSlot.mockResolvedValueOnce([
+      { pluginId: 'demo-plugin', component: Widget },
+      { pluginId: 'broken-plugin', component: Broken },
+      { pluginId: 'empty-plugin', component: Empty },
+    ]);
+
+    const blocks = await getAdminSlotBlockComponents('dashboard.widgets', {
+      totalOrders: 42,
+    });
+
+    expect(blocks).toEqual([{ pluginId: 'demo-plugin', component: Widget }]);
   });
 });
 

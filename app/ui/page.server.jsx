@@ -77,6 +77,23 @@ export function renderNotFoundPage(context) {
 }
 
 /**
+ * The error page for an expected error `status` (4xx), as the React Router
+ * ErrorBoundary showed a thrown `Response`: `404` for not found, `Error`
+ * otherwise.
+ *
+ * @param {import('remix/router').RequestContext} context
+ * @param {number} status
+ */
+export function renderStatusPage(context, status) {
+  if (status === 404) return renderNotFoundPage(context);
+  return renderPage(
+    context,
+    <ErrorPage message="Error" details="An unexpected error occurred." />,
+    { status }
+  );
+}
+
+/**
  * Renders the 500 page for `errorMiddleware`, without `context.render`: the
  * error may have come from the render middleware itself. Development shows
  * the error message and stack, like the React Router ErrorBoundary.

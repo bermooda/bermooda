@@ -1,0 +1,62 @@
+/**
+ * The admin pages Remix serves (GET patterns of `routes.admin` in
+ * `app/routes.js`, `:name` for params). The React admin reads this list,
+ * because React Router cannot navigate to a URL it does not know: its links
+ * to these pages load the document (`reloadDocument`). A test keeps the list
+ * equal to the Remix route map; add each moved page here in the same change.
+ *
+ * Framework-free: both the React and the Remix admin import it.
+ *
+ * @type {readonly string[]}
+ */
+export const REMIX_ADMIN_PAGES = Object.freeze([
+  '/admin',
+  '/admin/login',
+  '/admin/forgot-password',
+  '/admin/reset-password',
+  '/admin/verify-2fa',
+  '/admin/logout',
+  '/admin/security',
+  '/admin/dashboard',
+  '/admin/audit-log',
+  '/admin/reports',
+  '/admin/reports/export',
+  '/admin/reports/schedules/new',
+  '/admin/reviews',
+  '/admin/back-in-stock',
+  '/admin/wishlists',
+]);
+
+/**
+ * Whether `href` (a path, with or without query and hash) matches one of
+ * `patterns`, where a `:name` segment matches any single segment.
+ *
+ * @param {Iterable<string>} patterns
+ * @param {string} href
+ */
+export function matchesAdminPattern(patterns, href) {
+  const segments = href.split(/[?#]/)[0].split('/');
+  for (const pattern of patterns) {
+    const parts = pattern.split('/');
+    if (
+      parts.length === segments.length &&
+      parts.every(
+        (part, index) =>
+          part === segments[index] ||
+          (part.startsWith(':') && segments[index] !== '')
+      )
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Whether Remix serves the admin page at `href`.
+ *
+ * @param {string} href
+ */
+export function isRemixAdminPage(href) {
+  return matchesAdminPattern(REMIX_ADMIN_PAGES, href);
+}
