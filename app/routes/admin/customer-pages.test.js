@@ -303,7 +303,7 @@ describe('the customer pages', () => {
     expect(response.status).toBe(404);
   });
 
-  it('show a customer with plugin blocks and React-served order links', async () => {
+  it('show a customer with plugin blocks and order links', async () => {
     const page = await html('/admin/customers/c1');
     expect(mocks.slotBlocks).toHaveBeenCalledWith(
       'customer.detail',
@@ -312,7 +312,10 @@ describe('the customer pages', () => {
       })
     );
     expect(page).toContain('Grace Hopper');
-    expect(page).toMatch(/href="\/admin\/orders\/o1"[^>]*data-rmx-document/);
+    expect(page).toMatch(/href="\/admin\/orders\/o1"/);
+    expect(page).not.toMatch(
+      /href="\/admin\/orders\/o1"[^>]*data-rmx-document/
+    );
     // The data export is a download, so its form loads as a document.
     expect(page).toMatch(/<form method="post" data-rmx-document="">/);
   });

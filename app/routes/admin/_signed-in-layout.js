@@ -37,6 +37,9 @@ import giftCards from '#/routes/admin/gift-cards/index';
 import giftCardsNew from '#/routes/admin/gift-cards/new';
 import loyalty from '#/routes/admin/loyalty/index';
 import menus from '#/routes/admin/menus/index';
+import order from '#/routes/admin/orders/$id';
+import orderDocuments from '#/routes/admin/orders/$id/documents';
+import orders from '#/routes/admin/orders/index';
 import page from '#/routes/admin/pages/$id';
 import pages from '#/routes/admin/pages/index';
 import pagesNew from '#/routes/admin/pages/new';
@@ -48,10 +51,12 @@ import priceListsNew from '#/routes/admin/price-lists/new';
 import reportsExport from '#/routes/admin/reports/export';
 import reports from '#/routes/admin/reports/index';
 import reportsSchedulesNew from '#/routes/admin/reports/schedules/new';
+import returns from '#/routes/admin/returns/index';
 import reviews from '#/routes/admin/reviews/index';
 import security from '#/routes/admin/security';
 import settings from '#/routes/admin/settings/index';
 import settingsUsersNew from '#/routes/admin/settings/users/new';
+import shipmentDocuments from '#/routes/admin/shipments/$id/documents';
 import themes from '#/routes/admin/themes/index';
 import wishlists from '#/routes/admin/wishlists/index';
 import { adminMiddleware } from '#/ui/admin/page.server';
@@ -109,4 +114,9 @@ export const controllers = [
   [routes.admin.themes, themes],
   [routes.admin.plugins, plugins],
   [routes.admin.plugins.$pluginId, plugin],
+  [routes.admin.orders, orders],
+  [routes.admin.orders.$id, order],
+  [routes.admin.orders.$id.documents, orderDocuments],
+  [routes.admin.returns, returns],
+  [routes.admin.shipments.$id.documents, shipmentDocuments],
 ];

@@ -95,10 +95,10 @@ describe('createAppRouter', () => {
       fallback: () => new Response('ok', { status: 201 }),
     });
 
-    await router.fetch('http://shop.test/admin/orders?probe=1');
+    await router.fetch('http://shop.test/__manifest?probe=1');
 
     expect(logger.info).toHaveBeenCalledWith(
-      expect.stringMatching(/^GET \/admin\/orders\?probe=1 201 /)
+      expect.stringMatching(/^GET \/__manifest\?probe=1 201 /)
     );
   });
 
@@ -109,18 +109,18 @@ describe('createAppRouter', () => {
       },
     });
 
-    const response = await router.fetch('http://shop.test/admin/orders');
+    const response = await router.fetch('http://shop.test/__manifest');
 
     expect(response.status).toBe(500);
     expect(await response.text()).toBe('Internal Server Error');
     expect(logger.error).toHaveBeenCalledWith(
-      expect.objectContaining({ source: 'GET /admin/orders' }),
+      expect.objectContaining({ source: 'GET /__manifest' }),
       'Unhandled request error'
     );
     expect(sendErrorAlert).toHaveBeenCalledWith(
       expect.objectContaining({
         message: 'secret database detail',
-        source: 'GET /admin/orders',
+        source: 'GET /__manifest',
       })
     );
   });
@@ -175,7 +175,7 @@ describe('createAppRouter', () => {
     });
 
     const response = await router.fetch(
-      new Request('http://shop.test/admin/orders', {
+      new Request('http://shop.test/__manifest', {
         headers: { Accept: 'text/html,application/xhtml+xml,*/*;q=0.8' },
       })
     );
@@ -201,7 +201,7 @@ describe('createAppRouter', () => {
       });
 
       const response = await router.fetch(
-        new Request('http://shop.test/admin/orders', {
+        new Request('http://shop.test/__manifest', {
           headers: { Accept: 'text/html' },
         })
       );
@@ -226,7 +226,7 @@ describe('createAppRouter', () => {
         },
       });
       const response = await router.fetch(
-        new Request('http://shop.test/admin/orders', {
+        new Request('http://shop.test/__manifest', {
           headers: { Accept: 'text/html' },
         })
       );
