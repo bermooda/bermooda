@@ -9,6 +9,7 @@
   "admin.chrome.security": "Security",
   "admin.chrome.twoFactorBanner": "Two-factor authentication is off for your account. Enable it after email is configured to protect admin access.",
   "admin.chrome.twoFactorBannerCta": "Open security settings",
+  "admin.chrome.userMenu": "Account menu",
   "admin.chrome.openSidebar": "Open sidebar",
   "admin.chrome.closeSidebar": "Close sidebar",
   "admin.chrome.openCommandPalette": "Open command palette ({shortcut})",

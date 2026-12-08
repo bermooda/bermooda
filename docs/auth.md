@@ -13,7 +13,6 @@ instances share no session state and no cookies.
 | Property      | Value                                        |
 | ------------- | -------------------------------------------- |
 | File          | `app/libs/auth/admin/index.server.js`        |
-| Client file   | `app/libs/auth/admin-client.js`              |
 | Base path     | `/admin/auth`                                |
 | Cookie prefix | `bermooda_admin_`                            |
 | Prisma models | `User`, `Session`, `Account`, `Verification` |
@@ -162,13 +161,10 @@ controller's or action's `middleware`.
 
 ## Client-side
 
-| Import            | basePath      | Plugins           |
-| ----------------- | ------------- | ----------------- |
-| `adminAuthClient` | `/admin/auth` | `twoFactorClient` |
-
-The client derives `baseURL` from `window.location.origin` in the browser and
-falls back to `config.baseUrl` on the server. Customers have no browser client:
-the storefront signs them in with server actions.
+There is no Better Auth browser client. Admin sign-in, password reset and
+two-factor settings are server form actions (`app/routes/admin/*.js`), and the
+two-factor sign-in page's island calls `/admin/auth/two-factor/*` with
+`fetch`. Customers sign in with storefront server actions.
 
 ---
 

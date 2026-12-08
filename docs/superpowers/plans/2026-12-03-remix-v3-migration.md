@@ -357,7 +357,7 @@ Port order (simplest first, so the UI kit matures before the hard screens):
 5. **5.5 Order operations**, in two PRs: 5.5a orders (list, detail, documents), returns, shipment documents; 5.5b quotes, subscriptions, inventory.
 6. **5.6 The hard screens**, in two PRs: 5.6a products (list, new, editor with sortable media and variants, merchandising); 5.6b marketing (index, segments, campaigns, sequences), import, POS. The last one deletes the React `_layout.jsx` and the `/admin` entries of `FALLBACK_PATTERNS`.
 
-Progress: 5.1 implemented on branch `claude/phase-5-admin-auth` (see findings), not merged yet.
+Progress: 5.1 merged (#258). 5.2 on branch `claude/phase-5-admin-shell`.
 
 Each group PR:
 
@@ -368,7 +368,7 @@ Each group PR:
 Cleanup (§1.2):
 
 - [ ] Replace per-row `onClick`/`onKeyDown` navigation on `tr[role="link"]` (dashboard, orders, customers, companies, quotes, …) with one delegated handler plus a real link in each row. Same visuals, better accessibility (Spike C pattern).
-- [ ] Fix the mobile-drawer stacking bug (sticky table header painted above the backdrop) by using the native `<dialog>`. Sign off its visual diff.
+- [ ] Fix the mobile-drawer stacking bug (sticky table header painted above the backdrop) by using the native `<dialog>`. Sign off its visual diff. (5.2: the drawer is a native `<dialog>`; sign-off with the first list page in the Remix shell.)
 - [x] Replace `console.error` in `routes/admin/reset-password.jsx` with proper error handling (5.1: `handleError`; an unknown token is a user error, not an alert).
 - [ ] Merge the editor components' repeated form/pending/error patterns into the shared form islands.
 
@@ -382,6 +382,12 @@ Phase 5 findings:
 - **Two bugs that are already on `master` break admin 2FA sign-in** (same steps fail against a `master` server on the same database). Not fixed in 5.1; they need a Prisma migration:
   - better-auth 1.6's two-factor plugin writes `failedVerificationCount` and `lockedUntil` on `TwoFactor`, which the Prisma model lacks, so `verify-otp` answers 500 for any code once a `TwoFactor` row exists.
   - `Verification.value` is `@unique`, but better-auth stores the user id as the value of both a password reset token and the two-factor sign-in cookie. An admin with an unused reset link who signs in with 2FA gets a 500 (`Unique constraint failed on the fields: (value)`).
+  - (Found in 5.2.) **Enabling 2FA fails and locks the admin out**: `TwoFactor` also lacks `verified`, so `twoFactor.create()` throws after better-auth has set `User.twoFactorEnabled`; the next sign-in asks for a code that can never verify. Same on `master` ("Could not enable two-factor authentication.").
+- **5.2 (shell).** The Remix shell (`app/ui/admin/shell.jsx`, `renderAdminPage`, `adminMiddleware`) renders the same chrome from the same nav config; the nav config names its icons (`icon: 'CubeIcon'`) so both shells can use it. Islands: `SidebarContent` (group expansion, scrolled-header hairline, user menu with color mode), `MobileSidebar` (native `<dialog>`), `OpenSidebarButton`, `CommandPalette` (kit `Dialog`); they talk through window events (`admin:command-palette`, `admin:sidebar-open`/`-close`, `admin:color-mode`). `/admin/security` is the first page in it, with server form actions instead of the browser auth client (deleted). Gates: lint, 179 test files / 1800 tests, build, extension smoke build, `contract:verify` 124/124, `visual:admin` 272/272 within 0.10 % (incl. `/admin/security`). Shell states captured separately on `/admin/security`, master vs branch: expanded group and command palette (desktop and mobile, with a query and a highlighted item) 0 px; user menu open ~2,000 px and mobile drawer ~13,000–15,000 px, all of them 1–3 color levels except 13 px of antialiasing on the drawer's icons (the top layer and the popover composite differently); invisible. Keyboard: user menu opens with Enter, arrows move the highlight, Escape closes and returns focus to the button; Ctrl/⌘+K opens the palette with focus in the search field, arrows and Enter navigate, Escape closes; the drawer traps Tab, closes on Escape, and a link inside it closes it and navigates.
+- **Links from Remix pages to pages React still serves need `data-rmx-document`**: `run()` turns every same-origin link into a client navigation, which would render the React page's HTML without its scripts. `adminLinkProps(href)` / `isRemixAdminPath(href)` (`#/ui/admin/remix-paths`) decide from the Remix route map; the shell passes the islands the list. The other direction is the 5.1 finding (`reloadDocument`). Each group PR moves both automatically, as long as links go through these helpers and the nav config.
+- **Escape in a non-empty `type="search"` field clears it and does not cancel a `<dialog>`**; the palette closes on Escape itself, as Headless UI's dialog did.
+- **The mobile drawer stacking bug** (a sticky table header painted above the backdrop) cannot happen with the native `<dialog>` (top layer). No page in the Remix shell has a sticky header yet, so there is nothing to sign off in 5.2; check it with 5.3's lists.
+- **`npm run icons:generate` drops icons the default theme uses**: it collects names from `@heroicons/react` imports, and theme-default now imports the kit (`#/ui/public/icons/*`). The generated files were left as they are; the generator should also collect kit imports before it is run again.
 
 ### Phase 6: Remove React Router, React, and Vite
 

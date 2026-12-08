@@ -186,3 +186,19 @@ The admin moves to Remix one nav group at a time. Its design does not change. Un
 - The React route modules `app/routes/admin/{index,login,logout,forgot-password,reset-password,verify-2fa}.jsx` and `app/routes/admin/public/_layout.jsx`, and `#/components/auth/auth-layout`, `#/components/auth/otp-input` and `#/components/ui/logo` are gone. The pages are in `app/ui/admin/` (`auth-pages.jsx`, `auth-layout.jsx`, `logo.jsx`, `public/alert.jsx`, `public/verify-2fa-form.jsx`), their handlers in `app/routes/admin/*.js` (group: `app/routes/admin/_public-layout.js`).
 - `authenticate()` (`#/libs/auth/admin/index.server`) redirects to sign-in with React Router's `redirectDocument`, so a React admin page whose session expired loads the Remix sign-in page as a document.
 - React admin code that links to one of these URLs needs a document load (`<Link reloadDocument>` or a plain `<a>`): React Router no longer knows them.
+
+### The admin shell and the security page
+
+The signed-in admin chrome (sidebar, user menu, color mode, mobile drawer, command palette) is rendered by Remix for the pages that moved; `/admin/security` is the first. Pages that are still React keep the React chrome, which looks the same.
+
+#### Shop owners
+
+- **Admin → Security works without JavaScript**: turning two-factor sign-in on or off posts the form to the page. The backup codes show after enabling, as before.
+- Moving between a Remix admin page and a React one loads the whole page instead of navigating in place. Nothing else changes.
+
+#### Custom code
+
+- `#/libs/auth/admin-client` (the browser admin auth client) and `#/libs/auth/client-base` are gone. Use the admin auth API (`/admin/auth/*`) with `fetch`, or a server form action.
+- The admin nav config (`#/components/admin/nav-config`) names its icons: groups and items have `icon: 'CubeIcon'` (a Heroicons outline name) instead of `Icon: CubeIcon`.
+- `adminAuthMiddleware` also puts `twoFactorEnabled` into `adminAuthContext`.
+- `app/routes/admin/security.jsx` is now `app/routes/admin/security.js`, with the view in `app/ui/admin/security-page.jsx`. Signed-in Remix admin pages render with `renderAdminPage(context, Page, props)` from `#/ui/admin/page.server`, and link to other admin pages through `adminLinkProps(href)` from `#/ui/admin/remix-paths`.

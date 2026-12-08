@@ -19,6 +19,11 @@ import * as solid24 from '@heroicons/react/24/solid';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
+import {
+  NAV_GROUPS,
+  QUICK_ACTIONS,
+} from '../app/components/admin/nav-config/index.js';
+
 const ROOT = path.resolve(import.meta.dirname, '..');
 const OUT_DIR = path.join(ROOT, 'app/ui/public/icons');
 
@@ -36,7 +41,17 @@ export const SETS = {
  * @type {Record<string, string[]>}
  */
 const EXTRA = {
-  '24/outline': ['Bars3Icon', 'ExclamationCircleIcon', 'XMarkIcon'],
+  '24/outline': [
+    'Bars3Icon',
+    'ExclamationCircleIcon',
+    'XMarkIcon',
+    // The admin nav and command palette name their icons (both shells).
+    ...NAV_GROUPS.flatMap((group) => [
+      group.icon,
+      ...group.items.map((item) => item.icon),
+    ]),
+    ...QUICK_ACTIONS.map((item) => item.icon),
+  ],
 };
 
 const IMPORT =

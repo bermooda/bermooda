@@ -9,6 +9,7 @@
   "admin.chrome.security": "Sécurité",
   "admin.chrome.twoFactorBanner": "L'authentification à deux facteurs est désactivée pour votre compte. Activez-la après la configuration de l'e-mail pour protéger l'accès admin.",
   "admin.chrome.twoFactorBannerCta": "Ouvrir les paramètres de sécurité",
+  "admin.chrome.userMenu": "Menu du compte",
   "admin.chrome.openSidebar": "Ouvrir la barre latérale",
   "admin.chrome.closeSidebar": "Fermer la barre latérale",
   "admin.chrome.openCommandPalette": "Ouvrir la palette de commandes ({shortcut})",
