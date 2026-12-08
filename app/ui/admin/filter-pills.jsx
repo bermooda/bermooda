@@ -49,8 +49,8 @@ export function FilterPills(handle) {
 }
 
 /**
- * The URL of a list with `name` set to `value` and paging reset (React:
- * `setSearchParams` with `page` deleted).
+ * The URL of a list with `name` set to `value` (removed when `value` is
+ * empty) and paging reset (React: `setSearchParams` with `page` deleted).
  *
  * @param {URL} url the current list URL
  * @param {string} name
@@ -58,7 +58,9 @@ export function FilterPills(handle) {
  */
 export function filterHref(url, name, value) {
   const params = new URLSearchParams(url.search);
-  params.set(name, value);
+  if (value) params.set(name, value);
+  else params.delete(name);
   params.delete('page');
-  return `${url.pathname}?${params}`;
+  const query = params.toString();
+  return query ? `${url.pathname}?${query}` : url.pathname;
 }
