@@ -4,6 +4,7 @@
   "private": false,
   "type": "module",
   "imports": {
+    "#/*": "./app/*",
     "#bermooda.config": "./bermooda.config.js"
   },
   "engines": {

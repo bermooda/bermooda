@@ -20,7 +20,7 @@ import { seedOrders } from './seed/orders.js';
 import { seedReviews } from './seed/reviews.js';
 import { seedSubscriptionsPos } from './seed/subscriptions-pos.js';
 
-// Inline seed defaults so `node prisma/seed.js` works without Vite `#/` aliases.
+// Inline seed defaults so `node prisma/seed.js` loads no app modules.
 // Keep in sync with app/core/settings/defaults.js where practical.
 const DEFAULT_ENABLED_PLUGINS = [];
 const DEFAULT_PLUGIN_ORDER = [];
@@ -78,7 +78,7 @@ const minimalSeed =
 
 /**
  * Create a one-time bootstrap API key when none exist.
- * Mirrors app/core/api-keys (seed cannot use #/ Vite aliases).
+ * Mirrors app/core/api-keys (the seed loads no app modules).
  * @returns {Promise<string|null>} raw key or null when skipped
  */
 async function createBootstrapApiKeyIfNeeded() {

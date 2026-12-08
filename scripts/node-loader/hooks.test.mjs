@@ -8,10 +8,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   assertExtensionIsModule,
+  isExtensionSourceUrl,
   load,
   probe,
   resolve,
-  rewriteViteMeta,
   setAppDir,
 } from './hooks.mjs';
 
@@ -64,15 +64,28 @@ describe('probe', () => {
   });
 });
 
+describe('isExtensionSourceUrl', () => {
+  it('matches theme and plugin sources only', () => {
+    expect(isExtensionSourceUrl(url('app/themes/t/index.js'))).toBe(true);
+    expect(isExtensionSourceUrl(url('app/plugins/p/a/b.jsx'))).toBe(true);
+    expect(isExtensionSourceUrl(url('app/core/a.js'))).toBe(false);
+    expect(isExtensionSourceUrl(url('server.js'))).toBe(false);
+    expect(
+      isExtensionSourceUrl(url('app/themes/t/node_modules/p/index.js'))
+    ).toBe(false);
+    expect(isExtensionSourceUrl(undefined)).toBe(false);
+  });
+});
+
 describe('resolve', () => {
   const next = vi.fn((specifier) => ({ url: `next:${specifier}` }));
   beforeEach(() => next.mockClear());
 
-  it('maps #/ aliases into app/ with extension probing', async () => {
+  it('maps #/ from extensions into app/ with extension probing', () => {
     const target = write('app/core/money.server.js');
-    const result = await resolve(
+    const result = resolve(
       '#/core/money.server',
-      { parentURL: url('server.js') },
+      { parentURL: url('app/themes/t/index.js') },
       next
     );
     expect(result).toEqual({
@@ -82,92 +95,58 @@ describe('resolve', () => {
     expect(next).not.toHaveBeenCalled();
   });
 
-  it('probes extensionless relative imports from source files', async () => {
-    const target = write('app/core/index.js');
-    const result = await resolve(
-      './core',
-      { parentURL: url('app/root.jsx') },
-      next
+  it('probes extensionless relative imports and directories of extensions', () => {
+    const file = write('app/plugins/p/provider/index.server.js');
+    const dirIndex = write('app/plugins/p/lib/index.js');
+    const parentURL = url('app/plugins/p/index.server.js');
+    expect(resolve('./provider/index.server', { parentURL }, next).url).toBe(
+      pathToFileURL(file).href
     );
-    expect(result.url).toBe(pathToFileURL(target).href);
+    expect(resolve('./lib', { parentURL }, next).url).toBe(
+      pathToFileURL(dirIndex).href
+    );
   });
 
-  it('leaves relative imports from node_modules to Node', async () => {
-    write('node_modules/pkg/lib.js');
-    await resolve(
+  it('leaves the shop and node_modules to Node', () => {
+    write('app/core/a.js');
+    write('app/themes/t/node_modules/pkg/lib.js');
+    resolve('#/core/a', { parentURL: url('server.js') }, next);
+    resolve('./a', { parentURL: url('app/core/b.js') }, next);
+    resolve(
       './lib',
-      { parentURL: url('node_modules/pkg/index.js') },
+      { parentURL: url('app/themes/t/node_modules/pkg/i.js') },
       next
     );
-    expect(next).toHaveBeenCalledWith('./lib', {
-      parentURL: url('node_modules/pkg/index.js'),
-    });
+    expect(next).toHaveBeenCalledTimes(3);
   });
 
-  it('leaves existing files and bare specifiers to Node', async () => {
-    write('app/x.js');
-    await resolve('./x.js', { parentURL: url('app/a.js') }, next);
-    await resolve('semver', { parentURL: url('app/a.js') }, next);
+  it('leaves existing files and bare specifiers of extensions to Node', () => {
+    write('app/themes/t/x.js');
+    const parentURL = url('app/themes/t/a.js');
+    resolve('./x.js', { parentURL }, next);
+    resolve('semver', { parentURL }, next);
     expect(next).toHaveBeenCalledTimes(2);
   });
 
-  it('adds the JSON import attribute for source importers only', async () => {
-    const pkg = write('package.json', '{}');
-    const fromSource = await resolve(
-      '../package.json',
-      { parentURL: url('app/a.js'), importAttributes: {} },
-      () => ({ url: pathToFileURL(pkg).href })
+  it('adds the JSON import attribute for extension importers only', () => {
+    const json = write('app/themes/t/i18n/en.json', '{}');
+    const fromTheme = resolve(
+      './i18n/en.json',
+      { parentURL: url('app/themes/t/a.js'), importAttributes: {} },
+      () => ({ url: pathToFileURL(json).href })
     );
-    expect(fromSource.importAttributes).toEqual({ type: 'json' });
+    expect(fromTheme.importAttributes).toEqual({ type: 'json' });
 
-    const fromPackage = await resolve(
+    const fromShop = resolve(
       './data.json',
-      { parentURL: url('node_modules/p/i.js'), importAttributes: {} },
-      () => ({ url: url('node_modules/p/data.json') })
+      { parentURL: url('app/core/a.js'), importAttributes: {} },
+      () => ({ url: url('app/core/data.json') })
     );
-    expect(fromPackage.importAttributes).toBeUndefined();
-  });
-});
-
-describe('rewriteViteMeta', () => {
-  it('replaces import.meta.env flags with literals', () => {
-    const src =
-      'a = import.meta.env.SSR; b = import.meta.env.DEV; c = import.meta.env.PROD;';
-    expect(rewriteViteMeta(src, { production: true })).toBe(
-      'a = true; b = false; c = true;'
-    );
-    expect(rewriteViteMeta(src, { production: false })).toBe(
-      'a = true; b = true; c = false;'
-    );
-  });
-
-  it('leaves a browser-only glob behind a dead branch', () => {
-    const src =
-      'const m = import.meta.env.SSR ? {} : import.meta.glob("#/x/*.js");';
-    expect(rewriteViteMeta(src, { production: true })).toBe(
-      'const m = true ? {} : import.meta.glob("#/x/*.js");'
-    );
-  });
-
-  it('returns the source unchanged when nothing matches', () => {
-    const src = '// mentions import.meta.env in a comment only\n';
-    expect(rewriteViteMeta(src, { production: true })).toBe(src);
+    expect(fromShop.importAttributes).toBeUndefined();
   });
 });
 
 describe('load', () => {
-  const nextLoad = (/** @type {string} */ source) =>
-    vi.fn(() => ({ format: 'module', source }));
-
-  it('rewrites modules inside app/', async () => {
-    const result = await load(
-      url('app/a.js'),
-      {},
-      nextLoad('x = import.meta.env.SSR;')
-    );
-    expect(result.source).toBe('x = true;');
-  });
-
   it('returns byte sources of first-party modules as text', () => {
     const bytes = new TextEncoder().encode('export const a = "é";');
     const result = load(url('server.js'), {}, () => ({
@@ -177,12 +156,13 @@ describe('load', () => {
     expect(result.source).toBe('export const a = "é";');
   });
 
-  it('does not rewrite modules outside app/ or in node_modules', async () => {
-    const src = 'x = import.meta.env.SSR;';
-    for (const target of ['server.js', 'app/themes/t/node_modules/p/i.js']) {
-      const result = await load(url(target), {}, nextLoad(src));
-      expect(result.source).toBe(src);
-    }
+  it('leaves node_modules sources alone', () => {
+    const bytes = new TextEncoder().encode('x');
+    const result = load(url('app/themes/t/node_modules/p/i.js'), {}, () => ({
+      format: 'module',
+      source: bytes,
+    }));
+    expect(result.source).toBe(bytes);
   });
 });
 
@@ -213,13 +193,12 @@ describe('assertExtensionIsModule', () => {
 });
 
 describe('register (end to end)', () => {
-  it('lets Node import app/ source that relies on Vite features', () => {
+  it('lets Node import app/ source through package.json imports', () => {
     const script = `
-      const engine = await import('#/core/extensions/engine.server');
-      const emails = await import('#/emails/i18n.server');
-      // Browser-only globs behind import.meta.env.SSR must not run on Node.
-      const routes = await import('#/core/plugins/routes');
-      await import('#/core/themes/storefront-components');
+      const engine = await import('#/core/extensions/engine.server.js');
+      const emails = await import('#/emails/i18n.server.js');
+      const routes = await import('#/core/plugins/routes/index.js');
+      await import('#/core/themes/storefront-components/index.js');
       console.log(JSON.stringify({
         version: engine.getAppVersion(),
         emails: emails.loadEmailMessages('en')['orderConfirmation.subject'] === 'Your order confirmation',
