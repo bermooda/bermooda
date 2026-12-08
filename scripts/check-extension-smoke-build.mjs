@@ -10,7 +10,7 @@
  *
  * - Server discovery registers the fixture theme from source (no
  *   `ERR_MODULE_NOT_FOUND`), and the theme renders with its own nested
- *   `clsx@1`, not the shop root's `clsx@2`.
+ *   `clsx@1`, not any other copy in the shop's node_modules.
  * - The asset server does not serve the theme's code: themes render on the
  *   server.
  *

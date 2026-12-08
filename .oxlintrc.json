@@ -1,7 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "ignorePatterns": [
-    ".react-router/**",
     ".siblings/**",
     "build/**",
     "app/generated/prisma/**",
@@ -10,9 +9,34 @@
     "**/*.mts",
     "**/*.cts"
   ],
-  "plugins": ["react"],
+  "plugins": [],
   "rules": {
-    "no-unused-vars": "warn"
+    "no-unused-vars": "warn",
+    "no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          {
+            "group": [
+              "react",
+              "react/**",
+              "react-dom",
+              "react-dom/**",
+              "react-router",
+              "react-router/**",
+              "@react-router/**",
+              "@headlessui/react",
+              "@heroicons/react",
+              "@heroicons/react/**",
+              "@dnd-kit/**",
+              "sonner",
+              "@testing-library/react"
+            ],
+            "message": "bermooda has no React: write UI with remix/component (see app/ui/README.md) and take icons from #/ui/public/icons."
+          }
+        ]
+      }
+    ]
   },
   "overrides": [
     {
@@ -43,7 +67,25 @@
             "patterns": [
               {
                 "group": ["#/themes/**"],
-                "message": "Inside a theme, import sibling theme modules with relative paths. Keep `#/\u2026` only for core app modules (core, components, libs, utils, etc.)."
+                "message": "Inside a theme, import sibling theme modules with relative paths. Keep `#/…` only for core app modules (core, components, libs, utils, etc.)."
+              },
+              {
+                "group": [
+                  "react",
+                  "react/**",
+                  "react-dom",
+                  "react-dom/**",
+                  "react-router",
+                  "react-router/**",
+                  "@react-router/**",
+                  "@headlessui/react",
+                  "@heroicons/react",
+                  "@heroicons/react/**",
+                  "@dnd-kit/**",
+                  "sonner",
+                  "@testing-library/react"
+                ],
+                "message": "bermooda has no React: write UI with remix/component (see app/ui/README.md) and take icons from #/ui/public/icons."
               }
             ]
           }
@@ -59,7 +101,7 @@
             "patterns": [
               {
                 "group": ["#/plugins/**"],
-                "message": "Inside a plugin, import sibling plugin modules with relative paths. Keep `#/\u2026` only for core app modules (core, components, libs, utils, etc.)."
+                "message": "Inside a plugin, import sibling plugin modules with relative paths. Keep `#/…` only for core app modules (core, components, libs, utils, etc.)."
               },
               {
                 "group": [
@@ -69,7 +111,25 @@
                   "#/libs/prisma/**",
                   "#prisma/**"
                 ],
-                "message": "Plugins should not import Prisma directly. Prefer domain APIs from `#/core/*`, `ctx.plugin` for PluginData, or namespaced settings helpers \u2014 not raw `ctx.db`."
+                "message": "Plugins should not import Prisma directly. Prefer domain APIs from `#/core/*`, `ctx.plugin` for PluginData, or namespaced settings helpers — not raw `ctx.db`."
+              },
+              {
+                "group": [
+                  "react",
+                  "react/**",
+                  "react-dom",
+                  "react-dom/**",
+                  "react-router",
+                  "react-router/**",
+                  "@react-router/**",
+                  "@headlessui/react",
+                  "@heroicons/react",
+                  "@heroicons/react/**",
+                  "@dnd-kit/**",
+                  "sonner",
+                  "@testing-library/react"
+                ],
+                "message": "bermooda has no React: write UI with remix/component (see app/ui/README.md) and take icons from #/ui/public/icons."
               }
             ]
           }
@@ -94,7 +154,25 @@
                   "../../../core",
                   "../../../core/**"
                 ],
-                "message": "libs must not import core (core \u2192 libs only). Move domain helpers into app/core or inject callbacks from bootstrap."
+                "message": "libs must not import core (core → libs only). Move domain helpers into app/core or inject callbacks from bootstrap."
+              },
+              {
+                "group": [
+                  "react",
+                  "react/**",
+                  "react-dom",
+                  "react-dom/**",
+                  "react-router",
+                  "react-router/**",
+                  "@react-router/**",
+                  "@headlessui/react",
+                  "@heroicons/react",
+                  "@heroicons/react/**",
+                  "@dnd-kit/**",
+                  "sonner",
+                  "@testing-library/react"
+                ],
+                "message": "bermooda has no React: write UI with remix/component (see app/ui/README.md) and take icons from #/ui/public/icons."
               }
             ]
           }

@@ -72,7 +72,6 @@
   "sortPackageJson": false,
   "ignorePatterns": [
     ".github/**",
-    ".react-router/**",
     ".siblings/**",
     "build/**",
     "app/generated/prisma/**",
