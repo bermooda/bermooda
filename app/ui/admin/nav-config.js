@@ -1,8 +1,8 @@
 /**
- * Admin sidebar navigation groups, for both the React and the Remix admin
- * shell. `label` and item `name` are i18n message keys (e.g.
+ * Admin sidebar navigation groups, for the admin shell and command palette.
+ * `label` and item `name` are i18n message keys (e.g.
  * `admin.nav.products`); `icon` names a Heroicons outline icon
- * (`@heroicons/react/24/outline`, `#/ui/public/icons/outline-24`).
+ * (`#/ui/public/icons/outline-24.js`).
  *
  * @type {Array<{ label: string, icon: string, items: Array<{ name: string, href: string, icon: string }> }>}
  */

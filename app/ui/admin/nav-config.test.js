@@ -6,7 +6,7 @@ import {
   groupCommandItems,
   NAV_GROUPS,
   QUICK_ACTIONS,
-} from '#/components/admin/nav-config/index.js';
+} from '#/ui/admin/nav-config.js';
 
 describe('admin nav-config', () => {
   it('uses i18n message keys for nav labels and names', () => {
