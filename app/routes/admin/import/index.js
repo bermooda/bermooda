@@ -3,7 +3,7 @@
 
 import { createController } from 'remix/router';
 
-import { handleAdminActionError } from '#/libs/api/admin-ui/index.server';
+import { adminFormErrorMessage } from '#/libs/api/admin-ui/index.server';
 import {
   IMPORT_TYPES,
   resolveImportTemplate,
@@ -76,14 +76,11 @@ async function action(context) {
       actionData: { ok: true, result: serializeImportResult(result) },
     });
   } catch (err) {
-    const actionData =
-      err?.code === 'INVALID_IMPORT_TYPE'
-        ? { error: err.message }
-        : handleAdminActionError(err, {
-            source: 'admin.import',
-            shape: 'error',
-          });
-    return render(context, { actionData, status: 400 });
+    const error = adminFormErrorMessage(err, {
+      message: 'Import failed.',
+      source: 'admin.import',
+    });
+    return render(context, { actionData: { error }, status: 400 });
   }
 }
 

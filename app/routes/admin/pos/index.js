@@ -3,6 +3,7 @@
 
 import { createController } from 'remix/router';
 
+import { adminFormErrorMessage } from '#/libs/api/admin-ui/index.server';
 import { adminAuthContext } from '#/libs/auth/admin/index.server';
 import {
   closePosSession,
@@ -54,7 +55,13 @@ async function action(context) {
 
   try {
     await run(formData, context.get(adminAuthContext).id);
-  } catch {
+  } catch (err) {
+    // No message on the page (as in React), but an unexpected error is
+    // logged and alerted.
+    adminFormErrorMessage(err, {
+      message: 'Point-of-sale action failed.',
+      source: 'admin.pos',
+    });
     return render(context, { status: 400 });
   }
   return render(context);

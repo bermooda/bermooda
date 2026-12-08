@@ -348,6 +348,36 @@ describe('the import page', () => {
   });
 });
 
+describe('a failed import', () => {
+  it('shows a domain error', async () => {
+    mocks.runImport.mockRejectedValue(
+      domainError('Missing required columns: title', 'FIELDS_REQUIRED')
+    );
+    const response = await post('/admin/import', {
+      type: 'products',
+      file: new File(['x'], 'p.csv', { type: 'text/csv' }),
+    });
+    expect(response.status).toBe(400);
+    expect(await response.text()).toContain('Missing required columns: title');
+    expect(mocks.loggerError).not.toHaveBeenCalled();
+  });
+
+  it('keeps an internal error off the page and logs it', async () => {
+    mocks.runImport.mockRejectedValue(
+      domainError('SQLITE_IOERR: disk I/O error', 'SQLITE_IOERR')
+    );
+    const response = await post('/admin/import', {
+      type: 'products',
+      file: new File(['x'], 'p.csv', { type: 'text/csv' }),
+    });
+    expect(response.status).toBe(400);
+    const page = await response.text();
+    expect(page).toContain('Import failed.');
+    expect(page).not.toContain('disk I/O');
+    expect(mocks.loggerError).toHaveBeenCalledOnce();
+  });
+});
+
 describe('the point-of-sale page', () => {
   it('opens a session for the signed-in staff member', async () => {
     const page = await html('/admin/pos');
@@ -397,6 +427,18 @@ describe('the point-of-sale page', () => {
     );
     const refused = await post('/admin/pos', { intent: 'open-session' });
     expect(refused.status).toBe(400);
+    expect(mocks.loggerError).not.toHaveBeenCalled();
     expect((await post('/admin/pos', { intent: 'nope' })).status).toBe(400);
+  });
+
+  it('logs an internal failure', async () => {
+    mocks.closePosSession.mockRejectedValue(new Error('database is down'));
+    const response = await post('/admin/pos', {
+      intent: 'close-session',
+      sessionId: 'ps2',
+    });
+    expect(response.status).toBe(400);
+    expect(await response.text()).not.toContain('database is down');
+    expect(mocks.loggerError).toHaveBeenCalledOnce();
   });
 });
