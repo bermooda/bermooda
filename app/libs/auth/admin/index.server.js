@@ -128,7 +128,8 @@ export function adminAuthHandler({ request }) {
 
 /**
  * Request context key for the signed-in admin, set by `adminAuthMiddleware`:
- * `{ id, email, name, emailVerified, createdAt, updatedAt, role }`.
+ * `{ id, email, name, emailVerified, createdAt, updatedAt, role,
+ * twoFactorEnabled }`.
  * Read it with `context.get(adminAuthContext)`.
  */
 export const adminAuthContext = createContextKey();
@@ -157,6 +158,7 @@ export async function adminAuthMiddleware(context, next) {
   context.set(adminAuthContext, {
     ...pickAuthUserContextFields(session.user),
     role: session.user.role,
+    twoFactorEnabled: Boolean(session.user.twoFactorEnabled),
   });
   return next();
 }

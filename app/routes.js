@@ -37,7 +37,8 @@ export const routes = remixRoute({
   },
 
   // Admin pages (app/routes/admin/). The public ones (sign-in, password
-  // reset, 2FA) are in app/routes/admin/_public-layout.js.
+  // reset, 2FA) are in app/routes/admin/_public-layout.js, the signed-in ones
+  // in app/routes/admin/_signed-in-layout.js.
   admin: {
     index: get('/admin'),
     action: post('/admin'),
@@ -54,6 +55,11 @@ export const routes = remixRoute({
     logout: {
       index: get('/admin/logout'),
       action: post('/admin/logout'),
+    },
+    // Signed-in pages (app/routes/admin/_signed-in-layout.js)
+    security: {
+      index: get('/admin/security'),
+      action: post('/admin/security'),
     },
   },
 
@@ -594,7 +600,6 @@ export default [
     // Authenticated admin routes
     layout('routes/admin/_layout.jsx', [
       route('dashboard', 'routes/admin/dashboard.jsx'),
-      route('security', 'routes/admin/security.jsx'),
       route('reports', 'routes/admin/reports/index.jsx'),
       route('reports/schedules/new', 'routes/admin/reports/schedules/new.jsx'),
       route('reports/export', 'routes/admin/reports/export.jsx'),

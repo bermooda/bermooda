@@ -234,6 +234,7 @@ function AdminUserMenu() {
         <MenuItem>
           <Link
             to="/admin/security"
+            reloadDocument
             className="text-text data-focus:bg-accent data-focus:text-accent-fg group col-span-full grid w-full cursor-default grid-cols-[auto_1fr] items-center rounded-lg px-3 py-1.5 text-left text-sm focus:outline-hidden"
           >
             <ShieldCheckIcon className="text-text-muted group-data-focus:text-accent-fg mr-2 h-4 w-4" />
@@ -480,6 +481,7 @@ export default function AdminLayout() {
                     {t('admin.chrome.twoFactorBanner')}{' '}
                     <Link
                       to="/admin/security"
+                      reloadDocument
                       className="text-accent font-semibold hover:underline"
                     >
                       {t('admin.chrome.twoFactorBannerCta')}

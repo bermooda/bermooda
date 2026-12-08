@@ -22,6 +22,7 @@ import { errorMiddleware } from '#/libs/error/middleware.server';
 import { assets } from '#/assets.server';
 import { routes } from '#/routes';
 import * as adminPublic from '#/routes/admin/_public-layout';
+import * as adminSignedIn from '#/routes/admin/_signed-in-layout';
 import * as adminApi from '#/routes/api/admin/v1/_layout';
 import setupStatus from '#/routes/api/admin/v1/setup';
 import setupAdmin from '#/routes/api/admin/v1/setup/admin';
@@ -128,6 +129,7 @@ export function createAppRouter({
   mapController(router, routes.storefront.api.setCurrency, setCurrency);
   mapController(router, routes.webhooks.$provider, webhook);
   mapGroup(router, adminPublic);
+  mapGroup(router, adminSignedIn);
   mapController(router, routes.auth.admin, adminAuth);
   mapController(router, routes.auth.customer, customerAuth);
   mapGroup(router, storefrontApi);

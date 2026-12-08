@@ -2,9 +2,16 @@
 // Renders the admin pages that moved to Remix, and the request context they
 // render with.
 
+import { createContextKey } from 'remix/router';
+
 import { getThemeFromRequest } from '#/utils/theme.server';
+import {
+  adminAuthContext,
+  adminAuthMiddleware,
+} from '#/libs/auth/admin/index.server';
 import { getAdminRequestLocale, loadMessages } from '#/core/i18n/index.server';
 
+import { AdminShell } from '#/ui/admin/shell';
 import { createAppContextValue } from '#/ui/app-context';
 import { AppContextKey, renderPage } from '#/ui/page.server';
 
@@ -59,4 +66,68 @@ export function renderAdminAuthPage(context, Page, props, options) {
     bodyClass: 'h-full',
     head: <meta name="robots" content="noindex, nofollow" />,
   });
+}
+
+/**
+ * Request context key for the admin shell data of a signed-in page (the
+ * user, the current path, the command palette shortcut). `adminMiddleware`
+ * sets it.
+ *
+ * @type {import('remix/router').ContextKey<import('#/ui/admin/shell').AdminShellValue>}
+ */
+export const AdminShellKey = createContextKey();
+
+/**
+ * `⌘K` on Apple platforms, `Ctrl+K` elsewhere (React read `navigator`).
+ *
+ * @param {Request} request
+ */
+function commandPaletteShortcut(request) {
+  const userAgent = request.headers.get('User-Agent') ?? '';
+  return /Mac OS X|Macintosh|iPhone|iPad|iPod/.test(userAgent)
+    ? '⌘K'
+    : 'Ctrl+K';
+}
+
+/**
+ * Middleware of the signed-in admin pages (the successor of the React
+ * `_layout.jsx` loader): requires an admin session (`adminAuthMiddleware`,
+ * which redirects to sign-in), then loads the admin locale and the shell
+ * data.
+ *
+ * @type {import('remix/router').Middleware}
+ */
+export function adminMiddleware(context, next) {
+  return adminAuthMiddleware(context, () =>
+    adminPublicMiddleware(context, () => {
+      const user = context.get(adminAuthContext);
+      context.set(AdminShellKey, {
+        user,
+        pathname: context.url.pathname,
+        shortcut: commandPaletteShortcut(context.request),
+      });
+      return next();
+    })
+  );
+}
+
+/**
+ * Renders a signed-in admin page (`Page` with `props`) inside the admin
+ * shell.
+ *
+ * @param {import('remix/router').RequestContext} context
+ * @param {import('remix/component').Component<any>} Page
+ * @param {Record<string, unknown>} props
+ * @param {{ title?: string, status?: number, headers?: HeadersInit }} [options]
+ * @returns {Promise<Response>}
+ */
+export function renderAdminPage(context, Page, props, options = {}) {
+  const { title, status, headers } = options;
+  return renderPage(
+    context,
+    <AdminShell {...context.get(AdminShellKey)}>
+      <Page {...props} />
+    </AdminShell>,
+    { title, status, headers, htmlClass: 'h-full', bodyClass: 'h-full' }
+  );
 }
