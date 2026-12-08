@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Ensure bermooda.config.js exists for Vite / `#bermooda.config`.
+ * Ensure bermooda.config.js exists for `#bermooda.config`.
  * Copies from bermooda.config.example.js when missing (dev clones, Cloud Agent).
  * Merchant installs should prefer CLI-generated config from `bermooda install`.
  */

@@ -504,16 +504,16 @@ Phase 5 findings:
 4. **6.4 Dependencies:** the §6 removals, oxlint rules that block `react`/`react-router` imports, a dead-code sweep over `app/hooks` and `app/components`, and the UI kit fidelity check (`scripts/ui-kit-visual.mjs` renders React components).
 5. **6.5 Docs:** CLAUDE.md, AGENTS.md and `.cursor/rules/ecommerce-architecture.mdc`.
 
-Progress: 6.1 on branch `claude/sleepy-lovelace-02yq0h`.
+Progress: 6.1 merged (#270). 6.2 on branch `claude/sleepy-lovelace-02yq0h`.
 
-- [ ] Delete the fallback, `react-router.config.js`, `vite.config.js`, `app/entry.server.jsx`, `app/root.jsx`, and the Vite-only code (`import.meta.env.SSR` branches, the lazy theme globs). (6.1: everything but `vite.config.js`. No `import.meta.env` or `import.meta.glob` is left in `app/`; the Node loader's `import.meta.env` rewrite goes with the loader in 6.3.)
+- [x] Delete the fallback, `react-router.config.js`, `vite.config.js`, `app/entry.server.jsx`, `app/root.jsx`, and the Vite-only code (`import.meta.env.SSR` branches, the lazy theme globs). (6.1: everything but `vite.config.js`; 6.2: `vite.config.js`. No `import.meta.env` or `import.meta.glob` is left in `app/`; the Node loader's `import.meta.env` rewrite goes with the loader in 6.3.)
 - [ ] _(Phase 0)_ Codemod imports to explicit file extensions and map `#/*` through `package.json` `"imports"`, then delete the Node loader hooks. Update the CLAUDE.md "no file extensions" rule. Move the root `tsconfig`/`jsconfig` to `"jsxImportSource": "remix/component"` and drop the per-folder ones.
 - [ ] Remove dependencies (§6). Remove the oxlint React and React Router rules and add rules that block `react` and `react-router` imports in `app/**`, `app/themes/**`, and `app/plugins/**`.
 - [ ] Final CLAUDE.md, AGENTS.md, and `.cursor/rules/ecommerce-architecture.mdc` rewrite: the React Router sections become Remix v3 equivalents (route map, controllers, middleware, islands).
 
 Cleanup (§1.2):
 
-- [ ] Delete the Vite-only extension workarounds: `ssr.noExternal` for nested extension dependencies and the shared-graph build config. Keep `install-extension-deps.mjs` and `sync-extension-tw-sources.mjs`.
+- [x] Delete the Vite-only extension workarounds: `ssr.noExternal` for nested extension dependencies and the shared-graph build config. Keep `install-extension-deps.mjs` and `sync-extension-tw-sources.mjs`. (6.2: `vite.config.js` with `sharedServerGraphPlugin`; nothing listed `ssr.noExternal` anymore, only a comment in `#/core/extensions/deps.server`.)
 - [ ] Remove oxlint rules and `jsconfig` paths that only existed for React and Vite. Run a final dead-code sweep over `app/hooks/` and `app/components/` (React-only hooks such as `use-toaster` and `use-color-mode` are replaced by islands).
 
 Phase 6 findings:

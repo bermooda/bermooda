@@ -4,8 +4,7 @@
 // of installed themes and plugins) and serves the Tailwind
 // stylesheet that `npm run build:css` writes to build/styles/.
 //
-// It is mounted at /_assets: /assets is taken by Vite's build output
-// (build/client/assets) and by public/assets/images.
+// It is mounted at /_assets: /assets is taken by public/assets/images.
 //
 // The allow lists are a security boundary: anything they match can be
 // downloaded by anyone. Browser code lives in `public/` folders, and a

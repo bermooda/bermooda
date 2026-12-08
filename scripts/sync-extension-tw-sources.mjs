@@ -7,7 +7,7 @@
  * are gitignored install targets. `@source` of those dirs is also skipped in
  * current Tailwind releases. Pointing `@source` at a path under node_modules
  * marks it external (same as scanning a published UI package), and symlinks
- * keep sources live for `vite`/`dev` without copying.
+ * keep sources live for `npm run dev:server` without copying.
  *
  * Usage:
  *   node scripts/sync-extension-tw-sources.mjs

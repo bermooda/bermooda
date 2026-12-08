@@ -46,10 +46,8 @@ const CORE_CATALOGS = /** @type {Record<string, Record<string, any>>} */ (
 );
 
 /**
- * Shop `app/` directory for theme/plugin catalog overlays on disk.
- * Always resolve from `process.cwd()` (shop root) — not from
- * `import.meta.url` — because the production SSR bundle lives under
- * `build/server/`.
+ * Shop `app/` directory for theme/plugin catalog overlays on disk, resolved
+ * from `process.cwd()` (the shop root).
  */
 const APP_DIR = join(process.cwd(), 'app');
 
