@@ -347,3 +347,27 @@ The lists and editors under `/admin/categories`, `/admin/collections`, `/admin/p
 - The React route modules of these pages are gone, and so are `#/components/admin/quote-editor`, `#/components/admin/subscription-plan-editor` and `#/components/admin/inventory-location-editor`. The views are `app/ui/admin/{quotes,subscriptions,inventory}-page.jsx`; the handlers are in `app/routes/admin/{quotes,subscriptions,inventory}/`.
 - New `adminFormErrorMessage(err, { message, source, metadata })` in `#/libs/api/admin-ui/index.server` gives the message an admin form shows for a failed save; errors other than domain and duplicate errors are logged and alerted.
 - A failed save re-renders the form with `400` (React answered `200`). An unknown quote or plan answers the `404` page.
+
+### Products
+
+`/admin/products`, `/admin/products/new`, `/admin/products/:id` and `/admin/products/:id/merchandising` are served by Remix, in the Remix shell.
+
+#### Shop owners
+
+- The product list, the product editor and the merchandising page work as before.
+- An uploaded image shows in the media grid right away (it used to appear after a reload), and switching language tabs keeps what you typed.
+- After you save, the page scrolls to the top, where the "Saved" or error message is.
+- A failed upload shows its reason (for example a missing file) or "Upload failed." instead of the technical error. A product that does not exist shows the "not found" page instead of the error page.
+
+#### Plugin authors
+
+- **Blocks in the `product.editor` slot render as Remix components**: their islands hydrate, like the other admin slots. They get `{ product, mode }`, as before. Blocks no longer need to work as static HTML.
+
+#### Custom code
+
+- The React route modules of these pages are gone, and so are `#/components/admin/product-editor` and the React admin components that had no users left: `#/components/admin/{badge,empty-state,pagination,search-field,seo-fields,slug-field,stat,table,toolbar}`. The views are `app/ui/admin/products-page.jsx` and the islands in `app/ui/admin/public/`; the handlers are in `app/routes/admin/products/`.
+- `getAdminSlotBlocks` and `getAdminSlotBlocksMap` (`#/core/admin/slots/index.server`) and `#/components/slot-blocks` are removed; use `getAdminSlotBlockComponents` and `AdminSlotBlocks` (`#/ui/admin/slot-blocks`).
+- `#/utils/slugify` moved to `#/ui/public/slugify`, and the Remix `SlugField` from `#/ui/admin/slug-field` to `#/ui/admin/public/slug-field`.
+- The Remix `LocaleTabs` (`#/ui/admin/public/locale-tabs`) takes `shownClass`, a class the shown panel carries in place of `hidden`.
+- New `isDomainError(err)` in `#/libs/api/admin-ui/index.server`: true for an error whose `code` is a domain code (UPPER_SNAKE, not a Prisma, Node, undici or SQLite code).
+- A failed action re-renders the page with `400` (React answered `200`). An unknown product answers the `404` page.
