@@ -720,7 +720,7 @@ A plugin may still keep its components in `admin/routes.client.js` (descriptors 
 
 Paths may use `:param` segments and a trailing `*` splat (captured as `params.splat`). Exact paths win over patterns; otherwise the first registered matching pattern wins. Matched params are merged into `params` when the dispatcher calls `loader` / `action`.
 
-**Static HTML until the admin moves.** The admin is still React (it moves to Remix in Phase 5 of the [Remix v3 migration](upgrading/remix-v3.md)). The dispatcher renders the `Component` to HTML on the server with `{ loaderData, params }` and the admin shows that HTML as is: islands are not hydrated, and after a form post the page re-renders from `loader` (there is no `actionData` yet). Use plain `<form method="post">` and links, and keep feedback in the data the loader returns.
+**A Remix page.** The dispatcher runs `loader`, then renders the `Component` in the admin with `{ loaderData, actionData, params }`, so its islands (`clientEntry` modules in a `public/` folder, for example `admin/public/`) hydrate. `params` has `pluginId`, the rest of the path as `*`, and the route's own params. A POST that is not the settings form (`intent=save-settings`) runs `action`: a `Response` (a redirect, say) passes through, and other data re-renders the page with it as `actionData`. A `Response` from `loader` passes through too. A component that throws or renders nothing is left out and logged (`Plugin UI failed to render`), so a plugin cannot break the page.
 
 Example routes file (`admin/routes/index.server.js`):
 
@@ -903,7 +903,7 @@ export const pluginManifest = definePlugin({
 });
 ```
 
-Admin route loaders render blocks to HTML on the server with `getAdminSlotBlocksMap(slotNames, slotProps)` from `app/core/admin/slots/index.server.js` and pass the HTML to the shared `SlotBlocks` component in `app/components/slot-blocks/index.jsx`. As with plugin admin pages, admin blocks are static HTML until the admin moves to Remix: no islands. A block that throws renders nothing and is logged (`Plugin UI failed to render`).
+Admin pages on Remix (the dashboard and the customer detail) load blocks with `getAdminSlotBlockComponents(slotName, slotProps)` from `app/core/admin/slots/index.server.js` and render them with `AdminSlotBlocks` (`app/ui/admin/slot-blocks.jsx`), so a block's islands hydrate. The order detail and the product editor are still React: they render blocks to static HTML with `getAdminSlotBlocksMap(slotNames, slotProps)` and the shared `SlotBlocks` component (no islands) until they move to Remix. A block that throws or renders nothing is left out and logged (`Plugin UI failed to render`).
 
 ### Slot props
 
@@ -982,6 +982,7 @@ app/plugins/
       routes/
         index.server.js      Route descriptors: Component, optional loader/action.
         index.test.server.js Colocated server route tests (optional).
+      public/                Islands of the admin pages (optional).
     storefront/
       routes/
         index.server.js      Route descriptors: Component, optional loader/action.
@@ -1043,7 +1044,7 @@ Server-only plugins change nothing.
 ## Porting a React plugin
 
 1. In `package.json`, set `bermooda.contract` to `2`, raise `bermooda.engine` to `>=0.14.0`, replace the `react`/`react-router` peer dependencies with `remix`, and add `tsconfig.json` (above).
-2. Rewrite each block and route component as `(handle) => () => jsx`, reading props from `handle.props` in the render function. Replace `<Link>` with `<a href>`, `<Form>` with `<form>`, and `useActionData()` with the `actionData` prop (storefront pages).
+2. Rewrite each block and route component as `(handle) => () => jsx`, reading props from `handle.props` in the render function. Replace `<Link>` with `<a href>`, `<Form>` with `<form>`, and `useActionData()` with the `actionData` prop.
 3. Move each route's `Component` into its descriptor in `admin/routes/index.server.js` or `storefront/routes/index.server.js`, and delete `routes.client.js` (or keep it: it is still merged by path).
-4. Move browser behavior into islands in a `public/` folder. Admin pages and admin blocks are static HTML until the admin moves to Remix: give them forms and links that work without JavaScript.
+4. Move browser behavior into islands in a `public/` folder. Blocks in the order detail and product editor slots are static HTML until those pages move to Remix: give them forms and links that work without JavaScript.
 5. Check the plugin's pages and slots on a dev shop (`npm run dev:server`).

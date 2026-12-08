@@ -40,6 +40,8 @@ import menus from '#/routes/admin/menus/index';
 import page from '#/routes/admin/pages/$id';
 import pages from '#/routes/admin/pages/index';
 import pagesNew from '#/routes/admin/pages/new';
+import plugin from '#/routes/admin/plugins/$pluginId';
+import plugins from '#/routes/admin/plugins/index';
 import priceList from '#/routes/admin/price-lists/$id';
 import priceLists from '#/routes/admin/price-lists/index';
 import priceListsNew from '#/routes/admin/price-lists/new';
@@ -50,6 +52,7 @@ import reviews from '#/routes/admin/reviews/index';
 import security from '#/routes/admin/security';
 import settings from '#/routes/admin/settings/index';
 import settingsUsersNew from '#/routes/admin/settings/users/new';
+import themes from '#/routes/admin/themes/index';
 import wishlists from '#/routes/admin/wishlists/index';
 import { adminMiddleware } from '#/ui/admin/page.server';
 
@@ -103,4 +106,7 @@ export const controllers = [
   [routes.admin.apiSettings.keys.new, apiKeysNew],
   [routes.admin.apiSettings.webhooks.new, apiWebhooksNew],
   [routes.admin.loyalty, loyalty],
+  [routes.admin.themes, themes],
+  [routes.admin.plugins, plugins],
+  [routes.admin.plugins.$pluginId, plugin],
 ];

@@ -62,11 +62,15 @@ export const REMIX_ADMIN_PAGES = Object.freeze([
   '/admin/api-settings/keys/new',
   '/admin/api-settings/webhooks/new',
   '/admin/loyalty',
+  '/admin/themes',
+  '/admin/plugins',
+  '/admin/plugins/:pluginId(/*path)',
 ]);
 
 /**
  * Whether `href` (a path, with or without query and hash) matches one of
- * `patterns`, where a `:name` segment matches any single segment.
+ * `patterns`, where a `:name` segment matches any single segment and an
+ * optional `(/*name)` tail matches any further segments.
  *
  * @param {Iterable<string>} patterns
  * @param {string} href
@@ -74,9 +78,12 @@ export const REMIX_ADMIN_PAGES = Object.freeze([
 export function matchesAdminPattern(patterns, href) {
   const segments = href.split(/[?#]/)[0].split('/');
   for (const pattern of patterns) {
-    const parts = pattern.split('/');
+    const tail = pattern.match(/\(\/\*\w*\)$/);
+    const parts = (tail ? pattern.slice(0, tail.index) : pattern).split('/');
     if (
-      parts.length === segments.length &&
+      (tail
+        ? segments.length >= parts.length
+        : parts.length === segments.length) &&
       parts.every(
         (part, index) =>
           part === segments[index] ||

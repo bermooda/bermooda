@@ -33,6 +33,9 @@ describe('the admin pages Remix serves', () => {
     expect(isRemixAdminPage('/admin/reviews?status=all#top')).toBe(true);
     expect(isRemixAdminPage('/admin/orders')).toBe(false);
     expect(isRemixAdminPage('/admin/dashboard/extra')).toBe(false);
+    expect(isRemixAdminPage('/admin/plugins/meilisearch')).toBe(true);
+    expect(isRemixAdminPage('/admin/plugins/meilisearch/indexes/1')).toBe(true);
+    expect(isRemixAdminPage('/admin/plugins/')).toBe(false);
     expect(isRemixAdminPath('/admin/reports')).toBe(true);
   });
 
