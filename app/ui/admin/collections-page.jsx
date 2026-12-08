@@ -17,8 +17,8 @@ import {
 } from '#/ui/admin/public/collection-type';
 import { ConfirmButton } from '#/ui/admin/public/confirm-button';
 import { FormSection } from '#/ui/admin/public/form-section';
+import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table';
 import { SearchField } from '#/ui/admin/search-field';
-import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/table';
 import { Toolbar, ToolbarGroup } from '#/ui/admin/toolbar';
 import { getT } from '#/ui/app-context';
 import { Field, Input, Select, Textarea } from '#/ui/public/form';

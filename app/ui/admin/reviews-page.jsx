@@ -7,7 +7,7 @@ import { EmptyState } from '#/ui/admin/empty-state';
 import { FilterPills } from '#/ui/admin/filter-pills';
 import { PageHeader } from '#/ui/admin/page-header';
 import { Pagination } from '#/ui/admin/pagination';
-import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/table';
+import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table';
 import { Toolbar, ToolbarGroup } from '#/ui/admin/toolbar';
 import { getT } from '#/ui/app-context';
 import { StarIcon } from '#/ui/public/icons/outline-24';

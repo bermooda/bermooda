@@ -7,10 +7,10 @@ import { OrderStatusBadge } from '#/ui/admin/badge';
 import { EmptyState } from '#/ui/admin/empty-state';
 import { formatShortDate } from '#/ui/admin/format';
 import { PageHeader } from '#/ui/admin/page-header';
+import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table';
 import { adminLinkProps } from '#/ui/admin/remix-paths';
 import { AdminSlotBlocks } from '#/ui/admin/slot-blocks';
 import { Stat } from '#/ui/admin/stat';
-import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/table';
 import { getFormatPrice, getT } from '#/ui/app-context';
 import {
   ArchiveBoxXMarkIcon,
