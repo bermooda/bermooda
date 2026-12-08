@@ -165,3 +165,24 @@ The [plugin guide](../plugins.md#contract-2-remixcomponent) has the details and 
 - `createAppRouter` takes a `notFound` handler (the storefront 404 page by default).
 - `#/libs/auth/customer-client` (the browser customer auth client) is gone, and the shop no longer depends on `@stripe/react-stripe-js` or `@stripe/stripe-js`: the Stripe island ships with the theme.
 - `parseShippingAddressSnapshot` also reads the order field `shippingAddressJson`, so order pages show the shipping address.
+
+## Phase 5: The admin on Remix
+
+The admin moves to Remix one nav group at a time. Its design does not change. Until the last group moves, the admin pages that are still React keep working inside the React shell; this section grows with each group.
+
+### Sign-in and password pages
+
+`/admin` (sign-in, and onboarding before the first admin exists), `/admin/login`, `/admin/forgot-password`, `/admin/reset-password`, `/admin/verify-2fa` and `/admin/logout` are Remix pages.
+
+#### Shop owners
+
+- **Admin sign-in works without JavaScript.** The form posts to `/admin`, which signs in on the server and redirects to `returnTo` (admin URLs only) or the dashboard, or to `/admin/verify-2fa` for accounts with two-factor authentication. After a failed sign-in the page shows the error with the email filled in and the password field empty.
+- **A password reset link that is unknown or already used** now says the token is invalid or expired. It said "Something went wrong" and sent an error alert before.
+- The two-factor page sends the code when it loads, verifies it and resends it (60-second cooldown) as before, from the browser through the admin auth API (`/admin/auth/two-factor/*`).
+- Sign-in attempts count toward the `auth` rate limit, as before. Password reset requests and new passwords posted to `/admin/forgot-password` and `/admin/reset-password` now count toward it too.
+
+#### Custom code
+
+- The React route modules `app/routes/admin/{index,login,logout,forgot-password,reset-password,verify-2fa}.jsx` and `app/routes/admin/public/_layout.jsx`, and `#/components/auth/auth-layout`, `#/components/auth/otp-input` and `#/components/ui/logo` are gone. The pages are in `app/ui/admin/` (`auth-pages.jsx`, `auth-layout.jsx`, `logo.jsx`, `public/alert.jsx`, `public/verify-2fa-form.jsx`), their handlers in `app/routes/admin/*.js` (group: `app/routes/admin/_public-layout.js`).
+- `authenticate()` (`#/libs/auth/admin/index.server`) redirects to sign-in with React Router's `redirectDocument`, so a React admin page whose session expired loads the Remix sign-in page as a document.
+- React admin code that links to one of these URLs needs a document load (`<Link reloadDocument>` or a plain `<a>`): React Router no longer knows them.

@@ -1,7 +1,7 @@
 import { betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { twoFactor } from 'better-auth/plugins';
-import { redirect } from 'react-router';
+import { redirectDocument } from 'react-router';
 import { createContextKey } from 'remix/router';
 
 import config, { PLATFORM_NAME } from '#/libs/config';
@@ -167,7 +167,8 @@ export async function adminAuthMiddleware(context, next) {
  *
  * @param {Request} request - The incoming request
  * @returns {Promise<{user: object}>}
- * @throws {Response} Redirects to login if not authenticated
+ * @throws {Response} Redirects to login if not authenticated. The redirect
+ *   asks React Router for a document load: the sign-in page is a Remix page.
  */
 export async function authenticate(request) {
   try {
@@ -176,7 +177,10 @@ export async function authenticate(request) {
     });
 
     if (!session || !session?.user) {
-      throw redirect(buildLoginRedirectUrl('/admin/login', request), 302);
+      throw redirectDocument(
+        buildLoginRedirectUrl('/admin/login', request),
+        302
+      );
     }
 
     return session;
@@ -186,6 +190,6 @@ export async function authenticate(request) {
     }
 
     logger.error({ err: error }, 'Admin authentication error');
-    throw redirect('/admin/login', 302);
+    throw redirectDocument('/admin/login', 302);
   }
 }

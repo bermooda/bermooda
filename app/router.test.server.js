@@ -42,9 +42,7 @@ describe('createAppRouter', () => {
     const router = createAppRouter({ fallback, clientDir, notFound });
 
     for (const path of [
-      '/admin',
       '/admin/products?x=1',
-      '/admin.data',
       '/admin/products.data',
       '/__manifest?p=%2Fadmin',
     ]) {
@@ -53,7 +51,7 @@ describe('createAppRouter', () => {
         `fallback ${new URL(path, 'http://shop.test').pathname}`
       );
     }
-    expect(fallback).toHaveBeenCalledTimes(5);
+    expect(fallback).toHaveBeenCalledTimes(3);
   });
 
   it('answers every other unknown URL with the storefront 404', async () => {
@@ -111,18 +109,18 @@ describe('createAppRouter', () => {
       },
     });
 
-    const response = await router.fetch('http://shop.test/admin');
+    const response = await router.fetch('http://shop.test/admin/orders');
 
     expect(response.status).toBe(500);
     expect(await response.text()).toBe('Internal Server Error');
     expect(logger.error).toHaveBeenCalledWith(
-      expect.objectContaining({ source: 'GET /admin' }),
+      expect.objectContaining({ source: 'GET /admin/orders' }),
       'Unhandled request error'
     );
     expect(sendErrorAlert).toHaveBeenCalledWith(
       expect.objectContaining({
         message: 'secret database detail',
-        source: 'GET /admin',
+        source: 'GET /admin/orders',
       })
     );
   });
@@ -177,7 +175,7 @@ describe('createAppRouter', () => {
     });
 
     const response = await router.fetch(
-      new Request('http://shop.test/admin', {
+      new Request('http://shop.test/admin/orders', {
         headers: { Accept: 'text/html,application/xhtml+xml,*/*;q=0.8' },
       })
     );
@@ -203,7 +201,7 @@ describe('createAppRouter', () => {
       });
 
       const response = await router.fetch(
-        new Request('http://shop.test/admin', {
+        new Request('http://shop.test/admin/orders', {
           headers: { Accept: 'text/html' },
         })
       );
@@ -228,7 +226,7 @@ describe('createAppRouter', () => {
         },
       });
       const response = await router.fetch(
-        new Request('http://shop.test/admin', {
+        new Request('http://shop.test/admin/orders', {
           headers: { Accept: 'text/html' },
         })
       );
