@@ -2,6 +2,7 @@ import path from 'node:path';
 
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { clientEntry } from 'remix/component';
 import { renderToString } from 'remix/component/server';
 import { describe, expect, it } from 'vitest';
 
@@ -43,6 +44,25 @@ describe('generated icons', () => {
       }
     });
   }
+
+  it('survive being island props (no unsafeHTML)', async () => {
+    const Island = clientEntry(import.meta.url, function Island(handle) {
+      return () => <span>{handle.props.children}</span>;
+    });
+    const html = await renderToString(
+      <Island>
+        <outline24.TrashIcon className="h-4 w-4" />
+      </Island>
+    );
+    const data = JSON.parse(
+      html.match(
+        /<script type="application\/json" id="rmx-data">(.*?)<\/script>/
+      )[1]
+    );
+    const [island] = Object.values(data.h);
+    expect(island.props.children.type).toBe('svg');
+    expect(island.props.children.props.children[0].type).toBe('path');
+  });
 
   it('let props override the defaults', async () => {
     const html = await renderToString(
