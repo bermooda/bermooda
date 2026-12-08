@@ -17,7 +17,7 @@ sources in sibling repos (`../plugin-resend`, `../plugin-sendgrid`,
 
 | Use case | Import | Notes |
 | ----- | --- | ----- |
-| Send a named template | `sendWelcomeEmail`, `sendOrderConfirmationEmail`, … from `#/emails/index.server` | Renders React Email → HTML, then active provider |
+| Send a named template | `sendWelcomeEmail`, `sendOrderConfirmationEmail`, … from `#/emails/index.server` | Renders the `remix/component` template → HTML, then active provider |
 | Raw HTML send | `sendEmail` from `#/libs/email/index.server` | Low-level; uses Nodemailer unless an email plugin is active |
 | Custom / plugin provider | `defineProvider('email', { name, send })` | Enable under Admin → Plugins (exclusive with other email plugins) |
 

@@ -1,33 +1,33 @@
 ---
-description: Rules for organizing React components in app/components and app/themes
-globs: app/components/**/*.jsx,app/components/**/*.js,app/themes/**/*.jsx
+description: Rules for Remix UI in app/ui, themes and emails
+globs: app/ui/**/*.jsx,app/ui/**/*.js,app/themes/**/*.jsx,app/emails/**/*.jsx
 alwaysApply: false
 ---
 
-# Component organization (minimal)
+# UI (minimal)
 
-Keep component rules short and practical. Favor existing patterns in nearby files.
+All UI is `remix/component` (not React); the root `tsconfig.json` sets the JSX runtime, themes ship their own. Read [app/ui/README.md](mdc:app/ui/README.md) before adding a primitive or island. Favor existing patterns in nearby files.
 
 ## Placement
 
-- Reusable primitives in `app/components/ui/`.
-- Admin back-office UI in `app/components/admin/`.
-- Shared auth chrome in `app/components/auth/`.
-- Shared cross-surface components in `app/components/` (e.g. `slot-blocks.jsx`).
-- **Storefront page UI** in `app/themes/<name>/components/` (not `app/components/`).
-- Keep route-level data loading/mutations in routes and `app/core`, not in shared UI primitives.
+- UI kit primitives and islands in `app/ui/public/`; icons from `#/ui/public/icons/` (`npm run icons:generate` after importing a new one).
+- Admin back-office pages in `app/ui/admin/`, their islands in `app/ui/admin/public/`.
+- Shared page chrome (document, error and 404 pages) in `app/ui/`; storefront page plumbing in `app/ui/storefront/`.
+- **Storefront page UI** in `app/themes/<name>/components/`, not in `app/ui/`.
+- Email templates in `app/emails/`.
+- Keep data loading and mutations in route handlers and `app/core`, not in UI components.
 
 ## Boundaries
 
-- `ui` components should be presentation-focused and reusable.
-- Feature components can compose UI components and local hooks.
+- Components render on the server. An island (`clientEntry`, in a `public/` folder) is the only code the browser runs: keep it small and pass it serializable props.
+- The asset server serves only `public/` folders, never `*.server.*` or tests.
+- Read per-request values with `getT(handle)`, `getLocale(handle)`, `getFormatPrice(handle)` (`#/ui/app-context.jsx`; themes via `#/core/storefront/sdk.js`).
 - Move business workflows to `app/core` when logic grows beyond view orchestration.
-- Theme components receive data via props/loaders; do not import `app/core/*.server` modules from theme code.
+- Theme components receive data via props; do not import `app/core/*.server` modules from theme code.
 
 ## Naming and imports
 
-- Component file names are lowercase and hyphenated.
-- Use PascalCase for component function names.
-- In `app/components/`, use `#/*` imports that name the file (`#/core/index.js`).
-- In `app/themes/<slug>/`, import sibling theme modules with relative paths; keep `#/…` for core app modules (`#/core`, `#/components`, `#/libs`, etc.).
-- Document component props with JSDoc (`@param {Object} props` + per-prop lines) — follow `app/components/admin/` patterns; see [jsdoc-types.mdc](mdc:.cursor/rules/jsdoc-types.mdc).
+- File names are lowercase and hyphenated; component functions are PascalCase.
+- Use `#/*` imports that name the file (`#/ui/public/button.jsx`).
+- In `app/themes/<slug>/`, import sibling theme modules with relative paths; keep `#/…` for core app modules (`#/core`, `#/ui`, `#/libs`, etc.).
+- Document component props with JSDoc — follow `app/ui/admin/` patterns; see [jsdoc-types.mdc](mdc:.cursor/rules/jsdoc-types.mdc).

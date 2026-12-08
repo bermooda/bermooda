@@ -1,58 +1,50 @@
 ---
-description: Use when updating an existing React Router route module (legacy; new routes are Remix v3 handlers). Explains the routing file structure.
-globs: app/routes/**/*
+description: Route handlers (Remix v3 controllers), the route map and route groups
+globs: app/routes/**/*,app/routes.js,app/router.js
 alwaysApply: false
 ---
 
-# Route handling
+# Routes
 
-## File layout (this repo)
+Every URL is a Remix v3 handler. For Remix APIs, read `node_modules/remix/INDEX.md` and `node_modules/remix/guides/`.
 
-Do **not** use React Router filename dot routing (e.g. avoid `account.orders.jsx`). Prefer nested directories.
+## Route map
+
+The named export `routes` of [app/routes.js](mdc:app/routes.js) names every URL. It mirrors the file tree under `app/routes/`, and a node's leaves are its methods (`index`/`show` GET, `create`/`action` POST, `update` PATCH, `replace` PUT, `destroy` DELETE). Add a URL there first.
+
+## Handlers
+
+- Each handler module (`.js`) default-exports `createController(routes.<node>, { middleware?, actions })`. Keep it thin: parse the request, call `app/core/*`, render a page or return a response.
+- A route group's layout module (`_layout.js`, or `_public-layout.js` / `_signed-in-layout.js` under `admin/`) exports the group's `middleware` and `controllers`; [app/router.js](mdc:app/router.js) maps them. `mapController` answers methods a controller lacks with `405` + `Allow`.
+- Return error responses, never throw them.
+- Admin pages render with `renderAdminPage` (`#/ui/admin/page.server.jsx`), storefront pages with the helpers in `#/ui/storefront/page.server.jsx`. Forms post back to the same URL: redirect after success, or re-render with `actionData` and a `4xx` status.
+- Route tests send requests through the whole router with `fetchApp` from `#/test/helpers/router.js`.
+- JSDoc exported route helpers (parsers, serializers) — see [jsdoc-types.mdc](mdc:.cursor/rules/jsdoc-types.mdc).
+
+## File layout
 
 | Rule | Example |
 |------|---------|
-| Nested paths are directories | `storefront/account/orders.jsx`, not `storefront/account.orders.jsx` |
-| Only layout files use a leading `_` | `storefront/_layout.jsx`, `storefront/account/_layout.jsx` |
-| Index routes are plain `index.jsx` | `storefront/account/index.jsx` (never `_index.jsx`) |
-| Dynamic segments stay in the filename | `webhooks/$provider.jsx` |
-| No `.server` in route or test filenames | e.g. `webhooks/$provider.jsx` and `webhooks/$provider.test.jsx` — not `$provider.server.jsx` or `$provider.test.server.jsx` (use `#/libs/*.server` for server-only helpers) |
-
-Configure explicit URLs in [app/routes.js](mdc:app/routes.js) to match this tree.
+| Nested paths are directories | `storefront/account/orders.js`, not `storefront/account.orders.js` |
+| Only layout modules use a leading `_` | `storefront/_layout.js`, `admin/_signed-in-layout.js` |
+| Index routes are plain `index.js` | `admin/menus/index.js` (never `_index.js`) |
+| Dynamic segments stay in the filename | `webhooks/$provider.js`, `admin/products/$id.js` |
+| No `.server` in route or test filenames | `webhooks/$provider.test.js` (use `#/libs/*.server.js` or `app/core` for server-only helpers) |
 
 ## Route surfaces
 
 | Directory | Purpose |
 | --------- | ------- |
-| `app/routes/storefront/` | Customer-facing shop (loaders call `app/core/*`, render theme components) |
-| `app/routes/admin/` | Merchant back office (`app/components/admin/`) |
-| `app/routes/api/v1/` | Public storefront REST API (Remix handlers) |
-| `app/routes/api/admin/v1/` | Admin REST API, API-key auth (Remix handlers) |
-| `app/routes/webhooks/` | Inbound provider webhooks (Remix handler) |
-| `app/routes/auth/` | better-auth handlers (Remix handlers) |
+| `app/routes/storefront/` | Customer-facing shop (calls `app/core/storefront/*`, renders the active theme) |
+| `app/routes/admin/` | Merchant back office (pages in `app/ui/admin/`) |
+| `app/routes/api/v1/` | Public storefront REST API |
+| `app/routes/api/admin/v1/` | Admin REST API, API-key auth |
+| `app/routes/webhooks/` | Inbound provider webhooks |
+| `app/routes/auth/` | better-auth handlers |
 
-`/health`, `/robots.txt`, `/sitemap.xml`, `/api/set-locale` and `/api/set-currency` are Remix handlers too.
-
-## Native Remix handlers
-
-- **Native Remix handlers** live in `app/routes/**` next to the legacy modules. The named export `routes` of `app/routes.js` is the Remix route map; it mirrors the file tree, and a node's leaves are its methods (`index`/`show` GET, `create`/`action` POST, `update` PATCH, `replace` PUT, `destroy` DELETE). Each handler module (`.js`) default-exports `createController(routes.<node>, { middleware?, actions })`; a group's `_layout.js` exports its `middleware` and `controllers`; `app/router.js` maps them (`mapController` answers missing methods with `405` + `Allow`). Return error responses, never throw them. Route tests use `fetchApp` from `#/test/helpers/router`. A URL that moves leaves the React Router config in the same change.
-
-Plugin pages use static dispatchers: `admin/plugins/$pluginId.jsx`, `storefront/apps/$pluginId.jsx`.
+`/health`, `/robots.txt`, `/sitemap.xml`, `/api/set-locale` and `/api/set-currency` are handlers too. Plugin pages use static dispatchers: `admin/plugins/$pluginId.js`, `storefront/apps/$pluginId.js`.
 
 See [ecommerce-architecture.mdc](mdc:.cursor/rules/ecommerce-architecture.mdc) for layering details.
-
-## Conventions
-
-- Configure route paths in [app/routes.js](mdc:app/routes.js).
-- Route modules should default-export a route component function (typically `PascalCaseRoute` naming).
-- Export `meta` when the page should set title/metadata.
-
-## Data and mutations
-
-- Read data in `loader`.
-- Handle mutations in `action`, typically from `<Form>` or `fetcher` submissions.
-- Call `app/core/*` for domain logic; keep routes thin.
-- JSDoc any exported route helpers (parsers, serializers) — see [jsdoc-types.mdc](mdc:.cursor/rules/jsdoc-types.mdc).
 
 ## Auth and errors
 
@@ -60,14 +52,14 @@ Dual auth — admin/staff and customers are separate better-auth instances. See 
 
 | Area | Protection |
 | ---- | ---------- |
-| Admin (`/admin/*`) | `authenticate(request)` in layout loaders; Remix controllers use `adminAuthMiddleware` from `#/libs/auth/admin/index.server` |
-| Customer account (`/account/*`) | `getCustomerSession(request)` in layout loaders; Remix controllers use `customerAuthMiddleware` from `#/libs/auth/customer/index.server` |
+| Admin pages (`/admin/*`) | `adminAuthMiddleware` (`#/libs/auth/admin/index.server.js`), applied by the signed-in admin group |
+| Admin API (`/api/admin/v1/*`) | API keys (`adminApiKeyMiddleware`, `#/core/api-keys/middleware.server.js`), applied by its group |
+| Customer account (`/account/*`) | The account group's middleware redirects without a customer session; elsewhere `customerAuthMiddleware` (`#/libs/auth/customer/index.server.js`) |
 
-In loader/action `catch` blocks, return `handleError` from `#/libs/error/index.server` (logs + production alert via `#/libs/alerting/index.server`).
-For background jobs or direct alerts, use `sendErrorAlert` / `sendAlertMessage` from `#/libs/alerting/index.server`. See [alerting.mdc](mdc:.cursor/rules/alerting.mdc).
+In a handler's `catch` block, call `handleError` from `#/libs/error/index.server.js` (logs + production alert via `#/libs/alerting/index.server.js`); it returns `dataWithStatus({ error, success: false }, status)`. For background jobs or direct alerts, use `sendErrorAlert` / `sendAlertMessage` from `#/libs/alerting/index.server.js`. See [alerting.mdc](mdc:.cursor/rules/alerting.mdc).
 
 ## Boundaries
 
-- Keep route orchestration in route modules.
-- Move reusable UI to `app/components` (admin) or `app/themes/<name>/components/` (storefront).
+- Keep route orchestration in handler modules.
+- Put page UI in `app/ui/` (admin, shared) or `app/themes/<name>/components/` (storefront).
 - Move domain workflows to `app/core`.
