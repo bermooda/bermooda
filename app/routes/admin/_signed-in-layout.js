@@ -50,6 +50,10 @@ import plugins from '#/routes/admin/plugins/index';
 import priceList from '#/routes/admin/price-lists/$id';
 import priceLists from '#/routes/admin/price-lists/index';
 import priceListsNew from '#/routes/admin/price-lists/new';
+import product from '#/routes/admin/products/$id';
+import productMerchandising from '#/routes/admin/products/$id/merchandising';
+import products from '#/routes/admin/products/index';
+import productsNew from '#/routes/admin/products/new';
 import quote from '#/routes/admin/quotes/$id';
 import quotes from '#/routes/admin/quotes/index';
 import quotesNew from '#/routes/admin/quotes/new';
@@ -100,6 +104,10 @@ export const controllers = [
   [routes.admin.discounts, discounts],
   [routes.admin.discounts.new, discountsNew],
   [routes.admin.discounts.$id, discount],
+  [routes.admin.products, products],
+  [routes.admin.products.new, productsNew],
+  [routes.admin.products.$id, product],
+  [routes.admin.products.$id.merchandising, productMerchandising],
   [routes.admin.categories, categories],
   [routes.admin.categories.new, categoriesNew],
   [routes.admin.categories.$id, category],
