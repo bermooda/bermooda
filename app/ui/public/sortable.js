@@ -132,7 +132,8 @@ export function createSortable(handle, options) {
 
   /**
    * Pointer drag: the row follows the pointer's position among its siblings'
-   * vertical midpoints.
+   * vertical midpoints. The listeners sit on the document, not the grip:
+   * moving the row moves the grip in the DOM, which ends its pointer capture.
    *
    * @param {PointerEvent} event
    * @param {string} id
@@ -141,14 +142,15 @@ export function createSortable(handle, options) {
     const list = options.list();
     if (options.disabled?.() || event.button !== 0 || !list) return;
     event.preventDefault();
-    const grip = /** @type {HTMLElement} */ (event.currentTarget);
-    grip.setPointerCapture(event.pointerId);
+    const doc = list.ownerDocument;
+    const pointerId = event.pointerId;
     const start = options.siblings(id).join();
     active = id;
     handle.update();
 
     /** @param {PointerEvent} move */
     const onMove = (move) => {
+      if (move.pointerId !== pointerId) return;
       const siblings = options.siblings(id);
       const rows = siblings
         .map((rowId) =>
@@ -165,10 +167,12 @@ export function createSortable(handle, options) {
       }
       if (moveTo(id, index)) handle.update();
     };
-    const onUp = () => {
-      grip.removeEventListener('pointermove', onMove);
-      grip.removeEventListener('pointerup', onUp);
-      grip.removeEventListener('pointercancel', onUp);
+    /** @param {PointerEvent} up */
+    const onUp = (up) => {
+      if (up.pointerId !== pointerId) return;
+      doc.removeEventListener('pointermove', onMove);
+      doc.removeEventListener('pointerup', onUp);
+      doc.removeEventListener('pointercancel', onUp);
       active = null;
       handle.update();
       if (start !== options.siblings(id).join()) {
@@ -176,9 +180,9 @@ export function createSortable(handle, options) {
         options.commit(id);
       }
     };
-    grip.addEventListener('pointermove', onMove);
-    grip.addEventListener('pointerup', onUp);
-    grip.addEventListener('pointercancel', onUp);
+    doc.addEventListener('pointermove', onMove);
+    doc.addEventListener('pointerup', onUp);
+    doc.addEventListener('pointercancel', onUp);
   }
 
   return {
