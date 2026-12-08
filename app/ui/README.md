@@ -117,7 +117,6 @@ pending state). With `npm run dev:server` running:
 
 ```sh
 npm run visual:ui -- check      # drives every primitive in Chromium
-npm run visual:ui -- fidelity   # editor form vs. the same form from the React admin components
 npm run visual:ui -- capture --out artifacts/ui-visual/baseline
 npm run visual:ui -- compare artifacts/ui-visual/baseline artifacts/ui-visual/candidate
 ```

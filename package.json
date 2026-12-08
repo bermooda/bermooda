@@ -38,7 +38,7 @@
     "extensions:install": "node scripts/install-default-extensions.mjs",
     "extensions:install-deps": "node scripts/install-extension-deps.mjs",
     "visual:admin": "node scripts/admin-visual-baseline.mjs",
-    "visual:ui": "node --import ./scripts/node-loader/register.mjs scripts/ui-kit-visual.mjs",
+    "visual:ui": "node scripts/ui-kit-visual.mjs",
     "icons:generate": "node scripts/generate-icons.mjs && oxfmt app/ui/public/icons",
     "contract:record": "node --env-file-if-exists=.env scripts/http-contract.mjs record",
     "contract:verify": "node --env-file-if-exists=.env scripts/http-contract.mjs verify"
