@@ -11,6 +11,7 @@ vi.mock('#/libs/alerting/index.server', () => ({
 import logger from '#/utils/logger.server';
 import { sendErrorAlert } from '#/libs/alerting/index.server';
 import {
+  adminFormErrorMessage,
   handleAdminActionError,
   parseAdminSearchParams,
   parseAdminUiPagination,
@@ -78,5 +79,37 @@ describe('admin-ui helpers', () => {
     expect(() =>
       handleAdminActionError(response, { source: 'admin.test' })
     ).toThrow(response);
+  });
+  it('adminFormErrorMessage keeps domain messages and hides the rest', () => {
+    const opts = { message: 'Could not save plan.', source: 'test' };
+    const domain = Object.assign(new Error('Plan name is required.'), {
+      code: 'PLAN_NAME_REQUIRED',
+    });
+    expect(adminFormErrorMessage(domain, opts)).toBe('Plan name is required.');
+    expect(
+      adminFormErrorMessage(
+        Object.assign(new Error('x'), { code: 'P2002' }),
+        opts
+      )
+    ).toBe('A record with that value already exists.');
+    expect(logger.error).not.toHaveBeenCalled();
+
+    const prisma = Object.assign(new Error('Foreign key failed'), {
+      code: 'P2003',
+    });
+    expect(adminFormErrorMessage(prisma, opts)).toBe('Could not save plan.');
+    expect(adminFormErrorMessage(new Error('db down'), opts)).toBe(
+      'Could not save plan.'
+    );
+    for (const code of [
+      'ECONNREFUSED',
+      'ERR_INVALID_ARG_TYPE',
+      'SQLITE_BUSY',
+    ]) {
+      const system = Object.assign(new Error(`connect ${code}`), { code });
+      expect(adminFormErrorMessage(system, opts)).toBe('Could not save plan.');
+    }
+    expect(logger.error).toHaveBeenCalledTimes(5);
+    expect(sendErrorAlert).toHaveBeenCalledTimes(5);
   });
 });

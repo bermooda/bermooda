@@ -3,6 +3,7 @@
 import logger from '#/utils/logger.server';
 import { sendErrorAlert } from '#/libs/alerting/index.server';
 import { buildHandleErrorAlert } from '#/libs/alerting/shared/index.server';
+import { handleError } from '#/libs/error/index.server';
 import { parseListPagination } from '#/libs/prisma/pagination/index.server';
 
 /**
@@ -88,4 +89,34 @@ export function handleAdminActionError(
     error: resolvedMessage,
     ...(intent !== undefined ? { intent } : {}),
   };
+}
+
+/** Codes of domain errors (`PLAN_NAME_REQUIRED`), whose messages are for users. */
+const DOMAIN_ERROR_CODE = /^[A-Z][A-Z0-9_]*$/;
+/** Codes from Prisma, Node, undici and SQLite: their messages stay internal. */
+const SYSTEM_ERROR_CODE = /^(P\d{4}|E[A-Z]+|ERR_\w+|UND_ERR_\w+|SQLITE_\w+)$/;
+
+/**
+ * The message an admin form shows for a failed save: a domain error's own
+ * message (errors with a `code` such as `PLAN_NAME_REQUIRED`), the duplicate
+ * message for a unique constraint (`P2002`), otherwise `message` after the
+ * error is logged and alerted (`handleError`): Prisma, Node and database
+ * errors never reach the page.
+ *
+ * @param {unknown} err
+ * @param {{ message: string, source: string, metadata?: Record<string, unknown> }} opts
+ * @returns {string}
+ */
+export function adminFormErrorMessage(err, { message, source, metadata }) {
+  const code = /** @type {{ code?: unknown }} */ (err)?.code;
+  if (code === 'P2002') return 'A record with that value already exists.';
+  if (
+    typeof code === 'string' &&
+    DOMAIN_ERROR_CODE.test(code) &&
+    !SYSTEM_ERROR_CODE.test(code)
+  ) {
+    return /** @type {Error} */ (err).message;
+  }
+  return handleError(err, { message, source, metadata, userMessage: message })
+    .data.error;
 }
