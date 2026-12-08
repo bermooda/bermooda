@@ -140,6 +140,14 @@ describe('auth isolation', () => {
     expect(adminAuth._cfg?.basePath).toBe('/admin/auth');
   });
 
+  it('admin sessions carry the role, which clients cannot set', async () => {
+    const { adminAuth } = await import('#/libs/auth/admin/index.server');
+    expect(adminAuth._cfg?.user?.additionalFields?.role).toMatchObject({
+      type: ['admin', 'staff'],
+      input: false,
+    });
+  });
+
   it('customer instance uses /account/auth base path', async () => {
     const { customerAuth } = await import('#/libs/auth/customer/index.server');
     expect(customerAuth._cfg?.basePath).toBe('/account/auth');

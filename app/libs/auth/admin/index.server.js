@@ -86,6 +86,12 @@ export const adminAuth = betterAuth({
     changeEmail: {
       enabled: true,
     },
+    // `session.user.role` feeds the permission checks (`requirePermission`);
+    // without it every admin was refused. Only the app sets it (`Role` in
+    // schema.prisma; new users default to staff).
+    additionalFields: {
+      role: { type: ['admin', 'staff'], required: false, input: false },
+    },
   },
 
   socialProviders: buildSocialProvidersConfig(),

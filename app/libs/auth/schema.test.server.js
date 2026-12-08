@@ -64,7 +64,41 @@ function prismaModelName(modelName) {
   return modelName.charAt(0).toUpperCase() + modelName.slice(1);
 }
 
+/**
+ * The values of each enum in schema.prisma.
+ *
+ * @returns {Map<string, string[]>}
+ */
+function readPrismaEnums() {
+  const schema = readFileSync(resolve('prisma/schema.prisma'), 'utf8');
+  const enums = new Map();
+  for (const [, name, body] of schema.matchAll(/^enum (\w+) \{\n([^}]*)\}/gm)) {
+    enums.set(
+      name,
+      body
+        .split('\n')
+        .map((line) => line.trim())
+        .filter((line) => /^\w+$/.test(line))
+    );
+  }
+  return enums;
+}
+
 const models = readPrismaModels();
+const enums = readPrismaEnums();
+
+/**
+ * The Prisma enums whose values are exactly `values` (a Better Auth field
+ * typed as a list of literals).
+ *
+ * @param {string[]} values
+ */
+function enumsWithValues(values) {
+  const wanted = [...values].sort().join();
+  return [...enums]
+    .filter(([, members]) => [...members].sort().join() === wanted)
+    .map(([name]) => name);
+}
 
 describe.each([
   ['admin', adminAuth],
@@ -90,8 +124,9 @@ describe.each([
         const field = model.get(name);
         expect(field, label).toBeDefined();
 
+        // A list of literals is a string column or a Prisma enum of them.
         const types = Array.isArray(attr.type)
-          ? ['String']
+          ? ['String', ...enumsWithValues(attr.type)]
           : PRISMA_TYPES[attr.type];
         expect(types, `${label} type`).toContain(field.type);
 
