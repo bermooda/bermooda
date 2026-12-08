@@ -3,12 +3,12 @@
 //
 // - the named export `routes`: URLs served by native Remix handlers, wired to
 //   their controllers in app/router.js;
-// - the default export: the legacy React Router config for everything else.
+// - the default export: the legacy React Router config, empty now that every
+//   page is a Remix route.
 //
-// A URL is in exactly one of them. This module imports only packages, so
-// scripts/lib/route-patterns.mjs can load it with plain Node.
+// This module imports only packages, so scripts/lib/route-patterns.mjs can
+// load it with plain Node.
 
-import { layout, prefix } from '@react-router/dev/routes';
 import { del, get, patch, post, put, route as remixRoute } from 'remix/routes';
 
 /**
@@ -864,18 +864,12 @@ export const routes = remixRoute({
 });
 
 /**
- * React Router config (legacy). For more route config examples, see:
- * https://reactrouter.com/start/framework/routing
+ * React Router config (legacy): empty, now that Remix serves every page.
+ * React Router answers only `/__manifest` until Phase 6 removes it.
  *
  * @type {import('@react-router/dev/routes').RouteConfigEntry[]}
  */
-export default [
-  // Admin panel
-  ...prefix('admin', [
-    // Authenticated admin routes
-    layout('routes/admin/_layout.jsx', []),
-  ]),
-];
+export default [];
 
 /**
  * Routes that should be indexed by search engines (SEO).

@@ -34,24 +34,23 @@ afterEach(() => {
 });
 
 describe('createAppRouter', () => {
-  it('hands the admin to the fallback (React Router)', async () => {
+  it('hands only the route discovery endpoint to the fallback (React Router)', async () => {
     const fallback = vi.fn(
       (/** @type {Request} */ request) =>
         new Response(`fallback ${new URL(request.url).pathname}`)
     );
     const router = createAppRouter({ fallback, clientDir, notFound });
 
-    for (const path of [
-      '/admin/nope?x=1',
-      '/admin/nope.data',
-      '/__manifest?p=%2Fadmin',
-    ]) {
-      const response = await router.fetch(`http://shop.test${path}`);
-      expect(await response.text(), path).toBe(
-        `fallback ${new URL(path, 'http://shop.test').pathname}`
-      );
+    const response = await router.fetch(
+      'http://shop.test/__manifest?p=%2Fadmin'
+    );
+    expect(await response.text()).toBe('fallback /__manifest');
+
+    for (const path of ['/admin/nowhere?x=1', '/admin/marketing.data']) {
+      const admin = await router.fetch(`http://shop.test${path}`);
+      expect(admin.status, path).toBe(404);
     }
-    expect(fallback).toHaveBeenCalledTimes(3);
+    expect(fallback).toHaveBeenCalledTimes(1);
   });
 
   it('answers every other unknown URL with the storefront 404', async () => {
@@ -125,8 +124,9 @@ describe('createAppRouter', () => {
     );
   });
 
-  it('answers admin URLs with the 404 page when there is no fallback', async () => {
-    const router = createAppRouter({ notFound });
+  it('answers unknown admin URLs with the plain 404 page', async () => {
+    const fallback = vi.fn(() => new Response('fallback'));
+    const router = createAppRouter({ fallback, notFound });
 
     const response = await router.fetch(
       new Request('http://shop.test/admin/nowhere', {
@@ -141,6 +141,7 @@ describe('createAppRouter', () => {
     expect(html).toContain(
       '<main class="container mx-auto p-4 pt-16"><h1>404</h1><p>The requested page could not be found.</p></main>'
     );
+    expect(fallback).not.toHaveBeenCalled();
   });
 
   it('serves browser modules from /_assets, never server or test files', async () => {
@@ -270,7 +271,7 @@ describe('createAppRouter', () => {
     });
 
     const response = await router.fetch(
-      new Request('http://shop.test/admin/app.js', {
+      new Request('http://shop.test/__manifest', {
         headers: { 'Accept-Encoding': 'gzip, deflate, br, zstd' },
       })
     );

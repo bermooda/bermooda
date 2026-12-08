@@ -3,10 +3,11 @@
 //
 // Native Remix routes are added here phase by phase: `routes` (app/routes.js)
 // names the URLs, and each handler module under app/routes/ default-exports
-// the controller for its node. The admin pages that have not moved yet go to
-// the legacy React Router app via `fallback`
-// (docs/superpowers/plans/2026-12-03-remix-v3-migration.md). Every other URL
-// nothing handles gets the storefront theme's 404 page.
+// the controller for its node. Only `/__manifest` still goes to the legacy
+// React Router app via `fallback`
+// (docs/superpowers/plans/2026-12-03-remix-v3-migration.md). Admin URLs no
+// page handles get the plain 404 page; every other URL nothing handles gets
+// the storefront theme's.
 
 import { constants as zlib } from 'node:zlib';
 
@@ -54,12 +55,10 @@ const ONE_HOUR = 'public, max-age=3600';
 export const BROTLI_QUALITY = 4;
 
 /**
- * URL patterns still served by the React Router app: the admin pages that
- * have not moved, their single-fetch data requests (`/admin/….data`) and the
- * lazy route discovery endpoint. Remix routes under `/admin/` are more
- * specific than `/admin/*path`, so they win.
+ * URL patterns still served by the React Router app: only its lazy route
+ * discovery endpoint, until Phase 6 removes it.
  */
-const FALLBACK_PATTERNS = ['/admin/*path', '/__manifest'];
+const FALLBACK_PATTERNS = ['/__manifest'];
 
 /**
  * Creates the app router.
@@ -114,6 +113,9 @@ export function createAppRouter({
   for (const pattern of FALLBACK_PATTERNS) {
     router.route('ANY', pattern, legacy);
   }
+  // Admin URLs no page handles get the plain 404 page, as under React Router,
+  // not the storefront theme's. Every admin route is more specific.
+  router.route('ANY', '/admin/*path', renderNotFoundPage);
 
   router.get(routes.assets, async (context) => {
     const response = await assets.fetch(context.request);
