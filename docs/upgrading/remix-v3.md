@@ -463,3 +463,23 @@ The shop's own code now runs on Node without import rewriting: every relative an
 - `handleError` (`#/libs/error/index.server.js`) returns `dataWithStatus({ error, success: false }, status)`, with the same `{ data, init: { status } }` shape as React Router's `data()` before. `isDataWithStatus(value)` recognizes it; nothing checks `type === 'DataWithResponseInit'` anymore.
 - `npm run icons:generate` reads the SVG files of the `heroicons` package (a dev dependency) instead of rendering `@heroicons/react`. It collects icon names from kit imports and keeps every icon a module already exports. `node scripts/generate-icons.mjs --check` compares the committed modules without writing them.
 - `fetchApp` (`#/test/helpers/router.js`) no longer sends unmatched admin URLs to a React Router stand-in (the router has had no fallback since 6.1).
+
+## Phase 7: Tests on `node:test`
+
+The tests run on Node's test runner (`node --test`) with `expect` from `remix/assert`; Vitest is gone. See [docs/testing.md](../testing.md).
+
+### Shop owners
+
+- `vitest`, `@vitest/coverage-v8` and `happy-dom` are no longer dependencies, and with them goes `vite`. Run `npm install` after updating.
+- `npm run test` runs `node --test` through `scripts/test.mjs`: every `app/**/*.test.*` and `scripts/**/*.test.mjs` file, each in its own process. Paths narrow the run (`npm run test -- app/core/cart`), and other arguments go to `node --test` (`--test-name-pattern=…`, `--test-update-snapshots`). `npm run test:node` is removed; `npm run test:watch` uses `node --test --watch`.
+- `npm run test:coverage` prints Node's coverage report for `app/core` and fails below 80 % lines, branches or functions. It no longer writes `coverage/`, and Node has no statements metric.
+- `vitest.config.js` and `app/test-setup.js` are deleted. `app/test/global-setup.js` sets `NODE_ENV=test` (unless set) and the in-memory queue database for every test file.
+
+### Theme and plugin authors
+
+- Nothing changes in the extension contract. The shop's `npm run test` no longer runs test files inside installed themes and plugins (`app/themes/<slug>/`, `app/plugins/<slug>/`), which Vitest's globs reached; test an extension in its own repository. bermooda's compatibility test of `@bermooda/plugin-resend` (`app/core/plugins/plugin-resend.test.server.js`) moved with the rest.
+
+### Custom code
+
+- Tests of your own code that use Vitest (`vi`, `vi.mock`, global `describe`/`it`) need Vitest back, or a move to `node:test`. The helpers that replace Vitest's are in `#/test/helpers/mock.js` (`fn`, `mockModule`, `importFresh`, `spyOn`, `stubEnv`, `stubGlobal`, `makePrismaMock`) and `#/test/helpers/expect.js` (nested `match.objectContaining`, `match.any`, … for `remix/assert`). `#/test/helpers/mocks.js` (the Vitest Prisma and logger mocks) is removed: use the same functions from `mock.js`.
+- `mockModule(specifier, exports)` must come before the import of the modules it affects; import those with `await import()`. An app module it replaces is not evaluated, and the exports it leaves out are `undefined`, as with a `vi.mock` factory; `{ actual: true }` keeps the real ones (`importOriginal`).
