@@ -6,12 +6,12 @@
 // manifest-driven settings form above it.
 
 import { Breadcrumbs } from '#/ui/admin/breadcrumbs.jsx';
+import { EditorActions } from '#/ui/admin/editor-actions.jsx';
 import { PageHeader } from '#/ui/admin/page-header.jsx';
 import { ErrorAlert, SuccessAlert } from '#/ui/admin/public/alert.jsx';
 import { FormSection } from '#/ui/admin/public/form-section.jsx';
 import { getT } from '#/ui/app-context.jsx';
 import { Field, Input, Select } from '#/ui/public/form.jsx';
-import { PendingButton } from '#/ui/public/pending-button.jsx';
 
 /**
  * @typedef {{
@@ -198,20 +198,12 @@ function PluginSettingsForm(handle) {
           </div>
         </form>
 
-        <div className="mt-6 mb-6 flex items-center justify-between gap-x-6">
-          <span />
-          <div className="flex items-center gap-x-6">
-            <a
-              href="/admin/plugins"
-              className="text-text text-sm/6 font-semibold transition-colors hover:opacity-80"
-            >
-              {t('admin.plugins.detail.cancel')}
-            </a>
-            <PendingButton form="plugin-settings-form">
-              {t('admin.plugins.detail.saveSettings')}
-            </PendingButton>
-          </div>
-        </div>
+        <EditorActions
+          cancelHref="/admin/plugins"
+          cancelLabel={t('admin.plugins.detail.cancel')}
+          form="plugin-settings-form"
+          submitLabel={t('admin.plugins.detail.saveSettings')}
+        />
       </>
     );
   };

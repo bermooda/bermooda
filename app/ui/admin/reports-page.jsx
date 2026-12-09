@@ -6,7 +6,9 @@
 
 import { Breadcrumbs } from '#/ui/admin/breadcrumbs.jsx';
 import { Card, CardHeader } from '#/ui/admin/card.jsx';
+import { EditorActions } from '#/ui/admin/editor-actions.jsx';
 import { PageHeader } from '#/ui/admin/page-header.jsx';
+import { NewLink } from '#/ui/admin/primary-link.jsx';
 import { ErrorAlert } from '#/ui/admin/public/alert.jsx';
 import { FormSection } from '#/ui/admin/public/form-section.jsx';
 import { Table, TBody, Td, Th, THead } from '#/ui/admin/public/table.jsx';
@@ -15,8 +17,6 @@ import { Toolbar } from '#/ui/admin/toolbar.jsx';
 import { getFormatPrice, getT } from '#/ui/app-context.jsx';
 import { Button } from '#/ui/public/button.jsx';
 import { Field, Input, Select } from '#/ui/public/form.jsx';
-import { PlusIcon } from '#/ui/public/icons/outline-24.js';
-import { PendingButton } from '#/ui/public/pending-button.jsx';
 
 /**
  * A report table in a card (`rows` of display values), or `empty`.
@@ -271,13 +271,11 @@ export function AdminReportsPage(handle) {
             title={t('admin.reports.index.csvExports')}
             description={t('admin.reports.index.csvExportsDescription')}
             action={
-              <a
+              <NewLink
                 href="/admin/reports/schedules/new"
-                className="bg-accent text-accent-fg hover:bg-accent-hover focus-visible:outline-accent inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-semibold shadow-sm transition focus-visible:outline focus-visible:outline-offset-2"
-              >
-                <PlusIcon className="h-4 w-4" />
-                {t('admin.reports.index.scheduleExport')}
-              </a>
+                label={t('admin.reports.index.scheduleExport')}
+                variant="card"
+              />
             }
           />
           <div className="flex flex-wrap gap-2">
@@ -473,20 +471,11 @@ export function AdminNewScheduledExportPage(handle) {
           </div>
         </form>
 
-        <div className="mt-6 mb-6 flex items-center justify-between gap-x-6">
-          <span />
-          <div className="flex items-center gap-x-6">
-            <a
-              href="/admin/reports"
-              className="text-text text-sm/6 font-semibold transition-colors hover:opacity-80"
-            >
-              {t('common.cancel')}
-            </a>
-            <PendingButton form="scheduled-export-editor-form">
-              {t('admin.reports.schedulesNew.create')}
-            </PendingButton>
-          </div>
-        </div>
+        <EditorActions
+          cancelHref="/admin/reports"
+          form="scheduled-export-editor-form"
+          submitLabel={t('admin.reports.schedulesNew.create')}
+        />
       </div>
     );
   };
