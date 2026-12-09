@@ -1,127 +1,122 @@
 // app/core/orders/index.test.server.js
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
+
+import {
+  expectCalledWith,
+  expectNotCalledWith,
+  expectNthCalledWith,
+  match,
+} from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
 
 // ---------------------------------------------------------------------------
 // Mocks — must be declared before imports
 // ---------------------------------------------------------------------------
 
-vi.mock('#/libs/prisma.server.js', () => ({
+await mockModule('#/libs/prisma.server.js', {
   default: {
     checkoutSession: {
-      findUnique: vi.fn(),
-      update: vi.fn(),
+      findUnique: fn(),
+      update: fn(),
     },
     order: {
-      create: vi.fn(),
-      findUnique: vi.fn(),
-      findFirst: vi.fn(),
-      findMany: vi.fn(),
-      count: vi.fn(),
-      update: vi.fn(),
+      create: fn(),
+      findUnique: fn(),
+      findFirst: fn(),
+      findMany: fn(),
+      count: fn(),
+      update: fn(),
     },
     shipment: {
-      create: vi.fn(),
-      update: vi.fn(),
-      findUnique: vi.fn(),
+      create: fn(),
+      update: fn(),
+      findUnique: fn(),
     },
     shipmentLine: {
-      create: vi.fn(),
+      create: fn(),
     },
     orderLine: {
-      create: vi.fn(),
-      update: vi.fn(),
+      create: fn(),
+      update: fn(),
     },
     cartLine: {
-      deleteMany: vi.fn(),
+      deleteMany: fn(),
     },
     cart: {
-      update: vi.fn(),
+      update: fn(),
     },
     discount: {
-      update: vi.fn(),
+      update: fn(),
     },
     refund: {
-      create: vi.fn(),
+      create: fn(),
     },
-    $transaction: vi.fn(),
+    $transaction: fn(),
   },
-}));
-
-vi.mock('#/core/events/index.server.js', async () => {
-  const actual = await vi.importActual('#/core/events/index.server.js');
-  return {
-    ...actual,
-    emitBefore: vi.fn(),
-  };
+});
+await mockModule('#/core/catalog/types/index.server.js', {
+  expandBundleInventoryItems: fn(),
+});
+await mockModule('#/core/payments/index.server.js', {
+  getProvider: fn(),
+});
+await mockModule(
+  '#/core/settings/index.server.js',
+  {
+    getEnabledCurrencies: fn().mockResolvedValue(['USD', 'EUR']),
+  },
+  { actual: true }
+);
+await mockModule('#/core/discounts/index.server.js', {
+  persistOrderDiscounts: fn(),
+});
+await mockModule('#/core/tax/index.server.js', {
+  computeActiveTax: fn(),
+});
+await mockModule('#/utils/logger.server.js', {
+  default: {
+    info: fn(),
+    error: fn(),
+    warn: fn(),
+  },
+});
+await mockModule('#/core/events/job.server.js', {
+  queueEmit: fn(),
+});
+await mockModule(
+  '#/core/events/index.server.js',
+  { emitBefore: fn() },
+  { actual: true }
+);
+await mockModule('#/core/inventory/index.server.js', {
+  decrementInventory: fn(),
+  incrementInventory: fn(),
+});
+await mockModule('#/core/store-credit/index.server.js', {
+  redeemStoreCredit: fn(),
+});
+await mockModule('#/core/gift-cards/index.server.js', {
+  redeemGiftCard: fn(),
+});
+await mockModule('#/core/checkout/totals.server.js', {
+  computeTotals: fn(),
 });
 
-vi.mock('#/core/events/job.server.js', () => ({
-  queueEmit: vi.fn(),
-}));
-
-vi.mock('#/core/inventory/index.server.js', () => ({
-  decrementInventory: vi.fn(),
-  incrementInventory: vi.fn(),
-}));
-
-vi.mock('#/core/discounts/index.server.js', () => ({
-  persistOrderDiscounts: vi.fn(),
-}));
-
-vi.mock('#/core/tax/index.server.js', () => ({
-  computeActiveTax: vi.fn(),
-}));
-
-vi.mock('#/core/checkout/totals.server.js', () => ({
-  computeTotals: vi.fn(),
-}));
-
-vi.mock('#/core/catalog/types/index.server.js', () => ({
-  expandBundleInventoryItems: vi.fn(),
-}));
-
-vi.mock('#/core/store-credit/index.server.js', () => ({
-  redeemStoreCredit: vi.fn(),
-}));
-
-vi.mock('#/core/gift-cards/index.server.js', () => ({
-  redeemGiftCard: vi.fn(),
-}));
-
-vi.mock('#/core/payments/index.server.js', () => ({
-  getProvider: vi.fn(),
-}));
-
-vi.mock('#/core/settings/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  getEnabledCurrencies: vi.fn().mockResolvedValue(['USD', 'EUR']),
-}));
-
-vi.mock('#/utils/logger.server.js', () => ({
-  default: {
-    info: vi.fn(),
-    error: vi.fn(),
-    warn: vi.fn(),
-  },
-}));
-
-// ---------------------------------------------------------------------------
-// Imports (after mocks)
-// ---------------------------------------------------------------------------
-
-import prisma from '#/libs/prisma.server.js';
-import { expandBundleInventoryItems } from '#/core/catalog/types/index.server.js';
-import { CHECKOUT_STEP } from '#/core/checkout/session.js';
-import { computeTotals } from '#/core/checkout/totals.server.js';
-import { persistOrderDiscounts } from '#/core/discounts/index.server.js';
-import { emitBefore } from '#/core/events/index.server.js';
-import { queueEmit } from '#/core/events/job.server.js';
-import {
-  decrementInventory,
-  incrementInventory,
-} from '#/core/inventory/index.server.js';
-import {
+const { default: prisma } = await import('#/libs/prisma.server.js');
+const { expandBundleInventoryItems } =
+  await import('#/core/catalog/types/index.server.js');
+const { CHECKOUT_STEP } = await import('#/core/checkout/session.js');
+const { computeTotals } = await import('#/core/checkout/totals.server.js');
+const { persistOrderDiscounts } =
+  await import('#/core/discounts/index.server.js');
+const { emitBefore } = await import('#/core/events/index.server.js');
+const { queueEmit } = await import('#/core/events/job.server.js');
+const { decrementInventory, incrementInventory } =
+  await import('#/core/inventory/index.server.js');
+const {
   placeOrder,
   getOrder,
   getOrderByOrderNumber,
@@ -137,8 +132,12 @@ import {
   createRefund,
   registerPaymentEventHandlers,
   deriveFulfillmentStatus,
-} from '#/core/orders/index.server.js';
-import { getProvider } from '#/core/payments/index.server.js';
+} = await import('#/core/orders/index.server.js');
+const { getProvider } = await import('#/core/payments/index.server.js');
+
+// ---------------------------------------------------------------------------
+// Imports (after mocks)
+// ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -225,7 +224,7 @@ function setupTransaction(capturedTx = {}) {
 }
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  clearAllMocks();
   emitBefore.mockResolvedValue(undefined);
   computeTotals.mockResolvedValue(defaultTotals());
   expandBundleInventoryItems.mockImplementation((items) =>
@@ -274,9 +273,9 @@ describe('placeOrder', () => {
       paymentIntentId: 'pi_123',
     });
 
-    expect(decrementInventory).toHaveBeenCalledOnce();
+    expect(decrementInventory).toHaveBeenCalledTimes(1);
     // Verify tx was passed — second argument must be the tx client (not undefined)
-    const [, txArg] = decrementInventory.mock.calls[0];
+    const [, txArg] = decrementInventory.mock.calls[0].arguments;
     expect(txArg).toBeDefined();
     // txArg must be the tx client, not undefined or the global prisma client
     // Verify it carries the same mock references as our captured tx
@@ -301,8 +300,8 @@ describe('placeOrder', () => {
 
     await placeOrder('sess_1', {});
 
-    expect(prisma.order.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ salesChannelId: 'ch_1' }),
+    expectCalledWith(prisma.order.create, {
+      data: match.objectContaining({ salesChannelId: 'ch_1' }),
     });
   });
 
@@ -342,9 +341,10 @@ describe('placeOrder', () => {
 
     await placeOrder('sess_1', {});
 
-    expect(queueEmit).toHaveBeenCalledWith(
+    expectCalledWith(
+      queueEmit,
       'order.created',
-      expect.objectContaining({
+      match.objectContaining({
         orderId: order.id,
         orderNumber: order.orderNumber,
       })
@@ -370,18 +370,20 @@ describe('placeOrder', () => {
 
     await placeOrder('sess_1', {});
 
-    expect(queueEmit).toHaveBeenNthCalledWith(
+    expectNthCalledWith(
+      queueEmit,
       1,
       'order.created',
-      expect.objectContaining({
+      match.objectContaining({
         orderId: 'order_1',
         orderNumber: 'ORD-123',
       })
     );
-    expect(queueEmit).toHaveBeenNthCalledWith(
+    expectNthCalledWith(
+      queueEmit,
       2,
       'checkout.completed',
-      expect.objectContaining({
+      match.objectContaining({
         checkoutSessionId: 'sess_1',
         orderId: 'order_1',
         orderNumber: 'ORD-123',
@@ -446,13 +448,15 @@ describe('placeOrder', () => {
 
     await placeOrder('sess_1', {});
 
-    expect(computeTotals).toHaveBeenCalledWith(
-      expect.objectContaining({ couponCode: 'SAVE10' })
+    expectCalledWith(
+      computeTotals,
+      match.objectContaining({ couponCode: 'SAVE10' })
     );
-    expect(persistOrderDiscounts).toHaveBeenCalledWith(
+    expectCalledWith(
+      persistOrderDiscounts,
       order.id,
       applied,
-      expect.any(Object)
+      match.any(Object)
     );
   });
 
@@ -473,9 +477,10 @@ describe('placeOrder', () => {
 
     await placeOrder('sess_1', {});
 
-    expect(prisma.order.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
+    expectCalledWith(
+      prisma.order.create,
+      match.objectContaining({
+        data: match.objectContaining({
           subtotalCents: 2000,
           shippingCents: 500,
           currency: 'USD',
@@ -538,8 +543,9 @@ describe('listOrders', () => {
       limit: 10,
       totalPages: 1,
     });
-    expect(prisma.order.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
+    expectCalledWith(
+      prisma.order.findMany,
+      match.objectContaining({
         where: { customerId: 'cust_1' },
         include: { lines: true },
         orderBy: { createdAt: 'desc' },
@@ -622,19 +628,15 @@ describe('updateOrderStatus', () => {
 
     await updateOrderStatus('order_1', 'confirmed');
 
-    expect(queueEmit).not.toHaveBeenCalledWith(
-      'order.updated',
-      expect.anything()
-    );
+    expectNotCalledWith(queueEmit, 'order.updated', match.anything());
   });
 
-  it.each(['pending', 'confirmed', 'cancelled', 'refunded'])(
-    'accepts valid status: %s',
-    async (status) => {
+  for (const status of ['pending', 'confirmed', 'cancelled', 'refunded']) {
+    it(`accepts valid status: ${status}`, async () => {
       prisma.order.update.mockResolvedValue(makeOrder({ status }));
-      await expect(updateOrderStatus('order_1', status)).resolves.not.toThrow();
-    }
-  );
+      await updateOrderStatus('order_1', status);
+    });
+  }
 });
 
 describe('transitionOrderStatus', () => {
@@ -731,8 +733,8 @@ describe('addShipment', () => {
 
     await addShipment('order_1', { carrier: 'USPS', trackingNumber: 'TRK123' });
 
-    expect(prisma.shipment.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
+    expectCalledWith(prisma.shipment.create, {
+      data: match.objectContaining({
         orderId: 'order_1',
         carrier: 'USPS',
         trackingNumber: 'TRK123',
@@ -745,9 +747,7 @@ describe('addShipment', () => {
   });
 
   it('does not write shipment rows when a before-hook vetoes', async () => {
-    const { HookAbortError } = await vi.importActual(
-      '#/core/events/index.server.js'
-    );
+    const { HookAbortError } = await import('#/core/events/index.server.js');
     prisma.order.findUnique.mockResolvedValue({
       id: 'order_1',
       lines: [{ id: 'line_1', quantity: 1, fulfilledQuantity: 0 }],
@@ -798,27 +798,27 @@ describe('markShipped', () => {
 
     await markShipped('ship_1', { carrier: 'FedEx', trackingNumber: 'TRK456' });
 
-    expect(prisma.shipment.update).toHaveBeenCalledWith(
-      expect.objectContaining({
+    expectCalledWith(
+      prisma.shipment.update,
+      match.objectContaining({
         where: { id: 'ship_1' },
-        data: expect.objectContaining({
+        data: match.objectContaining({
           status: 'shipped',
-          shippedAt: expect.any(Date),
+          shippedAt: match.any(Date),
         }),
       })
     );
-    expect(queueEmit).toHaveBeenCalledWith(
+    expectCalledWith(
+      queueEmit,
       'shipment.shipped',
-      expect.objectContaining({
+      match.objectContaining({
         shipmentId: 'ship_1',
       })
     );
   });
 
   it('does not update shipment rows when a before-hook vetoes', async () => {
-    const { HookAbortError } = await vi.importActual(
-      '#/core/events/index.server.js'
-    );
+    const { HookAbortError } = await import('#/core/events/index.server.js');
     prisma.shipment.findUnique.mockResolvedValue({
       id: 'ship_1',
       orderId: 'order_1',
@@ -868,16 +868,17 @@ describe('markDelivered', () => {
 
     await markDelivered('ship_1');
 
-    expect(prisma.shipment.update).toHaveBeenCalledWith({
+    expectCalledWith(prisma.shipment.update, {
       where: { id: 'ship_1' },
-      data: expect.objectContaining({
+      data: match.objectContaining({
         status: 'delivered',
-        deliveredAt: expect.any(Date),
+        deliveredAt: match.any(Date),
       }),
     });
-    expect(queueEmit).toHaveBeenCalledWith(
+    expectCalledWith(
+      queueEmit,
       'shipment.delivered',
-      expect.objectContaining({
+      match.objectContaining({
         shipmentId: 'ship_1',
       })
     );
@@ -913,8 +914,8 @@ describe('createRefund', () => {
       reason: 'Customer request',
     });
 
-    expect(prisma.refund.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
+    expectCalledWith(prisma.refund.create, {
+      data: match.objectContaining({
         orderId: 'order_1',
         amountCents: 500,
         reason: 'Customer request',
@@ -934,7 +935,7 @@ describe('createRefund', () => {
       amountCents: 500,
       status: 'pending',
     };
-    const createRefundFn = vi.fn().mockResolvedValue({
+    const createRefundFn = fn().mockResolvedValue({
       refundId: 're_psp_1',
       status: 'succeeded',
     });
@@ -958,8 +959,8 @@ describe('createRefund', () => {
       reason: 'Return',
       currency: 'USD',
     });
-    expect(prisma.refund.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
+    expectCalledWith(prisma.refund.create, {
+      data: match.objectContaining({
         providerRefundId: 're_psp_1',
       }),
     });
@@ -999,16 +1000,18 @@ describe('placeOrder — tax computation (W0-2)', () => {
 
     await placeOrder('sess_1', {});
 
-    expect(computeTotals).toHaveBeenCalledWith(
-      expect.objectContaining({
+    expectCalledWith(
+      computeTotals,
+      match.objectContaining({
         shippingAddress: { country: 'AU' },
         customerId: 'cust_1',
       })
     );
 
-    expect(prisma.order.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ taxCents: 200 }),
+    expectCalledWith(
+      prisma.order.create,
+      match.objectContaining({
+        data: match.objectContaining({ taxCents: 200 }),
       })
     );
   });
@@ -1034,9 +1037,10 @@ describe('placeOrder — tax computation (W0-2)', () => {
 
     await placeOrder('sess_1', {});
 
-    expect(prisma.order.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ taxCents: 0 }),
+    expectCalledWith(
+      prisma.order.create,
+      match.objectContaining({
+        data: match.objectContaining({ taxCents: 0 }),
       })
     );
   });
@@ -1047,17 +1051,19 @@ describe('placeOrder — tax computation (W0-2)', () => {
 // ---------------------------------------------------------------------------
 
 describe('updateOrderStatus — extended valid statuses (W0-4)', () => {
-  it.each([
+  for (const status of [
     'pending',
     'confirmed',
     'paid',
     'fulfilled',
     'cancelled',
     'refunded',
-  ])('accepts valid status: %s', async (status) => {
-    prisma.order.update.mockResolvedValue(makeOrder({ status }));
-    await expect(updateOrderStatus('order_1', status)).resolves.not.toThrow();
-  });
+  ]) {
+    it(`accepts valid status: ${status}`, async () => {
+      prisma.order.update.mockResolvedValue(makeOrder({ status }));
+      await updateOrderStatus('order_1', status);
+    });
+  }
 });
 
 // ---------------------------------------------------------------------------
@@ -1142,9 +1148,10 @@ describe('cancelOrder (W0-5)', () => {
       where: { id: 'order_1' },
       data: { status: 'cancelled' },
     });
-    expect(queueEmit).toHaveBeenCalledWith(
+    expectCalledWith(
+      queueEmit,
       'order.cancelled',
-      expect.objectContaining({
+      match.objectContaining({
         orderId: 'order_1',
       })
     );
@@ -1165,14 +1172,14 @@ describe('cancelOrder (W0-5)', () => {
 describe('registerPaymentEventHandlers (W0-4)', () => {
   it('registers a payment.succeeded handler that confirms the order', async () => {
     const handlers = {};
-    const on = vi.fn((event, handler) => {
+    const on = fn((event, handler) => {
       handlers[event] = handler;
     });
 
     registerPaymentEventHandlers({ on });
 
-    expect(on).toHaveBeenCalledWith('payment.succeeded', expect.any(Function));
-    expect(on).toHaveBeenCalledWith('payment.failed', expect.any(Function));
+    expectCalledWith(on, 'payment.succeeded', match.any(Function));
+    expectCalledWith(on, 'payment.failed', match.any(Function));
 
     // Simulate payment.succeeded event
     prisma.order.update.mockResolvedValue(makeOrder({ status: 'confirmed' }));
@@ -1184,15 +1191,16 @@ describe('registerPaymentEventHandlers (W0-4)', () => {
       where: { id: 'order_1' },
       data: { status: 'confirmed' },
     });
-    expect(queueEmit).toHaveBeenCalledWith(
+    expectCalledWith(
+      queueEmit,
       'order.confirmed',
-      expect.objectContaining({ orderId: 'order_1' })
+      match.objectContaining({ orderId: 'order_1' })
     );
   });
 
   it('payment.succeeded handler is a no-op when orderId is missing', async () => {
     const handlers = {};
-    const on = vi.fn((event, handler) => {
+    const on = fn((event, handler) => {
       handlers[event] = handler;
     });
 
@@ -1214,7 +1222,7 @@ describe('registerPaymentEventHandlers (W0-4)', () => {
     };
 
     const handlers = {};
-    const on = vi.fn((event, handler) => {
+    const on = fn((event, handler) => {
       handlers[event] = handler;
     });
     registerPaymentEventHandlers({ on });

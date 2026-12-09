@@ -1,28 +1,35 @@
 // app/core/pricing/index.test.server.js
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/libs/prisma.server.js', () => ({
+import { expect } from 'remix/assert';
+
+import { expectEqual } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+await mockModule('#/libs/prisma.server.js', {
   default: {
-    variantPrice: { findUnique: vi.fn(), findMany: vi.fn() },
-    priceList: { findMany: vi.fn(), findUnique: vi.fn() },
-    customerGroupMember: { findMany: vi.fn() },
-    channelPriceOverride: { findMany: vi.fn() },
+    variantPrice: { findUnique: fn(), findMany: fn() },
+    priceList: { findMany: fn(), findUnique: fn() },
+    customerGroupMember: { findMany: fn() },
+    channelPriceOverride: { findMany: fn() },
   },
-}));
+});
 
-vi.mock('#/core/channels/index.server.js', () => ({
-  getChannelPriceOverride: vi.fn(),
-}));
+await mockModule('#/core/channels/index.server.js', {
+  getChannelPriceOverride: fn(),
+});
 
-vi.mock('#/core/catalog/translations.server.js', () => ({
-  loadProductTitleMap: vi.fn(),
-}));
+await mockModule('#/core/catalog/translations.server.js', {
+  loadProductTitleMap: fn(),
+});
 
-import prisma from '#/libs/prisma.server.js';
-import { loadProductTitleMap } from '#/core/catalog/translations.server.js';
-import { getChannelPriceOverride } from '#/core/channels/index.server.js';
-import {
+const { default: prisma } = await import('#/libs/prisma.server.js');
+const { loadProductTitleMap } =
+  await import('#/core/catalog/translations.server.js');
+const { getChannelPriceOverride } =
+  await import('#/core/channels/index.server.js');
+const {
   applyPriceListToCartLines,
   buildPriceListGroupWhere,
   getCustomerGroupIds,
@@ -32,10 +39,10 @@ import {
   resolveCustomerGroupIds,
   resolveVariantPrice,
   resolveVariantPrices,
-} from '#/core/pricing/index.server.js';
+} = await import('#/core/pricing/index.server.js');
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  clearAllMocks();
   prisma.variantPrice.findMany.mockResolvedValue([]);
   prisma.channelPriceOverride.findMany.mockResolvedValue([]);
   prisma.priceList.findMany.mockResolvedValue([]);
@@ -137,7 +144,7 @@ describe('resolveVariantPrice', () => {
       quantity: 1,
     });
 
-    expect(result).toEqual({ priceCents: 1000, source: 'base' });
+    expectEqual(result, { priceCents: 1000, source: 'base' });
   });
 
   it('uses lower price list entry for matching customer group', async () => {
@@ -160,7 +167,7 @@ describe('resolveVariantPrice', () => {
       customerGroupIds: ['g1'],
     });
 
-    expect(result).toEqual({
+    expectEqual(result, {
       priceCents: 800,
       source: 'price_list',
       priceListId: 'pl1',
@@ -179,7 +186,7 @@ describe('resolveVariantPrice', () => {
     });
 
     expect(getChannelPriceOverride).toHaveBeenCalledWith('ch_1', 'v1', 'USD');
-    expect(result).toEqual({
+    expectEqual(result, {
       priceCents: 850,
       source: 'channel',
       channelId: 'ch_1',
@@ -203,8 +210,8 @@ describe('resolveVariantPrices', () => {
       { currency: 'USD' }
     );
 
-    expect(result.get('v1:1')).toEqual({ priceCents: 1000, source: 'base' });
-    expect(result.get('v2:3')).toEqual({ priceCents: 500, source: 'base' });
+    expectEqual(result.get('v1:1'), { priceCents: 1000, source: 'base' });
+    expectEqual(result.get('v2:3'), { priceCents: 500, source: 'base' });
     expect(prisma.variantPrice.findMany).toHaveBeenCalledTimes(1);
     expect(prisma.priceList.findMany).toHaveBeenCalledTimes(1);
   });

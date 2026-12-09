@@ -1,37 +1,41 @@
 // app/core/imports/index.test.server.js
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/libs/prisma.server.js', () => ({
+import { expect } from 'remix/assert';
+
+import { expectCalledWith, expectEqual, match } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+await mockModule('#/libs/prisma.server.js', {
   default: {
     productVariant: {
-      findUnique: vi.fn(),
-      findFirst: vi.fn(),
-      update: vi.fn(),
-      create: vi.fn(),
+      findUnique: fn(),
+      findFirst: fn(),
+      update: fn(),
+      create: fn(),
     },
-    variantPrice: { upsert: vi.fn() },
-    customer: { findUnique: vi.fn() },
+    variantPrice: { upsert: fn() },
+    customer: { findUnique: fn() },
   },
-}));
+});
 
-vi.mock('#/core/catalog/index.server.js', () => ({
-  createProduct: vi.fn(),
-  updateProduct: vi.fn(),
-}));
+await mockModule('#/core/catalog/index.server.js', {
+  createProduct: fn(),
+  updateProduct: fn(),
+});
 
-vi.mock('#/core/customers/index.server.js', () => ({
-  createCustomer: vi.fn(),
-  updateCustomer: vi.fn(),
-}));
+await mockModule('#/core/customers/index.server.js', {
+  createCustomer: fn(),
+  updateCustomer: fn(),
+});
 
-import prisma from '#/libs/prisma.server.js';
-import { createProduct, updateProduct } from '#/core/catalog/index.server.js';
-import {
-  createCustomer,
-  updateCustomer,
-} from '#/core/customers/index.server.js';
-import {
+const { default: prisma } = await import('#/libs/prisma.server.js');
+const { createProduct, updateProduct } =
+  await import('#/core/catalog/index.server.js');
+const { createCustomer, updateCustomer } =
+  await import('#/core/customers/index.server.js');
+const {
   importCustomersCsv,
   importProductsCsv,
   parseImportInput,
@@ -40,11 +44,11 @@ import {
   runImport,
   serializeImportResult,
   validateImportType,
-} from '#/core/imports/index.server.js';
+} = await import('#/core/imports/index.server.js');
 
 describe('imports', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
   });
 
   it('validateImportType accepts known types', () => {
@@ -109,8 +113,9 @@ describe('imports', () => {
       productType: 'physical',
       locale: 'en',
     });
-    expect(prisma.variantPrice.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
+    expectCalledWith(
+      prisma.variantPrice.upsert,
+      match.objectContaining({
         where: { variantId_currency: { variantId: 'var-1', currency: 'USD' } },
       })
     );
@@ -167,8 +172,8 @@ describe('imports', () => {
     const result = await importCustomersCsv(csv);
 
     expect(result.created).toBe(0);
-    expect(result.errors).toEqual([
-      expect.objectContaining({ error: 'Invalid email' }),
+    expectEqual(result.errors, [
+      match.objectContaining({ error: 'Invalid email' }),
     ]);
     expect(createCustomer).not.toHaveBeenCalled();
     expect(prisma.customer.findUnique).not.toHaveBeenCalled();

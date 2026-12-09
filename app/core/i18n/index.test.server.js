@@ -1,81 +1,84 @@
 // app/core/i18n/index.test.server.js
 // Server-environment tests for the i18n resolver.
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/utils/cache/index.server.js', () => ({
-  getCachedResult: vi.fn(async (_k, cb) => cb()),
-}));
+import { expect } from 'remix/assert';
 
-vi.mock('#/core/settings/index.server.js', async () => {
-  const { normalizeLocaleList } = await import('#/core/i18n/locales.js');
-  const get = vi.fn();
-  return {
-    get,
-    getEnabledLocales: vi.fn(async () =>
-      normalizeLocaleList(await get('locales'))
-    ),
-  };
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+await mockModule('#/utils/cache/index.server.js', {
+  getCachedResult: fn(async (_k, cb) => cb()),
 });
-
-vi.mock('#/utils/logger.server.js', () => ({
-  default: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
-}));
-
-vi.mock('#/libs/auth/customer/index.server.js', () => ({
-  getCustomerSession: vi.fn(),
-}));
-
-vi.mock('#/libs/prisma.server.js', () => ({
+await mockModule('#/utils/logger.server.js', {
+  default: { error: fn(), warn: fn(), info: fn(), debug: fn() },
+});
+await mockModule('#/libs/prisma.server.js', {
   default: {
     customer: {
-      findUnique: vi.fn(),
+      findUnique: fn(),
     },
   },
-}));
-
+});
+await mockModule(
+  '#/core/settings/index.server.js',
+  await (async () => {
+    const { normalizeLocaleList } = await import('#/core/i18n/locales.js');
+    const get = fn();
+    return {
+      get,
+      getEnabledLocales: fn(async () =>
+        normalizeLocaleList(await get('locales'))
+      ),
+    };
+  })(() => import('#/core/settings/index.server.js'))
+);
 // Theme and plugin catalogs are read from disk with `fs`; the core catalogs
 // come from the discovery module, which the mocked `fs` would break.
-vi.mock('fs', () => ({
-  readFileSync: vi.fn(),
-}));
-
-vi.mock('#/core/extensions/discovery.server.js', async () => {
-  const catalogs = {};
-  for (const locale of ['de', 'en', 'fr']) {
-    catalogs[locale] = (
-      await import(`#/core/i18n/messages/${locale}.json`, {
-        with: { type: 'json' },
-      })
-    ).default;
-  }
-  return { readJsonCatalogs: () => catalogs };
+await mockModule('fs', {
+  readFileSync: fn(),
+});
+await mockModule(
+  '#/core/extensions/discovery.server.js',
+  await (async () => {
+    const catalogs = {};
+    for (const locale of ['de', 'en', 'fr']) {
+      catalogs[locale] = (
+        await import(`#/core/i18n/messages/${locale}.json`, {
+          with: { type: 'json' },
+        })
+      ).default;
+    }
+    return { readJsonCatalogs: () => catalogs };
+  })(() => import('#/core/extensions/discovery.server.js'))
+);
+await mockModule('#/libs/auth/customer/index.server.js', {
+  getCustomerSession: fn(),
+});
+await mockModule('#/core/plugins/index.server.js', {
+  getRegisteredPlugin: fn(),
+});
+await mockModule('#/core/themes/index.server.js', {
+  getRegisteredTheme: fn(),
 });
 
-vi.mock('#/core/themes/index.server.js', () => ({
-  getRegisteredTheme: vi.fn(),
-}));
-
-vi.mock('#/core/plugins/index.server.js', () => ({
-  getRegisteredPlugin: vi.fn(),
-}));
-
-import { readFileSync } from 'fs';
-
-import logger from '#/utils/logger.server.js';
-import { getCustomerSession } from '#/libs/auth/customer/index.server.js';
-import prisma from '#/libs/prisma.server.js';
-import {
+const { readFileSync } = await import('fs');
+const { default: logger } = await import('#/utils/logger.server.js');
+const { getCustomerSession } =
+  await import('#/libs/auth/customer/index.server.js');
+const { default: prisma } = await import('#/libs/prisma.server.js');
+const {
   appendLocaleCookie,
   getAdminRequestLocale,
   getRequestLocale,
   loadMessages,
   loadStorefrontMessages,
   resolveLocale,
-} from '#/core/i18n/index.server.js';
-import { getRegisteredPlugin } from '#/core/plugins/index.server.js';
-import { get as settingsGet } from '#/core/settings/index.server.js';
-import { getRegisteredTheme } from '#/core/themes/index.server.js';
+} = await import('#/core/i18n/index.server.js');
+const { getRegisteredPlugin } = await import('#/core/plugins/index.server.js');
+const { get: settingsGet } = await import('#/core/settings/index.server.js');
+const { getRegisteredTheme } = await import('#/core/themes/index.server.js');
 
 function makeRequest({ cookie = '', acceptLanguage = '' } = {}) {
   const headers = new Headers();
@@ -99,7 +102,7 @@ function mockLocaleSettings({
 }
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  clearAllMocks();
   getCustomerSession.mockResolvedValue(null);
   prisma.customer.findUnique.mockResolvedValue(null);
   getRegisteredTheme.mockReturnValue(null);
@@ -265,7 +268,7 @@ describe('loadMessages', () => {
     expect(messages['common.loading']).toBe('Loading...');
     expect(readFileSync).toHaveBeenCalledTimes(0);
     expect(
-      readFileSync.mock.calls.some(([p]) =>
+      readFileSync.mock.calls.some(({ arguments: [p] }) =>
         String(p).includes('/plugins/disabled-plugin/')
       )
     ).toBe(false);
@@ -332,7 +335,9 @@ describe('loadMessages', () => {
 
     await loadMessages('en');
 
-    const paths = readFileSync.mock.calls.map(([filePath]) => String(filePath));
+    const paths = readFileSync.mock.calls.map(({ arguments: [filePath] }) =>
+      String(filePath)
+    );
     expect(
       paths.some(
         (p) =>
@@ -450,7 +455,9 @@ describe('loadMessages', () => {
     expect(messages.theme.title).toBe('Theme DE');
     expect(messages.plugin.hello).toBe('Hello');
 
-    const paths = readFileSync.mock.calls.map(([filePath]) => String(filePath));
+    const paths = readFileSync.mock.calls.map(({ arguments: [filePath] }) =>
+      String(filePath)
+    );
     expect(paths.filter((p) => p.endsWith('/en.json'))).toHaveLength(2);
     expect(paths.filter((p) => p.endsWith('/de.json'))).toHaveLength(2);
     expect(paths.every((p) => !p.includes('/core/i18n/messages/'))).toBe(true);
@@ -516,9 +523,10 @@ describe('loadMessages catalog safety', () => {
     mockThemeCatalog('{ not json');
     const messages = await loadMessages('en');
     expect(messages['common.save']).toBe('Save');
-    expect(logger.error).toHaveBeenCalledWith(
-      expect.objectContaining({
-        filePath: expect.stringContaining('my-theme'),
+    expectCalledWith(
+      logger.error,
+      match.objectContaining({
+        filePath: match.stringContaining('my-theme'),
       }),
       'Skipping unreadable i18n catalog'
     );
@@ -528,8 +536,9 @@ describe('loadMessages catalog safety', () => {
     mockThemeCatalog('["a", "b"]');
     const messages = await loadMessages('en');
     expect(messages['0']).toBeUndefined();
-    expect(logger.error).toHaveBeenCalledWith(
-      expect.any(Object),
+    expectCalledWith(
+      logger.error,
+      match.any(Object),
       'Skipping i18n catalog that is not an object'
     );
   });

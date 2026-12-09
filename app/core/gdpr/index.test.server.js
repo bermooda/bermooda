@@ -1,32 +1,37 @@
 // app/core/gdpr/index.test.server.js
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
+
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
 
 const mockTx = {
-  customerSession: { deleteMany: vi.fn() },
-  customerAccount: { deleteMany: vi.fn() },
-  customerTwoFactor: { deleteMany: vi.fn() },
-  address: { deleteMany: vi.fn() },
-  cart: { updateMany: vi.fn() },
-  order: { update: vi.fn() },
-  customer: { update: vi.fn() },
+  customerSession: { deleteMany: fn() },
+  customerAccount: { deleteMany: fn() },
+  customerTwoFactor: { deleteMany: fn() },
+  address: { deleteMany: fn() },
+  cart: { updateMany: fn() },
+  order: { update: fn() },
+  customer: { update: fn() },
 };
 
-vi.mock('#/libs/prisma.server.js', () => ({
+await mockModule('#/libs/prisma.server.js', {
   default: {
     customer: {
-      findUnique: vi.fn(),
-      update: vi.fn(),
+      findUnique: fn(),
+      update: fn(),
     },
     order: {
-      findMany: vi.fn(),
+      findMany: fn(),
     },
-    $transaction: vi.fn(async (fn) => fn(mockTx)),
+    $transaction: fn(async (fn) => fn(mockTx)),
   },
-}));
+});
 
-import prisma from '#/libs/prisma.server.js';
-import {
+const { default: prisma } = await import('#/libs/prisma.server.js');
+const {
   DEFAULT_CONSENT,
   parseConsent,
   parseConsentCookie,
@@ -38,11 +43,11 @@ import {
   exportCustomerData,
   eraseCustomer,
   updateCustomerConsent,
-} from '#/core/gdpr/index.server.js';
+} = await import('#/core/gdpr/index.server.js');
 
 describe('gdpr', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
   });
 
   it('parseConsent returns defaults when empty', () => {
@@ -152,19 +157,19 @@ describe('gdpr', () => {
     expect(result.anonymizedEmail).toContain('@anonymized.invalid');
     expect(mockTx.customerSession.deleteMany).toHaveBeenCalled();
     expect(mockTx.address.deleteMany).toHaveBeenCalled();
-    expect(mockTx.order.update).toHaveBeenCalledWith({
+    expectCalledWith(mockTx.order.update, {
       where: { id: 'o1' },
-      data: expect.objectContaining({
+      data: match.objectContaining({
         email: result.anonymizedEmail,
-        shippingAddressJson: expect.stringContaining('Anonymized'),
+        shippingAddressJson: match.stringContaining('Anonymized'),
       }),
     });
-    expect(mockTx.customer.update).toHaveBeenCalledWith({
+    expectCalledWith(mockTx.customer.update, {
       where: { id: 'cust-abc12345' },
-      data: expect.objectContaining({
+      data: match.objectContaining({
         email: result.anonymizedEmail,
         name: null,
-        erasedAt: expect.any(Date),
+        erasedAt: match.any(Date),
       }),
     });
   });

@@ -1,26 +1,26 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-const { mockPluginData } = vi.hoisted(() => ({
-  mockPluginData: {
-    findUnique: vi.fn(),
-    upsert: vi.fn(),
-  },
-}));
+import { expect } from 'remix/assert';
 
-vi.mock('#/libs/prisma.server.js', () => ({
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+const mockPluginData = {
+  findUnique: fn(),
+  upsert: fn(),
+};
+
+await mockModule('#/libs/prisma.server.js', {
   default: {
     pluginData: mockPluginData,
   },
-}));
+});
 
-import {
-  readPluginData,
-  writePluginData,
-} from '#/core/plugins/data/index.server.js';
+const { readPluginData, writePluginData } =
+  await import('#/core/plugins/data/index.server.js');
 
 describe('plugin data helpers', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
   });
 
   describe('readPluginData', () => {

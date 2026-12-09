@@ -1,32 +1,31 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it } from 'node:test';
 
-const { settingsGet, settingsSet } = vi.hoisted(() => ({
-  settingsGet: vi.fn().mockResolvedValue(null),
-  settingsSet: vi.fn().mockResolvedValue(undefined),
-}));
+import { expect } from 'remix/assert';
 
-vi.mock('#/core/settings/index.server.js', () => ({
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+const settingsGet = fn().mockResolvedValue(null);
+const settingsSet = fn().mockResolvedValue(undefined);
+
+await mockModule('#/core/settings/index.server.js', {
   get: settingsGet,
   set: settingsSet,
-}));
+});
 
-import {
-  decryptSecret,
-  isEncryptedSecret,
-  PASSWORD_SETTING_SET,
-} from '#/utils/secrets.server.js';
-import {
+const { decryptSecret, isEncryptedSecret, PASSWORD_SETTING_SET } =
+  await import('#/utils/secrets.server.js');
+const {
   getPluginSettingSecret,
   loadPluginSettings,
   savePluginSettings,
   savePluginSettingsValues,
-} from '#/core/plugins/settings.server.js';
+} = await import('#/core/plugins/settings.server.js');
 
 describe('plugin settings password fields', () => {
   const previousSecret = process.env.BETTER_AUTH_SECRET;
 
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
     process.env.BETTER_AUTH_SECRET = 'test-better-auth-secret-for-unit-tests';
     settingsGet.mockResolvedValue(null);
   });
@@ -67,12 +66,12 @@ describe('plugin settings password fields', () => {
     await savePluginSettings(manifest.id, manifest, formData);
 
     expect(settingsSet).toHaveBeenCalledTimes(2);
-    const apiCall = settingsSet.mock.calls.find(([key]) =>
+    const apiCall = settingsSet.mock.calls.find(({ arguments: [key] }) =>
       key.endsWith('.apiKey')
     );
     expect(apiCall).toBeTruthy();
-    expect(isEncryptedSecret(apiCall[1])).toBe(true);
-    expect(decryptSecret(apiCall[1])).toBe('re_new_secret');
+    expect(isEncryptedSecret(apiCall.arguments[1])).toBe(true);
+    expect(decryptSecret(apiCall.arguments[1])).toBe('re_new_secret');
 
     settingsSet.mockClear();
     const keepForm = new FormData();
@@ -80,7 +79,7 @@ describe('plugin settings password fields', () => {
     keepForm.set('fromName', 'Store');
     await savePluginSettings(manifest.id, manifest, keepForm);
 
-    const keys = settingsSet.mock.calls.map(([key]) => key);
+    const keys = settingsSet.mock.calls.map(({ arguments: [key] }) => key);
     expect(keys.some((k) => k.endsWith('.apiKey'))).toBe(false);
     expect(keys.some((k) => k.endsWith('.fromName'))).toBe(true);
   });
@@ -90,18 +89,20 @@ describe('plugin settings password fields', () => {
       apiKey: 're_json',
       fromName: 'A',
     });
-    const apiCall = settingsSet.mock.calls.find(([key]) =>
+    const apiCall = settingsSet.mock.calls.find(({ arguments: [key] }) =>
       key.endsWith('.apiKey')
     );
-    expect(isEncryptedSecret(apiCall[1])).toBe(true);
-    expect(decryptSecret(apiCall[1])).toBe('re_json');
+    expect(isEncryptedSecret(apiCall.arguments[1])).toBe(true);
+    expect(decryptSecret(apiCall.arguments[1])).toBe('re_json');
 
     settingsSet.mockClear();
     await savePluginSettingsValues(manifest.id, manifest, {
       fromName: 'B',
     });
     expect(
-      settingsSet.mock.calls.some(([key]) => key.endsWith('.apiKey'))
+      settingsSet.mock.calls.some(({ arguments: [key] }) =>
+        key.endsWith('.apiKey')
+      )
     ).toBe(false);
   });
 

@@ -1,51 +1,55 @@
 // app/core/marketing/index.test.server.js
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/libs/prisma.server.js', () => ({
+import { expect } from 'remix/assert';
+
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+await mockModule('#/libs/prisma.server.js', {
   default: {
-    customerGroupMember: { findUnique: vi.fn() },
-    order: { findMany: vi.fn() },
-    customer: { findMany: vi.fn() },
+    customerGroupMember: { findUnique: fn() },
+    order: { findMany: fn() },
+    customer: { findMany: fn() },
     marketingSegment: {
-      findMany: vi.fn(),
-      findUnique: vi.fn(),
-      create: vi.fn(),
-      update: vi.fn(),
-      delete: vi.fn(),
-      count: vi.fn(),
+      findMany: fn(),
+      findUnique: fn(),
+      create: fn(),
+      update: fn(),
+      delete: fn(),
+      count: fn(),
     },
     marketingCampaign: {
-      findMany: vi.fn(),
-      findUnique: vi.fn(),
-      create: vi.fn(),
-      update: vi.fn(),
-      count: vi.fn(),
+      findMany: fn(),
+      findUnique: fn(),
+      create: fn(),
+      update: fn(),
+      count: fn(),
     },
-    campaignDelivery: { findUnique: vi.fn(), upsert: vi.fn() },
+    campaignDelivery: { findUnique: fn(), upsert: fn() },
     abandonedCartSequence: {
-      findMany: vi.fn(),
-      findUnique: vi.fn(),
-      create: vi.fn(),
-      update: vi.fn(),
-      count: vi.fn(),
-      createMany: vi.fn(),
+      findMany: fn(),
+      findUnique: fn(),
+      create: fn(),
+      update: fn(),
+      count: fn(),
+      createMany: fn(),
     },
-    abandonedCartSend: { findUnique: vi.fn(), create: vi.fn() },
-    cart: { findMany: vi.fn() },
+    abandonedCartSend: { findUnique: fn(), create: fn() },
+    cart: { findMany: fn() },
   },
-}));
+});
 
-vi.mock('#/emails/index.server.jsx', () => ({
-  sendCampaignEmail: vi.fn(),
-}));
+await mockModule('#/emails/index.server.jsx', {
+  sendCampaignEmail: fn(),
+});
 
-vi.mock('#/emails/job.server.js', () => ({
-  queueAbandonedCart: vi.fn(),
-}));
+await mockModule('#/emails/job.server.js', {
+  queueAbandonedCart: fn(),
+});
 
-import prisma from '#/libs/prisma.server.js';
-import {
+const { default: prisma } = await import('#/libs/prisma.server.js');
+const {
   createSegment,
   customerMatchesSegment,
   getSegment,
@@ -56,10 +60,10 @@ import {
   parseSegmentRulesFromForm,
   parseSegmentRulesInput,
   parseUpdateAbandonedCartSequenceInput,
-} from '#/core/marketing/index.server.js';
+} = await import('#/core/marketing/index.server.js');
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  clearAllMocks();
 });
 
 describe('marketing parsers', () => {

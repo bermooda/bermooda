@@ -1,44 +1,47 @@
 // app/core/inventory/index.test.server.js
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/libs/prisma.server.js', () => ({
+import { expect } from 'remix/assert';
+
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+await mockModule('#/libs/prisma.server.js', {
   default: {
-    $transaction: vi.fn(),
+    $transaction: fn(),
   },
-}));
+});
 
-vi.mock('#/core/events/job.server.js', () => ({
-  queueEmit: vi.fn(),
-}));
+await mockModule('#/core/events/job.server.js', {
+  queueEmit: fn(),
+});
 
-vi.mock('#/core/inventory/locations/index.server.js', () => ({
-  getTotalAvailableQuantity: vi.fn(),
-  decrementLocationLevels: vi.fn(),
-  incrementLocationLevels: vi.fn(),
-}));
+await mockModule('#/core/inventory/locations/index.server.js', {
+  getTotalAvailableQuantity: fn(),
+  decrementLocationLevels: fn(),
+  incrementLocationLevels: fn(),
+});
 
-vi.mock('#/core/inventory/tracking/index.server.js', () => ({
-  filterTrackedInventoryItems: vi.fn(),
-}));
+await mockModule('#/core/inventory/tracking/index.server.js', {
+  filterTrackedInventoryItems: fn(),
+});
 
-import prisma from '#/libs/prisma.server.js';
-import { queueEmit } from '#/core/events/job.server.js';
-import {
-  decrementInventory,
-  incrementInventory,
-} from '#/core/inventory/index.server.js';
-import {
+const { default: prisma } = await import('#/libs/prisma.server.js');
+const { queueEmit } = await import('#/core/events/job.server.js');
+const { decrementInventory, incrementInventory } =
+  await import('#/core/inventory/index.server.js');
+const {
   decrementLocationLevels,
   getTotalAvailableQuantity,
   incrementLocationLevels,
-} from '#/core/inventory/locations/index.server.js';
-import { filterTrackedInventoryItems } from '#/core/inventory/tracking/index.server.js';
+} = await import('#/core/inventory/locations/index.server.js');
+const { filterTrackedInventoryItems } =
+  await import('#/core/inventory/tracking/index.server.js');
 
 const txClient = {};
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  clearAllMocks();
   prisma.$transaction.mockImplementation((fn) => fn(txClient));
 });
 

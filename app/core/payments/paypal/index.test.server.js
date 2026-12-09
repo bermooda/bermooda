@@ -1,22 +1,36 @@
 // app/core/payments/paypal.test.server.js
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/utils/logger.server.js', () => ({
+import { expect } from 'remix/assert';
+
+import {
+  clearAllMocks,
+  fn,
+  importFresh,
+  mockModule,
+  stubEnv,
+  stubGlobal,
+  unstubAllEnvs,
+  unstubAllGlobals,
+} from '#/test/helpers/mock.js';
+
+await mockModule('#/utils/logger.server.js', {
   default: {
-    child: vi.fn(() => ({
-      info: vi.fn(),
-      error: vi.fn(),
-      warn: vi.fn(),
+    child: fn(() => ({
+      info: fn(),
+      error: fn(),
+      warn: fn(),
     })),
   },
-}));
+});
 
-import { paypalProvider } from '#/core/payments/paypal/index.server.js';
+const { paypalProvider } =
+  await import('#/core/payments/paypal/index.server.js');
 
 describe('paypalProvider', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
     delete process.env.PAYPAL_CLIENT_ID;
     delete process.env.PAYPAL_CLIENT_SECRET;
   });
@@ -52,30 +66,29 @@ describe('paypalProvider', () => {
 
 describe('paypalProvider amounts', () => {
   beforeEach(() => {
-    vi.resetModules();
-    vi.stubEnv('PAYPAL_CLIENT_ID', 'client');
-    vi.stubEnv('PAYPAL_CLIENT_SECRET', 'secret');
+    stubEnv('PAYPAL_CLIENT_ID', 'client');
+    stubEnv('PAYPAL_CLIENT_SECRET', 'secret');
   });
 
   afterEach(() => {
-    vi.unstubAllEnvs();
-    vi.unstubAllGlobals();
+    unstubAllEnvs();
+    unstubAllGlobals();
   });
 
   function stubPayPalFetch(body) {
-    const fetchMock = vi.fn(async (url) => ({
+    const fetchMock = fn(async (url) => ({
       ok: true,
       json: async () =>
         String(url).endsWith('/v1/oauth2/token')
           ? { access_token: 'tok', expires_in: 3600 }
           : body,
     }));
-    vi.stubGlobal('fetch', fetchMock);
+    stubGlobal('fetch', fetchMock);
     return fetchMock;
   }
 
   function sentAmount(fetchMock) {
-    const [, init] = fetchMock.mock.calls.at(-1);
+    const [, init] = fetchMock.mock.calls.at(-1).arguments;
     return JSON.parse(init.body);
   }
 
@@ -84,8 +97,9 @@ describe('paypalProvider amounts', () => {
       id: 'pp_1',
       links: [{ rel: 'approve', href: 'https://paypal.test/approve' }],
     });
-    const { paypalProvider: provider } =
-      await import('#/core/payments/paypal/index.server.js');
+    const { paypalProvider: provider } = await importFresh(
+      '#/core/payments/paypal/index.server.js'
+    );
 
     await provider.createCheckoutSession({
       amountCents: 100000,
@@ -103,8 +117,9 @@ describe('paypalProvider amounts', () => {
 
   it('sends refund amounts at the currency precision', async () => {
     const fetchMock = stubPayPalFetch({ id: 'rf_1', status: 'COMPLETED' });
-    const { paypalProvider: provider } =
-      await import('#/core/payments/paypal/index.server.js');
+    const { paypalProvider: provider } = await importFresh(
+      '#/core/payments/paypal/index.server.js'
+    );
 
     await provider.createRefund({
       paymentIntentId: 'cap_1',
