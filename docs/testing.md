@@ -35,6 +35,8 @@ describe('getCart', () => {
 
 - `mockModule(specifier, exports)` keeps the module's other exports (ESM checks imported names); `{ actual: false }` skips the real module.
 - A CommonJS package is one `module.exports` object: `mockModule('nodemailer', { default: { createTransport } })` merges `default` with the named exports.
+- Mock a module before any other mocked module that imports it: `mockModule` loads the real module, and the modules it imports, when it is called, and a later mock does not reach modules already loaded.
+- `spyOn(object, method)` replaces a method of an object (not of an ESM namespace) with an `fn()` that calls the original; `restoreAllMocks()` puts it back. `resetAllMocks()` also resets implementations.
 - Import a module that mocks with top-level `await` (such as `#/libs/auth/test-setup.server.js`) with `await import()` before the modules under test: sibling static imports do not wait for it.
 - `fn()` mocks have `mockResolvedValue`, `mockReturnValue`, `mockRejectedValue`, their `*Once` forms and `mockImplementation`. Read calls as `spy.mock.calls[i].arguments`. Importing the helper clears every `fn()` call history after each test.
 - `expect` from `remix/assert` is strict (`undefined` properties and prototypes count) and has no `expect.any`, `toHaveBeenCalledOnce` (use `toHaveBeenCalledTimes(1)`) or nested `expect.objectContaining`. For partial matches use `#/test/helpers/expect.js`: `expectCalledWith(spy, match.objectContaining({ id: 'c1' }), match.any(String))`, `expectEqual`, `expectMatchObject`, `expectNthCalledWith`, `expectLastCalledWith`, and `matching(…)` for `toThrow()`.

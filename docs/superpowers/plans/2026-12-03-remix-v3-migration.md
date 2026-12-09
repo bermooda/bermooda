@@ -569,7 +569,7 @@ Phase 6 findings:
 
 **Other repositories.** `theme-default` and `plugin-resend` have no tests (plugin-resend's compatibility test is `app/core/plugins/plugin-resend.test.server.js` here). `bermooda/cli` (Vitest, 23 files in `test/`) and `bermooda/mcp` (Vitest, 2 files) test Node CLIs, not Remix code, so this phase does not move them.
 
-Progress: 7.1 merged (#275). 7.2 merged (#276). 7.3 merged (#277). 7.4 on branch `claude/hopeful-galileo-btsgs1`.
+Progress: 7.1 merged (#275). 7.2 merged (#276). 7.3 merged (#277). 7.4 merged (#278). 7.5 on branch `claude/hopeful-galileo-btsgs1`.
 
 - **7.1 (spike).** Gates: lint, 177 files / 1952 tests (Vitest 173 / 1944, `node:test` 4 / 8), build; CI ran both parts.
 - **7.2 (`unit` project, happy-dom).** A codemod (not committed) does the mechanical part: the `vitest` import, `vi.mock` to `mockModule` with the imports after it made dynamic, `vi.fn`, `vi.hoisted`, the renamed matchers, `mock.calls[i][j]`. Hand work is what it flags.
@@ -590,6 +590,11 @@ Progress: 7.1 merged (#275). 7.2 merged (#276). 7.3 merged (#277). 7.4 on branch
   - **Fake timers:** `vi.useFakeTimers()` + `advanceTimersByTime` become `mock.timers.enable({ apis: ['Date', 'setTimeout'] })` + `mock.timers.tick` (`mock.timers.reset()` after each test).
   - **The codemod treated `#/test/fixtures/*` as safe to import statically;** the email provider fixtures import `#/core/plugins/settings.server.js`, which the test mocks, so they now load after the mocks like any app module.
   - **Gates:** lint, 177 files / 1952 tests (Vitest 106 / 1487, `node:test` 71 / 465), build.
+- **7.5 (`app/routes`).** The other 27 route tests, in one PR: the diff is large but mechanical.
+  - **Mock order matters.** Vitest registered every `vi.mock` before it loaded any module, and loaded an `importOriginal` only when it was first imported. `mockModule` loads the real module (to keep its other exports) when it is called, and with it the modules that module imports. A module mocked later in the file is then already loaded for them: the router test of the growth pages saw the real logger, because the mocked `#/libs/auth/admin` had loaded it first. A codemod pass (not committed) sorts each file's `mockModule` calls so a module comes before every mocked module that imports it, directly or not. That fixed 9 of the 11 failures.
+  - **`importOriginal` factories** that only spread the original become plain override objects (`mockModule` keeps the other exports already); those that use an original export (`original.adminAuthContext`) still load it. One early run of the route files stalled about 400 s on `app/routes/api/admin/v1/setup.test.js`: its top-level `await` never settled. The file passes alone in either form, and the stall did not come back in four later runs, the full suite among them. Watch for it in CI.
+  - **`#/test/helpers/mock.js`:** `spyOn(object, method)` (an `fn()` that calls the original; `restoreAllMocks()` puts it back), `resetAllMocks()`. `clearAllMocks()` (after every test) now also resets where the next `*Once` value goes; before, a `mockRejectedValueOnce` in one test could land on a later call after another test's `*Once`.
+  - **Gates:** lint, 177 files / 1952 tests (Vitest 79 / 1172, `node:test` 98 / 780), build.
 
 ---
 
