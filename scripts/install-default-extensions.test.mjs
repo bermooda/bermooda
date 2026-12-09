@@ -1,5 +1,8 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, it } from 'node:test';
 
+import { expect } from 'remix/assert';
+
+import { fn } from '#/test/helpers/mock.js';
 import { findNewestCompatibleVersion } from './install-default-extensions.mjs';
 
 describe('findNewestCompatibleVersion', () => {
@@ -9,7 +12,7 @@ describe('findNewestCompatibleVersion', () => {
       '0.2.0': '>=0.10.0',
       '0.3.0': '>=1.0.0',
     };
-    const engineFor = vi.fn((version) => engines[version]);
+    const engineFor = fn((version) => engines[version]);
 
     expect(
       findNewestCompatibleVersion({
@@ -19,7 +22,10 @@ describe('findNewestCompatibleVersion', () => {
       })
     ).toBe('0.2.0');
     // Newest first, stopping at the first match.
-    expect(engineFor.mock.calls.map(([v]) => v)).toEqual(['0.3.0', '0.2.0']);
+    expect(engineFor.mock.calls.map(({ arguments: [v] }) => v)).toEqual([
+      '0.3.0',
+      '0.2.0',
+    ]);
   });
 
   it('returns null when no version is compatible', () => {

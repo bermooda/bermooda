@@ -1,4 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
 
 import {
   decryptSecret,
@@ -8,6 +10,8 @@ import {
   PASSWORD_SETTING_SET,
   shouldKeepExistingPassword,
 } from '#/utils/secrets.server.js';
+
+import { match, matching } from '#/test/helpers/expect.js';
 
 describe('secrets.server', () => {
   const previousSecret = process.env.BETTER_AUTH_SECRET;
@@ -48,10 +52,12 @@ describe('secrets.server', () => {
     const ciphertext = encryptSecret('re_live_abc123');
     process.env.BETTER_AUTH_SECRET = 'rotated-secret';
     expect(() => decryptSecret(ciphertext)).toThrow(
-      expect.objectContaining({
-        code: 'SECRET_DECRYPT_FAILED',
-        message: expect.stringMatching(/BETTER_AUTH_SECRET changed/),
-      })
+      matching(
+        match.objectContaining({
+          code: 'SECRET_DECRYPT_FAILED',
+          message: match.stringMatching(/BETTER_AUTH_SECRET changed/),
+        })
+      )
     );
   });
 
@@ -62,7 +68,9 @@ describe('secrets.server', () => {
       : `A${data.slice(1)}`;
     expect(() =>
       decryptSecret([prefix, version, iv, tag, flipped].join(':'))
-    ).toThrow(expect.objectContaining({ code: 'SECRET_DECRYPT_FAILED' }));
+    ).toThrow(
+      matching(match.objectContaining({ code: 'SECRET_DECRYPT_FAILED' }))
+    );
   });
 
   it('throws when BETTER_AUTH_SECRET is missing', () => {

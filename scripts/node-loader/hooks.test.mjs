@@ -2,10 +2,12 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { afterEach, beforeEach, describe, it } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { expect } from 'remix/assert';
 
+import { fn } from '#/test/helpers/mock.js';
 import {
   assertExtensionIsModule,
   isExtensionSourceUrl,
@@ -78,7 +80,7 @@ describe('isExtensionSourceUrl', () => {
 });
 
 describe('resolve', () => {
-  const next = vi.fn((specifier) => ({ url: `next:${specifier}` }));
+  const next = fn((specifier) => ({ url: `next:${specifier}` }));
   beforeEach(() => next.mockClear());
 
   it('maps #/ from extensions into app/ with extension probing', () => {
@@ -184,7 +186,7 @@ describe('assertExtensionIsModule', () => {
 
   it('stops load() before the module is parsed', () => {
     write('app/themes/legacy/package.json', '{}');
-    const nextLoad = vi.fn();
+    const nextLoad = fn();
     expect(() => load(url('app/themes/legacy/index.js'), {}, nextLoad)).toThrow(
       '"type": "module"'
     );

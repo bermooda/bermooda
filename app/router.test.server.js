@@ -1,19 +1,32 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { afterEach, beforeEach, describe, it } from 'node:test';
 import { brotliCompressSync, constants as zlib } from 'node:zlib';
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { expect } from 'remix/assert';
 
-const { sendErrorAlert, logger } = vi.hoisted(() => ({
-  sendErrorAlert: vi.fn(async () => true),
-  logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn(), debug: vi.fn() },
-}));
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import {
+  clearAllMocks,
+  fn,
+  mockModule,
+  stubEnv,
+  unstubAllEnvs,
+} from '#/test/helpers/mock.js';
 
-vi.mock('#/utils/logger.server.js', () => ({ default: logger }));
-vi.mock('#/libs/alerting/index.server.js', () => ({ sendErrorAlert }));
+const sendErrorAlert = fn(async () => true);
+const logger = { info: fn(), error: fn(), warn: fn(), debug: fn() };
 
-import { BROTLI_QUALITY, createAppRouter } from '#/router.js';
+await mockModule('#/utils/logger.server.js', { default: logger });
+await mockModule('#/libs/alerting/index.server.js', { sendErrorAlert });
+
+// The real error page, which one test makes fail (ESM exports cannot be spied on).
+const page = await import('#/ui/page.server.jsx');
+const renderErrorPage = fn(page.renderErrorPage);
+await mockModule('#/ui/page.server.jsx', { renderErrorPage });
+
+const { BROTLI_QUALITY, createAppRouter } = await import('#/router.js');
 
 /** @type {string} */
 let publicDir;
@@ -22,7 +35,7 @@ let publicDir;
 const notFound = () => new Response('storefront 404', { status: 404 });
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  clearAllMocks();
   publicDir = mkdtempSync(join(tmpdir(), 'bermooda-router-'));
   mkdirSync(join(publicDir, 'assets', 'images'), { recursive: true });
   writeFileSync(join(publicDir, 'assets', 'images', 'logo.svg'), '<svg/>');
@@ -72,8 +85,9 @@ describe('createAppRouter', () => {
 
     await router.fetch('http://shop.test/no/where?probe=1');
 
-    expect(logger.info).toHaveBeenCalledWith(
-      expect.stringMatching(/^GET \/no\/where\?probe=1 201 /)
+    expectCalledWith(
+      logger.info,
+      match.stringMatching(/^GET \/no\/where\?probe=1 201 /)
     );
   });
 
@@ -88,12 +102,14 @@ describe('createAppRouter', () => {
 
     expect(response.status).toBe(500);
     expect(await response.text()).toBe('Internal Server Error');
-    expect(logger.error).toHaveBeenCalledWith(
-      expect.objectContaining({ source: 'GET /no/where' }),
+    expectCalledWith(
+      logger.error,
+      match.objectContaining({ source: 'GET /no/where' }),
       'Unhandled request error'
     );
-    expect(sendErrorAlert).toHaveBeenCalledWith(
-      expect.objectContaining({
+    expectCalledWith(
+      sendErrorAlert,
+      match.objectContaining({
         message: 'secret database detail',
         source: 'GET /no/where',
       })
@@ -160,11 +176,11 @@ describe('createAppRouter', () => {
       '<main class="container mx-auto p-4 pt-16"><h1>Oops!</h1><p>An unexpected error occurred.</p></main>'
     );
     expect(html).not.toContain('secret database detail');
-    expect(sendErrorAlert).toHaveBeenCalledOnce();
+    expect(sendErrorAlert).toHaveBeenCalledTimes(1);
   });
 
   it('shows the error message and stack in development', async () => {
-    vi.stubEnv('NODE_ENV', 'development');
+    stubEnv('NODE_ENV', 'development');
     try {
       const router = createAppRouter({
         notFound: () => {
@@ -182,15 +198,12 @@ describe('createAppRouter', () => {
       expect(html).toContain('<h1>Oops!</h1><p>broken &lt;loader&gt;</p>');
       expect(html).toContain('<pre class="w-full overflow-x-auto p-4"><code>');
     } finally {
-      vi.unstubAllEnvs();
+      unstubAllEnvs();
     }
   });
 
   it('falls back to plain text when the error page itself fails', async () => {
-    const page = await import('#/ui/page.server.jsx');
-    const spy = vi
-      .spyOn(page, 'renderErrorPage')
-      .mockRejectedValue(new Error('render failed'));
+    renderErrorPage.mockRejectedValue(new Error('render failed'));
     try {
       const router = createAppRouter({
         notFound: () => {
@@ -205,7 +218,7 @@ describe('createAppRouter', () => {
       expect(response.status).toBe(500);
       expect(await response.text()).toBe('Internal Server Error');
     } finally {
-      spy.mockRestore();
+      renderErrorPage.mockImplementation(page.renderErrorPage);
     }
   });
 

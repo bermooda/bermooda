@@ -1,5 +1,7 @@
 // app/emails/i18n.test.server.js
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
 
 import {
   clearEmailMessagesCache,
@@ -97,9 +99,9 @@ describe('email i18n catalogs', () => {
 
   it('includes auth template keys in en/de/fr catalogs', () => {
     for (const key of AUTH_KEYS) {
-      expect(enCatalog[key], `en missing ${key}`).toEqual(expect.any(String));
-      expect(deCatalog[key], `de missing ${key}`).toEqual(expect.any(String));
-      expect(frCatalog[key], `fr missing ${key}`).toEqual(expect.any(String));
+      expect(typeof enCatalog[key], `en missing ${key}`).toBe('string');
+      expect(typeof deCatalog[key], `de missing ${key}`).toBe('string');
+      expect(typeof frCatalog[key], `fr missing ${key}`).toBe('string');
       expect(enCatalog[key].length).toBeGreaterThan(0);
       expect(deCatalog[key]).not.toBe(enCatalog[key]);
       expect(frCatalog[key]).not.toBe(enCatalog[key]);

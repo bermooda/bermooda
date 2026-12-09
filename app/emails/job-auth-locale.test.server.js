@@ -1,77 +1,88 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-const jobState = vi.hoisted(() => ({
-  /** @type {Record<string, { add: ReturnType<typeof vi.fn>, process: Function }>} */
+import { expect } from 'remix/assert';
+
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import {
+  clearAllMocks,
+  fn,
+  importFresh,
+  mockModule,
+} from '#/test/helpers/mock.js';
+
+const jobState = {
+  /** @type {Record<string, { add: ReturnType<typeof fn>, process: Function }>} */
   jobs: {},
-  resolveAuthEmailLocale: vi.fn(),
-  sendPasswordResetEmail: vi.fn(),
-  sendVerificationEmail: vi.fn(),
-}));
+  resolveAuthEmailLocale: fn(),
+  sendPasswordResetEmail: fn(),
+  sendVerificationEmail: fn(),
+};
 
-vi.mock('#/utils/logger.server.js', () => ({
+await mockModule('#/utils/logger.server.js', {
   default: {
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    debug: vi.fn(),
-    child: vi.fn(() => ({ info: vi.fn(), error: vi.fn() })),
+    info: fn(),
+    warn: fn(),
+    error: fn(),
+    debug: fn(),
+    child: fn(() => ({ info: fn(), error: fn() })),
   },
-}));
+});
 
-vi.mock('#/libs/config/index.js', () => ({
+await mockModule('#/libs/config/index.js', {
   default: { baseUrl: 'http://localhost:3000' },
-}));
+});
 
-vi.mock('#/libs/prisma.server.js', () => ({
+await mockModule('#/libs/prisma.server.js', {
   default: {
-    order: { findUnique: vi.fn() },
+    order: { findUnique: fn() },
   },
-}));
+});
 
-vi.mock('#/core/events/index.server.js', () => ({
-  on: vi.fn(),
-}));
+await mockModule('#/core/events/index.server.js', {
+  on: fn(),
+});
 
-vi.mock('#/libs/queue.server.js', () => ({
+await mockModule('#/libs/queue.server.js', {
   default: { id: 'queue' },
-  defineQueueJob: vi.fn((name, options) => {
-    const add = vi.fn();
+  defineQueueJob: fn((name, options) => {
+    const add = fn();
     jobState.jobs[name] = { add, process: options.process };
     return { add };
   }),
   createThrottledJob: (fn) => fn,
-}));
+});
 
-vi.mock('#/emails/locale.server.js', () => ({
+await mockModule('#/emails/locale.server.js', {
   resolveAuthEmailLocale: jobState.resolveAuthEmailLocale,
-}));
+});
 
-vi.mock('#/emails/index.server.jsx', () => ({
+await mockModule('#/emails/index.server.jsx', {
   sendPasswordResetEmail: jobState.sendPasswordResetEmail,
-  sendStaffInviteEmail: vi.fn(),
-  sendTwoFactorOtpEmail: vi.fn(),
+  sendStaffInviteEmail: fn(),
+  sendTwoFactorOtpEmail: fn(),
   sendVerificationEmail: jobState.sendVerificationEmail,
-  sendOrderConfirmationEmail: vi.fn(),
-  sendOrderShippedEmail: vi.fn(),
-  sendOrderDeliveredEmail: vi.fn(),
-  sendOrderRefundedEmail: vi.fn(),
-  sendReturnReceivedEmail: vi.fn(),
-  sendCustomerWelcomeEmail: vi.fn(),
-  sendAbandonedCartEmail: vi.fn(),
-}));
+  sendOrderConfirmationEmail: fn(),
+  sendOrderShippedEmail: fn(),
+  sendOrderDeliveredEmail: fn(),
+  sendOrderRefundedEmail: fn(),
+  sendReturnReceivedEmail: fn(),
+  sendCustomerWelcomeEmail: fn(),
+  sendAbandonedCartEmail: fn(),
+});
 
 describe('auth email queue locale preference', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
     jobState.jobs = {};
     jobState.resolveAuthEmailLocale.mockResolvedValue('de');
     jobState.sendPasswordResetEmail.mockResolvedValue(undefined);
     jobState.sendVerificationEmail.mockResolvedValue(undefined);
-    vi.resetModules();
   });
 
   it('queues password reset with preferCustomerLocale on the payload', async () => {
-    const { queuePasswordResetEmail } = await import('#/emails/job.server.js');
+    const { queuePasswordResetEmail } = await importFresh(
+      '#/emails/job.server.js'
+    );
 
     queuePasswordResetEmail('a@b.com', 'Ada', 'https://example.com/reset', {
       preferCustomerLocale: true,
@@ -100,22 +111,25 @@ describe('auth email queue locale preference', () => {
   });
 
   it('defaults preferCustomerLocale to false on queue helpers', async () => {
-    const { queuePasswordResetEmail, queueVerifyEmail } =
-      await import('#/emails/job.server.js');
+    const { queuePasswordResetEmail, queueVerifyEmail } = await importFresh(
+      '#/emails/job.server.js'
+    );
 
     queuePasswordResetEmail('a@b.com', 'Ada', 'https://example.com/reset');
     queueVerifyEmail('a@b.com', 'Ada', 'https://example.com/verify');
 
-    expect(jobState.jobs.password_reset_email.add).toHaveBeenCalledWith(
-      expect.objectContaining({ preferCustomerLocale: false })
+    expectCalledWith(
+      jobState.jobs.password_reset_email.add,
+      match.objectContaining({ preferCustomerLocale: false })
     );
-    expect(jobState.jobs.verify_email.add).toHaveBeenCalledWith(
-      expect.objectContaining({ preferCustomerLocale: false })
+    expectCalledWith(
+      jobState.jobs.verify_email.add,
+      match.objectContaining({ preferCustomerLocale: false })
     );
   });
 
   it('password_reset processor uses settings-only when preferCustomerLocale is false', async () => {
-    await import('#/emails/job.server.js');
+    await importFresh('#/emails/job.server.js');
 
     await jobState.jobs.password_reset_email.process({
       email: 'admin@example.com',
@@ -137,7 +151,7 @@ describe('auth email queue locale preference', () => {
   });
 
   it('verify_email processor prefers customer locale when payload flag is true', async () => {
-    await import('#/emails/job.server.js');
+    await importFresh('#/emails/job.server.js');
 
     await jobState.jobs.verify_email.process({
       email: 'cust@example.com',

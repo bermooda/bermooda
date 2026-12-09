@@ -1,6 +1,8 @@
 // app/utils/rate-limit/index.test.server.js
 
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
 
 import {
   __rateLimitBucketCount,

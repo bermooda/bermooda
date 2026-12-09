@@ -1,9 +1,10 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { after, before, describe, it } from 'node:test';
 
+import { expect } from 'remix/assert';
 import sharp from 'sharp';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { diffPng, patternToRegExp } from './admin-visual-baseline.mjs';
 
@@ -29,7 +30,7 @@ describe('diffPng', () => {
       .png()
       .toFile(path.join(dir, file));
 
-  beforeAll(async () => {
+  before(async () => {
     dir = await mkdtemp(path.join(tmpdir(), 'admin-visual-'));
     await solid('a.png', '#ffffff');
     await solid('near.png', '#fafafa');
@@ -37,7 +38,7 @@ describe('diffPng', () => {
     await solid('tall.png', '#ffffff', 20, 20);
   });
 
-  afterAll(() => rm(dir, { recursive: true, force: true }));
+  after(() => rm(dir, { recursive: true, force: true }));
 
   it('reports identical images as unchanged', async () => {
     const r = await diffPng(
