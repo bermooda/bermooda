@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// scripts/test-node.mjs
+// scripts/test.mjs
 // Phase 7 (temporary): runs the test files that already moved from Vitest to
 // `node:test`, the ones that import it. `vitest.config.js` excludes the same
 // files. Once every file has moved, `npm run test` calls `node --test` itself
 // and this script goes.
 //
-// Usage: node scripts/test-node.mjs [--coverage] [node --test flags…]
+// Usage: node scripts/test.mjs [--coverage] [node --test flags…]
 
 import { spawnSync } from 'node:child_process';
 import { globSync, readFileSync } from 'node:fs';
