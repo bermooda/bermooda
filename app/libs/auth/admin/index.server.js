@@ -141,8 +141,8 @@ export function adminAuthHandler({ request }) {
 export const adminAuthContext = createContextKey();
 
 /**
- * Router middleware for admin-only routes. Applies the `auth` rate limit,
- * redirects to the admin login without a session, and stores the admin in
+ * Router middleware for admin-only routes. Applies the `admin` rate limit
+ * (signed-in pages; sign-in itself has the stricter `auth` policy), redirects to the admin login without a session, and stores the admin in
  * `adminAuthContext` before calling the handler.
  *
  * @param {import('remix/router').RequestContext} context
@@ -150,7 +150,7 @@ export const adminAuthContext = createContextKey();
  * @returns {Promise<Response>}
  */
 export async function adminAuthMiddleware(context, next) {
-  const limited = checkRateLimit(context.request, 'auth');
+  const limited = checkRateLimit(context.request, 'admin');
   if (limited) return limited;
 
   const session = await getAdminSession(context.request);

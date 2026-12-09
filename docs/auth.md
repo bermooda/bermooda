@@ -135,7 +135,8 @@ Both are Remix router middleware (`(context, next)`); put them in a
 controller's or action's `middleware`.
 
 - **Admin routes** — `adminAuthMiddleware` from `#/libs/auth/admin/index.server`.
-  Applies the `auth` rate limit, then verifies the session and redirects to
+  Applies the `admin` rate limit (300 requests/min per IP+path; sign-in keeps
+  the stricter `auth` policy), then verifies the session and redirects to
   `/admin/login` without one. On success it sets `adminAuthContext`, so the
   handler reads the current admin user with `context.get(adminAuthContext)`.
 
