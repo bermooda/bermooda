@@ -4,11 +4,11 @@
 export { CHECKOUT_STEP } from '#/core/checkout/session.js';
 
 /** Prisma include for checkout cart + tax-aware lines. */
-export const CHECKOUT_CART_INCLUDE = {
+export const CHECKOUT_CART_WITH = /** @type {const} */ ({
   lines: {
-    include: { variant: { include: { taxClass: true } } },
+    with: { variant: { with: { taxClass: true } } },
   },
-};
+});
 
 /**
  * Parse JSON address/option fields from a checkout session row.

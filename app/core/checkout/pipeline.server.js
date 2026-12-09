@@ -1,11 +1,14 @@
 // app/core/checkout/pipeline.server.js
 // Single-page checkout session pipeline.
 
-import prisma from '#/libs/prisma.server.js';
+import { eq } from 'drizzle-orm';
+
+import db from '#/libs/db/index.server.js';
+import { CheckoutSession } from '#/libs/db/schema/index.server.js';
 import { lockCart } from '#/core/cart/index.server.js';
 import {
   buildComputeTotalsParams,
-  CHECKOUT_CART_INCLUDE,
+  CHECKOUT_CART_WITH,
   CHECKOUT_STEP,
 } from '#/core/checkout/session.server.js';
 import { computeTotals } from '#/core/checkout/totals.server.js';
@@ -30,15 +33,16 @@ export async function createCheckoutSession(
 ) {
   const cart = await lockCart(cartId);
 
-  const session = await prisma.checkoutSession.create({
-    data: {
+  const [session] = await db
+    .insert(CheckoutSession)
+    .values({
       cartId,
       customerId: customerId ?? null,
       email: email ?? null,
       step: CHECKOUT_STEP,
       salesChannelId: salesChannelId ?? cart.salesChannelId ?? null,
-    },
-  });
+    })
+    .returning();
 
   await queueEmit('checkout.started', {
     sessionId: session.id,
@@ -62,7 +66,7 @@ export async function createCheckoutSessionFromCartToken(
   cartToken,
   { customerId, email, salesChannelId } = {}
 ) {
-  const cart = await prisma.cart.findUnique({ where: { token: cartToken } });
+  const cart = await db.query.cart.findFirst({ where: { token: cartToken } });
   if (!cart) {
     throw Object.assign(new Error('Cart not found'), {
       code: 'CART_NOT_FOUND',
@@ -84,14 +88,11 @@ export async function createCheckoutSessionFromCartToken(
  * @returns {Promise<object>} CheckoutSession with cart + lines
  */
 export async function getCheckoutSession(sessionId) {
-  return prisma.checkoutSession.findUnique({
+  const session = await db.query.checkoutSession.findFirst({
     where: { id: sessionId },
-    include: {
-      cart: {
-        include: CHECKOUT_CART_INCLUDE,
-      },
-    },
+    with: { cart: { with: CHECKOUT_CART_WITH } },
   });
+  return session ?? null;
 }
 
 /**
@@ -104,15 +105,17 @@ export async function getCheckoutSession(sessionId) {
 export async function linkCheckoutCustomer(sessionId, customerId) {
   if (!customerId) return null;
 
-  const session = await prisma.checkoutSession.findUnique({
+  const session = await db.query.checkoutSession.findFirst({
     where: { id: sessionId },
   });
-  if (!session || session.customerId) return session;
+  if (!session || session.customerId) return session ?? null;
 
-  return prisma.checkoutSession.update({
-    where: { id: sessionId },
-    data: { customerId },
-  });
+  const [updated] = await db
+    .update(CheckoutSession)
+    .set({ customerId })
+    .where(eq(CheckoutSession.id, sessionId))
+    .returning();
+  return updated;
 }
 
 // ---------------------------------------------------------------------------
@@ -189,15 +192,11 @@ export async function updateCheckoutSession(
       stepData: data,
     });
 
-    updatedSession = await prisma.checkoutSession.update({
-      where: { id: sessionId },
-      data: updateData,
-      include: {
-        cart: {
-          include: CHECKOUT_CART_INCLUDE,
-        },
-      },
-    });
+    await db
+      .update(CheckoutSession)
+      .set(updateData)
+      .where(eq(CheckoutSession.id, sessionId));
+    updatedSession = await getCheckoutSession(sessionId);
   }
 
   const totals = await computeTotals(
