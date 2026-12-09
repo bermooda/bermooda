@@ -3,9 +3,14 @@
 // Auth is handled by better-auth (app/libs/auth/customer/index.server.js).
 // This service is data-only — no auth imports.
 
+import { and, eq, ne } from 'drizzle-orm';
+
 import { isValidEmail, normalizeEmail } from '#/utils/email.js';
-import prisma from '#/libs/prisma.server.js';
+import { countWhere } from '#/libs/db/count/index.server.js';
+import { oneRow } from '#/libs/db/errors/index.server.js';
 import { containsFilter } from '#/libs/db/filters/index.server.js';
+import db from '#/libs/db/index.server.js';
+import { Address, Customer, Order } from '#/libs/db/schema/index.server.js';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -13,13 +18,13 @@ import { containsFilter } from '#/libs/db/filters/index.server.js';
 
 const CUSTOMER_PROFILE_FIELDS = ['name', 'phone', 'preferredLocale'];
 
-const CUSTOMER_ORDER_LIST_INCLUDE = { lines: true };
+const CUSTOMER_ORDER_LIST_WITH = /** @type {const} */ ({ lines: true });
 
-const CUSTOMER_ORDER_DETAIL_INCLUDE = {
+const CUSTOMER_ORDER_DETAIL_WITH = /** @type {const} */ ({
   lines: true,
-  shipments: { include: { lines: true } },
-  returns: { include: { lines: true } },
-};
+  shipments: { with: { lines: true } },
+  returns: { with: { lines: true } },
+});
 
 // ---------------------------------------------------------------------------
 // Address helpers
@@ -28,24 +33,44 @@ const CUSTOMER_ORDER_DETAIL_INCLUDE = {
 /**
  * Unset default flags on a customer's addresses, optionally keeping one id.
  *
- * @param {object} tx
+ * @param {import('#/libs/db/client.server.js').DatabaseOrTransaction} tx
  * @param {string} customerId
  * @param {string} [exceptAddressId]
  */
 async function clearDefaultAddresses(tx, customerId, exceptAddressId) {
-  const where = { customerId, isDefault: true };
-  if (exceptAddressId) {
-    where.id = { not: exceptAddressId };
-  }
-
-  await tx.address.updateMany({
-    where,
-    data: { isDefault: false },
-  });
+  await tx
+    .update(Address)
+    .set({ isDefault: false })
+    .where(
+      and(
+        eq(Address.customerId, customerId),
+        eq(Address.isDefault, true),
+        exceptAddressId ? ne(Address.id, exceptAddressId) : undefined
+      )
+    );
 }
 
 /**
- * Build a Prisma where clause for customer list search.
+ * Update a customer's address, or fail with `DB_RECORD_NOT_FOUND`.
+ *
+ * @param {import('#/libs/db/client.server.js').DatabaseOrTransaction} client
+ * @param {string} addressId
+ * @param {string} customerId
+ * @param {object} data
+ */
+async function updateCustomerAddress(client, addressId, customerId, data) {
+  return oneRow(
+    await client
+      .update(Address)
+      .set(data)
+      .where(and(eq(Address.id, addressId), eq(Address.customerId, customerId)))
+      .returning(),
+    'Address not found'
+  );
+}
+
+/**
+ * Build a relational-query where clause for customer list search.
  *
  * @param {string} [q]
  * @returns {object}
@@ -85,10 +110,11 @@ export function pickCustomerProfileFields(data) {
  * @returns {Promise<object|null>}
  */
 export async function getCustomer(id) {
-  return prisma.customer.findUnique({
+  const customer = await db.query.customer.findFirst({
     where: { id },
-    include: { addresses: true },
+    with: { addresses: true },
   });
+  return customer ?? null;
 }
 
 /**
@@ -98,20 +124,22 @@ export async function getCustomer(id) {
  * @returns {Promise<object|null>}
  */
 export async function getCustomerAdminDetail(id) {
-  return prisma.customer.findUnique({
+  const customer = await db.query.customer.findFirst({
     where: { id },
-    select: {
+    columns: {
       id: true,
       email: true,
       name: true,
       phone: true,
       preferredLocale: true,
       createdAt: true,
-      addresses: { orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }] },
+    },
+    with: {
+      addresses: { orderBy: { isDefault: 'desc', createdAt: 'asc' } },
       orders: {
         orderBy: { createdAt: 'desc' },
-        take: 20,
-        select: {
+        limit: 20,
+        columns: {
           id: true,
           orderNumber: true,
           status: true,
@@ -122,6 +150,7 @@ export async function getCustomerAdminDetail(id) {
       },
     },
   });
+  return customer ?? null;
 }
 
 /**
@@ -132,10 +161,20 @@ export async function getCustomerAdminDetail(id) {
  * @returns {Promise<object>}
  */
 export async function updateCustomer(id, data) {
-  return prisma.customer.update({
-    where: { id },
-    data: pickCustomerProfileFields(data),
-  });
+  const fields = pickCustomerProfileFields(data);
+  if (Object.keys(fields).length === 0) {
+    const customer = await db.query.customer.findFirst({ where: { id } });
+    if (!customer) return oneRow([], 'Customer not found');
+    return customer;
+  }
+  return oneRow(
+    await db
+      .update(Customer)
+      .set(fields)
+      .where(eq(Customer.id, id))
+      .returning(),
+    'Customer not found'
+  );
 }
 
 /**
@@ -158,7 +197,7 @@ export async function createCustomer({
     });
   }
 
-  const existing = await prisma.customer.findUnique({ where: { email } });
+  const existing = await db.query.customer.findFirst({ where: { email } });
   if (existing) {
     throw Object.assign(
       new Error('A customer with that email already exists.'),
@@ -166,14 +205,16 @@ export async function createCustomer({
     );
   }
 
-  return prisma.customer.create({
-    data: {
+  const [customer] = await db
+    .insert(Customer)
+    .values({
       email,
       name,
       phone,
       ...(preferredLocale ? { preferredLocale } : {}),
-    },
-  });
+    })
+    .returning();
+  return customer;
 }
 
 /**
@@ -189,15 +230,13 @@ export async function listCustomers({
   includeOrderCount = false,
 } = {}) {
   const where = buildCustomerSearchWhere(q);
-  const skip = (page - 1) * limit;
-
-  const [customers, total] = await Promise.all([
-    prisma.customer.findMany({
+  const [rows, total] = await Promise.all([
+    db.query.customer.findMany({
       where,
       orderBy: { createdAt: 'desc' },
-      skip,
-      take: limit,
-      select: {
+      offset: (page - 1) * limit,
+      limit,
+      columns: {
         id: true,
         email: true,
         name: true,
@@ -206,11 +245,25 @@ export async function listCustomers({
         emailVerified: true,
         createdAt: true,
         updatedAt: true,
-        ...(includeOrderCount ? { _count: { select: { orders: true } } } : {}),
       },
+      ...(includeOrderCount
+        ? {
+            extras: {
+              orderCount: (customer) =>
+                db.$count(Order, eq(Order.customerId, customer.id)),
+            },
+          }
+        : {}),
     }),
-    prisma.customer.count({ where }),
+    countWhere('customer', where),
   ]);
+
+  const customers = includeOrderCount
+    ? rows.map(({ orderCount, ...customer }) => ({
+        ...customer,
+        _count: { orders: Number(orderCount) },
+      }))
+    : rows;
 
   return { customers, total };
 }
@@ -223,12 +276,7 @@ export async function listCustomers({
  */
 export async function countCustomersWithOrders(q) {
   const where = buildCustomerSearchWhere(q);
-  return prisma.customer.count({
-    where: {
-      ...where,
-      orders: { some: {} },
-    },
-  });
+  return countWhere('customer', { ...where, orders: true });
 }
 
 // ---------------------------------------------------------------------------
@@ -241,7 +289,7 @@ export async function countCustomersWithOrders(q) {
  * @returns {Promise<object[]>}
  */
 export async function listAddresses(customerId) {
-  return prisma.address.findMany({ where: { customerId } });
+  return db.query.address.findMany({ where: { customerId } });
 }
 
 /**
@@ -253,13 +301,21 @@ export async function listAddresses(customerId) {
  */
 export async function addAddress(customerId, data) {
   if (data.isDefault) {
-    return prisma.$transaction(async (tx) => {
+    return db.transaction(async (tx) => {
       await clearDefaultAddresses(tx, customerId);
-      return tx.address.create({ data: { ...data, customerId } });
+      const [address] = await tx
+        .insert(Address)
+        .values({ ...data, customerId })
+        .returning();
+      return address;
     });
   }
 
-  return prisma.address.create({ data: { ...data, customerId } });
+  const [address] = await db
+    .insert(Address)
+    .values({ ...data, customerId })
+    .returning();
+  return address;
 }
 
 /**
@@ -272,13 +328,13 @@ export async function addAddress(customerId, data) {
  */
 export async function updateAddress(addressId, customerId, data) {
   if (data.isDefault) {
-    return prisma.$transaction(async (tx) => {
+    return db.transaction(async (tx) => {
       await clearDefaultAddresses(tx, customerId, addressId);
-      return tx.address.update({ where: { id: addressId, customerId }, data });
+      return updateCustomerAddress(tx, addressId, customerId, data);
     });
   }
 
-  return prisma.address.update({ where: { id: addressId, customerId }, data });
+  return updateCustomerAddress(db, addressId, customerId, data);
 }
 
 /**
@@ -290,25 +346,25 @@ export async function updateAddress(addressId, customerId, data) {
  * @returns {Promise<void>}
  */
 export async function deleteAddress(addressId, customerId) {
-  const address = await prisma.address.findUnique({
+  const address = await db.query.address.findFirst({
     where: { id: addressId, customerId },
   });
 
   if (!address) return;
 
-  await prisma.address.delete({ where: { id: addressId } });
+  await db.delete(Address).where(eq(Address.id, addressId));
 
   if (address.isDefault) {
-    const next = await prisma.address.findFirst({
+    const next = await db.query.address.findFirst({
       where: { customerId },
-      orderBy: { id: 'desc' },
+      orderBy: { createdAt: 'desc', id: 'desc' },
     });
 
     if (next) {
-      await prisma.address.update({
-        where: { id: next.id },
-        data: { isDefault: true },
-      });
+      await db
+        .update(Address)
+        .set({ isDefault: true })
+        .where(eq(Address.id, next.id));
     }
   }
 }
@@ -320,11 +376,10 @@ export async function deleteAddress(addressId, customerId) {
  * @returns {Promise<object>}
  */
 export async function setDefaultAddress(addressId, customerId) {
-  return prisma.$transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     await clearDefaultAddresses(tx, customerId, addressId);
-    return tx.address.update({
-      where: { id: addressId, customerId },
-      data: { isDefault: true },
+    return updateCustomerAddress(tx, addressId, customerId, {
+      isDefault: true,
     });
   });
 }
@@ -340,18 +395,15 @@ export async function setDefaultAddress(addressId, customerId) {
  * @returns {Promise<{ orders: object[], total: number }>}
  */
 export async function listOrders(customerId, { page = 1, limit = 20 } = {}) {
-  const skip = (page - 1) * limit;
-  const where = { customerId };
-
   const [orders, total] = await Promise.all([
-    prisma.order.findMany({
-      where,
-      include: CUSTOMER_ORDER_LIST_INCLUDE,
+    db.query.order.findMany({
+      where: { customerId },
+      with: CUSTOMER_ORDER_LIST_WITH,
       orderBy: { createdAt: 'desc' },
-      skip,
-      take: limit,
+      offset: (page - 1) * limit,
+      limit,
     }),
-    prisma.order.count({ where }),
+    db.$count(Order, eq(Order.customerId, customerId)),
   ]);
 
   return { orders, total };
@@ -365,8 +417,9 @@ export async function listOrders(customerId, { page = 1, limit = 20 } = {}) {
  * @returns {Promise<object|null>}
  */
 export async function getOrder(orderId, customerId) {
-  return prisma.order.findFirst({
+  const order = await db.query.order.findFirst({
     where: { id: orderId, customerId },
-    include: CUSTOMER_ORDER_DETAIL_INCLUDE,
+    with: CUSTOMER_ORDER_DETAIL_WITH,
   });
+  return order ?? null;
 }
