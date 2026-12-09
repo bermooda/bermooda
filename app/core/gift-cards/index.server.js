@@ -3,9 +3,13 @@
 
 import { randomBytes } from 'crypto';
 
+import { eq } from 'drizzle-orm';
+
 import logger from '#/utils/logger.server.js';
-import prisma from '#/libs/prisma.server.js';
+import { countWhere } from '#/libs/db/count/index.server.js';
 import { containsFilter } from '#/libs/db/filters/index.server.js';
+import db from '#/libs/db/index.server.js';
+import { GiftCard, GiftCardRedemption } from '#/libs/db/schema/index.server.js';
 import { isCentsAtCurrencyPrecision } from '#/core/currency/format.js';
 import { isValidCurrencyCode } from '#/core/settings/index.server.js';
 
@@ -13,9 +17,9 @@ import { isValidCurrencyCode } from '#/core/settings/index.server.js';
 // Constants
 // ---------------------------------------------------------------------------
 
-const GIFT_CARD_LIST_INCLUDE = {
-  customer: { select: { id: true, email: true, name: true } },
-};
+const GIFT_CARD_LIST_WITH = /** @type {const} */ ({
+  customer: { columns: { id: true, email: true, name: true } },
+});
 
 // ---------------------------------------------------------------------------
 // Code helpers
@@ -124,7 +128,7 @@ function isActiveGiftCard(giftCard, { currency, minBalanceCents = 1 } = {}) {
  * @param {string} [currency]
  */
 export async function getGiftCardByCode(code, currency) {
-  const giftCard = await prisma.giftCard.findUnique({
+  const giftCard = await db.query.giftCard.findFirst({
     where: { code: normalizeGiftCardCode(code) },
   });
   if (!isActiveGiftCard(giftCard, { currency })) return null;
@@ -154,7 +158,7 @@ export async function issueGiftCard({
   }
 
   const normalizedCode = parsed.code ?? generateGiftCardCode();
-  const existing = await prisma.giftCard.findUnique({
+  const existing = await db.query.giftCard.findFirst({
     where: { code: normalizedCode },
   });
   if (existing) {
@@ -166,8 +170,9 @@ export async function issueGiftCard({
     );
   }
 
-  const giftCard = await prisma.giftCard.create({
-    data: {
+  const [giftCard] = await db
+    .insert(GiftCard)
+    .values({
       code: normalizedCode,
       initialBalanceCents: parsed.balanceCents,
       balanceCents: parsed.balanceCents,
@@ -175,8 +180,8 @@ export async function issueGiftCard({
       customerId: parsed.customerId,
       expiresAt: parsed.expiresAt,
       status: 'active',
-    },
-  });
+    })
+    .returning();
 
   logger.info(
     { giftCardId: giftCard.id, code: giftCard.code },
@@ -193,17 +198,15 @@ export async function issueGiftCard({
  */
 export async function listGiftCards({ page = 1, limit = 50, q } = {}) {
   const where = buildGiftCardSearchWhere(q);
-  const skip = (page - 1) * limit;
-
   const [giftCards, total] = await Promise.all([
-    prisma.giftCard.findMany({
+    db.query.giftCard.findMany({
       where,
       orderBy: { createdAt: 'desc' },
-      skip,
-      take: limit,
-      include: GIFT_CARD_LIST_INCLUDE,
+      offset: (page - 1) * limit,
+      limit,
+      with: GIFT_CARD_LIST_WITH,
     }),
-    prisma.giftCard.count({ where }),
+    countWhere('giftCard', where),
   ]);
 
   return { giftCards, total };
@@ -231,15 +234,15 @@ export async function resolveGiftCardRedemption(code, currency, maxCents) {
  * Redeem gift card balance against an order.
  * @param {string} giftCardId
  * @param {{ amountCents: number, orderId?: string }} params
- * @param {import('@prisma/client').Prisma.TransactionClient} [tx]
+ * @param {import('#/libs/db/client.server.js').Transaction} [tx]
  */
 export async function redeemGiftCard(giftCardId, { amountCents, orderId }, tx) {
   if (!amountCents || amountCents <= 0) {
     throw new Error('INVALID_GIFT_CARD_REDEMPTION');
   }
 
-  const client = tx ?? prisma;
-  const giftCard = await client.giftCard.findUnique({
+  const client = tx ?? db;
+  const giftCard = await client.query.giftCard.findFirst({
     where: { id: giftCardId },
   });
 
@@ -252,20 +255,19 @@ export async function redeemGiftCard(giftCardId, { amountCents, orderId }, tx) {
   }
 
   const balanceAfter = giftCard.balanceCents - amountCents;
-  const updated = await client.giftCard.update({
-    where: { id: giftCardId },
-    data: {
+  const [updated] = await client
+    .update(GiftCard)
+    .set({
       balanceCents: balanceAfter,
       status: balanceAfter === 0 ? 'redeemed' : 'active',
-    },
-  });
+    })
+    .where(eq(GiftCard.id, giftCardId))
+    .returning();
 
-  await client.giftCardRedemption.create({
-    data: {
-      giftCardId,
-      orderId: orderId ?? null,
-      amountCents,
-    },
+  await client.insert(GiftCardRedemption).values({
+    giftCardId,
+    orderId: orderId ?? null,
+    amountCents,
   });
 
   return updated;

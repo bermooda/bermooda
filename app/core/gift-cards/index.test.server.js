@@ -4,23 +4,11 @@ import { beforeEach, describe, it } from 'node:test';
 
 import { expect } from 'remix/assert';
 
-import { expectCalledWith, match } from '#/test/helpers/expect.js';
-import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+import { GiftCard } from '#/libs/db/schema/index.server.js';
 
-await mockModule('#/libs/prisma.server.js', {
-  default: {
-    giftCard: {
-      findUnique: fn(),
-      findMany: fn(),
-      count: fn(),
-      create: fn(),
-      update: fn(),
-    },
-    giftCardRedemption: { create: fn() },
-  },
-});
+import { db, resetDatabase } from '#/test/helpers/db.js';
+import { insertRow } from '#/test/helpers/rows.js';
 
-const { default: prisma } = await import('#/libs/prisma.server.js');
 const {
   buildGiftCardSearchWhere,
   getGiftCardByCode,
@@ -33,9 +21,18 @@ const {
   resolveGiftCardRedemption,
 } = await import('#/core/gift-cards/index.server.js');
 
-beforeEach(() => {
-  clearAllMocks();
-});
+beforeEach(resetDatabase);
+
+/** @param {Partial<typeof GiftCard.$inferInsert>} [values] */
+function insertGiftCard(values = {}) {
+  return insertRow(GiftCard, {
+    code: 'ABC123',
+    initialBalanceCents: 500,
+    balanceCents: 500,
+    currency: 'USD',
+    ...values,
+  });
+}
 
 describe('normalizeGiftCardCode', () => {
   it('trims and uppercases codes', () => {
@@ -50,7 +47,7 @@ describe('buildGiftCardSearchWhere', () => {
 
   it('builds a normalized code filter', () => {
     const where = buildGiftCardSearchWhere('welcome');
-    expect(where.code.contains).toBe('WELCOME');
+    expect(Object.values(where.code)).toEqual(['%WELCOME%']);
   });
 });
 
@@ -120,133 +117,122 @@ describe('issueGiftCard', () => {
   });
 
   it('rejects duplicate codes', async () => {
-    prisma.giftCard.findUnique.mockResolvedValue({ id: 'gc-existing' });
+    await insertGiftCard({ code: 'DUPLICATE' });
 
     await expect(
-      issueGiftCard({ code: 'DUPLICATE', balanceCents: 1000 })
+      issueGiftCard({ code: 'duplicate', balanceCents: 1000 })
     ).rejects.toMatchObject({ code: 'GIFT_CARD_CODE_EXISTS' });
   });
 
   it('creates a gift card with normalized code', async () => {
-    prisma.giftCard.findUnique.mockResolvedValue(null);
-    prisma.giftCard.create.mockResolvedValue({
-      id: 'gc1',
-      code: 'SAVE50',
-      balanceCents: 5000,
-    });
-
     const giftCard = await issueGiftCard({
       code: 'save50',
       balanceCents: 5000,
       currency: 'usd',
     });
 
-    expectCalledWith(prisma.giftCard.create, {
-      data: match.objectContaining({
-        code: 'SAVE50',
-        balanceCents: 5000,
-        currency: 'USD',
-      }),
+    expect(giftCard).toMatchObject({
+      code: 'SAVE50',
+      initialBalanceCents: 5000,
+      balanceCents: 5000,
+      currency: 'USD',
+      status: 'active',
     });
-    expect(giftCard.code).toBe('SAVE50');
+    expect(await db.$count(GiftCard)).toBe(1);
+  });
+
+  it('generates a code when none is given', async () => {
+    const giftCard = await issueGiftCard({ balanceCents: 1000 });
+
+    expect(giftCard.code).toMatch(/^[0-9A-F]{12}$/);
   });
 });
 
 describe('getGiftCardByCode', () => {
   it('normalizes code and rejects expired cards', async () => {
-    prisma.giftCard.findUnique.mockResolvedValue({
-      id: 'gc1',
-      status: 'active',
-      balanceCents: 500,
-      currency: 'USD',
-      expiresAt: new Date('2020-01-01'),
-    });
+    await insertGiftCard({ expiresAt: new Date('2020-01-01') });
 
-    const card = await getGiftCardByCode('abc123', 'USD');
-    expect(prisma.giftCard.findUnique).toHaveBeenCalledWith({
-      where: { code: 'ABC123' },
-    });
-    expect(card).toBeNull();
+    expect(await getGiftCardByCode('abc123', 'USD')).toBeNull();
   });
 
   it('returns active cards with matching currency', async () => {
-    prisma.giftCard.findUnique.mockResolvedValue({
-      id: 'gc1',
-      status: 'active',
-      balanceCents: 500,
-      currency: 'USD',
-      expiresAt: null,
-    });
+    const giftCard = await insertGiftCard();
 
-    const card = await getGiftCardByCode('abc123', 'USD');
-    expect(card.id).toBe('gc1');
+    expect((await getGiftCardByCode('abc123', 'USD'))?.id).toBe(giftCard.id);
+    expect(await getGiftCardByCode('abc123', 'EUR')).toBeNull();
   });
 });
 
 describe('listGiftCards', () => {
-  it('applies search and pagination', async () => {
-    prisma.giftCard.findMany.mockResolvedValue([{ id: 'gc1' }]);
-    prisma.giftCard.count.mockResolvedValue(1);
+  it('applies search and pagination, newest first', async () => {
+    for (let i = 1; i <= 3; i += 1) {
+      await insertGiftCard({
+        code: `WELCOME${i}`,
+        createdAt: new Date(`2026-01-0${i}`),
+      });
+    }
+    await insertGiftCard({ code: 'OTHER' });
 
-    const result = await listGiftCards({ page: 2, limit: 10, q: 'welcome' });
+    const result = await listGiftCards({ page: 2, limit: 1, q: 'welcome' });
 
-    expectCalledWith(
-      prisma.giftCard.findMany,
-      match.objectContaining({
-        where: { code: match.objectContaining({ contains: 'WELCOME' }) },
-        skip: 10,
-        take: 10,
-      })
-    );
-    expect(result).toEqual({ giftCards: [{ id: 'gc1' }], total: 1 });
+    expect(result.total).toBe(3);
+    expect(result.giftCards.map((card) => card.code)).toEqual(['WELCOME2']);
+    expect(result.giftCards[0].customer).toBeNull();
   });
 });
 
 describe('resolveGiftCardRedemption', () => {
   it('caps at order total', async () => {
-    prisma.giftCard.findUnique.mockResolvedValue({
-      id: 'gc1',
-      status: 'active',
-      balanceCents: 5000,
-      currency: 'USD',
-      expiresAt: null,
-    });
+    await insertGiftCard({ code: 'SAVE50', balanceCents: 5000 });
 
     const result = await resolveGiftCardRedemption('SAVE50', 'USD', 1200);
     expect(result.amountCents).toBe(1200);
+  });
+
+  it('rejects unknown codes', async () => {
+    await expect(
+      resolveGiftCardRedemption('NOPE', 'USD', 1200)
+    ).rejects.toThrow('GIFT_CARD_INVALID');
   });
 });
 
 describe('redeemGiftCard', () => {
   it('updates balance and creates redemption', async () => {
-    prisma.giftCard.findUnique.mockResolvedValue({
-      id: 'gc1',
-      status: 'active',
-      balanceCents: 2000,
-      expiresAt: null,
-    });
-    prisma.giftCard.update.mockResolvedValue({ id: 'gc1', balanceCents: 1500 });
-    prisma.giftCardRedemption.create.mockResolvedValue({ id: 'r1' });
+    const giftCard = await insertGiftCard({ balanceCents: 2000 });
 
-    await redeemGiftCard('gc1', { amountCents: 500, orderId: 'ord-1' });
+    const updated = await redeemGiftCard(giftCard.id, { amountCents: 500 });
 
-    expect(prisma.giftCard.update).toHaveBeenCalledWith({
-      where: { id: 'gc1' },
-      data: { balanceCents: 1500, status: 'active' },
-    });
-    expect(prisma.giftCardRedemption.create).toHaveBeenCalled();
+    expect(updated).toMatchObject({ balanceCents: 1500, status: 'active' });
+    const redemptions = await db.query.giftCardRedemption.findMany();
+    expect(redemptions).toMatchObject([
+      { giftCardId: giftCard.id, amountCents: 500, orderId: null },
+    ]);
+  });
+
+  it('marks the card redeemed when the balance reaches zero', async () => {
+    const giftCard = await insertGiftCard({ balanceCents: 500 });
+
+    const updated = await redeemGiftCard(giftCard.id, { amountCents: 500 });
+
+    expect(updated).toMatchObject({ balanceCents: 0, status: 'redeemed' });
+  });
+
+  it('rejects more than the balance', async () => {
+    const giftCard = await insertGiftCard({ balanceCents: 400 });
+
+    await expect(
+      redeemGiftCard(giftCard.id, { amountCents: 500 })
+    ).rejects.toThrow('GIFT_CARD_INSUFFICIENT_BALANCE');
   });
 
   it('rejects expired cards at redemption time', async () => {
-    prisma.giftCard.findUnique.mockResolvedValue({
-      id: 'gc1',
-      status: 'active',
+    const giftCard = await insertGiftCard({
       balanceCents: 2000,
       expiresAt: new Date('2020-01-01'),
     });
 
     await expect(
-      redeemGiftCard('gc1', { amountCents: 500, orderId: 'ord-1' })
+      redeemGiftCard(giftCard.id, { amountCents: 500 })
     ).rejects.toThrow('GIFT_CARD_INVALID');
   });
 });

@@ -4,30 +4,12 @@ import { beforeEach, describe, it } from 'node:test';
 
 import { expect } from 'remix/assert';
 
-import { expectCalledWith, expectEqual, match } from '#/test/helpers/expect.js';
-import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+import { LoyaltyTransaction } from '#/libs/db/schema/index.server.js';
 
-await mockModule(
-  '#/libs/prisma.server.js',
-  (() => {
-    const prisma = {
-      loyaltyTransaction: {
-        findFirst: fn(),
-        create: fn(),
-        findMany: fn(),
-        count: fn(),
-      },
-      referralCode: {
-        findUnique: fn(),
-        create: fn(),
-      },
-      referral: { upsert: fn(), findUnique: fn() },
-      order: { findUnique: fn() },
-      $transaction: fn((fn) => fn(prisma)),
-    };
-    return { default: prisma };
-  })()
-);
+import { db, resetDatabase } from '#/test/helpers/db.js';
+import { expectEqual, match } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+import { insertCustomer, insertOrder, insertRow } from '#/test/helpers/rows.js';
 
 await mockModule('#/utils/logger.server.js', {
   default: { info: fn(), warn: fn(), error: fn() },
@@ -38,26 +20,45 @@ await mockModule('#/core/settings/index.server.js', {
   set: fn(),
 });
 
-const { default: prisma } = await import('#/libs/prisma.server.js');
 const {
   centsToPoints,
   earnLoyaltyPoints,
   getCustomerLoyaltySummary,
+  getOrCreateReferralCode,
   getLoyaltyBalance,
   listLoyaltyTransactions,
   normalizeReferralCode,
   parseLoyaltySettingsInput,
   pointsToCents,
   redeemLoyaltyPoints,
+  registerLoyaltySubscribers,
   resolveLoyaltyRedemption,
   settleReferral,
 } = await import('#/core/loyalty/index.server.js');
 const { get: settingsGet } = await import('#/core/settings/index.server.js');
 
-beforeEach(() => {
+/** @type {string} */
+let customerId;
+
+beforeEach(async () => {
+  await resetDatabase();
   clearAllMocks();
   settingsGet.mockResolvedValue(null);
+  customerId = (await insertCustomer()).id;
 });
+
+/**
+ * @param {number} balanceAfter
+ * @param {Date} [createdAt]
+ */
+function insertBalance(balanceAfter, createdAt = new Date()) {
+  return insertRow(LoyaltyTransaction, {
+    customerId,
+    points: balanceAfter,
+    balanceAfter,
+    createdAt,
+  });
+}
 
 describe('parseLoyaltySettingsInput', () => {
   it('parses admin form values', () => {
@@ -105,8 +106,13 @@ describe('loyalty conversions', () => {
 
 describe('getLoyaltyBalance', () => {
   it('returns 0 when no transactions', async () => {
-    prisma.loyaltyTransaction.findFirst.mockResolvedValue(null);
-    expect(await getLoyaltyBalance('c1')).toBe(0);
+    expect(await getLoyaltyBalance(customerId)).toBe(0);
+  });
+
+  it('returns the latest balance', async () => {
+    await insertBalance(30, new Date('2026-01-02'));
+    await insertBalance(10, new Date('2026-01-01'));
+    expect(await getLoyaltyBalance(customerId)).toBe(30);
   });
 });
 
@@ -122,11 +128,9 @@ describe('getCustomerLoyaltySummary', () => {
   });
 
   it('computes redeemable value when enabled', async () => {
-    prisma.loyaltyTransaction.findFirst.mockResolvedValue({
-      balanceAfter: 200,
-    });
+    await insertBalance(200);
 
-    const summary = await getCustomerLoyaltySummary('c1');
+    const summary = await getCustomerLoyaltySummary(customerId);
     expect(summary.balance).toBe(200);
     expect(summary.enabled).toBe(true);
     expect(summary.valueCents).toBe(200);
@@ -134,91 +138,123 @@ describe('getCustomerLoyaltySummary', () => {
 
   it('returns zero value when loyalty is disabled', async () => {
     settingsGet.mockResolvedValue({ enabled: false });
-    prisma.loyaltyTransaction.findFirst.mockResolvedValue({
-      balanceAfter: 200,
-    });
+    await insertBalance(200);
 
-    const summary = await getCustomerLoyaltySummary('c1');
+    const summary = await getCustomerLoyaltySummary(customerId);
     expect(summary.enabled).toBe(false);
     expect(summary.valueCents).toBe(0);
   });
 });
 
 describe('listLoyaltyTransactions', () => {
-  it('returns paginated transactions with total', async () => {
-    prisma.loyaltyTransaction.findMany.mockResolvedValue([{ id: 'tx1' }]);
-    prisma.loyaltyTransaction.count.mockResolvedValue(3);
+  it('returns paginated transactions, newest first, with total', async () => {
+    for (let day = 1; day <= 3; day += 1) {
+      await insertBalance(day * 10, new Date(`2026-01-0${day}`));
+    }
 
-    const result = await listLoyaltyTransactions('c1', { page: 2, limit: 10 });
+    const result = await listLoyaltyTransactions(customerId, {
+      page: 2,
+      limit: 1,
+    });
 
-    expect(result).toEqual({ transactions: [{ id: 'tx1' }], total: 3 });
-    expectCalledWith(
-      prisma.loyaltyTransaction.findMany,
-      match.objectContaining({
-        skip: 10,
-        take: 10,
-        where: { customerId: 'c1' },
-      })
-    );
+    expect(result.total).toBe(3);
+    expect(result.transactions.map((tx) => tx.balanceAfter)).toEqual([20]);
   });
 });
 
-describe('earnLoyaltyPoints', () => {
+describe('earnLoyaltyPoints / redeemLoyaltyPoints', () => {
   it('rejects invalid amount', async () => {
-    await expect(earnLoyaltyPoints('c1', { points: 0 })).rejects.toThrow(
+    await expect(earnLoyaltyPoints(customerId, { points: 0 })).rejects.toThrow(
       'INVALID_LOYALTY_POINTS'
     );
   });
-});
 
-describe('redeemLoyaltyPoints', () => {
+  it('appends to the running balance', async () => {
+    await earnLoyaltyPoints(customerId, { points: 50, reason: 'Order' });
+    const entry = await redeemLoyaltyPoints(customerId, { points: 20 });
+
+    expect(entry).toMatchObject({ points: -20, balanceAfter: 30 });
+  });
+
   it('rejects insufficient balance', async () => {
-    prisma.loyaltyTransaction.findFirst.mockResolvedValue({
-      balanceAfter: 10,
-    });
-    await expect(redeemLoyaltyPoints('c1', { points: 50 })).rejects.toThrow(
-      'INSUFFICIENT_LOYALTY_POINTS'
-    );
+    await insertBalance(10);
+    await expect(
+      redeemLoyaltyPoints(customerId, { points: 50 })
+    ).rejects.toThrow('INSUFFICIENT_LOYALTY_POINTS');
   });
 });
 
 describe('resolveLoyaltyRedemption', () => {
   it('caps at balance and remaining', async () => {
-    prisma.loyaltyTransaction.findFirst.mockResolvedValue({
-      balanceAfter: 200,
-    });
+    await insertBalance(200);
 
-    const result = await resolveLoyaltyRedemption('c1', 500, 80);
+    const result = await resolveLoyaltyRedemption(customerId, 500, 80);
     expect(result.loyaltyPointsCents).toBe(80);
     expect(result.pointsRedeemed).toBe(80);
   });
 });
 
-describe('settleReferral', () => {
-  it('settles after attributing the referral', async () => {
-    prisma.referralCode.findUnique.mockResolvedValue({
-      id: 'rc_1',
-      customerId: 'cust_referrer',
-    });
-    prisma.referral.upsert.mockResolvedValue({ id: 'ref_1' });
+describe('referrals', () => {
+  it('getOrCreateReferralCode creates one code per customer', async () => {
+    const code = await getOrCreateReferralCode(customerId);
 
-    await expect(settleReferral('abc', 'cust_new')).resolves.toBe(true);
-    expect(prisma.referral.upsert).toHaveBeenCalled();
+    expect(code.code).toBe(customerId.slice(-8).toUpperCase());
+    expect((await getOrCreateReferralCode(customerId)).id).toBe(code.id);
+  });
+
+  it('settles after attributing the referral, once', async () => {
+    const { code } = await getOrCreateReferralCode(customerId);
+    const referred = await insertCustomer();
+
+    await expect(settleReferral(code.toLowerCase(), referred.id)).resolves.toBe(
+      true
+    );
+    await expect(settleReferral(code, referred.id)).resolves.toBe(true);
+
+    expect(await db.query.referral.findMany()).toMatchObject([
+      { referredCustomerId: referred.id },
+    ]);
   });
 
   it('settles for unknown codes and self-referrals', async () => {
-    prisma.referralCode.findUnique.mockResolvedValueOnce(null);
-    await expect(settleReferral('NOPE', 'cust_1')).resolves.toBe(true);
+    const { code } = await getOrCreateReferralCode(customerId);
 
-    prisma.referralCode.findUnique.mockResolvedValueOnce({
-      id: 'rc_1',
-      customerId: 'cust_1',
-    });
-    await expect(settleReferral('MINE', 'cust_1')).resolves.toBe(true);
+    await expect(settleReferral('NOPE', customerId)).resolves.toBe(true);
+    await expect(settleReferral(code, customerId)).resolves.toBe(true);
+    expect(await db.query.referral.findMany()).toEqual([]);
   });
 
   it('does not settle on unexpected errors, so tracking retries', async () => {
-    prisma.referralCode.findUnique.mockRejectedValueOnce(new Error('db down'));
-    await expect(settleReferral('ABC', 'cust_1')).resolves.toBe(false);
+    const { code } = await getOrCreateReferralCode(customerId);
+
+    // No such customer: the referral row violates its foreign key.
+    await expect(settleReferral(code, 'missing-customer')).resolves.toBe(false);
+  });
+});
+
+describe('registerLoyaltySubscribers', () => {
+  it('earns points for confirmed orders and rewards the referrer', async () => {
+    /** @type {Record<string, Function>} */
+    const handlers = {};
+    registerLoyaltySubscribers({
+      on: (event, handler) => {
+        handlers[event] = handler;
+      },
+    });
+    const { code } = await getOrCreateReferralCode(customerId);
+    const buyer = await insertCustomer();
+    await settleReferral(code, buyer.id);
+    const order = await insertOrder({
+      customerId: buyer.id,
+      totalCents: 2500,
+    });
+
+    await handlers['order.confirmed']({ orderId: order.id });
+
+    expect(await getLoyaltyBalance(buyer.id)).toBe(25);
+    expect(await getLoyaltyBalance(customerId)).toBe(500);
+    const [referral] = await db.query.referral.findMany();
+    expect(referral.firstOrderId).toBe(order.id);
+    expect(referral.rewardGrantedAt).toBeInstanceOf(Date);
   });
 });
