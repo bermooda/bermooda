@@ -37,12 +37,14 @@ const {
   buildSubscriptionWhere,
   deleteBackInStockSubscription,
   getBackInStockSubscription,
+  loadBackInStockAdminIndexData,
   listBackInStockSubscriptions,
   notifyBackInStockSubscribers,
   parseDeleteSubscriptionFromForm,
   parseSubscribeFromForm,
   parseSubscribeInput,
   parseSubscriptionListParams,
+  registerBackInStockSubscribers,
   serializeBackInStockSubscription,
   subscribeBackInStock,
   SUBSCRIPTION_STATUSES,
@@ -309,5 +311,142 @@ describe('notifyBackInStockSubscribers', () => {
 describe('SUBSCRIPTION_STATUSES', () => {
   it('includes pending, notified, and all', () => {
     expect(SUBSCRIPTION_STATUSES).toEqual(['pending', 'notified', 'all']);
+  });
+});
+
+describe('back-in-stock edge cases', () => {
+  beforeEach(() => {
+    prisma.backInStockSubscription.findMany.mockReset();
+    prisma.backInStockSubscription.count.mockReset();
+    prisma.productVariant.findUnique.mockReset();
+    sendBackInStockEmail.mockReset();
+  });
+
+  it('keeps the customer filter and builds where clauses per status', () => {
+    expect(parseSubscriptionListParams({ customerId: ' c1 ' })).toMatchObject({
+      customerId: 'c1',
+      status: 'pending',
+    });
+    expect(
+      buildSubscriptionWhere({ variantId: 'v1', customerId: 'c1' })
+    ).toEqual({ variantId: 'v1', customerId: 'c1', notifiedAt: null });
+    expect(buildSubscriptionWhere({ status: 'all', q: ' ' })).toEqual({});
+    expect(buildSubscriptionWhere()).toEqual({ notifiedAt: null });
+  });
+
+  it('parses a subscribe form without an email or variant', () => {
+    expect(() => parseSubscribeFromForm(new FormData())).toThrow(
+      matching({ code: 'VARIANT_ID_REQUIRED' })
+    );
+    const form = new FormData();
+    form.set('variantId', 'v1');
+    expect(() => parseSubscribeFromForm(form)).toThrow(
+      matching({ code: 'EMAIL_REQUIRED' })
+    );
+  });
+
+  it('parseDeleteSubscriptionFromForm checks the intent and id', () => {
+    const form = new FormData();
+    expect(() => parseDeleteSubscriptionFromForm(form)).toThrow(
+      matching({ code: 'INVALID_SUBSCRIPTION_ACTION' })
+    );
+    form.set('intent', 'delete');
+    expect(() => parseDeleteSubscriptionFromForm(form)).toThrow(
+      matching({ code: 'SUBSCRIPTION_ID_REQUIRED' })
+    );
+  });
+
+  it('serializes a bare record with fallbacks', () => {
+    expect(
+      serializeBackInStockSubscription({
+        id: 's1',
+        variantId: 'v1',
+        email: 'a@example.com',
+        createdAt: '2026-01-01',
+        variant: { productId: 'product-123456' },
+        customer: { id: 'c1' },
+      })
+    ).toEqual({
+      id: 's1',
+      variantId: 'v1',
+      customerId: null,
+      email: 'a@example.com',
+      notifiedAt: null,
+      createdAt: '2026-01-01',
+      variantSku: null,
+      productId: 'product-123456',
+      productTitle: 'product-',
+      customer: { id: 'c1', name: null, email: null },
+    });
+    expect(
+      serializeBackInStockSubscription({ id: 's2', productTitle: 'Stored' })
+    ).toMatchObject({ productTitle: 'Stored', productId: null });
+    expect(serializeBackInStockSubscription({ id: 's3' }).productTitle).toBe(
+      null
+    );
+  });
+
+  it('lists with raw params and titles subscriptions without a product', async () => {
+    prisma.backInStockSubscription.findMany.mockResolvedValue([
+      { id: 's1', variant: null },
+    ]);
+    prisma.backInStockSubscription.count.mockResolvedValue(1);
+
+    const result = await listBackInStockSubscriptions();
+
+    expect(result.subscriptions[0].productTitle).toBe(null);
+  });
+
+  it('loadBackInStockAdminIndexData defaults to pending with the page size', async () => {
+    prisma.backInStockSubscription.findMany.mockResolvedValue([]);
+    prisma.backInStockSubscription.count.mockResolvedValue(0);
+
+    await loadBackInStockAdminIndexData({
+      request: new Request('http://shop.test/admin/back-in-stock?q=a'),
+      pageSize: 5,
+    });
+    await loadBackInStockAdminIndexData({
+      request: new Request('http://shop.test/admin/back-in-stock?status=all'),
+    });
+
+    const [first] = prisma.backInStockSubscription.findMany.mock.calls.map(
+      (call) => call.arguments[0]
+    );
+    expect(first.take).toBe(5);
+    expect(first.where.notifiedAt).toBe(null);
+    const [, second] = prisma.backInStockSubscription.findMany.mock.calls.map(
+      (call) => call.arguments[0]
+    );
+    expect(second.where).toEqual({});
+  });
+
+  it('notifies nobody without subscriptions or variant, and logs failed emails', async () => {
+    prisma.backInStockSubscription.findMany.mockResolvedValue([]);
+    expect(await notifyBackInStockSubscribers('v1')).toEqual({ notified: 0 });
+
+    prisma.backInStockSubscription.findMany.mockResolvedValue([
+      { id: 's1', email: 'a@example.com' },
+      { id: 's2', email: 'b@example.com' },
+    ]);
+    prisma.productVariant.findUnique.mockResolvedValue(null);
+    expect(await notifyBackInStockSubscribers('v1')).toEqual({ notified: 0 });
+
+    prisma.productVariant.findUnique.mockResolvedValue({ id: 'v1' });
+    sendBackInStockEmail
+      .mockRejectedValueOnce(new Error('smtp down'))
+      .mockResolvedValueOnce(undefined);
+    expect(await notifyBackInStockSubscribers('v1')).toEqual({ notified: 1 });
+  });
+
+  it('registerBackInStockSubscribers notifies on inventory.restocked', async () => {
+    const on = fn();
+    registerBackInStockSubscribers({ on });
+    prisma.backInStockSubscription.findMany.mockResolvedValue([]);
+
+    const [event, handler] = on.mock.calls[0].arguments;
+    await handler({ variantId: 'v1' });
+
+    expect(event).toBe('inventory.restocked');
+    expect(prisma.backInStockSubscription.findMany).toHaveBeenCalledTimes(1);
   });
 });

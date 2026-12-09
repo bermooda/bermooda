@@ -34,6 +34,7 @@ const {
   applyStackingRules,
   calculateDiscountAmount,
   isDiscountActive,
+  persistOrderDiscounts,
   resolvePromotions,
 } = await import('#/core/discounts/index.server.js');
 
@@ -574,5 +575,241 @@ describe('resolvePromotions', () => {
     });
 
     expect(result.freeShipping).toBe(true);
+  });
+});
+
+describe('discount engine edge cases', () => {
+  const cartOf = (lines, currency = 'USD') => ({ currency, lines });
+  const one = [{ priceCentsSnapshot: 1000, quantity: 1 }];
+
+  beforeEach(() => {
+    prisma.discount.findMany.mockReset();
+  });
+
+  /** Resolve with these automatic discounts (no codes). */
+  async function resolveAutomatic(discounts, params = {}) {
+    prisma.discount.findMany.mockResolvedValueOnce(discounts);
+    return resolvePromotions({ cart: cartOf(one), ...params });
+  }
+
+  it('skips discounts whose constraints fail', async () => {
+    const result = await resolveAutomatic(
+      [
+        makeDiscount({ id: 'q', automatic: true, minQuantity: 5 }),
+        makeDiscount({ id: 's', automatic: true, minSubtotalCents: 5000 }),
+        makeDiscount({ id: 'c', automatic: true, currency: 'EUR' }),
+        makeDiscount({
+          id: 'g',
+          automatic: true,
+          customerGroupId: 'vip',
+        }),
+        makeDiscount({ id: 'off', automatic: true, active: false }),
+      ],
+      { customerGroupId: 'wholesale' }
+    );
+
+    expect(result).toEqual({
+      applied: [],
+      discountCents: 0,
+      freeShipping: false,
+      primaryCode: null,
+    });
+  });
+
+  it('applies a group discount to its group and to shoppers without one', async () => {
+    const vip = makeDiscount({
+      id: 'g',
+      automatic: true,
+      customerGroupId: 'vip',
+    });
+    expect(
+      (await resolveAutomatic([vip], { customerGroupId: 'vip' })).discountCents
+    ).toBe(100);
+    expect((await resolveAutomatic([vip])).discountCents).toBe(100);
+  });
+
+  it('counts a discount listed twice once and skips null entries', async () => {
+    prisma.discount.findMany
+      .mockResolvedValueOnce([makeDiscount({ id: 'd', automatic: true }), null])
+      .mockResolvedValueOnce([makeDiscount({ id: 'd' })]);
+
+    const result = await resolvePromotions({
+      cart: cartOf(one),
+      couponCodes: ['save10'],
+    });
+
+    expect(result.applied).toHaveLength(1);
+    expect(result.primaryCode).toBe('SAVE10');
+    expectCalledWith(
+      prisma.discount.findMany,
+      match.objectContaining({
+        where: { code: { in: ['SAVE10'] }, active: true },
+      })
+    );
+  });
+
+  it('skips discounts worth nothing and works without a cart', async () => {
+    const result = await resolveAutomatic([
+      makeDiscount({ id: 'zero', automatic: true, value: 0 }),
+    ]);
+    expect(result.applied).toEqual([]);
+
+    prisma.discount.findMany.mockResolvedValueOnce([]);
+    expect(await resolvePromotions({ cart: null })).toMatchObject({
+      discountCents: 0,
+    });
+  });
+
+  it('defaults the priority and has no primary code for codeless discounts', async () => {
+    const result = await resolveAutomatic([
+      makeDiscount({
+        id: 'auto',
+        code: null,
+        automatic: true,
+        priority: undefined,
+      }),
+    ]);
+
+    expect(result.applied[0].priority).toBe(0);
+    expect(result.primaryCode).toBe(null);
+  });
+
+  it('BOGO uses default rules, ignores bad JSON and needs a full set', () => {
+    const lines = [{ priceCentsSnapshot: 300, quantity: 3 }];
+    expect(
+      calculateDiscountAmount(makeDiscount({ type: 'bogo' }), 900, lines)
+    ).toEqual({ discountCents: 300, freeShipping: false });
+    expect(
+      calculateDiscountAmount(
+        makeDiscount({ type: 'bogo', rulesJson: '{nope' }),
+        900,
+        lines
+      ).discountCents
+    ).toBe(300);
+    expect(
+      calculateDiscountAmount(makeDiscount({ type: 'bogo' }), 300, [
+        { priceCentsSnapshot: 300, quantity: 2 },
+      ])
+    ).toEqual({ discountCents: 0, freeShipping: false });
+    expect(
+      calculateDiscountAmount(
+        makeDiscount({
+          type: 'bogo',
+          rulesJson: JSON.stringify({ buyQuantity: 0, getQuantity: 0 }),
+        }),
+        0,
+        []
+      )
+    ).toEqual({ discountCents: 0, freeShipping: false });
+  });
+
+  it('applyStackingRules handles no candidates, free shipping and an exhausted subtotal', () => {
+    expect(applyStackingRules([], 1000)).toEqual({
+      applied: [],
+      discountCents: 0,
+      freeShipping: false,
+    });
+
+    const result = applyStackingRules(
+      [
+        { discountId: 'best', discountCents: 1000, freeShipping: true },
+        { discountId: 'worse', discountCents: 1000, stackable: false },
+        { discountId: 'none-left', discountCents: 50, stackable: true },
+        {
+          discountId: 'ship',
+          discountCents: 0,
+          freeShipping: true,
+          stackable: true,
+        },
+      ],
+      1000
+    );
+
+    expect(result.applied.map((a) => a.discountId)).toEqual(['best', 'ship']);
+    expect(result.discountCents).toBe(1000);
+    expect(result.freeShipping).toBe(true);
+  });
+
+  it('persistOrderDiscounts records each discount and counts its use', async () => {
+    const tx = {
+      orderDiscount: { create: fn() },
+      discount: { update: fn() },
+    };
+
+    await persistOrderDiscounts(
+      'order-1',
+      [
+        {
+          discountId: 'd1',
+          code: 'SAVE10',
+          type: 'percent',
+          value: 10,
+          discountCents: 100,
+        },
+        { discountId: 'd2', type: 'fixed', value: 50, discountCents: 50 },
+      ],
+      tx
+    );
+
+    expect(tx.orderDiscount.create.mock.calls[1].arguments[0]).toEqual({
+      data: {
+        orderId: 'order-1',
+        discountId: 'd2',
+        code: null,
+        type: 'fixed',
+        value: 50,
+        discountCents: 50,
+      },
+    });
+    expectCalledWith(tx.discount.update, {
+      where: { id: 'd1' },
+      data: { usedCount: { increment: 1 } },
+    });
+  });
+
+  it('parseDiscountFormData requires a code, type and positive value', () => {
+    const form = (fields) => {
+      const data = new FormData();
+      for (const [key, value] of Object.entries(fields)) data.set(key, value);
+      return data;
+    };
+    expect(parseDiscountFormData(form({}))).toEqual({
+      error: 'Code is required.',
+    });
+    expect(parseDiscountFormData(form({ code: 'x' }))).toEqual({
+      error: 'Type is required.',
+    });
+    expect(parseDiscountFormData(form({ code: 'x', type: 'percent' }))).toEqual(
+      { error: 'Value must be greater than 0.' }
+    );
+    expect(
+      parseDiscountFormData(
+        form({ code: 'x', type: 'fixed', value: '100', currency: 'EURO' })
+      )
+    ).toEqual({ error: 'Currency must be a 3-letter ISO 4217 code.' });
+    expect(
+      parseDiscountFormData(
+        form({
+          code: 'x',
+          type: 'percent',
+          value: '5',
+          minSubtotalCents: '1000',
+          maxUsesCount: '3',
+          expiresAt: '2030-01-01',
+        }),
+        { active: false }
+      )
+    ).toEqual({
+      data: {
+        code: 'X',
+        type: 'percent',
+        value: 5,
+        minSubtotalCents: 1000,
+        maxUsesCount: 3,
+        currency: null,
+        expiresAt: new Date('2030-01-01'),
+        active: false,
+      },
+    });
   });
 });
