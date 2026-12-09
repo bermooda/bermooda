@@ -4,7 +4,11 @@
 // Importing this module registers a root `afterEach` that clears the call
 // history of every `fn()` mock, so calls never bleed between tests.
 
+import { existsSync, readFileSync } from 'node:fs';
+import { createRequire, isBuiltin } from 'node:module';
+import { dirname, join } from 'node:path';
 import { afterEach, mock } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 /** @type {Set<MockFn>} */
 const created = new Set();
@@ -110,8 +114,24 @@ afterEach(() => {
  * @param {{ actual?: boolean }} [options]
  */
 export async function mockModule(specifier, exports, { actual = true } = {}) {
+  if (!isBuiltin(specifier) && isCommonJs(import.meta.resolve(specifier))) {
+    // Node mocks a CommonJS module as one `module.exports` object: `import`
+    // sees it as `default` and its keys as the named exports.
+    const { default: defaultExport, ...named } = exports;
+    const real = actual ? require(specifier) : {};
+    mock.module(specifier, {
+      exports: { ...real, ...named, .../** @type {object} */ (defaultExport) },
+    });
+    return;
+  }
   const real = actual ? await import(specifier) : {};
-  mock.module(specifier, { exports: { ...real, ...exports } });
+  const merged = { ...real, ...exports };
+  // A builtin's default export is the module object, which Node cannot reuse
+  // in a mock: give it a copy with the overrides.
+  if (actual && isBuiltin(specifier) && !('default' in exports)) {
+    merged.default = { ...real.default, ...exports };
+  }
+  mock.module(specifier, { exports: merged });
 }
 
 let freshImports = 0;
@@ -126,6 +146,28 @@ let freshImports = 0;
 export function importFresh(specifier) {
   freshImports += 1;
   return import(`${specifier}?fresh=${freshImports}`);
+}
+
+const require = createRequire(import.meta.url);
+
+/**
+ * Whether a resolved module is CommonJS (`require` reads it: `import` would
+ * cache it, and a later `mock.module` of it would no longer apply).
+ *
+ * @param {string} url
+ */
+function isCommonJs(url) {
+  if (!url.startsWith('file:')) return false;
+  const path = fileURLToPath(url);
+  if (path.endsWith('.cjs')) return true;
+  if (!path.endsWith('.js')) return false;
+  for (let dir = dirname(path); dir !== dirname(dir); dir = dirname(dir)) {
+    const pkg = join(dir, 'package.json');
+    if (existsSync(pkg)) {
+      return JSON.parse(readFileSync(pkg, 'utf8')).type !== 'module';
+    }
+  }
+  return true;
 }
 
 /** @type {Map<string, string | undefined>} values before the first stub */
