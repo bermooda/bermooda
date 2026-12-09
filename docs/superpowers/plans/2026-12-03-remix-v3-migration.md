@@ -569,7 +569,7 @@ Phase 6 findings:
 
 **Other repositories.** `theme-default` and `plugin-resend` have no tests (plugin-resend's compatibility test is `app/core/plugins/plugin-resend.test.server.js` here). `bermooda/cli` (Vitest, 23 files in `test/`) and `bermooda/mcp` (Vitest, 2 files) test Node CLIs, not Remix code, so this phase does not move them.
 
-Progress: 7.1 merged (#275). 7.2 merged (#276). 7.3 merged (#277). 7.4 merged (#278). 7.5 merged (#279). 7.5½ (runner fix) merged (#280). 7.6 on branch `claude/hopeful-galileo-btsgs1`.
+Progress: 7.1 merged (#275). 7.2 merged (#276). 7.3 merged (#277). 7.4 merged (#278). 7.5 merged (#279). 7.5½ (runner fix) merged (#280). 7.6 merged (#281). 7.7 on branch `claude/hopeful-galileo-btsgs1`.
 
 - **7.1 (spike).** Gates: lint, 177 files / 1952 tests (Vitest 173 / 1944, `node:test` 4 / 8), build; CI ran both parts.
 - **7.2 (`unit` project, happy-dom).** A codemod (not committed) does the mechanical part: the `vitest` import, `vi.mock` to `mockModule` with the imports after it made dynamic, `vi.fn`, `vi.hoisted`, the renamed matchers, `mock.calls[i][j]`. Hand work is what it flags.
@@ -602,6 +602,12 @@ Progress: 7.1 merged (#275). 7.2 merged (#276). 7.3 merged (#277). 7.4 merged (#
   - **`vi.resetModules()` + `vi.doMock()` (`bootstrap`)** became `importFresh()` for the bootstrap module, with a module mock whose getter counts how often `#/core/events/job.server.js` is imported (Node reads a mocked module's exports at each import). The tests that re-imported bootstrap now use `beforeEach`'s fresh instance.
   - **Null-prototype objects** (`readJsonCatalogs`): `remix/assert` compares prototypes, so they use `expectEqual`.
   - **Gates:** lint, 177 files / 1952 tests (Vitest 47 / 676, `node:test` 130 / 1276), build.
+- **7.7 (`app/core`, `gdpr` … `pricing`).** 23 files.
+  - **`fn()` keeps its own `*Once` queue** and numbers its calls: `mock.invocationCallOrder` (two tests check that one mock ran before another). Each call goes through one implementation that takes the next queued `*Once` or the current one, as Vitest does. Node's `mockImplementationOnce(impl, onCall)` targets a call index instead. `mockClear()` keeps queued implementations (Vitest's `clearAllMocks` does too); `mockReset()` drops them.
+  - **`vi.importActual` inside a factory** became `{ actual: true }` with the override; in a test, `vi.importActual(…)` became `import(…)`: with `{ actual: true }`, the mocked module's other exports are the real ones (`HookAbortError`).
+  - **More `mock.calls` shapes** (`const [args] = spy.mock.calls`, `.at(-1)`, `.find(…)` results), `resolves.not.toThrow()` (just `await`) and one `expect.not.arrayContaining` were rewritten by hand; a codemod pass now handles the first two.
+  - **Vitest's `toEqual`** ignores `undefined` properties and prototypes; where a result has them (`resolveVariantPrice`, a route match's `params`), `expectEqual` replaces `toEqual`.
+  - **Gates:** lint, 177 files / 1952 tests (Vitest 24 / 360, `node:test` 153 / 1592), build.
 
 ---
 
