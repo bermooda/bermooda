@@ -569,7 +569,7 @@ Phase 6 findings:
 
 **Other repositories.** `theme-default` and `plugin-resend` have no tests (plugin-resend's compatibility test is `app/core/plugins/plugin-resend.test.server.js` here). `bermooda/cli` (Vitest, 23 files in `test/`) and `bermooda/mcp` (Vitest, 2 files) test Node CLIs, not Remix code, so this phase does not move them.
 
-Progress: 7.1 merged (#275). 7.2 merged (#276). 7.3 merged (#277). 7.4 merged (#278). 7.5 merged (#279). 7.5½ (runner fix) merged (#280). 7.6 merged (#281). 7.7 on branch `claude/hopeful-galileo-btsgs1`.
+Progress: 7.1 merged (#275). 7.2 merged (#276). 7.3 merged (#277). 7.4 merged (#278). 7.5 merged (#279). 7.5½ (runner fix) merged (#280). 7.6 merged (#281). 7.7 merged (#282). 7.8 on branch `claude/hopeful-galileo-btsgs1`.
 
 - **7.1 (spike).** Gates: lint, 177 files / 1952 tests (Vitest 173 / 1944, `node:test` 4 / 8), build; CI ran both parts.
 - **7.2 (`unit` project, happy-dom).** A codemod (not committed) does the mechanical part: the `vitest` import, `vi.mock` to `mockModule` with the imports after it made dynamic, `vi.fn`, `vi.hoisted`, the renamed matchers, `mock.calls[i][j]`. Hand work is what it flags.
@@ -608,6 +608,10 @@ Progress: 7.1 merged (#275). 7.2 merged (#276). 7.3 merged (#277). 7.4 merged (#
   - **More `mock.calls` shapes** (`const [args] = spy.mock.calls`, `.at(-1)`, `.find(…)` results), `resolves.not.toThrow()` (just `await`) and one `expect.not.arrayContaining` were rewritten by hand; a codemod pass now handles the first two.
   - **Vitest's `toEqual`** ignores `undefined` properties and prototypes; where a result has them (`resolveVariantPrice`, a route match's `params`), `expectEqual` replaces `toEqual`.
   - **Gates:** lint, 177 files / 1952 tests (Vitest 24 / 360, `node:test` 153 / 1592), build.
+- **7.8 (`app/core`, `rbac` … `wishlists`).** The last 24 files; every test now runs on `node:test`. `vitest run` exits 1 without test files, so `npm run test` and `npm run test:coverage` call only the `node:test` runner; 7.9 removes Vitest.
+  - **`vi.resetModules()` before re-importing** the storage client (it reads `process.env` at its top level) became `importFresh()`.
+  - **`expect.not.objectContaining`** (one, in `subscriptions`) was spelled out as a check on the calls.
+  - **Gates:** lint, 177 files / 1952 tests (all on `node:test`), build.
 
 ---
 
