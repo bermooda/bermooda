@@ -1,14 +1,18 @@
 // app/core/wishlists/index.server.js
 // Customer wishlists.
 
-import prisma from '#/libs/prisma.server.js';
+import { and, eq } from 'drizzle-orm';
+
+import { countWhere } from '#/libs/db/count/index.server.js';
 import { containsFilter } from '#/libs/db/filters/index.server.js';
+import db from '#/libs/db/index.server.js';
 import {
   buildPaginationMeta,
   buildPagination,
   parseListPagination,
   readQueryParam,
 } from '#/libs/db/pagination/index.server.js';
+import { Wishlist, WishlistItem } from '#/libs/db/schema/index.server.js';
 import {
   loadProductSlugMap,
   loadProductTitleMap,
@@ -28,32 +32,27 @@ const WISHLIST_FORM_INTENT_MAP = {
   'wishlist-remove': 'remove',
 };
 
-const WISHLIST_ITEM_LIST_INCLUDE = {
+const WISHLIST_ITEM_LIST_WITH = /** @type {const} */ ({
   variant: {
-    select: {
-      id: true,
-      sku: true,
-      productId: true,
+    columns: { id: true, sku: true, productId: true },
+    with: {
       product: {
-        select: {
-          id: true,
+        columns: { id: true },
+        with: {
           media: {
             orderBy: { position: 'asc' },
-            take: 1,
-            include: { media: true },
+            limit: 1,
+            with: { media: true },
           },
         },
       },
     },
   },
   wishlist: {
-    select: {
-      id: true,
-      customerId: true,
-      customer: { select: { id: true, name: true, email: true } },
-    },
+    columns: { id: true, customerId: true },
+    with: { customer: { columns: { id: true, name: true, email: true } } },
   },
-};
+});
 
 // ---------------------------------------------------------------------------
 // Input parsing
@@ -304,11 +303,11 @@ function throwWishlistItemNotFound(itemId) {
 
 async function requireWishlistItemRecord(
   itemId,
-  include = WISHLIST_ITEM_LIST_INCLUDE
+  include = WISHLIST_ITEM_LIST_WITH
 ) {
-  const item = await prisma.wishlistItem.findUnique({
+  const item = await db.query.wishlistItem.findFirst({
     where: { id: itemId },
-    include,
+    ...(include ? { with: include } : {}),
   });
   if (!item) throwWishlistItemNotFound(itemId);
   return item;
@@ -339,25 +338,24 @@ async function serializeWishlistItemsWithProductTitles(items, locale = 'en') {
 // ---------------------------------------------------------------------------
 
 async function findDefaultWishlist(customerId) {
-  return prisma.wishlist.findFirst({
+  const wishlist = await db.query.wishlist.findFirst({
     where: { customerId, isDefault: true },
-    select: { id: true },
+    columns: { id: true },
   });
+  return wishlist ?? null;
 }
 
 async function getOrCreateDefaultWishlist(customerId) {
-  const existing = await prisma.wishlist.findFirst({
+  const existing = await db.query.wishlist.findFirst({
     where: { customerId, isDefault: true },
   });
   if (existing) return existing;
 
-  return prisma.wishlist.create({
-    data: {
-      customerId,
-      name: 'Default',
-      isDefault: true,
-    },
-  });
+  const [wishlist] = await db
+    .insert(Wishlist)
+    .values({ customerId, name: 'Default', isDefault: true })
+    .returning();
+  return wishlist;
 }
 
 async function requireCustomerRecord(customerId) {
@@ -373,9 +371,9 @@ async function requireCustomerRecord(customerId) {
 }
 
 async function requireVariantRecord(variantId) {
-  const variant = await prisma.productVariant.findUnique({
+  const variant = await db.query.productVariant.findFirst({
     where: { id: variantId },
-    select: { id: true },
+    columns: { id: true },
   });
   if (!variant) {
     throw Object.assign(new Error('Variant not found.'), {
@@ -419,8 +417,7 @@ export async function listWishlistItems(options) {
   const {
     page: safePage,
     limit: safeLimit,
-    skip,
-    take,
+    offset,
   } = buildPagination({
     page: params.page,
     limit: params.limit,
@@ -430,14 +427,14 @@ export async function listWishlistItems(options) {
   const where = buildWishlistItemWhere(params);
 
   const [items, total] = await Promise.all([
-    prisma.wishlistItem.findMany({
+    db.query.wishlistItem.findMany({
       where,
-      include: WISHLIST_ITEM_LIST_INCLUDE,
+      with: WISHLIST_ITEM_LIST_WITH,
       orderBy: { createdAt: 'desc' },
-      skip,
-      take,
+      offset,
+      limit: safeLimit,
     }),
-    prisma.wishlistItem.count({ where }),
+    countWhere('wishlistItem', where),
   ]);
 
   const serializedItems = await serializeWishlistItemsWithProductTitles(
@@ -477,8 +474,7 @@ export async function listWishlistItemsAdmin(options = {}) {
   const {
     page: safePage,
     limit: safeLimit,
-    skip,
-    take,
+    offset,
   } = buildPagination({
     page: params.page,
     limit: params.limit,
@@ -488,14 +484,14 @@ export async function listWishlistItemsAdmin(options = {}) {
   const where = buildWishlistItemWhere(params);
 
   const [items, total] = await Promise.all([
-    prisma.wishlistItem.findMany({
+    db.query.wishlistItem.findMany({
       where,
-      include: WISHLIST_ITEM_LIST_INCLUDE,
+      with: WISHLIST_ITEM_LIST_WITH,
       orderBy: { createdAt: 'desc' },
-      skip,
-      take,
+      offset,
+      limit: safeLimit,
     }),
-    prisma.wishlistItem.count({ where }),
+    countWhere('wishlistItem', where),
   ]);
 
   const serializedItems = await serializeWishlistItemsWithProductTitles(
@@ -520,7 +516,7 @@ export async function getWishlistItem(itemId, locale = 'en') {
 
 export async function deleteWishlistItem(itemId) {
   await requireWishlistItemRecord(itemId, undefined);
-  await prisma.wishlistItem.delete({ where: { id: itemId } });
+  await db.delete(WishlistItem).where(eq(WishlistItem.id, itemId));
   return { deleted: true };
 }
 
@@ -535,12 +531,14 @@ export async function addToWishlist(
   await requireVariantRecord(variantId);
 
   const wishlist = await getOrCreateDefaultWishlist(customerId);
-  return prisma.wishlistItem.upsert({
-    where: {
-      wishlistId_variantId: { wishlistId: wishlist.id, variantId },
-    },
-    create: { wishlistId: wishlist.id, variantId },
-    update: {},
+  await db
+    .insert(WishlistItem)
+    .values({ wishlistId: wishlist.id, variantId })
+    .onConflictDoNothing({
+      target: [WishlistItem.wishlistId, WishlistItem.variantId],
+    });
+  return db.query.wishlistItem.findFirst({
+    where: { wishlistId: wishlist.id, variantId },
   });
 }
 
@@ -553,14 +551,17 @@ export async function removeFromWishlist(customerId, variantId) {
     });
   }
 
-  const result = await prisma.wishlistItem.deleteMany({
-    where: {
-      wishlistId: wishlist.id,
-      variantId,
-    },
-  });
+  const deleted = await db
+    .delete(WishlistItem)
+    .where(
+      and(
+        eq(WishlistItem.wishlistId, wishlist.id),
+        eq(WishlistItem.variantId, variantId)
+      )
+    )
+    .returning({ id: WishlistItem.id });
 
-  if (result.count === 0) {
+  if (deleted.length === 0) {
     throw Object.assign(new Error('Wishlist item not found.'), {
       code: 'NOT_FOUND',
       status: 404,
@@ -574,9 +575,9 @@ export async function getWishlistedVariantIds(customerId, productId) {
   const wishlist = await findDefaultWishlist(customerId);
   if (!wishlist) return [];
 
-  const items = await prisma.wishlistItem.findMany({
+  const items = await db.query.wishlistItem.findMany({
     where: { wishlistId: wishlist.id, variant: { productId } },
-    select: { variantId: true },
+    columns: { variantId: true },
   });
   return items.map((item) => item.variantId);
 }
