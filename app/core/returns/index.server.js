@@ -87,7 +87,7 @@ export function parseReturnListParams(source = {}) {
 }
 
 /**
- * Build a Prisma where clause for return list filters.
+ * Build a relational-query where clause for return list filters.
  *
  * @param {{ orderId?: string, customerId?: string, status?: string }} filters
  */

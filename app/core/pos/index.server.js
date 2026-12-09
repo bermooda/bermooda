@@ -80,7 +80,7 @@ export function parseSessionListParams(source = {}) {
 }
 
 /**
- * Build a Prisma where clause for POS session list filters.
+ * Build a relational-query where clause for POS session list filters.
  *
  * @param {{ staffId?: string, locationId?: string, status?: string }} filters
  */

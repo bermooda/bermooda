@@ -69,7 +69,7 @@ export function parseAuditListParams(source = {}) {
 }
 
 /**
- * Build a Prisma where clause for audit log list filters.
+ * Build a relational-query where clause for audit log list filters.
  *
  * @param {{ action?: string, entityType?: string, actorId?: string }} filters
  * @returns {object}

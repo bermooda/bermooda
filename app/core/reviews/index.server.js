@@ -70,7 +70,7 @@ export function parseReviewListParams(source = {}) {
 }
 
 /**
- * Build a Prisma where clause for review list filters.
+ * Build a relational-query where clause for review list filters.
  *
  * @param {{ productId?: string, customerId?: string, status?: string }} filters
  */

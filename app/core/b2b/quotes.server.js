@@ -99,7 +99,7 @@ export function parseQuoteListParams(source = {}) {
 }
 
 /**
- * Build a Prisma where clause for quote list filters.
+ * Build a relational-query where clause for quote list filters.
  *
  * @param {{ companyId?: string, customerId?: string, status?: string }} filters
  */

@@ -113,7 +113,7 @@ export function parseCompanyListParams(source = {}) {
 }
 
 /**
- * Build a Prisma where clause for company list filters.
+ * Build a relational-query where clause for company list filters.
  *
  * @param {{ q?: string, active?: boolean }} filters
  */

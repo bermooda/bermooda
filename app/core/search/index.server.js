@@ -146,8 +146,8 @@ async function hydrateProducts(rawProducts, locale) {
  * Return product IDs whose translations (title/description) or SKUs match the
  * query string. Returns null when the query is blank (= no text filter).
  *
- * SQLite: `contains` is case-insensitive for ASCII by default.
- * Postgres: uses `mode: 'insensitive'` via containsFilter().
+ * Case-insensitive on both databases (containsFilter(): `LIKE` on SQLite,
+ * `ILIKE` on Postgres).
  *
  * @param {string} query
  * @param {string|undefined} locale

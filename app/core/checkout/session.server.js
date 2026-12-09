@@ -3,7 +3,7 @@
 
 export { CHECKOUT_STEP } from '#/core/checkout/session.js';
 
-/** Prisma include for checkout cart + tax-aware lines. */
+/** Relational-query `with` for checkout cart + tax-aware lines. */
 export const CHECKOUT_CART_WITH = /** @type {const} */ ({
   lines: {
     with: { variant: { with: { taxClass: true } } },

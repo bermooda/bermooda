@@ -113,7 +113,7 @@ export function parseWishlistAdminListParams(source = {}) {
 }
 
 /**
- * Build a Prisma where clause for wishlist item list filters.
+ * Build a relational-query where clause for wishlist item list filters.
  *
  * @param {{ customerId?: string, variantId?: string, q?: string }} filters
  */

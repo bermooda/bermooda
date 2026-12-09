@@ -40,7 +40,7 @@ export function generateGiftCardCode() {
 }
 
 /**
- * Build a Prisma where clause for gift card list search.
+ * Build a relational-query where clause for gift card list search.
  *
  * @param {string} [q]
  * @returns {object}

@@ -67,7 +67,7 @@ export function parseSubscriptionListParams(source = {}) {
 }
 
 /**
- * Build a Prisma where clause for subscription list filters.
+ * Build a relational-query where clause for subscription list filters.
  *
  * @param {{ variantId?: string, customerId?: string, status?: string, q?: string }} filters
  */

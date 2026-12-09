@@ -83,7 +83,7 @@ export function parsePageListParams(source = {}) {
 }
 
 /**
- * Build a Prisma where clause for page list filters.
+ * Build a relational-query where clause for page list filters.
  *
  * @param {{ status?: string, q?: string }} filters
  * @returns {Promise<object>}

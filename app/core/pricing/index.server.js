@@ -28,7 +28,7 @@ export function isPriceListActive(priceList, now = new Date()) {
 }
 
 /**
- * Prisma `OR` filter for price lists scoped to customer groups.
+ * Relational-query `OR` filter for price lists scoped to customer groups.
  *
  * @param {string[]} customerGroupIds
  */

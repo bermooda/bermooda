@@ -12,8 +12,8 @@ import {
 } from '#/libs/db/schema/index.server.js';
 
 /**
- * Default location first (Prisma's `orderBy: { location: { isDefault:
- * 'desc' } }`), keeping the order of the rest.
+ * Default location first, keeping the order of the rest (relational
+ * queries order by the table's own columns only).
  *
  * @template {{ location: { isDefault: boolean } }} T
  * @param {T[]} levels

@@ -91,7 +91,7 @@ export function parsePlanListParams(source = {}) {
 }
 
 /**
- * Build a Prisma where clause for subscription plan list filters.
+ * Build a relational-query where clause for subscription plan list filters.
  *
  * @param {{ activeOnly?: boolean }} filters
  */
@@ -240,7 +240,7 @@ export function parseSubscriptionListParams(source = {}) {
 }
 
 /**
- * Build a Prisma where clause for subscription list filters.
+ * Build a relational-query where clause for subscription list filters.
  *
  * @param {{ customerId?: string, planId?: string, status?: string }} filters
  */
