@@ -2,23 +2,44 @@
  * Demo orders with lines, shipments, refunds, and returns.
  */
 
+import {
+  Discount,
+  Order,
+  OrderDiscount,
+  OrderLine,
+  Refund,
+  Return,
+  ReturnLine,
+  SalesChannel,
+  Shipment,
+  ShipmentLine,
+} from '#/libs/db/schema/index.server.js';
+
 import { listSeedCustomers } from './customers.js';
 import { addressJson, daysAgo } from './helpers.js';
 import { CATALOG, orderId, orderNumber } from './ids.js';
+import {
+  create,
+  deleteMany,
+  findMany,
+  findOne,
+  findOneOrThrow,
+  upsert,
+} from './rows.js';
 
 /** @typedef {'pending' | 'pending_payment' | 'confirmed' | 'paid' | 'fulfilled' | 'cancelled' | 'refunded'} OrderStatus */
 
 /**
- * @param {import('../../app/generated/prisma/client.ts').PrismaClient} prisma
+ * @param {import('#/libs/db/client.server.js').Database} db
  */
-export async function seedOrders(prisma) {
-  const customers = await listSeedCustomers(prisma);
+export async function seedOrders(db) {
+  const customers = await listSeedCustomers(db);
   if (customers.length === 0) {
     console.warn('No customers found; skipping orders.');
     return;
   }
 
-  const onlineChannel = await prisma.salesChannel.findUnique({
+  const onlineChannel = await findOne(db, SalesChannel, {
     where: { handle: 'online' },
   });
 
@@ -130,7 +151,7 @@ export async function seedOrders(prisma) {
     const number = orderNumber(index);
     const createdAt = daysAgo(spec.daysAgo);
 
-    await prisma.order.upsert({
+    await upsert(db, Order, {
       where: { orderNumber: number },
       create: {
         id,
@@ -168,53 +189,53 @@ export async function seedOrders(prisma) {
       },
     });
 
-    const order = await prisma.order.findUniqueOrThrow({
+    const order = await findOneOrThrow(db, Order, {
       where: { orderNumber: number },
     });
 
     // Clear dependents before replacing lines (FK: shipment/return lines → order lines)
-    const existingShipments = await prisma.shipment.findMany({
+    const existingShipments = await findMany(db, Shipment, {
       where: { orderId: order.id },
       select: { id: true },
     });
     if (existingShipments.length > 0) {
-      await prisma.shipmentLine.deleteMany({
+      await deleteMany(db, ShipmentLine, {
         where: {
           shipmentId: { in: existingShipments.map((s) => s.id) },
         },
       });
-      await prisma.shipment.deleteMany({ where: { orderId: order.id } });
+      await deleteMany(db, Shipment, { where: { orderId: order.id } });
     }
-    const existingReturns = await prisma.return.findMany({
+    const existingReturns = await findMany(db, Return, {
       where: { orderId: order.id },
       select: { id: true },
     });
     if (existingReturns.length > 0) {
-      await prisma.returnLine.deleteMany({
+      await deleteMany(db, ReturnLine, {
         where: { returnId: { in: existingReturns.map((r) => r.id) } },
       });
-      await prisma.return.deleteMany({ where: { orderId: order.id } });
+      await deleteMany(db, Return, { where: { orderId: order.id } });
     }
-    await prisma.orderDiscount.deleteMany({ where: { orderId: order.id } });
-    await prisma.orderLine.deleteMany({ where: { orderId: order.id } });
-    await prisma.orderLine.createMany({
+    await deleteMany(db, OrderDiscount, { where: { orderId: order.id } });
+    await deleteMany(db, OrderLine, { where: { orderId: order.id } });
+    await create(db, OrderLine, {
       data: items.map((line) => ({
         ...line,
         orderId: order.id,
       })),
     });
 
-    const lines = await prisma.orderLine.findMany({
+    const lines = await findMany(db, OrderLine, {
       where: { orderId: order.id },
       orderBy: { createdAt: 'asc' },
     });
 
     if (spec.withDiscount) {
-      const welcomeDiscount = await prisma.discount.findUnique({
+      const welcomeDiscount = await findOne(db, Discount, {
         where: { code: 'WELCOME10' },
       });
       if (welcomeDiscount) {
-        await prisma.orderDiscount.create({
+        await create(db, OrderDiscount, {
           data: {
             id: `seed-od-${String(index).padStart(2, '0')}`,
             orderId: order.id,
@@ -234,7 +255,7 @@ export async function seedOrders(prisma) {
         spec.status === 'fulfilled' ||
         spec.status === 'refunded' ||
         spec.withShipment;
-      await prisma.shipment.create({
+      await create(db, Shipment, {
         data: {
           id: shipmentId,
           orderId: order.id,
@@ -247,20 +268,21 @@ export async function seedOrders(prisma) {
             spec.status === 'fulfilled' || spec.status === 'refunded'
               ? daysAgo(Math.max(0, spec.daysAgo - 3))
               : null,
-          lines: {
-            create: lines.map((line, li) => ({
-              id: `seed-sl-${String(index).padStart(2, '0')}-${li + 1}`,
-              orderLineId: line.id,
-              quantity: line.quantity,
-            })),
-          },
         },
+      });
+      await create(db, ShipmentLine, {
+        data: lines.map((line, li) => ({
+          id: `seed-sl-${String(index).padStart(2, '0')}-${li + 1}`,
+          shipmentId,
+          orderLineId: line.id,
+          quantity: line.quantity,
+        })),
       });
     }
 
     if (spec.withRefund && lines.length > 0) {
       const refundId = `seed-refund-${String(index).padStart(2, '0')}`;
-      await prisma.refund.upsert({
+      await upsert(db, Refund, {
         where: { id: refundId },
         create: {
           id: refundId,
@@ -279,7 +301,7 @@ export async function seedOrders(prisma) {
 
     if (spec.withReturn && lines.length > 0) {
       const returnId = `seed-return-${String(index).padStart(2, '0')}`;
-      await prisma.return.create({
+      await create(db, Return, {
         data: {
           id: returnId,
           orderId: order.id,
@@ -287,16 +309,15 @@ export async function seedOrders(prisma) {
           status: 'requested',
           reason: 'Item not as described',
           resolution: 'refund',
-          lines: {
-            create: [
-              {
-                id: `seed-rl-${String(index).padStart(2, '0')}-1`,
-                orderLineId: lines[0].id,
-                quantity: 1,
-                restocked: false,
-              },
-            ],
-          },
+        },
+      });
+      await create(db, ReturnLine, {
+        data: {
+          id: `seed-rl-${String(index).padStart(2, '0')}-1`,
+          returnId,
+          orderLineId: lines[0].id,
+          quantity: 1,
+          restocked: false,
         },
       });
     }

@@ -2,13 +2,20 @@
  * Sales channels and channel product/price assignments.
  */
 
+import {
+  ChannelPriceOverride,
+  ChannelProduct,
+  SalesChannel,
+} from '#/libs/db/schema/index.server.js';
+
 import { CATALOG, CHANNEL_IDS, PRODUCT_IDS, VARIANT_IDS } from './ids.js';
+import { findOneOrThrow, upsert } from './rows.js';
 
 /**
- * @param {import('../../app/generated/prisma/client.ts').PrismaClient} prisma
+ * @param {import('#/libs/db/client.server.js').Database} db
  */
-export async function seedChannels(prisma) {
-  await prisma.salesChannel.upsert({
+export async function seedChannels(db) {
+  await upsert(db, SalesChannel, {
     where: { handle: 'online' },
     create: {
       id: CHANNEL_IDS.online,
@@ -27,7 +34,7 @@ export async function seedChannels(prisma) {
     },
   });
 
-  await prisma.salesChannel.upsert({
+  await upsert(db, SalesChannel, {
     where: { handle: 'wholesale' },
     create: {
       id: CHANNEL_IDS.wholesale,
@@ -44,15 +51,15 @@ export async function seedChannels(prisma) {
     },
   });
 
-  const online = await prisma.salesChannel.findUniqueOrThrow({
+  const online = await findOneOrThrow(db, SalesChannel, {
     where: { handle: 'online' },
   });
-  const wholesale = await prisma.salesChannel.findUniqueOrThrow({
+  const wholesale = await findOneOrThrow(db, SalesChannel, {
     where: { handle: 'wholesale' },
   });
 
   for (const item of CATALOG) {
-    await prisma.channelProduct.upsert({
+    await upsert(db, ChannelProduct, {
       where: {
         channelId_productId: {
           channelId: online.id,
@@ -77,7 +84,7 @@ export async function seedChannels(prisma) {
     PRODUCT_IDS.yogaMat,
   ];
   for (const productId of wholesaleProducts) {
-    await prisma.channelProduct.upsert({
+    await upsert(db, ChannelProduct, {
       where: {
         channelId_productId: {
           channelId: wholesale.id,
@@ -94,7 +101,7 @@ export async function seedChannels(prisma) {
     });
   }
 
-  await prisma.channelPriceOverride.upsert({
+  await upsert(db, ChannelPriceOverride, {
     where: {
       channelId_variantId_currency: {
         channelId: wholesale.id,

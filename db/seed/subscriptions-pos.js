@@ -2,18 +2,28 @@
  * Subscription plans/subscriptions and POS sessions/orders.
  */
 
+import {
+  Location,
+  Order,
+  PosOrder,
+  PosSession,
+  Subscription,
+  SubscriptionPlan,
+} from '#/libs/db/schema/index.server.js';
+
 import { listSeedCustomers } from './customers.js';
 import { daysAgo } from './helpers.js';
 import { VARIANT_IDS } from './ids.js';
+import { findOne, upsert } from './rows.js';
 
 /**
- * @param {import('../../app/generated/prisma/client.ts').PrismaClient} prisma
+ * @param {import('#/libs/db/client.server.js').Database} db
  * @param {string} adminUserId
  */
-export async function seedSubscriptionsPos(prisma, adminUserId) {
-  const customers = await listSeedCustomers(prisma);
+export async function seedSubscriptionsPos(db, adminUserId) {
+  const customers = await listSeedCustomers(db);
 
-  const monthly = await prisma.subscriptionPlan.upsert({
+  const monthly = await upsert(db, SubscriptionPlan, {
     where: { id: 'seed-plan-tea-monthly' },
     create: {
       id: 'seed-plan-tea-monthly',
@@ -30,7 +40,7 @@ export async function seedSubscriptionsPos(prisma, adminUserId) {
     },
   });
 
-  const annual = await prisma.subscriptionPlan.upsert({
+  const annual = await upsert(db, SubscriptionPlan, {
     where: { id: 'seed-plan-speaker-annual' },
     create: {
       id: 'seed-plan-speaker-annual',
@@ -47,7 +57,7 @@ export async function seedSubscriptionsPos(prisma, adminUserId) {
   });
 
   if (customers[0]) {
-    await prisma.subscription.upsert({
+    await upsert(db, Subscription, {
       where: { id: 'seed-sub-01' },
       create: {
         id: 'seed-sub-01',
@@ -64,7 +74,7 @@ export async function seedSubscriptionsPos(prisma, adminUserId) {
     });
   }
   if (customers[1]) {
-    await prisma.subscription.upsert({
+    await upsert(db, Subscription, {
       where: { id: 'seed-sub-02' },
       create: {
         id: 'seed-sub-02',
@@ -80,7 +90,7 @@ export async function seedSubscriptionsPos(prisma, adminUserId) {
     });
   }
   if (customers[2]) {
-    await prisma.subscription.upsert({
+    await upsert(db, Subscription, {
       where: { id: 'seed-sub-03' },
       create: {
         id: 'seed-sub-03',
@@ -94,7 +104,7 @@ export async function seedSubscriptionsPos(prisma, adminUserId) {
   }
 
   // POS
-  const location = await prisma.location.findUnique({
+  const location = await findOne(db, Location, {
     where: { code: 'storefront' },
   });
 
@@ -104,7 +114,7 @@ export async function seedSubscriptionsPos(prisma, adminUserId) {
     return;
   }
 
-  const session = await prisma.posSession.upsert({
+  const session = await upsert(db, PosSession, {
     where: { id: 'seed-pos-session-01' },
     create: {
       id: 'seed-pos-session-01',
@@ -120,11 +130,11 @@ export async function seedSubscriptionsPos(prisma, adminUserId) {
   });
 
   // Link a completed POS order to an existing demo order when present
-  const linkedOrder = await prisma.order.findUnique({
+  const linkedOrder = await findOne(db, Order, {
     where: { orderNumber: 'DEMO-1013' },
   });
 
-  await prisma.posOrder.upsert({
+  await upsert(db, PosOrder, {
     where: { id: 'seed-pos-order-01' },
     create: {
       id: 'seed-pos-order-01',
@@ -141,7 +151,7 @@ export async function seedSubscriptionsPos(prisma, adminUserId) {
     },
   });
 
-  await prisma.posOrder.upsert({
+  await upsert(db, PosOrder, {
     where: { id: 'seed-pos-order-02' },
     create: {
       id: 'seed-pos-order-02',

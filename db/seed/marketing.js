@@ -2,17 +2,28 @@
  * Marketing segments, campaigns, abandoned-cart sequences.
  */
 
+import {
+  AbandonedCartSend,
+  AbandonedCartSequence,
+  CampaignDelivery,
+  Cart,
+  CartLine,
+  MarketingCampaign,
+  MarketingSegment,
+} from '#/libs/db/schema/index.server.js';
+
 import { listSeedCustomers } from './customers.js';
 import { daysAgo } from './helpers.js';
 import { VARIANT_IDS } from './ids.js';
+import { create, deleteMany, findOneOrThrow, upsert } from './rows.js';
 
 /**
- * @param {import('../../app/generated/prisma/client.ts').PrismaClient} prisma
+ * @param {import('#/libs/db/client.server.js').Database} db
  */
-export async function seedMarketing(prisma) {
-  const customers = await listSeedCustomers(prisma);
+export async function seedMarketing(db) {
+  const customers = await listSeedCustomers(db);
 
-  const segment = await prisma.marketingSegment.upsert({
+  const segment = await upsert(db, MarketingSegment, {
     where: { id: 'seed-segment-engaged' },
     create: {
       id: 'seed-segment-engaged',
@@ -31,7 +42,7 @@ export async function seedMarketing(prisma) {
     },
   });
 
-  const vipSegment = await prisma.marketingSegment.upsert({
+  const vipSegment = await upsert(db, MarketingSegment, {
     where: { id: 'seed-segment-vip' },
     create: {
       id: 'seed-segment-vip',
@@ -41,7 +52,7 @@ export async function seedMarketing(prisma) {
     update: { name: 'VIP customers' },
   });
 
-  const campaign = await prisma.marketingCampaign.upsert({
+  const campaign = await upsert(db, MarketingCampaign, {
     where: { id: 'seed-campaign-spring' },
     create: {
       id: 'seed-campaign-spring',
@@ -60,7 +71,7 @@ export async function seedMarketing(prisma) {
     },
   });
 
-  await prisma.marketingCampaign.upsert({
+  await upsert(db, MarketingCampaign, {
     where: { id: 'seed-campaign-draft' },
     create: {
       id: 'seed-campaign-draft',
@@ -78,7 +89,7 @@ export async function seedMarketing(prisma) {
 
   for (let i = 0; i < Math.min(6, customers.length); i++) {
     const customer = customers[i];
-    await prisma.campaignDelivery.upsert({
+    await upsert(db, CampaignDelivery, {
       where: {
         campaignId_customerId: {
           campaignId: campaign.id,
@@ -125,7 +136,7 @@ export async function seedMarketing(prisma) {
     },
   ];
   for (const seq of sequences) {
-    await prisma.abandonedCartSequence.upsert({
+    await upsert(db, AbandonedCartSequence, {
       where: { stepNumber: seq.stepNumber },
       create: { ...seq, active: true },
       update: {
@@ -139,7 +150,7 @@ export async function seedMarketing(prisma) {
 
   // Open carts + abandoned sends for a couple customers
   if (customers[0]) {
-    const cart = await prisma.cart.upsert({
+    const cart = await upsert(db, Cart, {
       where: { id: 'seed-cart-abandoned-01' },
       create: {
         id: 'seed-cart-abandoned-01',
@@ -152,8 +163,8 @@ export async function seedMarketing(prisma) {
       },
     });
 
-    await prisma.cartLine.deleteMany({ where: { cartId: cart.id } });
-    await prisma.cartLine.create({
+    await deleteMany(db, CartLine, { where: { cartId: cart.id } });
+    await create(db, CartLine, {
       data: {
         id: 'seed-cartline-01',
         cartId: cart.id,
@@ -164,10 +175,10 @@ export async function seedMarketing(prisma) {
       },
     });
 
-    const seq1 = await prisma.abandonedCartSequence.findUniqueOrThrow({
+    const seq1 = await findOneOrThrow(db, AbandonedCartSequence, {
       where: { stepNumber: 1 },
     });
-    await prisma.abandonedCartSend.upsert({
+    await upsert(db, AbandonedCartSend, {
       where: {
         cartId_sequenceId: {
           cartId: cart.id,

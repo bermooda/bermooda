@@ -2,21 +2,29 @@
  * B2B companies and quotes.
  */
 
+import {
+  Company,
+  CompanyMember,
+  Quote,
+  QuoteLine,
+} from '#/libs/db/schema/index.server.js';
+
 import { listSeedCustomers } from './customers.js';
 import { daysAgo } from './helpers.js';
 import { CATALOG } from './ids.js';
+import { create, deleteMany, findOneOrThrow, upsert } from './rows.js';
 
 /**
- * @param {import('../../app/generated/prisma/client.ts').PrismaClient} prisma
+ * @param {import('#/libs/db/client.server.js').Database} db
  */
-export async function seedB2b(prisma) {
-  const customers = await listSeedCustomers(prisma);
+export async function seedB2b(db) {
+  const customers = await listSeedCustomers(db);
   if (customers.length < 3) {
     console.warn('Need customers for B2B seed; skipping.');
     return;
   }
 
-  const company = await prisma.company.upsert({
+  const company = await upsert(db, Company, {
     where: { id: 'seed-company-acme' },
     create: {
       id: 'seed-company-acme',
@@ -32,7 +40,7 @@ export async function seedB2b(prisma) {
     },
   });
 
-  const company2 = await prisma.company.upsert({
+  const company2 = await upsert(db, Company, {
     where: { id: 'seed-company-northwind' },
     create: {
       id: 'seed-company-northwind',
@@ -69,7 +77,7 @@ export async function seedB2b(prisma) {
   ];
 
   for (const m of members) {
-    await prisma.companyMember.upsert({
+    await upsert(db, CompanyMember, {
       where: {
         companyId_customerId: {
           companyId: m.companyId,
@@ -98,10 +106,8 @@ export async function seedB2b(prisma) {
     0
   );
 
-  await prisma.quoteLine.deleteMany({
-    where: { quote: { id: 'seed-quote-01' } },
-  });
-  await prisma.quote.upsert({
+  await deleteMany(db, QuoteLine, { where: { quoteId: 'seed-quote-01' } });
+  await upsert(db, Quote, {
     where: { quoteNumber: 'Q-DEMO-1001' },
     create: {
       id: 'seed-quote-01',
@@ -114,7 +120,6 @@ export async function seedB2b(prisma) {
       totalCents: subtotal,
       expiresAt: daysAgo(-14),
       notes: 'Volume pricing for Q3 office refresh.',
-      lines: { create: quoteLines },
     },
     update: {
       status: 'sent',
@@ -125,15 +130,15 @@ export async function seedB2b(prisma) {
   });
 
   // Re-create lines on update path
-  const quote = await prisma.quote.findUniqueOrThrow({
+  const quote = await findOneOrThrow(db, Quote, {
     where: { quoteNumber: 'Q-DEMO-1001' },
   });
-  await prisma.quoteLine.deleteMany({ where: { quoteId: quote.id } });
-  await prisma.quoteLine.createMany({
+  await deleteMany(db, QuoteLine, { where: { quoteId: quote.id } });
+  await create(db, QuoteLine, {
     data: quoteLines.map((line) => ({ ...line, quoteId: quote.id })),
   });
 
-  await prisma.quote.upsert({
+  const draft = await upsert(db, Quote, {
     where: { quoteNumber: 'Q-DEMO-1002' },
     create: {
       id: 'seed-quote-02',
@@ -145,21 +150,21 @@ export async function seedB2b(prisma) {
       subtotalCents: CATALOG[0].priceCents * 10,
       totalCents: CATALOG[0].priceCents * 10,
       notes: 'Draft quote — pending approval.',
-      lines: {
-        create: [
-          {
-            id: 'seed-ql-02-1',
-            variantId: CATALOG[0].variantId,
-            quantity: 10,
-            priceCents: CATALOG[0].priceCents,
-            titleSnapshot: CATALOG[0].title,
-          },
-        ],
-      },
     },
     update: {
       status: 'draft',
       notes: 'Draft quote — pending approval.',
+    },
+  });
+  await upsert(db, QuoteLine, {
+    where: { id: 'seed-ql-02-1' },
+    create: {
+      id: 'seed-ql-02-1',
+      quoteId: draft.id,
+      variantId: CATALOG[0].variantId,
+      quantity: 10,
+      priceCents: CATALOG[0].priceCents,
+      titleSnapshot: CATALOG[0].title,
     },
   });
 

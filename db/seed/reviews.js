@@ -2,9 +2,12 @@
  * Product reviews.
  */
 
+import { Review } from '#/libs/db/schema/index.server.js';
+
 import { listSeedCustomers } from './customers.js';
 import { daysAgo } from './helpers.js';
 import { CATALOG } from './ids.js';
+import { findOne, upsert } from './rows.js';
 
 const REVIEW_COPY = [
   {
@@ -58,10 +61,10 @@ const REVIEW_COPY = [
 ];
 
 /**
- * @param {import('../../app/generated/prisma/client.ts').PrismaClient} prisma
+ * @param {import('#/libs/db/client.server.js').Database} db
  */
-export async function seedReviews(prisma) {
-  const customers = await listSeedCustomers(prisma);
+export async function seedReviews(db) {
+  const customers = await listSeedCustomers(db);
   if (customers.length === 0) {
     console.warn('No customers; skipping reviews.');
     return;
@@ -75,7 +78,7 @@ export async function seedReviews(prisma) {
     const id = `seed-review-${String(i + 1).padStart(2, '0')}`;
 
     // Unique on productId+customerId — skip if another review already links them
-    const existing = await prisma.review.findUnique({
+    const existing = await findOne(db, Review, {
       where: {
         productId_customerId: {
           productId: product.productId,
@@ -87,7 +90,7 @@ export async function seedReviews(prisma) {
       continue;
     }
 
-    await prisma.review.upsert({
+    await upsert(db, Review, {
       where: { id },
       create: {
         id,

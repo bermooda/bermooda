@@ -2,13 +2,21 @@
  * Inventory locations and per-variant levels.
  */
 
+import {
+  InventoryLevel,
+  Location,
+  ProductVariant,
+  TaxClass,
+} from '#/libs/db/schema/index.server.js';
+
 import { LOCATION_IDS } from './ids.js';
+import { findMany, upsert } from './rows.js';
 
 /**
- * @param {import('../../app/generated/prisma/client.ts').PrismaClient} prisma
+ * @param {import('#/libs/db/client.server.js').Database} db
  */
-export async function seedInventory(prisma) {
-  const defaultLocation = await prisma.location.upsert({
+export async function seedInventory(db) {
+  const defaultLocation = await upsert(db, Location, {
     where: { code: 'default' },
     create: {
       id: LOCATION_IDS.default,
@@ -32,7 +40,7 @@ export async function seedInventory(prisma) {
     },
   });
 
-  const storefront = await prisma.location.upsert({
+  const storefront = await upsert(db, Location, {
     where: { code: 'storefront' },
     create: {
       id: LOCATION_IDS.storefront,
@@ -56,12 +64,12 @@ export async function seedInventory(prisma) {
     },
   });
 
-  const variants = await prisma.productVariant.findMany({
+  const variants = await findMany(db, ProductVariant, {
     select: { id: true, inventoryCount: true },
   });
 
   for (const variant of variants) {
-    await prisma.inventoryLevel.upsert({
+    await upsert(db, InventoryLevel, {
       where: {
         variantId_locationId: {
           variantId: variant.id,
@@ -78,7 +86,7 @@ export async function seedInventory(prisma) {
 
     // Small pickup stock at storefront
     const pickupQty = Math.max(2, Math.floor(variant.inventoryCount / 20));
-    await prisma.inventoryLevel.upsert({
+    await upsert(db, InventoryLevel, {
       where: {
         variantId_locationId: {
           variantId: variant.id,
@@ -95,7 +103,7 @@ export async function seedInventory(prisma) {
   }
 
   // Tax classes
-  await prisma.taxClass.upsert({
+  await upsert(db, TaxClass, {
     where: { code: 'standard' },
     create: {
       id: 'seed-tax-standard',
@@ -105,7 +113,7 @@ export async function seedInventory(prisma) {
     },
     update: { name: 'Standard', rate: 0.0875 },
   });
-  await prisma.taxClass.upsert({
+  await upsert(db, TaxClass, {
     where: { code: 'reduced' },
     create: {
       id: 'seed-tax-reduced',

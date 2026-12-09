@@ -2,16 +2,28 @@
  * Demo catalog: categories + products.
  */
 
+import {
+  Category,
+  Product,
+  ProductAttribute,
+  ProductAttributeValue,
+  ProductCategory,
+  ProductRelation,
+  ProductVariant,
+  VariantPrice,
+} from '#/libs/db/schema/index.server.js';
+
 import { PRICE_CURRENCIES, upsertSlug, upsertTranslation } from './helpers.js';
 import { CATEGORY_IDS, PRODUCT_IDS, VARIANT_IDS } from './ids.js';
+import { create, findOne, upsert } from './rows.js';
 
 /**
- * @param {import('../../app/generated/prisma/client.ts').PrismaClient} prisma
+ * @param {import('#/libs/db/client.server.js').Database} db
  * @param {object} category
  */
-async function upsertCategory(prisma, category) {
+async function upsertCategory(db, category) {
   const { id, slug, title, description, position, parentId } = category;
-  await prisma.category.upsert({
+  await upsert(db, Category, {
     where: { id },
     create: {
       id,
@@ -23,16 +35,16 @@ async function upsertCategory(prisma, category) {
       ...(parentId !== undefined ? { parentId } : {}),
     },
   });
-  await upsertSlug(prisma, 'category', id, slug);
-  await upsertTranslation(prisma, 'category', id, 'title', title);
-  await upsertTranslation(prisma, 'category', id, 'description', description);
+  await upsertSlug(db, 'category', id, slug);
+  await upsertTranslation(db, 'category', id, 'title', title);
+  await upsertTranslation(db, 'category', id, 'description', description);
 }
 
 /**
- * @param {import('../../app/generated/prisma/client.ts').PrismaClient} prisma
+ * @param {import('#/libs/db/client.server.js').Database} db
  * @param {object} product
  */
-async function upsertProduct(prisma, product) {
+async function upsertProduct(db, product) {
   const {
     id,
     slug,
@@ -45,27 +57,14 @@ async function upsertProduct(prisma, product) {
     prices,
     productType,
   } = product;
-  await prisma.product.upsert({
+  const existing = await findOne(db, Product, { where: { id } });
+  await upsert(db, Product, {
     where: { id },
     create: {
       id,
       productType: productType ?? 'physical',
       publishedAt: new Date(),
       position,
-      variants: {
-        create: {
-          id: variantId,
-          sku,
-          inventoryCount,
-          inventoryTracked: true,
-          position: 1,
-          prices: {
-            createMany: {
-              data: prices ?? PRICE_CURRENCIES,
-            },
-          },
-        },
-      },
     },
     update: {
       publishedAt: new Date(),
@@ -73,24 +72,37 @@ async function upsertProduct(prisma, product) {
       ...(productType ? { productType } : {}),
     },
   });
-  await upsertSlug(prisma, 'product', id, slug);
-  await upsertTranslation(prisma, 'product', id, 'title', title);
-  await upsertTranslation(prisma, 'product', id, 'description', description);
+  if (!existing) {
+    await create(db, ProductVariant, {
+      data: {
+        id: variantId,
+        productId: id,
+        sku,
+        inventoryCount,
+        inventoryTracked: true,
+        position: 1,
+      },
+    });
+    await create(db, VariantPrice, {
+      data: (prices ?? PRICE_CURRENCIES).map((price) => ({
+        ...price,
+        variantId,
+      })),
+    });
+  }
+  await upsertSlug(db, 'product', id, slug);
+  await upsertTranslation(db, 'product', id, 'title', title);
+  await upsertTranslation(db, 'product', id, 'description', description);
 }
 
 /**
- * @param {import('../../app/generated/prisma/client.ts').PrismaClient} prisma
+ * @param {import('#/libs/db/client.server.js').Database} db
  * @param {string} productId
  * @param {string} categoryId
  * @param {number} [position]
  */
-async function linkProductToCategory(
-  prisma,
-  productId,
-  categoryId,
-  position = 0
-) {
-  await prisma.productCategory.upsert({
+async function linkProductToCategory(db, productId, categoryId, position = 0) {
+  await upsert(db, ProductCategory, {
     where: {
       productId_categoryId: { productId, categoryId },
     },
@@ -100,9 +112,9 @@ async function linkProductToCategory(
 }
 
 /**
- * @param {import('../../app/generated/prisma/client.ts').PrismaClient} prisma
+ * @param {import('#/libs/db/client.server.js').Database} db
  */
-export async function seedCatalog(prisma) {
+export async function seedCatalog(db) {
   const categories = [
     {
       id: CATEGORY_IDS.audio,
@@ -171,7 +183,7 @@ export async function seedCatalog(prisma) {
   ];
 
   for (const c of categories) {
-    await upsertCategory(prisma, c);
+    await upsertCategory(db, c);
   }
 
   const products = [
@@ -364,21 +376,21 @@ export async function seedCatalog(prisma) {
     categories: [[CATEGORY_IDS.gifts, 2]],
   };
 
-  await upsertProduct(prisma, legacyDemo);
+  await upsertProduct(db, legacyDemo);
   for (const [categoryId, pos] of legacyDemo.categories) {
-    await linkProductToCategory(prisma, legacyDemo.id, categoryId, pos);
+    await linkProductToCategory(db, legacyDemo.id, categoryId, pos);
   }
 
   for (const p of products) {
     const { categories: catTuples, ...rest } = p;
-    await upsertProduct(prisma, rest);
+    await upsertProduct(db, rest);
     for (const [categoryId, pos] of catTuples) {
-      await linkProductToCategory(prisma, p.id, categoryId, pos);
+      await linkProductToCategory(db, p.id, categoryId, pos);
     }
   }
 
   // Sample product attributes for faceted search demos
-  const attr = await prisma.productAttribute.upsert({
+  const attr = await upsert(db, ProductAttribute, {
     where: { id: 'seed-attr-material' },
     create: {
       id: 'seed-attr-material',
@@ -388,7 +400,7 @@ export async function seedCatalog(prisma) {
     },
     update: { name: 'Material', position: 0 },
   });
-  await prisma.productAttributeValue.upsert({
+  await upsert(db, ProductAttributeValue, {
     where: { id: 'seed-attr-material-cork' },
     create: {
       id: 'seed-attr-material-cork',
@@ -400,7 +412,7 @@ export async function seedCatalog(prisma) {
   });
 
   // Related products
-  await prisma.productRelation.upsert({
+  await upsert(db, ProductRelation, {
     where: {
       productId_relatedId_relationType: {
         productId: PRODUCT_IDS.yogaMat,

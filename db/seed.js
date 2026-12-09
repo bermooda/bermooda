@@ -1,9 +1,9 @@
-import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3';
-import { PrismaPg } from '@prisma/adapter-pg';
 import bcrypt from 'bcryptjs';
-import pg from 'pg';
 
-import { PrismaClient } from '../app/generated/prisma/client.ts';
+import { closeDb, createDb } from '#/libs/db/client.server.js';
+import { getDatabaseProvider } from '#/libs/db/provider/index.server.js';
+import { Account, ApiKey, User } from '#/libs/db/schema/index.server.js';
+
 import { seedB2b } from './seed/b2b.js';
 import { seedCatalog } from './seed/catalog.js';
 import { seedChannels } from './seed/channels.js';
@@ -18,10 +18,11 @@ import { seedMarketing } from './seed/marketing.js';
 import { seedOps } from './seed/ops.js';
 import { seedOrders } from './seed/orders.js';
 import { seedReviews } from './seed/reviews.js';
+import { create, update, upsert } from './seed/rows.js';
 import { seedSubscriptionsPos } from './seed/subscriptions-pos.js';
 
-// Inline seed defaults so `node prisma/seed.js` loads no app modules.
-// Keep in sync with app/core/settings/defaults.js where practical.
+// Seed defaults. Keep in sync with app/core/settings/defaults.js where
+// practical.
 const DEFAULT_ENABLED_PLUGINS = [];
 const DEFAULT_PLUGIN_ORDER = [];
 const SETTING_DEFAULTS = {
@@ -33,56 +34,21 @@ const SETTING_DEFAULTS = {
   pluginOrder: DEFAULT_PLUGIN_ORDER,
 };
 
-/**
- * Resolve DB provider from DATABASE_PROVIDER or DATABASE_URL.
- * @returns {'sqlite' | 'postgresql'}
- */
-function getDatabaseProvider() {
-  const explicit = process.env.DATABASE_PROVIDER?.trim().toLowerCase();
-  if (explicit === 'postgresql' || explicit === 'postgres') {
-    return 'postgresql';
-  }
-  if (explicit === 'sqlite') {
-    return 'sqlite';
-  }
-  const url = process.env.DATABASE_URL ?? '';
-  if (url.startsWith('postgresql://') || url.startsWith('postgres://')) {
-    return 'postgresql';
-  }
-  return 'sqlite';
+if (!process.env.DATABASE_URL) {
+  throw new Error('DATABASE_URL is required for seed / cli-bootstrap');
 }
-
-/**
- * Create Prisma client with the adapter matching env (SQLite or PostgreSQL).
- * Required for @bermooda/cli --server installs; seed previously hard-coded SQLite.
- */
-function createPrismaClient() {
-  const databaseUrl = process.env.DATABASE_URL;
-  if (!databaseUrl) {
-    throw new Error('DATABASE_URL is required for seed / cli-bootstrap');
-  }
-  const provider = getDatabaseProvider();
-  if (provider === 'postgresql') {
-    const pool = new pg.Pool({ connectionString: databaseUrl });
-    return new PrismaClient({ adapter: new PrismaPg(pool) });
-  }
-  return new PrismaClient({
-    adapter: new PrismaBetterSqlite3({ url: databaseUrl }),
-  });
-}
-
-const prisma = createPrismaClient();
+const db = createDb();
 const minimalSeed =
   process.env.BERMOODA_MINIMAL_SEED === '1' ||
   process.env.BERMOODA_MINIMAL_SEED === 'true';
 
 /**
  * Create a one-time bootstrap API key when none exist.
- * Mirrors app/core/api-keys (the seed loads no app modules).
+ * Mirrors app/core/api-keys.
  * @returns {Promise<string|null>} raw key or null when skipped
  */
 async function createBootstrapApiKeyIfNeeded() {
-  const existing = await prisma.apiKey.count();
+  const existing = await db.$count(ApiKey);
   if (existing > 0) {
     console.log(
       'API keys already exist; skipping bootstrap key (use Admin API or UI).'
@@ -93,7 +59,7 @@ async function createBootstrapApiKeyIfNeeded() {
   const { createHash, randomBytes } = await import('node:crypto');
   const rawKey = 'berm_' + randomBytes(32).toString('hex');
   const keyHash = createHash('sha256').update(rawKey).digest('hex');
-  const record = await prisma.apiKey.create({
+  const record = await create(db, ApiKey, {
     data: {
       label: 'bootstrap',
       keyHash,
@@ -170,7 +136,7 @@ async function main() {
   const shopName = process.env.SEED_SHOP_NAME ?? null;
   const passwordHash = await bcrypt.hash(adminPassword, 12);
 
-  const admin = await prisma.user.upsert({
+  const admin = await upsert(db, User, {
     where: { email: adminEmail },
     create: {
       email: adminEmail,
@@ -187,7 +153,7 @@ async function main() {
   // Handle orphaned Account rows (unique on providerId+accountId) from prior
   // DBs, which used the email as accountId. better-auth (>= 1.7) signs in only
   // when a credential account's accountId is the user's id.
-  const credential = await prisma.account.findFirst({
+  const credential = await db.query.account.findFirst({
     where: {
       OR: [
         { userId: admin.id, providerId: 'credential' },
@@ -196,7 +162,7 @@ async function main() {
     },
   });
   if (credential) {
-    await prisma.account.update({
+    await update(db, Account, {
       where: { id: credential.id },
       data: {
         userId: admin.id,
@@ -205,7 +171,7 @@ async function main() {
       },
     });
   } else {
-    await prisma.account.create({
+    await create(db, Account, {
       data: {
         userId: admin.id,
         accountId: admin.id,
@@ -217,24 +183,20 @@ async function main() {
 
   console.log(`Admin user: ${admin.email} (id: ${admin.id})`);
 
-  await upsertSetting(prisma, 'adminSetupComplete', true);
-  await upsertSetting(
-    prisma,
-    'defaultCurrency',
-    SETTING_DEFAULTS.defaultCurrency
-  );
-  await upsertSetting(prisma, 'currencies', SETTING_DEFAULTS.currencies);
-  await upsertSetting(prisma, 'defaultLocale', SETTING_DEFAULTS.defaultLocale);
-  await upsertSetting(prisma, 'locales', SETTING_DEFAULTS.locales);
-  await upsertSetting(prisma, 'activeTheme', SETTING_DEFAULTS.activeTheme);
-  await upsertSetting(prisma, 'pluginOrder', DEFAULT_PLUGIN_ORDER);
-  await upsertSetting(prisma, 'enabledPlugins', DEFAULT_ENABLED_PLUGINS);
+  await upsertSetting(db, 'adminSetupComplete', true);
+  await upsertSetting(db, 'defaultCurrency', SETTING_DEFAULTS.defaultCurrency);
+  await upsertSetting(db, 'currencies', SETTING_DEFAULTS.currencies);
+  await upsertSetting(db, 'defaultLocale', SETTING_DEFAULTS.defaultLocale);
+  await upsertSetting(db, 'locales', SETTING_DEFAULTS.locales);
+  await upsertSetting(db, 'activeTheme', SETTING_DEFAULTS.activeTheme);
+  await upsertSetting(db, 'pluginOrder', DEFAULT_PLUGIN_ORDER);
+  await upsertSetting(db, 'enabledPlugins', DEFAULT_ENABLED_PLUGINS);
 
   if (shopName) {
-    await upsertSetting(prisma, 'shopName', shopName);
+    await upsertSetting(db, 'shopName', shopName);
     console.log(`Shop name setting: ${shopName}`);
   } else {
-    await upsertSetting(prisma, 'shopName', 'Bermooda Demo');
+    await upsertSetting(db, 'shopName', 'Bermooda Demo');
   }
 
   console.log('Settings seeded.');
@@ -246,20 +208,20 @@ async function main() {
   }
 
   // Demo dataset — dependency order matters for FKs.
-  await seedCatalog(prisma);
-  await seedContent(prisma);
-  await seedInventory(prisma);
-  await seedChannels(prisma);
-  await seedCustomers(prisma);
-  await seedDiscounts(prisma);
-  await seedOrders(prisma);
-  await seedCommerceExtras(prisma);
-  await seedReviews(prisma);
-  await seedMarketing(prisma);
-  await seedLoyalty(prisma);
-  await seedB2b(prisma);
-  await seedSubscriptionsPos(prisma, admin.id);
-  await seedOps(prisma, {
+  await seedCatalog(db);
+  await seedContent(db);
+  await seedInventory(db);
+  await seedChannels(db);
+  await seedCustomers(db);
+  await seedDiscounts(db);
+  await seedOrders(db);
+  await seedCommerceExtras(db);
+  await seedReviews(db);
+  await seedMarketing(db);
+  await seedLoyalty(db);
+  await seedB2b(db);
+  await seedSubscriptionsPos(db, admin.id);
+  await seedOps(db, {
     adminEmail: admin.email,
     adminUserId: admin.id,
   });
@@ -272,4 +234,4 @@ main()
     console.error(err);
     process.exit(1);
   })
-  .finally(() => prisma.$disconnect());
+  .finally(() => closeDb(db));

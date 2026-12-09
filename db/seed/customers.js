@@ -4,8 +4,22 @@
 
 import bcrypt from 'bcryptjs';
 
+import {
+  Address,
+  Customer,
+  CustomerAccount,
+} from '#/libs/db/schema/index.server.js';
+
 import { DEMO_ADDRESS, daysAgo } from './helpers.js';
 import { customerId } from './ids.js';
+import {
+  create,
+  findMany,
+  findOne,
+  findOneOrThrow,
+  update,
+  upsert,
+} from './rows.js';
 
 const DEMO_CUSTOMER_PASSWORD =
   process.env.SEED_CUSTOMER_PASSWORD ?? 'changeme123!';
@@ -29,9 +43,9 @@ const CUSTOMER_NAMES = [
 ];
 
 /**
- * @param {import('../../app/generated/prisma/client.ts').PrismaClient} prisma
+ * @param {import('#/libs/db/client.server.js').Database} db
  */
-export async function seedCustomers(prisma) {
+export async function seedCustomers(db) {
   const passwordHash = await bcrypt.hash(DEMO_CUSTOMER_PASSWORD, 12);
 
   for (let i = 0; i < CUSTOMER_NAMES.length; i++) {
@@ -44,7 +58,7 @@ export async function seedCustomers(prisma) {
         : `${firstName.toLowerCase()}.${lastName.toLowerCase()}@example.com`;
     const name = `${firstName} ${lastName}`;
 
-    await prisma.customer.upsert({
+    await upsert(db, Customer, {
       where: { email },
       create: {
         id,
@@ -63,11 +77,11 @@ export async function seedCustomers(prisma) {
     });
 
     // Resolve actual customer id (email upsert may keep prior id on re-seed)
-    const customer = await prisma.customer.findUniqueOrThrow({
+    const customer = await findOneOrThrow(db, Customer, {
       where: { email },
     });
 
-    const credential = await prisma.customerAccount.findFirst({
+    const credential = await findOne(db, CustomerAccount, {
       where: {
         customerId: customer.id,
         providerId: 'credential',
@@ -75,12 +89,12 @@ export async function seedCustomers(prisma) {
     });
     if (credential) {
       // better-auth (>= 1.7) signs in only when accountId is the customer's id.
-      await prisma.customerAccount.update({
+      await update(db, CustomerAccount, {
         where: { id: credential.id },
         data: { accountId: customer.id, password: passwordHash },
       });
     } else {
-      await prisma.customerAccount.create({
+      await create(db, CustomerAccount, {
         data: {
           id: `seed-cust-acct-${String(index).padStart(2, '0')}`,
           customerId: customer.id,
@@ -92,11 +106,11 @@ export async function seedCustomers(prisma) {
     }
 
     const addressId = `seed-addr-${String(index).padStart(2, '0')}`;
-    const existingAddr = await prisma.address.findFirst({
+    const existingAddr = await findOne(db, Address, {
       where: { id: addressId },
     });
     if (existingAddr) {
-      await prisma.address.update({
+      await update(db, Address, {
         where: { id: addressId },
         data: {
           firstName,
@@ -112,7 +126,7 @@ export async function seedCustomers(prisma) {
         },
       });
     } else {
-      await prisma.address.create({
+      await create(db, Address, {
         data: {
           id: addressId,
           customerId: customer.id,
@@ -138,15 +152,15 @@ export async function seedCustomers(prisma) {
 
 /**
  * Resolve seeded customers in stable order for dependent modules.
- * @param {import('../../app/generated/prisma/client.ts').PrismaClient} prisma
+ * @param {import('#/libs/db/client.server.js').Database} db
  */
-export async function listSeedCustomers(prisma) {
+export async function listSeedCustomers(db) {
   const emails = CUSTOMER_NAMES.map(([first, last], i) =>
     i === 0
       ? 'customer@bermooda.dev'
       : `${first.toLowerCase()}.${last.toLowerCase()}@example.com`
   );
-  const customers = await prisma.customer.findMany({
+  const customers = await findMany(db, Customer, {
     where: { email: { in: emails } },
     orderBy: { email: 'asc' },
   });

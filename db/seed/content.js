@@ -2,13 +2,16 @@
  * CMS pages and navigation menus.
  */
 
+import { Menu, MenuItem, Page } from '#/libs/db/schema/index.server.js';
+
 import { upsertSlug, upsertTranslation } from './helpers.js';
+import { create, deleteMany, upsert } from './rows.js';
 
 /**
- * @param {import('../../app/generated/prisma/client.ts').PrismaClient} prisma
+ * @param {import('#/libs/db/client.server.js').Database} db
  */
-export async function seedContent(prisma) {
-  const aboutPage = await prisma.page.upsert({
+export async function seedContent(db) {
+  const aboutPage = await upsert(db, Page, {
     where: { id: 'seed-page-about' },
     create: {
       id: 'seed-page-about',
@@ -18,17 +21,17 @@ export async function seedContent(prisma) {
     },
     update: { status: 'published', publishedAt: new Date() },
   });
-  await upsertSlug(prisma, 'page', aboutPage.id, 'about');
-  await upsertTranslation(prisma, 'page', aboutPage.id, 'title', 'About Us');
+  await upsertSlug(db, 'page', aboutPage.id, 'about');
+  await upsertTranslation(db, 'page', aboutPage.id, 'title', 'About Us');
   await upsertTranslation(
-    prisma,
+    db,
     'page',
     aboutPage.id,
     'body',
     'Bermooda is a curated home and lifestyle shop. We source thoughtful goods for everyday living.'
   );
 
-  const shippingPage = await prisma.page.upsert({
+  const shippingPage = await upsert(db, Page, {
     where: { id: 'seed-page-shipping' },
     create: {
       id: 'seed-page-shipping',
@@ -38,23 +41,23 @@ export async function seedContent(prisma) {
     },
     update: { status: 'published', publishedAt: new Date() },
   });
-  await upsertSlug(prisma, 'page', shippingPage.id, 'shipping-policy');
+  await upsertSlug(db, 'page', shippingPage.id, 'shipping-policy');
   await upsertTranslation(
-    prisma,
+    db,
     'page',
     shippingPage.id,
     'title',
     'Shipping Policy'
   );
   await upsertTranslation(
-    prisma,
+    db,
     'page',
     shippingPage.id,
     'body',
     'Orders ship within 2 business days. Free shipping on orders over $75.'
   );
 
-  const returnsPage = await prisma.page.upsert({
+  const returnsPage = await upsert(db, Page, {
     where: { id: 'seed-page-returns' },
     create: {
       id: 'seed-page-returns',
@@ -64,29 +67,29 @@ export async function seedContent(prisma) {
     },
     update: { status: 'published', publishedAt: new Date() },
   });
-  await upsertSlug(prisma, 'page', returnsPage.id, 'returns');
+  await upsertSlug(db, 'page', returnsPage.id, 'returns');
   await upsertTranslation(
-    prisma,
+    db,
     'page',
     returnsPage.id,
     'title',
     'Returns & Exchanges'
   );
   await upsertTranslation(
-    prisma,
+    db,
     'page',
     returnsPage.id,
     'body',
     'Return unused items within 30 days for a full refund or store credit.'
   );
 
-  const subHeaderMenu = await prisma.menu.upsert({
+  const subHeaderMenu = await upsert(db, Menu, {
     where: { handle: 'sub-header' },
     create: { handle: 'sub-header', title: 'Sub header' },
     update: { title: 'Sub header' },
   });
-  await prisma.menuItem.deleteMany({ where: { menuId: subHeaderMenu.id } });
-  await prisma.menuItem.createMany({
+  await deleteMany(db, MenuItem, { where: { menuId: subHeaderMenu.id } });
+  await create(db, MenuItem, {
     data: [
       {
         menuId: subHeaderMenu.id,
@@ -109,13 +112,13 @@ export async function seedContent(prisma) {
     ],
   });
 
-  const footerMenu = await prisma.menu.upsert({
+  const footerMenu = await upsert(db, Menu, {
     where: { handle: 'footer' },
     create: { handle: 'footer', title: 'Footer' },
     update: { title: 'Footer' },
   });
-  await prisma.menuItem.deleteMany({ where: { menuId: footerMenu.id } });
-  await prisma.menuItem.createMany({
+  await deleteMany(db, MenuItem, { where: { menuId: footerMenu.id } });
+  await create(db, MenuItem, {
     data: [
       {
         menuId: footerMenu.id,
@@ -144,13 +147,13 @@ export async function seedContent(prisma) {
     ],
   });
 
-  const mainMenu = await prisma.menu.upsert({
+  const mainMenu = await upsert(db, Menu, {
     where: { handle: 'main' },
     create: { handle: 'main', title: 'Main' },
     update: { title: 'Main' },
   });
-  await prisma.menuItem.deleteMany({ where: { menuId: mainMenu.id } });
-  await prisma.menuItem.createMany({
+  await deleteMany(db, MenuItem, { where: { menuId: mainMenu.id } });
+  await create(db, MenuItem, {
     data: [
       { menuId: mainMenu.id, label: 'Home', url: '/', position: 0 },
       {

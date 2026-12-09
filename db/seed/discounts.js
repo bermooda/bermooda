@@ -2,20 +2,23 @@
  * Demo discount codes and automatic promotions.
  */
 
+import { CustomerGroup, Discount } from '#/libs/db/schema/index.server.js';
+
 import { daysAgo } from './helpers.js';
 import { DISCOUNT_IDS, GROUP_IDS } from './ids.js';
+import { findOneOrThrow, upsert } from './rows.js';
 
 /**
- * @param {import('../../app/generated/prisma/client.ts').PrismaClient} prisma
+ * @param {import('#/libs/db/client.server.js').Database} db
  */
-export async function seedDiscounts(prisma) {
+export async function seedDiscounts(db) {
   // Ensure VIP group exists before discount FK (full memberships seeded later).
-  await prisma.customerGroup.upsert({
+  await upsert(db, CustomerGroup, {
     where: { handle: 'vip' },
     create: { id: GROUP_IDS.vip, name: 'VIP', handle: 'vip' },
     update: { name: 'VIP' },
   });
-  const vip = await prisma.customerGroup.findUniqueOrThrow({
+  const vip = await findOneOrThrow(db, CustomerGroup, {
     where: { handle: 'vip' },
   });
 
@@ -82,7 +85,7 @@ export async function seedDiscounts(prisma) {
 
   for (const d of discounts) {
     const { id, ...data } = d;
-    await prisma.discount.upsert({
+    await upsert(db, Discount, {
       where: { code: d.code },
       create: { id, ...data },
       update: {

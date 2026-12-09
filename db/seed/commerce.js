@@ -3,18 +3,34 @@
  * wishlists, and back-in-stock subscriptions.
  */
 
+import {
+  BackInStockSubscription,
+  Collection,
+  CollectionProduct,
+  CustomerGroup,
+  CustomerGroupMember,
+  GiftCard,
+  PriceList,
+  PriceListEntry,
+  ProductTag,
+  ProductTagAssignment,
+  Wishlist,
+  WishlistItem,
+} from '#/libs/db/schema/index.server.js';
+
 import { listSeedCustomers } from './customers.js';
 import { daysAgo, upsertSlug, upsertTranslation } from './helpers.js';
 import { CATALOG, GROUP_IDS, PRODUCT_IDS, VARIANT_IDS } from './ids.js';
+import { findOneOrThrow, upsert } from './rows.js';
 
 /**
- * @param {import('../../app/generated/prisma/client.ts').PrismaClient} prisma
+ * @param {import('#/libs/db/client.server.js').Database} db
  */
-export async function seedCommerceExtras(prisma) {
-  const customers = await listSeedCustomers(prisma);
+export async function seedCommerceExtras(db) {
+  const customers = await listSeedCustomers(db);
 
   // Collections
-  const featured = await prisma.collection.upsert({
+  const featured = await upsert(db, Collection, {
     where: { handle: 'featured' },
     create: {
       id: 'seed-col-featured',
@@ -25,23 +41,17 @@ export async function seedCommerceExtras(prisma) {
     },
     update: { publishedAt: new Date(), position: 0 },
   });
-  await upsertSlug(prisma, 'collection', featured.id, 'featured');
+  await upsertSlug(db, 'collection', featured.id, 'featured');
+  await upsertTranslation(db, 'collection', featured.id, 'title', 'Featured');
   await upsertTranslation(
-    prisma,
-    'collection',
-    featured.id,
-    'title',
-    'Featured'
-  );
-  await upsertTranslation(
-    prisma,
+    db,
     'collection',
     featured.id,
     'description',
     'Hand-picked favorites from the catalog.'
   );
 
-  const outdoor = await prisma.collection.upsert({
+  const outdoor = await upsert(db, Collection, {
     where: { handle: 'outdoor-essentials' },
     create: {
       id: 'seed-col-outdoor',
@@ -52,9 +62,9 @@ export async function seedCommerceExtras(prisma) {
     },
     update: { publishedAt: new Date() },
   });
-  await upsertSlug(prisma, 'collection', outdoor.id, 'outdoor-essentials');
+  await upsertSlug(db, 'collection', outdoor.id, 'outdoor-essentials');
   await upsertTranslation(
-    prisma,
+    db,
     'collection',
     outdoor.id,
     'title',
@@ -68,7 +78,7 @@ export async function seedCommerceExtras(prisma) {
     PRODUCT_IDS.herbalTea,
   ];
   for (let i = 0; i < featuredProducts.length; i++) {
-    await prisma.collectionProduct.upsert({
+    await upsert(db, CollectionProduct, {
       where: {
         collectionId_productId: {
           collectionId: featured.id,
@@ -89,7 +99,7 @@ export async function seedCommerceExtras(prisma) {
     PRODUCT_IDS.ceramicPots,
     PRODUCT_IDS.yogaMat,
   ].entries()) {
-    await prisma.collectionProduct.upsert({
+    await upsert(db, CollectionProduct, {
       where: {
         collectionId_productId: {
           collectionId: outdoor.id,
@@ -109,7 +119,7 @@ export async function seedCommerceExtras(prisma) {
   const tagNames = ['eco-friendly', 'bestseller', 'new', 'gift-ready'];
   const tags = [];
   for (const name of tagNames) {
-    const tag = await prisma.productTag.upsert({
+    const tag = await upsert(db, ProductTag, {
       where: { name },
       create: { id: `seed-tag-${name}`, name },
       update: {},
@@ -128,7 +138,7 @@ export async function seedCommerceExtras(prisma) {
   for (const [productId, tagName] of tagAssignments) {
     const tag = tags.find((t) => t.name === tagName);
     if (!tag) continue;
-    await prisma.productTagAssignment.upsert({
+    await upsert(db, ProductTagAssignment, {
       where: {
         productId_tagId: { productId, tagId: tag.id },
       },
@@ -138,7 +148,7 @@ export async function seedCommerceExtras(prisma) {
   }
 
   // Customer groups
-  await prisma.customerGroup.upsert({
+  await upsert(db, CustomerGroup, {
     where: { handle: 'vip' },
     create: {
       id: GROUP_IDS.vip,
@@ -147,7 +157,7 @@ export async function seedCommerceExtras(prisma) {
     },
     update: { name: 'VIP' },
   });
-  await prisma.customerGroup.upsert({
+  await upsert(db, CustomerGroup, {
     where: { handle: 'wholesale' },
     create: {
       id: GROUP_IDS.wholesale,
@@ -157,15 +167,15 @@ export async function seedCommerceExtras(prisma) {
     update: { name: 'Wholesale' },
   });
 
-  const vip = await prisma.customerGroup.findUniqueOrThrow({
+  const vip = await findOneOrThrow(db, CustomerGroup, {
     where: { handle: 'vip' },
   });
-  const wholesale = await prisma.customerGroup.findUniqueOrThrow({
+  const wholesale = await findOneOrThrow(db, CustomerGroup, {
     where: { handle: 'wholesale' },
   });
 
   for (const customer of customers.slice(0, 4)) {
-    await prisma.customerGroupMember.upsert({
+    await upsert(db, CustomerGroupMember, {
       where: {
         customerGroupId_customerId: {
           customerGroupId: vip.id,
@@ -180,7 +190,7 @@ export async function seedCommerceExtras(prisma) {
     });
   }
   for (const customer of customers.slice(10, 13)) {
-    await prisma.customerGroupMember.upsert({
+    await upsert(db, CustomerGroupMember, {
       where: {
         customerGroupId_customerId: {
           customerGroupId: wholesale.id,
@@ -196,7 +206,7 @@ export async function seedCommerceExtras(prisma) {
   }
 
   // Price lists
-  const vipList = await prisma.priceList.upsert({
+  const vipList = await upsert(db, PriceList, {
     where: { id: 'seed-pl-vip' },
     create: {
       id: 'seed-pl-vip',
@@ -214,7 +224,7 @@ export async function seedCommerceExtras(prisma) {
   });
 
   for (const item of CATALOG.slice(0, 5)) {
-    await prisma.priceListEntry.upsert({
+    await upsert(db, PriceListEntry, {
       where: {
         priceListId_variantId_minQuantity: {
           priceListId: vipList.id,
@@ -235,7 +245,7 @@ export async function seedCommerceExtras(prisma) {
   }
 
   // Gift cards
-  await prisma.giftCard.upsert({
+  await upsert(db, GiftCard, {
     where: { code: 'WELCOME25' },
     create: {
       id: 'seed-gc-welcome25',
@@ -249,7 +259,7 @@ export async function seedCommerceExtras(prisma) {
   });
 
   if (customers[0]) {
-    await prisma.giftCard.upsert({
+    await upsert(db, GiftCard, {
       where: { code: 'THANKS50' },
       create: {
         id: 'seed-gc-thanks50',
@@ -269,7 +279,7 @@ export async function seedCommerceExtras(prisma) {
     });
   }
 
-  await prisma.giftCard.upsert({
+  await upsert(db, GiftCard, {
     where: { code: 'USEDUP10' },
     create: {
       id: 'seed-gc-usedup',
@@ -286,7 +296,7 @@ export async function seedCommerceExtras(prisma) {
   for (let i = 0; i < Math.min(5, customers.length); i++) {
     const customer = customers[i];
     const wishlistId = `seed-wishlist-${String(i + 1).padStart(2, '0')}`;
-    await prisma.wishlist.upsert({
+    await upsert(db, Wishlist, {
       where: { id: wishlistId },
       create: {
         id: wishlistId,
@@ -302,7 +312,7 @@ export async function seedCommerceExtras(prisma) {
       VARIANT_IDS.ledLamp,
     ];
     for (const variantId of variants.slice(0, 2 + (i % 2))) {
-      await prisma.wishlistItem.upsert({
+      await upsert(db, WishlistItem, {
         where: {
           wishlistId_variantId: { wishlistId, variantId },
         },
@@ -335,7 +345,7 @@ export async function seedCommerceExtras(prisma) {
     },
   ];
   for (const entry of bisEntries) {
-    await prisma.backInStockSubscription.upsert({
+    await upsert(db, BackInStockSubscription, {
       where: {
         variantId_email: {
           variantId: entry.variantId,

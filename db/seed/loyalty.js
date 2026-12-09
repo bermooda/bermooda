@@ -2,14 +2,22 @@
  * Loyalty points, referrals, and store credit.
  */
 
+import {
+  LoyaltyTransaction,
+  Referral,
+  ReferralCode,
+  StoreCreditLedger,
+} from '#/libs/db/schema/index.server.js';
+
 import { listSeedCustomers } from './customers.js';
 import { daysAgo } from './helpers.js';
+import { upsert } from './rows.js';
 
 /**
- * @param {import('../../app/generated/prisma/client.ts').PrismaClient} prisma
+ * @param {import('#/libs/db/client.server.js').Database} db
  */
-export async function seedLoyalty(prisma) {
-  const customers = await listSeedCustomers(prisma);
+export async function seedLoyalty(db) {
+  const customers = await listSeedCustomers(db);
   if (customers.length < 2) {
     console.warn('Need at least 2 customers for loyalty/referrals; skipping.');
     return;
@@ -61,7 +69,7 @@ export async function seedLoyalty(prisma) {
   for (let i = 0; i < loyaltySpecs.length; i++) {
     const spec = loyaltySpecs[i];
     const id = `seed-loyalty-${String(i + 1).padStart(2, '0')}`;
-    await prisma.loyaltyTransaction.upsert({
+    await upsert(db, LoyaltyTransaction, {
       where: { id },
       create: {
         id,
@@ -85,7 +93,7 @@ export async function seedLoyalty(prisma) {
   const referrer = customers[0];
   const referred = customers[5] ?? customers[1];
 
-  const referralCode = await prisma.referralCode.upsert({
+  const referralCode = await upsert(db, ReferralCode, {
     where: { customerId: referrer.id },
     create: {
       id: 'seed-referral-code-01',
@@ -95,7 +103,7 @@ export async function seedLoyalty(prisma) {
     update: { code: 'ALEXFRIEND' },
   });
 
-  await prisma.referral.upsert({
+  await upsert(db, Referral, {
     where: { referredCustomerId: referred.id },
     create: {
       id: 'seed-referral-01',
@@ -141,7 +149,7 @@ export async function seedLoyalty(prisma) {
   ];
 
   for (const entry of creditEntries) {
-    await prisma.storeCreditLedger.upsert({
+    await upsert(db, StoreCreditLedger, {
       where: { id: entry.id },
       create: {
         id: entry.id,

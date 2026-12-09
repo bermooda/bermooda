@@ -2,13 +2,24 @@
  * Ops: audit log, webhook subscriptions/deliveries, scheduled exports.
  */
 
+import {
+  AuditLog,
+  DigitalAsset,
+  ExportRun,
+  ScheduledExport,
+  WebhookDelivery,
+  WebhookEvent,
+  WebhookSubscription,
+} from '#/libs/db/schema/index.server.js';
+
 import { daysAgo } from './helpers.js';
+import { upsert } from './rows.js';
 
 /**
- * @param {import('../../app/generated/prisma/client.ts').PrismaClient} prisma
+ * @param {import('#/libs/db/client.server.js').Database} db
  * @param {{ adminEmail?: string, adminUserId?: string }} [actor]
  */
-export async function seedOps(prisma, actor = {}) {
+export async function seedOps(db, actor = {}) {
   const adminEmail = actor.adminEmail ?? 'admin@bermooda.dev';
   const adminUserId = actor.adminUserId ?? null;
 
@@ -59,7 +70,7 @@ export async function seedOps(prisma, actor = {}) {
   ];
 
   for (const entry of auditEntries) {
-    await prisma.auditLog.upsert({
+    await upsert(db, AuditLog, {
       where: { id: entry.id },
       create: {
         id: entry.id,
@@ -80,7 +91,7 @@ export async function seedOps(prisma, actor = {}) {
     });
   }
 
-  const subscription = await prisma.webhookSubscription.upsert({
+  const subscription = await upsert(db, WebhookSubscription, {
     where: { id: 'seed-wh-sub-orders' },
     create: {
       id: 'seed-wh-sub-orders',
@@ -105,7 +116,7 @@ export async function seedOps(prisma, actor = {}) {
     },
   });
 
-  await prisma.webhookDelivery.upsert({
+  await upsert(db, WebhookDelivery, {
     where: { id: 'seed-wh-del-01' },
     create: {
       id: 'seed-wh-del-01',
@@ -121,7 +132,7 @@ export async function seedOps(prisma, actor = {}) {
     update: { status: 'delivered', responseStatus: 200 },
   });
 
-  await prisma.webhookDelivery.upsert({
+  await upsert(db, WebhookDelivery, {
     where: { id: 'seed-wh-del-02' },
     create: {
       id: 'seed-wh-del-02',
@@ -137,7 +148,7 @@ export async function seedOps(prisma, actor = {}) {
     update: { status: 'failed', attempts: 3 },
   });
 
-  await prisma.webhookEvent.upsert({
+  await upsert(db, WebhookEvent, {
     where: {
       provider_eventId: {
         provider: 'stripe',
@@ -158,7 +169,7 @@ export async function seedOps(prisma, actor = {}) {
     },
   });
 
-  const scheduled = await prisma.scheduledExport.upsert({
+  const scheduled = await upsert(db, ScheduledExport, {
     where: { id: 'seed-export-orders-weekly' },
     create: {
       id: 'seed-export-orders-weekly',
@@ -178,7 +189,7 @@ export async function seedOps(prisma, actor = {}) {
     },
   });
 
-  await prisma.exportRun.upsert({
+  await upsert(db, ExportRun, {
     where: { id: 'seed-export-run-01' },
     create: {
       id: 'seed-export-run-01',
@@ -195,7 +206,7 @@ export async function seedOps(prisma, actor = {}) {
     },
   });
 
-  await prisma.exportRun.upsert({
+  await upsert(db, ExportRun, {
     where: { id: 'seed-export-run-02' },
     create: {
       id: 'seed-export-run-02',
@@ -214,7 +225,7 @@ export async function seedOps(prisma, actor = {}) {
   });
 
   // Digital asset on herbal tea (downloadable companion)
-  await prisma.digitalAsset.upsert({
+  await upsert(db, DigitalAsset, {
     where: { id: 'seed-digital-tea-guide' },
     create: {
       id: 'seed-digital-tea-guide',

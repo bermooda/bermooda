@@ -1,6 +1,10 @@
 /**
- * Shared seed helpers (plain Node — no Vite `#/` aliases).
+ * Shared seed helpers.
  */
+
+import { Setting, Slug, Translation } from '#/libs/db/schema/index.server.js';
+
+import { upsert } from './rows.js';
 
 export const PRICE_CURRENCIES = [
   { currency: 'USD', priceCents: 2999 },
@@ -21,13 +25,13 @@ export const DEMO_ADDRESS = {
 };
 
 /**
- * @param {import('../../app/generated/prisma/client.ts').PrismaClient} prisma
+ * @param {import('#/libs/db/client.server.js').Database} db
  * @param {string} key
  * @param {unknown} value
  */
-export async function upsertSetting(prisma, key, value) {
+export async function upsertSetting(db, key, value) {
   const serialized = JSON.stringify(value);
-  await prisma.setting.upsert({
+  await upsert(db, Setting, {
     where: { key },
     create: { key, value: serialized },
     update: { value: serialized },
@@ -35,20 +39,20 @@ export async function upsertSetting(prisma, key, value) {
 }
 
 /**
- * @param {import('../../app/generated/prisma/client.ts').PrismaClient} prisma
+ * @param {import('#/libs/db/client.server.js').Database} db
  * @param {string} entityType
  * @param {string} entityId
  * @param {string} slug
  * @param {string} [locale]
  */
 export async function upsertSlug(
-  prisma,
+  db,
   entityType,
   entityId,
   slug,
   locale = 'en'
 ) {
-  await prisma.slug.upsert({
+  await upsert(db, Slug, {
     where: {
       entityType_entityId_locale: {
         entityType,
@@ -68,7 +72,7 @@ export async function upsertSlug(
 }
 
 /**
- * @param {import('../../app/generated/prisma/client.ts').PrismaClient} prisma
+ * @param {import('#/libs/db/client.server.js').Database} db
  * @param {string} entityType
  * @param {string} entityId
  * @param {string} field
@@ -76,14 +80,14 @@ export async function upsertSlug(
  * @param {string} [locale]
  */
 export async function upsertTranslation(
-  prisma,
+  db,
   entityType,
   entityId,
   field,
   value,
   locale = 'en'
 ) {
-  await prisma.translation.upsert({
+  await upsert(db, Translation, {
     where: {
       entityType_entityId_locale_field: {
         entityType,
