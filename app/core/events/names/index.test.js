@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
 
 import {
   BEFORE_HOOK_ACTIONS,
@@ -14,17 +16,17 @@ import {
 
 describe('domain event names', () => {
   it('includes public lifecycle events and excludes cart churn', () => {
-    expect(DOMAIN_EVENTS).toEqual(
-      expect.arrayContaining([
-        'order.updated',
-        'order.fulfilled',
-        'checkout.completed',
-        'customer.registered',
-        'product.created',
-        'product.updated',
-        'product.deleted',
-      ])
-    );
+    for (const name of [
+      'order.updated',
+      'order.fulfilled',
+      'checkout.completed',
+      'customer.registered',
+      'product.created',
+      'product.updated',
+      'product.deleted',
+    ]) {
+      expect(DOMAIN_EVENTS).toContain(name);
+    }
     expect(DOMAIN_EVENTS).not.toContain('cart.created');
     expect(DOMAIN_EVENTS).not.toContain('cart.itemAdded');
   });
@@ -52,17 +54,17 @@ describe('before-hook helpers', () => {
   });
 
   it('documents core before-hook actions', () => {
-    expect(BEFORE_HOOK_ACTIONS).toEqual(
-      expect.arrayContaining([
-        'checkout.advance',
-        'order.place',
-        'order.cancel',
-        'shipment.create',
-        'shipment.ship',
-        'shipment.deliver',
-        'refund.create',
-      ])
-    );
+    for (const name of [
+      'checkout.advance',
+      'order.place',
+      'order.cancel',
+      'shipment.create',
+      'shipment.ship',
+      'shipment.deliver',
+      'refund.create',
+    ]) {
+      expect(BEFORE_HOOK_ACTIONS).toContain(name);
+    }
     for (const action of BEFORE_HOOK_ACTIONS) {
       expect(isBeforeHookAction(action)).toBe(true);
       expect(beforeHookKey(action).startsWith(BEFORE_HOOK_PREFIX)).toBe(true);

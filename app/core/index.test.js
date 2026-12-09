@@ -1,5 +1,7 @@
 // app/core/index.test.js
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
 
 import { dto, formatPrice, selectors, translate } from '#/core/index.js';
 

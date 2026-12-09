@@ -2,7 +2,7 @@
 
 ## Overview
 
-Bermooda's test suite uses [Vitest](https://vitest.dev/) with two project configurations: a `unit` project running in a happy-dom (browser-like) environment and a `server` project running in Node. This split keeps fast, isolated unit tests separate from server-side code that depends on Node APIs or Prisma.
+Bermooda's tests run in Node. They are moving from [Vitest](https://vitest.dev/) to Node's test runner (`node:test`, see below); until that is done, `npm run test` runs both. The `.server` suffix marks tests of server-only modules; it no longer selects an environment.
 
 The philosophy is to test behavior through mocks and factories rather than hitting real databases. Prisma is mocked at the module level in server tests, keeping them fast and deterministic. A DB-per-worker pattern is available for integration tests that require a real SQLite instance.
 
@@ -44,12 +44,12 @@ describe('getCart', () => {
 
 | Pattern                    | Environment | Purpose                                               |
 | -------------------------- | ----------- | ----------------------------------------------------- |
-| `app/**/*.test.js`         | happy-dom   | Unit tests for pure logic, utilities, hooks           |
-| `app/**/*.test.jsx`        | happy-dom   | Unit tests for JSX (`remix/component`)                |
+| `app/**/*.test.js`         | Node        | Unit tests for pure logic and utilities               |
+| `app/**/*.test.jsx`        | Node        | Unit tests for JSX (`remix/component`)                |
 | `app/**/*.test.server.js`  | Node        | Server-side tests: Prisma services, loaders, adapters |
 | `app/**/*.test.server.jsx` | Node        | Server-side tests that render JSX (pages, emails)     |
 
-Server tests use the `.test.server.js` / `.test.server.jsx` suffix so the `unit` project excludes them and the `server` project picks them up exclusively.
+Server tests use the `.test.server.js` / `.test.server.jsx` suffix, like the server-only modules they cover.
 
 **Colocation:** place each test next to the module it covers. Named modules are
 wrapped into a folder with an `index` entry so the test mirrors that name:
@@ -69,7 +69,7 @@ them (`$provider.test.js`, `_signed-in-layout.test.js`).
 
 ```
 app/core/cart/index.test.server.js              # Mirrors index.server.js — Prisma mock, Node env
-app/core/cart/lines/index.test.js               # Pure logic, happy-dom
+app/core/cart/lines/index.test.js               # Pure logic, node:test
 app/ui/public/icons/icons.test.server.jsx       # Remix components rendered to HTML, Node
 app/routes/webhooks/$provider.test.js           # Route handler through fetchApp, Node via routes include
 ```
@@ -78,24 +78,19 @@ app/routes/webhooks/$provider.test.js           # Route handler through fetchApp
 
 ## Running Tests
 
-| Command                 | Description                            |
-| ----------------------- | -------------------------------------- |
-| `npm run test`          | Run all tests once (`vitest run`)      |
-| `npm run test:watch`    | Watch mode — re-runs on file change    |
-| `npm run test:coverage` | Run all tests and emit coverage report |
+| Command                 | Description                                           |
+| ----------------------- | ----------------------------------------------------- |
+| `npm run test`          | Run all tests once (Vitest, then `npm run test:node`) |
+| `npm run test:watch`    | Watch mode — re-runs on file change                   |
+| `npm run test:coverage` | Run all tests and emit coverage report                |
 
-Both `unit` and `server` projects run together by default. To target a single project:
-
-```sh
-npx vitest run --project unit
-npx vitest run --project server
-```
+To run one runner: `npx vitest run` for the files still on Vitest, `npm run test:node` for the files on `node:test` (add `--test-update-snapshots` to update file snapshots).
 
 ---
 
 ## Test Setup
 
-Both projects load `app/test-setup.js` before each test file. The setup file:
+Vitest loads `app/test-setup.js` before each test file (`node:test` files: see above). The setup file:
 
 - Gives each test file its own in-memory queue database (`QUEUE_DATABASE_PATH=:memory:`)
 - Calls `vi.clearAllMocks()` after every test, so mock call history and return values never bleed between tests

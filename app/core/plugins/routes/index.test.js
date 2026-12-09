@@ -1,4 +1,6 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
 
 import {
   __resetPluginRoutes,
@@ -23,11 +25,14 @@ describe('resolvePluginRouteDescriptor', () => {
   ]);
 
   it('matches exact paths and falls back to the root route', () => {
-    expect(
-      resolvePluginRouteDescriptor(routesByPlugin, 'demo-plugin', 'events')
-    ).toEqual({
+    const events = resolvePluginRouteDescriptor(
+      routesByPlugin,
+      'demo-plugin',
+      'events'
+    );
+    expect(events).toEqual({
       path: 'events',
-      Component: expect.any(Function),
+      Component: routesByPlugin.get('demo-plugin')[1].Component,
       params: {},
     });
 
@@ -182,8 +187,8 @@ describe('mergePluginRoutes', () => {
   it('keeps server routes and their Components when there is no client module', () => {
     expect(
       mergePluginRoutes([{ path: '', loader, Component: Events }], undefined)
-    ).toStrictEqual([{ path: '', loader, Component: Events }]);
-    expect(mergePluginRoutes([{ path: '', loader }], undefined)).toStrictEqual([
+    ).toEqual([{ path: '', loader, Component: Events }]);
+    expect(mergePluginRoutes([{ path: '', loader }], undefined)).toEqual([
       { path: '', loader, Component: undefined },
     ]);
   });

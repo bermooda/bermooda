@@ -1,6 +1,8 @@
 // app/core/cart/lines/index.test.js
 
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
 
 import { cartLineTotal, summarizeCartLines } from '#/core/cart/lines/index.js';
 

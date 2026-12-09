@@ -1,6 +1,8 @@
 // app/core/inventory/items/index.test.js
 
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
 
 import { inventoryItemsFromLines } from '#/core/inventory/items/index.js';
 
