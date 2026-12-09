@@ -85,6 +85,46 @@ export function recordNotFound(message = 'Record not found') {
  * @param {string} [message]
  * @returns {T}
  */
+const PUBLIC_MESSAGES = {
+  [DB_UNIQUE_VIOLATION]: 'A record with that value already exists.',
+  [DB_FOREIGN_KEY_VIOLATION]:
+    'A related record does not exist, or the record is still in use.',
+};
+
+/**
+ * The message and code to show for an error in a response. A failed query's
+ * message is its SQL and parameters (`Failed query: …`), which a response must
+ * not carry: constraint violations get a fixed message and their `DB_*` code,
+ * other failed queries the driver's message. Other errors pass through.
+ *
+ * @param {unknown} error
+ * @returns {{ message: string, code: string | undefined }}
+ */
+export function publicError(error) {
+  const err = /** @type {{ message?: string, code?: unknown }} */ (error ?? {});
+  const dbCode = databaseErrorCode(error);
+  if (dbCode && dbCode in PUBLIC_MESSAGES) {
+    return { message: PUBLIC_MESSAGES[dbCode], code: dbCode };
+  }
+  let message = String(err.message ?? '');
+  if (message.startsWith('Failed query:')) {
+    let inner = 'Database query failed.';
+    for (const current of chain(error)) {
+      if (
+        typeof current.message === 'string' &&
+        !current.message.startsWith('Failed query:')
+      ) {
+        inner = current.message;
+      }
+    }
+    message = inner;
+  }
+  return {
+    message,
+    code: typeof err.code === 'string' ? err.code : undefined,
+  };
+}
+
 export function oneRow(rows, message) {
   const [row] = rows;
   if (row === undefined) throw recordNotFound(message);

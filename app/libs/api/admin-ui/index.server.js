@@ -6,6 +6,7 @@ import { buildHandleErrorAlert } from '#/libs/alerting/shared/index.server.js';
 import {
   DB_UNIQUE_VIOLATION,
   databaseErrorCode,
+  publicError,
 } from '#/libs/db/errors/index.server.js';
 import { parseListPagination } from '#/libs/db/pagination/index.server.js';
 import { handleError } from '#/libs/error/index.server.js';
@@ -74,7 +75,7 @@ export function handleAdminActionError(
 
   const resolvedMessage =
     userMessage ||
-    (err instanceof Error ? err.message : undefined) ||
+    (err instanceof Error ? publicError(err).message : undefined) ||
     'Something went wrong';
 
   logger.error(err, resolvedMessage);

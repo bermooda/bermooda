@@ -516,6 +516,8 @@ The database layer moves from Prisma to [Drizzle ORM](https://orm.drizzle.team) 
 - **Removed scripts and dependencies:** `prisma`, `@prisma/client`, `@prisma/adapter-*`, `prisma.config.js` and the `prisma:*` scripts are gone, and the `@prisma/config` override with them. `npm run setup` runs `db:migrate`. The seed moved to `db/seed.js` (`npm run seed`). Run `npm install` after updating.
 - **Docker:** the image no longer generates a Prisma client. It copies `db/` (migrations) and `scripts/db-migrate.mjs`: run `npm run db:migrate` in the container before `npm start`, as you ran `prisma migrate deploy` before. If your shop has its own Dockerfile, drop `prisma generate` and copy `db/` instead of `prisma/`.
 
+- **REST API errors from the database** have new codes and plain messages. A duplicate value (`POST /api/admin/v1/discounts` with a code that exists, say) answers `{ "error": "A record with that value already exists.", "code": "DB_UNIQUE_VIOLATION" }` instead of Prisma's message with `"code": "P2002"`, and a missing record `"code": "DB_RECORD_NOT_FOUND"` (with a message such as `Discount not found`) instead of `P2025`; the HTTP statuses are unchanged. Responses no longer carry SQL or Prisma's query dumps. A body field that is not a column is now ignored, where Prisma rejected the request.
+
 ### Plugin authors
 
 - `ctx.db` is now the Drizzle database (`ctx.db.query.<table>.findMany({ where, with })`), not a Prisma client. It stays a deprecated escape hatch: prefer domain APIs in `app/core/*` and `ctx.plugin` storage. Oxlint blocks importing `#/libs/db` and `drizzle-orm` in plugins.
