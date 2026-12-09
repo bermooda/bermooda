@@ -4,21 +4,17 @@ import { beforeEach, describe, it } from 'node:test';
 
 import { expect } from 'remix/assert';
 
-import { expectCalledWith, expectEqual, match } from '#/test/helpers/expect.js';
-import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+import { VariantPrice } from '#/libs/db/schema/index.server.js';
 
-await mockModule('#/libs/prisma.server.js', {
-  default: {
-    productVariant: {
-      findUnique: fn(),
-      findFirst: fn(),
-      update: fn(),
-      create: fn(),
-    },
-    variantPrice: { upsert: fn() },
-    customer: { findUnique: fn() },
-  },
-});
+import { db, resetDatabase } from '#/test/helpers/db.js';
+import { expectEqual, match } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+import {
+  insertCustomer,
+  insertProduct,
+  insertRow,
+  insertVariant,
+} from '#/test/helpers/rows.js';
 
 await mockModule('#/core/catalog/index.server.js', {
   createProduct: fn(),
@@ -30,7 +26,6 @@ await mockModule('#/core/customers/index.server.js', {
   updateCustomer: fn(),
 });
 
-const { default: prisma } = await import('#/libs/prisma.server.js');
 const { createProduct, updateProduct } =
   await import('#/core/catalog/index.server.js');
 const { createCustomer, updateCustomer } =
@@ -47,9 +42,20 @@ const {
 } = await import('#/core/imports/index.server.js');
 
 describe('imports', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await resetDatabase();
     clearAllMocks();
+    createProduct.mockImplementation(() => insertProduct());
   });
+
+  /** @param {string} variantId */
+  async function prices(variantId) {
+    const rows = await db.query.variantPrice.findMany({
+      where: { variantId },
+      orderBy: { currency: 'asc' },
+    });
+    return rows.map(({ currency, priceCents }) => ({ currency, priceCents }));
+  }
 
   it('validateImportType accepts known types', () => {
     expect(() => validateImportType('products')).not.toThrow();
@@ -95,11 +101,6 @@ describe('imports', () => {
   });
 
   it('importProductsCsv creates a product when no ids match', async () => {
-    prisma.productVariant.findUnique.mockResolvedValue(null);
-    prisma.productVariant.findFirst.mockResolvedValue(null);
-    createProduct.mockResolvedValue({ id: 'prod-1' });
-    prisma.productVariant.create.mockResolvedValue({ id: 'var-1' });
-
     const csv = [
       'variant_id,product_id,title,sku,inventory_count,inventory_tracked,prices',
       ',,New Product,SKU-1,5,true,USD:2500',
@@ -113,38 +114,73 @@ describe('imports', () => {
       productType: 'physical',
       locale: 'en',
     });
-    expectCalledWith(
-      prisma.variantPrice.upsert,
-      match.objectContaining({
-        where: { variantId_currency: { variantId: 'var-1', currency: 'USD' } },
-      })
-    );
+    const [variant] = await db.query.productVariant.findMany();
+    expect(variant).toMatchObject({
+      sku: 'SKU-1',
+      inventoryCount: 5,
+      inventoryTracked: true,
+    });
+    expect(await prices(variant.id)).toEqual([
+      { currency: 'USD', priceCents: 2500 },
+    ]);
   });
 
   it('importProductsCsv updates an existing variant by variant_id', async () => {
-    prisma.productVariant.findUnique.mockResolvedValue({
-      id: 'var-1',
-      productId: 'prod-1',
+    const variant = await insertVariant({ sku: 'OLD', inventoryCount: 1 });
+    await insertRow(VariantPrice, {
+      variantId: variant.id,
+      currency: 'USD',
+      priceCents: 1000,
     });
-    prisma.productVariant.update.mockResolvedValue({});
 
     const csv = [
       'variant_id,product_id,title,sku,inventory_count,inventory_tracked,prices',
-      'var-1,prod-1,Updated Product,SKU-2,8,false,USD:3000',
+      `${variant.id},${variant.productId},Updated Product,SKU-2,8,false,USD:3000;EUR:2800`,
     ].join('\n');
 
     const result = await importProductsCsv(csv);
 
     expect(result).toEqual({ created: 0, updated: 1, errors: [] });
-    expect(updateProduct).toHaveBeenCalledWith('prod-1', {
+    expect(updateProduct).toHaveBeenCalledWith(variant.productId, {
       title: 'Updated Product',
       locale: 'en',
     });
     expect(createProduct).not.toHaveBeenCalled();
+    expect(
+      await db.query.productVariant.findFirst({ where: { id: variant.id } })
+    ).toMatchObject({
+      sku: 'SKU-2',
+      inventoryCount: 8,
+      inventoryTracked: false,
+    });
+    expect(await prices(variant.id)).toEqual([
+      { currency: 'EUR', priceCents: 2800 },
+      { currency: 'USD', priceCents: 3000 },
+    ]);
+  });
+
+  it('importProductsCsv updates the first variant of a product by product_id', async () => {
+    const product = await insertProduct();
+    const first = await insertVariant({ productId: product.id, position: 0 });
+    await insertVariant({ productId: product.id, position: 1 });
+
+    const csv = [
+      'variant_id,product_id,title,sku,inventory_count,inventory_tracked,prices',
+      `,${product.id},Same Product,FIRST,3,true,`,
+    ].join('\n');
+
+    expect(await importProductsCsv(csv)).toEqual({
+      created: 0,
+      updated: 1,
+      errors: [],
+    });
+    expect(
+      (await db.query.productVariant.findFirst({ where: { id: first.id } }))
+        ?.sku
+    ).toBe('FIRST');
   });
 
   it('importCustomersCsv creates a new customer', async () => {
-    prisma.customer.findUnique.mockResolvedValue(null);
     createCustomer.mockResolvedValue({ id: 'cust-1' });
 
     const csv = [
@@ -176,34 +212,31 @@ describe('imports', () => {
       match.objectContaining({ error: 'Invalid email' }),
     ]);
     expect(createCustomer).not.toHaveBeenCalled();
-    expect(prisma.customer.findUnique).not.toHaveBeenCalled();
   });
 
-  it('importCustomersCsv updates an existing customer by email', async () => {
-    prisma.customer.findUnique.mockResolvedValue({ id: 'cust-1' });
+  it('importCustomersCsv updates an existing customer by id or email', async () => {
+    const byEmail = await insertCustomer({ email: 'existing@example.com' });
+    const byId = await insertCustomer();
     updateCustomer.mockResolvedValue({});
 
     const csv = [
       'id,email,name,phone,preferred_locale,created_at',
       ',existing@example.com,Updated Name,,de,',
+      `${byId.id},other@example.com,By Id,,,`,
     ].join('\n');
 
     const result = await importCustomersCsv(csv);
 
-    expect(result).toEqual({ created: 0, updated: 1, errors: [] });
-    expect(updateCustomer).toHaveBeenCalledWith('cust-1', {
+    expect(result).toEqual({ created: 0, updated: 2, errors: [] });
+    expect(updateCustomer).toHaveBeenCalledWith(byEmail.id, {
       name: 'Updated Name',
       phone: null,
       preferredLocale: 'de',
     });
+    expect(updateCustomer.mock.calls[1].arguments[0]).toBe(byId.id);
   });
 
   it('runImport dispatches by type', async () => {
-    prisma.productVariant.findUnique.mockResolvedValue(null);
-    prisma.productVariant.findFirst.mockResolvedValue(null);
-    createProduct.mockResolvedValue({ id: 'prod-1' });
-    prisma.productVariant.create.mockResolvedValue({ id: 'var-1' });
-
     const csv = [
       'variant_id,product_id,title,sku,inventory_count,inventory_tracked,prices',
       ',,Another Product,,0,true,',
