@@ -42,6 +42,8 @@ await mockModule('#/core/catalog/translations.server.js', {
 const { default: prisma } = await import('#/libs/prisma.server.js');
 const { loadProductTitleMap } =
   await import('#/core/catalog/translations.server.js');
+const { listRecentVariantsForInventory } =
+  await import('#/core/inventory/index.server.js');
 const {
   buildPlanWhere,
   buildSubscriptionWhere,
@@ -52,6 +54,7 @@ const {
   getSubscriptionPlan,
   listSubscriptionPlans,
   listSubscriptions,
+  loadSubscriptionPlanAdminData,
   parseCreatePlanFromForm,
   parseCreatePlanInput,
   parseCreateSubscriptionInput,
@@ -481,5 +484,248 @@ describe('constants', () => {
   it('exports interval and status lists', () => {
     expect(SUBSCRIPTION_INTERVALS).toContain('month');
     expect(SUBSCRIPTION_STATUSES).toContain('cancelled');
+  });
+});
+
+describe('subscriptions edge cases', () => {
+  const fails = (call, code) => {
+    let error;
+    try {
+      call();
+    } catch (err) {
+      error = err;
+    }
+    expect(error?.code).toBe(code);
+  };
+
+  it('reads activeOnly from 1 and anything else as false', () => {
+    expect(parsePlanListParams({ activeOnly: '1' }).activeOnly).toBe(true);
+    expect(parsePlanListParams({ activeOnly: 'no' }).activeOnly).toBe(false);
+    expect('activeOnly' in parsePlanListParams()).toBe(false);
+  });
+
+  it('builds an empty plan filter unless activeOnly is true', () => {
+    expect(buildPlanWhere({ activeOnly: false })).toEqual({});
+    expect(buildPlanWhere()).toEqual({});
+  });
+
+  it('defaults a new plan to a monthly interval of 1 and rejects bad input', () => {
+    expect(parseCreatePlanInput({ name: ' Box ', intervalCount: 3 })).toEqual({
+      name: 'Box',
+      variantId: null,
+      interval: 'month',
+      intervalCount: 3,
+    });
+    expect(parseCreatePlanInput({ name: 'Box' }).intervalCount).toBe(1);
+    fails(() => parseCreatePlanInput(), 'PLAN_NAME_REQUIRED');
+    fails(
+      () => parseCreatePlanInput({ name: 'Box', interval: 'fortnight' }),
+      'INVALID_SUBSCRIPTION_INTERVAL'
+    );
+    fails(
+      () => parseCreatePlanInput({ name: 'Box', intervalCount: 0 }),
+      'INVALID_INTERVAL_COUNT'
+    );
+  });
+
+  it('parses every update field and rejects bad ones', () => {
+    expect(
+      parseUpdatePlanInput({
+        name: ' New ',
+        active: 0,
+        interval: 'year',
+        intervalCount: '2',
+      })
+    ).toEqual({
+      name: 'New',
+      active: false,
+      interval: 'year',
+      intervalCount: 2,
+    });
+    expect(parseUpdatePlanInput({ intervalCount: 4 })).toEqual({
+      intervalCount: 4,
+    });
+    fails(() => parseUpdatePlanInput({ name: null }), 'PLAN_NAME_REQUIRED');
+    fails(
+      () => parseUpdatePlanInput({ interval: null }),
+      'INVALID_SUBSCRIPTION_INTERVAL'
+    );
+    fails(
+      () => parseUpdatePlanInput({ intervalCount: 'x' }),
+      'INVALID_INTERVAL_COUNT'
+    );
+    fails(() => parseUpdatePlanInput(), 'PLAN_UPDATE_EMPTY');
+  });
+
+  it('parses subscription list filters and rejects an unknown status', () => {
+    expect(
+      parseSubscriptionListParams({
+        customerId: ' c1 ',
+        planId: 'p1',
+        status: 'active',
+      })
+    ).toMatchObject({ customerId: 'c1', planId: 'p1', status: 'active' });
+    expect('status' in parseSubscriptionListParams()).toBe(false);
+    fails(
+      () => parseSubscriptionListParams({ status: 'paused-ish' }),
+      'INVALID_SUBSCRIPTION_STATUS'
+    );
+    expect(buildSubscriptionWhere()).toEqual({});
+  });
+
+  it('keeps a valid period end, drops an invalid one and needs both ids', () => {
+    const end = new Date('2027-01-01T00:00:00Z');
+    expect(
+      parseCreateSubscriptionInput({
+        customerId: 'c1',
+        planId: 'p1',
+        currentPeriodEnd: end,
+        externalSubscriptionId: ' ext ',
+      })
+    ).toEqual({
+      customerId: 'c1',
+      planId: 'p1',
+      externalSubscriptionId: 'ext',
+      currentPeriodEnd: end,
+    });
+    expect(
+      parseCreateSubscriptionInput({
+        customerId: 'c1',
+        planId: 'p1',
+        currentPeriodEnd: '2027-02-01',
+      }).currentPeriodEnd
+    ).toEqual(new Date('2027-02-01'));
+    expect(
+      parseCreateSubscriptionInput({
+        customerId: 'c1',
+        planId: 'p1',
+        currentPeriodEnd: 'not a date',
+      }).currentPeriodEnd
+    ).toBe(null);
+    fails(() => parseCreateSubscriptionInput(), 'CUSTOMER_ID_REQUIRED');
+    fails(
+      () => parseCreateSubscriptionInput({ customerId: 'c1' }),
+      'PLAN_ID_REQUIRED'
+    );
+  });
+
+  it('serializes plans and subscriptions with missing optional fields', () => {
+    const plan = serializePlan({
+      id: 'p1',
+      name: 'Box',
+      interval: 'month',
+      intervalCount: 1,
+      active: true,
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-02',
+      productTitle: 'Stored title',
+      variant: { id: 'v1', product: { title: 'Product' } },
+    });
+    expect(plan.createdAt).toBe('2026-01-01');
+    expect(plan.variant).toEqual({
+      id: 'v1',
+      sku: null,
+      productId: null,
+      productTitle: 'Stored title',
+    });
+    expect(
+      serializePlan({
+        id: 'p1',
+        variant: { id: 'v1', product: { title: 'P' } },
+      }).variant.productTitle
+    ).toBe('P');
+    expect(
+      serializePlan({ id: 'p1', variant: { id: 'v1' } }).variant.productTitle
+    ).toBe(null);
+
+    const sub = serializeSubscription({
+      id: 's1',
+      customerId: 'c1',
+      planId: 'p1',
+      status: 'active',
+      currentPeriodEnd: '2027-01-01',
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-01',
+      plan: {
+        id: 'p1',
+        name: 'Box',
+        interval: 'month',
+        intervalCount: 1,
+        active: true,
+      },
+      customer: { id: 'c1' },
+    });
+    expect(sub.currentPeriodEnd).toBe('2027-01-01');
+    expect(sub.externalSubscriptionId).toBe(null);
+    expect(sub.customer).toEqual({ id: 'c1', email: null, name: null });
+    expect(serializeSubscription({ id: 's1' }).currentPeriodEnd).toBe(null);
+  });
+
+  it('loads the admin plans page with recent variants', async () => {
+    prisma.subscriptionPlan.findMany.mockResolvedValue([
+      { id: 'p1', name: 'Box', variant: { id: 'v1', productId: 'prod_1' } },
+      { id: 'p2', name: 'Bare' },
+    ]);
+    prisma.subscriptionPlan.count.mockResolvedValue(2);
+    listRecentVariantsForInventory.mockResolvedValue([{ id: 'v1' }]);
+    loadProductTitleMap.mockResolvedValue(new Map());
+
+    const data = await loadSubscriptionPlanAdminData();
+
+    expect(data.total).toBe(2);
+    expect(data.limit).toBe(100);
+    expect(data.variants).toEqual([{ id: 'v1' }]);
+    expect(data.plans[0].variant.productTitle).toBe(null);
+    expect(
+      prisma.subscriptionPlan.findMany.mock.calls[0].arguments[0].where
+    ).toEqual({});
+    expect(listRecentVariantsForInventory).toHaveBeenCalledWith({ take: 50 });
+  });
+
+  it('parses list query params when no paging option is given', async () => {
+    prisma.subscriptionPlan.findMany.mockResolvedValue([]);
+    prisma.subscriptionPlan.count.mockResolvedValue(0);
+    prisma.subscription.findMany.mockResolvedValue([]);
+    prisma.subscription.count.mockResolvedValue(0);
+
+    await listSubscriptionPlans(new URLSearchParams('activeOnly=true'));
+    await listSubscriptions(new URLSearchParams('status=active'));
+
+    expect(
+      prisma.subscriptionPlan.findMany.mock.calls[0].arguments[0].where
+    ).toEqual({
+      active: true,
+    });
+    expect(
+      prisma.subscription.findMany.mock.calls[0].arguments[0].where
+    ).toEqual({
+      status: 'active',
+    });
+  });
+
+  it('rejects a plan for an unknown variant and a subscription for an unknown customer', async () => {
+    prisma.productVariant.findUnique.mockResolvedValue(null);
+    await expect(
+      createSubscriptionPlan({ name: 'Box', variantId: 'missing' })
+    ).rejects.toMatchObject({ code: 'VARIANT_NOT_FOUND', status: 404 });
+
+    prisma.subscriptionPlan.findUnique.mockResolvedValue({ id: 'p1' });
+    prisma.customer.findUnique.mockResolvedValue(null);
+    await expect(
+      createSubscription({ customerId: 'missing', planId: 'p1' })
+    ).rejects.toMatchObject({ code: 'NOT_FOUND', status: 404 });
+  });
+
+  it('answers 404 for unknown plans and subscriptions', async () => {
+    prisma.subscriptionPlan.findUnique.mockResolvedValue(null);
+    prisma.subscription.findUnique.mockResolvedValue(null);
+    await expect(getSubscriptionPlan('nope')).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+      planId: 'nope',
+    });
+    await expect(getSubscription('nope')).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+      subscriptionId: 'nope',
+    });
   });
 });

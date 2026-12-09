@@ -4,6 +4,7 @@ import { beforeEach, describe, it } from 'node:test';
 
 import { expect } from 'remix/assert';
 
+import { matching } from '#/test/helpers/expect.js';
 import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
 
 await mockModule('#/libs/prisma.server.js', {
@@ -45,6 +46,7 @@ const {
   deleteWishlistItem,
   getWishlistItem,
   getWishlistedVariantIds,
+  loadWishlistAdminIndexData,
   listWishlistItems,
   listWishlistItemsAdmin,
   mapWishlistActionError,
@@ -411,5 +413,185 @@ describe('deleteWishlistItem', () => {
     await expect(deleteWishlistItem('wi-1')).resolves.toEqual({
       deleted: true,
     });
+  });
+});
+
+describe('wishlists edge cases', () => {
+  beforeEach(() => {
+    prisma.wishlistItem.findMany.mockReset();
+    prisma.wishlistItem.count.mockReset();
+    loadProductTitleMap.mockResolvedValue(new Map());
+    loadProductSlugMap.mockResolvedValue(new Map());
+  });
+
+  it('list params keep the variant and search filters', () => {
+    expect(
+      parseWishlistListParams({ customerId: 'c1', variantId: ' v1 ', q: ' x ' })
+    ).toMatchObject({ customerId: 'c1', variantId: 'v1', q: 'x' });
+    expect(
+      parseWishlistAdminListParams({ customerId: ' c1 ', variantId: 'v1' })
+    ).toMatchObject({ customerId: 'c1', variantId: 'v1' });
+    expect(buildWishlistItemWhere({ q: '  ' })).toEqual({});
+    expect(buildWishlistItemWhere()).toEqual({});
+  });
+
+  it('defaults the intent to add and rejects unknown intents', () => {
+    expect(
+      parseWishlistMutationInput({ customerId: 'c1', variantId: 'v1' }).intent
+    ).toBe('add');
+    expect(() =>
+      parseWishlistMutationInput({
+        customerId: 'c1',
+        variantId: 'v1',
+        intent: 'explode',
+      })
+    ).toThrow(matching({ code: 'INVALID_WISHLIST_ACTION' }));
+  });
+
+  it('maps unknown errors per style', () => {
+    expect(mapWishlistActionError(new Error('boom'))).toEqual({
+      wishlistError: 'Could not update wishlist. Try again.',
+    });
+    expect(
+      mapWishlistActionError(new Error('boom'), { style: 'account' })
+    ).toEqual({ ok: false, error: 'boom' });
+    expect(
+      mapWishlistActionError(
+        Object.assign(new Error(), { message: undefined }),
+        {
+          style: 'account',
+        }
+      )
+    ).toEqual({ ok: false, error: 'Could not update wishlist.' });
+    expect(
+      mapWishlistActionError(
+        Object.assign(new Error('x'), { code: 'INVALID_WISHLIST_ACTION' })
+      )
+    ).toEqual({ wishlistError: 'Could not update wishlist. Try again.' });
+  });
+
+  it('parseDeleteWishlistItemFromForm checks the intent and id', () => {
+    const form = new FormData();
+    form.set('intent', 'remove');
+    expect(() => parseDeleteWishlistItemFromForm(form)).toThrow(
+      matching({ code: 'INVALID_WISHLIST_ACTION' })
+    );
+    form.set('intent', 'delete');
+    expect(() => parseDeleteWishlistItemFromForm(form)).toThrow(
+      matching({ code: 'WISHLIST_ITEM_ID_REQUIRED' })
+    );
+  });
+
+  it('serializeWishlistItem falls back field by field', () => {
+    expect(
+      serializeWishlistItem({
+        id: 'i1',
+        wishlistId: 'w1',
+        variantId: 'v1',
+        createdAt: '2026-01-01',
+        variant: { productId: 'product-123456', product: { media: [] } },
+        wishlist: { customerId: 'c1', customer: { id: 'c1' } },
+      })
+    ).toEqual({
+      id: 'i1',
+      wishlistId: 'w1',
+      variantId: 'v1',
+      createdAt: '2026-01-01',
+      variantSku: null,
+      productId: 'product-123456',
+      productTitle: 'product-',
+      productSlug: null,
+      imageUrl: null,
+      customerId: 'c1',
+      customer: { id: 'c1', name: null, email: null },
+    });
+    expect(
+      serializeWishlistItem({
+        id: 'i2',
+        productTitle: 'Stored',
+        productSlug: 'stored',
+        imageUrl: '/i.png',
+      })
+    ).toMatchObject({
+      productTitle: 'Stored',
+      productSlug: 'stored',
+      imageUrl: '/i.png',
+      productId: null,
+      customerId: null,
+      customer: undefined,
+    });
+    expect(serializeWishlistItem({ id: 'i3' }).productTitle).toBe(null);
+    expect(
+      serializeWishlistItem({
+        id: 'i4',
+        variant: {
+          product: { media: [{ storageKey: 'a.png', url: '/a.png' }] },
+        },
+      }).imageUrl
+    ).not.toBe(null);
+  });
+
+  it('listWishlistItems parses raw params and requires a customer', async () => {
+    await expect(listWishlistItems({})).rejects.toMatchObject({
+      code: 'CUSTOMER_ID_REQUIRED',
+    });
+    await expect(listWishlistItems({ page: 1 })).rejects.toMatchObject({
+      code: 'CUSTOMER_ID_REQUIRED',
+    });
+
+    prisma.wishlistItem.findMany.mockResolvedValue([
+      { id: 'i1', variant: { productId: 'p-12345678' } },
+      { id: 'i2', variant: null },
+    ]);
+    prisma.wishlistItem.count.mockResolvedValue(2);
+
+    const result = await listWishlistItems({
+      customerId: 'c1',
+      variantId: 'v1',
+    });
+
+    expect(result.items.map((item) => item.productTitle)).toEqual([
+      'p-123456',
+      null,
+    ]);
+  });
+
+  it('listWishlistItemsAdmin parses raw params', async () => {
+    prisma.wishlistItem.findMany.mockResolvedValue([]);
+    prisma.wishlistItem.count.mockResolvedValue(0);
+
+    expect(await listWishlistItemsAdmin()).toMatchObject({ items: [] });
+    expect(await listWishlistItemsAdmin({ variantId: 'v1' })).toMatchObject({
+      items: [],
+    });
+  });
+
+  it('loadWishlistAdminIndexData reads the URL filters with the page size', async () => {
+    prisma.wishlistItem.findMany.mockResolvedValue([]);
+    prisma.wishlistItem.count.mockResolvedValue(0);
+
+    const result = await loadWishlistAdminIndexData({
+      request: new Request('http://shop.test/admin/wishlists?q=shirt&page=2'),
+      pageSize: 10,
+    });
+
+    expect(result).toMatchObject({ page: 2, limit: 10 });
+    const [args] = prisma.wishlistItem.findMany.mock.calls[0].arguments;
+    expect(args.take).toBe(10);
+    expect(args.where.OR).toHaveLength(2);
+  });
+
+  it('addToWishlist reuses the default wishlist and refuses unknown customers', async () => {
+    prisma.productVariant.findUnique.mockResolvedValue({ id: 'v1' });
+    prisma.wishlist.findFirst.mockResolvedValue({ id: 'w1' });
+    prisma.wishlistItem.upsert.mockResolvedValue({ id: 'i1' });
+
+    await addToWishlist('c1', 'v1');
+    expect(prisma.wishlist.create).toHaveBeenCalledTimes(0);
+
+    getCustomer.mockResolvedValue(null);
+    await expect(
+      addToWishlist('c9', 'v1', { validateCustomer: true })
+    ).rejects.toMatchObject({ code: 'NOT_FOUND', customerId: 'c9' });
   });
 });
