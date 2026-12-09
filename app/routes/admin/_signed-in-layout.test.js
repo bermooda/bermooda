@@ -1,50 +1,54 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-const { api, emailReady } = vi.hoisted(() => ({
-  api: {
-    getSession: vi.fn(),
-    enableTwoFactor: vi.fn(),
-    disableTwoFactor: vi.fn(),
-  },
-  emailReady: { value: true },
-}));
+import { expect } from 'remix/assert';
 
-vi.mock('#/libs/auth/admin/index.server.js', async (importOriginal) => {
-  const original = await importOriginal();
-  const { redirect } = await import('remix/response/redirect');
-  return {
-    ...original,
-    adminAuth: { api },
-    // The real one, with the session from the mock.
-    adminAuthMiddleware: async (context, next) => {
-      const session = await api.getSession();
-      if (!session?.user) return redirect('/admin/login', 302);
-      context.set(original.adminAuthContext, {
-        ...session.user,
-        twoFactorEnabled: Boolean(session.user.twoFactorEnabled),
-      });
-      return next();
-    },
-  };
-});
-vi.mock('#/core/auth/email-ready.server.js', () => ({
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+const api = {
+  getSession: fn(),
+  enableTwoFactor: fn(),
+  disableTwoFactor: fn(),
+};
+const emailReady = { value: true };
+
+await mockModule('#/core/auth/email-ready.server.js', {
   isAdminEmailReady: () => emailReady.value,
-}));
-vi.mock('#/core/i18n/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  getAdminRequestLocale: vi.fn(async () => 'en'),
-  loadMessages: vi.fn(async () => {
+});
+await mockModule('#/libs/rate-limit.server.js', {
+  rateLimitMiddleware: () => (_context, next) => next(),
+});
+await mockModule(
+  '#/libs/auth/admin/index.server.js',
+  await (async (importOriginal) => {
+    const original = await importOriginal();
+    const { redirect } = await import('remix/response/redirect');
+    return {
+      ...original,
+      adminAuth: { api },
+      // The real one, with the session from the mock.
+      adminAuthMiddleware: async (context, next) => {
+        const session = await api.getSession();
+        if (!session?.user) return redirect('/admin/login', 302);
+        context.set(original.adminAuthContext, {
+          ...session.user,
+          twoFactorEnabled: Boolean(session.user.twoFactorEnabled),
+        });
+        return next();
+      },
+    };
+  })(() => import('#/libs/auth/admin/index.server.js'))
+);
+await mockModule('#/core/i18n/index.server.js', {
+  getAdminRequestLocale: fn(async () => 'en'),
+  loadMessages: fn(async () => {
     const { readFile } = await import('node:fs/promises');
     const url = new URL('../../core/i18n/messages/en.json', import.meta.url);
     return JSON.parse(await readFile(url, 'utf8'));
   }),
-}));
-vi.mock('#/libs/rate-limit.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  rateLimitMiddleware: () => (_context, next) => next(),
-}));
+});
 
-import { fetchApp } from '#/test/helpers/router.js';
+const { fetchApp } = await import('#/test/helpers/router.js');
 
 const ADMIN = { id: 'u1', name: 'Ada Lovelace', email: 'ada@example.com' };
 
@@ -56,7 +60,7 @@ function postSecurity(fields) {
 }
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  clearAllMocks();
   emailReady.value = true;
   api.getSession.mockResolvedValue({ user: ADMIN });
 });
@@ -126,8 +130,9 @@ describe('/admin/security', () => {
     expect(response.headers.get('Set-Cookie')).toContain('session=new');
     expect(html).toContain('aaa-111');
     expect(html).toContain('name="intent" value="disable"');
-    expect(api.enableTwoFactor).toHaveBeenCalledWith(
-      expect.objectContaining({ body: { password: 'pw' }, asResponse: true })
+    expectCalledWith(
+      api.enableTwoFactor,
+      match.objectContaining({ body: { password: 'pw' }, asResponse: true })
     );
   });
 

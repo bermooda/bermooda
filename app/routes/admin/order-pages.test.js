@@ -2,99 +2,99 @@
 // detail and its actions, the returns list, and the invoice and packing slip
 // downloads.
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-const mocks = vi.hoisted(() => ({
-  getSession: vi.fn(),
-  slotBlocks: vi.fn(),
-  loadOrdersAdminIndexData: vi.fn(),
-  loadOrderAdminDetailData: vi.fn(),
-  transitionOrderStatus: vi.fn(),
-  updateOrderNotes: vi.fn(),
-  addShipment: vi.fn(),
-  markShipped: vi.fn(),
-  markDelivered: vi.fn(),
-  createRefund: vi.fn(),
-  listReturns: vi.fn(),
-  approveReturn: vi.fn(),
-  completeReturn: vi.fn(),
-  loadOrderForInvoice: vi.fn(),
-  generateInvoicePdf: vi.fn(),
-  loadShipmentForPackingSlip: vi.fn(),
-  generatePackingSlipPdf: vi.fn(),
-  loggerError: vi.fn(),
-}));
+import { expect } from 'remix/assert';
 
-vi.mock('#/libs/auth/admin/index.server.js', async (importOriginal) => {
-  const original = await importOriginal();
-  const { redirect } = await import('remix/response/redirect');
-  return {
-    ...original,
-    adminAuthMiddleware: async (context, next) => {
-      const session = await mocks.getSession();
-      if (!session?.user) return redirect('/admin/login', 302);
-      context.set(original.adminAuthContext, session.user);
-      return next();
-    },
-  };
-});
-vi.mock('#/core/i18n/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  getAdminRequestLocale: vi.fn(async () => 'en'),
-  loadMessages: vi.fn(async () => {
-    const { readFile } = await import('node:fs/promises');
-    const url = new URL('../../core/i18n/messages/en.json', import.meta.url);
-    return JSON.parse(await readFile(url, 'utf8'));
-  }),
-}));
-vi.mock('#/core/admin/slots/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  getAdminSlotBlockComponents: mocks.slotBlocks,
-}));
-vi.mock('#/core/orders/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  loadOrdersAdminIndexData: mocks.loadOrdersAdminIndexData,
-  loadOrderAdminDetailData: mocks.loadOrderAdminDetailData,
-  transitionOrderStatus: mocks.transitionOrderStatus,
-  updateOrderNotes: mocks.updateOrderNotes,
-}));
-vi.mock('#/core/orders/fulfillment.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  addShipment: mocks.addShipment,
-  markShipped: mocks.markShipped,
-  markDelivered: mocks.markDelivered,
-}));
-vi.mock('#/core/orders/refunds.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  createRefund: mocks.createRefund,
-}));
-vi.mock('#/core/returns/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  listReturns: mocks.listReturns,
-  approveReturn: mocks.approveReturn,
-  completeReturn: mocks.completeReturn,
-}));
-vi.mock('#/core/documents/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+const mocks = {
+  getSession: fn(),
+  slotBlocks: fn(),
+  loadOrdersAdminIndexData: fn(),
+  loadOrderAdminDetailData: fn(),
+  transitionOrderStatus: fn(),
+  updateOrderNotes: fn(),
+  addShipment: fn(),
+  markShipped: fn(),
+  markDelivered: fn(),
+  createRefund: fn(),
+  listReturns: fn(),
+  approveReturn: fn(),
+  completeReturn: fn(),
+  loadOrderForInvoice: fn(),
+  generateInvoicePdf: fn(),
+  loadShipmentForPackingSlip: fn(),
+  generatePackingSlipPdf: fn(),
+  loggerError: fn(),
+};
+
+await mockModule('#/core/documents/index.server.js', {
   loadOrderForInvoice: mocks.loadOrderForInvoice,
   generateInvoicePdf: mocks.generateInvoicePdf,
   loadShipmentForPackingSlip: mocks.loadShipmentForPackingSlip,
   generatePackingSlipPdf: mocks.generatePackingSlipPdf,
-}));
-vi.mock('#/utils/logger.server.js', () => ({
+});
+await mockModule('#/utils/logger.server.js', {
   default: {
     error: mocks.loggerError,
-    warn: vi.fn(),
-    info: vi.fn(),
-    debug: vi.fn(),
+    warn: fn(),
+    info: fn(),
+    debug: fn(),
   },
-}));
-vi.mock('#/libs/alerting/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  sendErrorAlert: vi.fn(),
-}));
+});
+await mockModule('#/libs/alerting/index.server.js', {
+  sendErrorAlert: fn(),
+});
+await mockModule(
+  '#/libs/auth/admin/index.server.js',
+  await (async (importOriginal) => {
+    const original = await importOriginal();
+    const { redirect } = await import('remix/response/redirect');
+    return {
+      ...original,
+      adminAuthMiddleware: async (context, next) => {
+        const session = await mocks.getSession();
+        if (!session?.user) return redirect('/admin/login', 302);
+        context.set(original.adminAuthContext, session.user);
+        return next();
+      },
+    };
+  })(() => import('#/libs/auth/admin/index.server.js'))
+);
+await mockModule('#/core/i18n/index.server.js', {
+  getAdminRequestLocale: fn(async () => 'en'),
+  loadMessages: fn(async () => {
+    const { readFile } = await import('node:fs/promises');
+    const url = new URL('../../core/i18n/messages/en.json', import.meta.url);
+    return JSON.parse(await readFile(url, 'utf8'));
+  }),
+});
+await mockModule('#/core/admin/slots/index.server.js', {
+  getAdminSlotBlockComponents: mocks.slotBlocks,
+});
+await mockModule('#/core/orders/fulfillment.server.js', {
+  addShipment: mocks.addShipment,
+  markShipped: mocks.markShipped,
+  markDelivered: mocks.markDelivered,
+});
+await mockModule('#/core/orders/refunds.server.js', {
+  createRefund: mocks.createRefund,
+});
+await mockModule('#/core/orders/index.server.js', {
+  loadOrdersAdminIndexData: mocks.loadOrdersAdminIndexData,
+  loadOrderAdminDetailData: mocks.loadOrderAdminDetailData,
+  transitionOrderStatus: mocks.transitionOrderStatus,
+  updateOrderNotes: mocks.updateOrderNotes,
+});
+await mockModule('#/core/returns/index.server.js', {
+  listReturns: mocks.listReturns,
+  approveReturn: mocks.approveReturn,
+  completeReturn: mocks.completeReturn,
+});
 
-import { fetchApp } from '#/test/helpers/router.js';
+const { fetchApp } = await import('#/test/helpers/router.js');
 
 const ADMIN = { id: 'u1', name: 'Ada Lovelace', email: 'ada@example.com' };
 
@@ -174,7 +174,7 @@ const ORDER = {
 };
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  clearAllMocks();
   mocks.getSession.mockResolvedValue({ user: ADMIN });
   mocks.slotBlocks.mockResolvedValue([]);
   mocks.loadOrdersAdminIndexData.mockResolvedValue({
@@ -238,10 +238,9 @@ describe('the order pages', () => {
 
   it('list orders with stats, rows that link and the filters kept', async () => {
     const page = await html('/admin/orders?q=grace&status=paid&page=1');
-    expect(mocks.loadOrdersAdminIndexData).toHaveBeenCalledWith(
-      expect.any(Request),
-      { pageSize: 20 }
-    );
+    expectCalledWith(mocks.loadOrdersAdminIndexData, match.any(Request), {
+      pageSize: 20,
+    });
     expect(page).toContain('BM-1001');
     expect(page).toContain('$42.00');
     expect(page).toMatch(
@@ -366,8 +365,9 @@ describe('the order pages', () => {
 describe('the returns page', () => {
   it('lists returns with status pills and rows that open the order', async () => {
     const page = await html('/admin/returns?status=requested&page=2');
-    expect(mocks.listReturns).toHaveBeenCalledWith(
-      expect.objectContaining({ status: 'requested', limit: 20 })
+    expectCalledWith(
+      mocks.listReturns,
+      match.objectContaining({ status: 'requested', limit: 20 })
     );
     expect(page).toMatch(/<a href="\/admin\/returns"[^>]*>All<\/a>/);
     expect(page).toMatch(

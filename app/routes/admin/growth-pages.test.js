@@ -1,50 +1,70 @@
 // The marketing, import and point-of-sale admin pages on Remix (Phase 5.6b).
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-const mocks = vi.hoisted(() => ({
-  getSession: vi.fn(),
-  listSegments: vi.fn(),
-  listCampaigns: vi.fn(),
-  listAbandonedCartSequences: vi.fn(),
-  sendCampaign: vi.fn(),
-  createSegment: vi.fn(),
-  createCampaign: vi.fn(),
-  createAbandonedCartSequence: vi.fn(),
-  queueAbandonedCartSequence: vi.fn(),
-  listCustomerGroups: vi.fn(),
-  runImport: vi.fn(),
-  loadPosAdminIndexData: vi.fn(),
-  openPosSession: vi.fn(),
-  closePosSession: vi.fn(),
-  createPosDraftOrder: vi.fn(),
-  loggerError: vi.fn(),
-}));
+import { expect } from 'remix/assert';
 
-vi.mock('#/libs/auth/admin/index.server.js', async (importOriginal) => {
-  const original = await importOriginal();
-  const { redirect } = await import('remix/response/redirect');
-  return {
-    ...original,
-    adminAuthMiddleware: async (context, next) => {
-      const session = await mocks.getSession();
-      if (!session?.user) return redirect('/admin/login', 302);
-      context.set(original.adminAuthContext, session.user);
-      return next();
-    },
-  };
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import { fn, mockModule, resetAllMocks } from '#/test/helpers/mock.js';
+
+const mocks = {
+  getSession: fn(),
+  listSegments: fn(),
+  listCampaigns: fn(),
+  listAbandonedCartSequences: fn(),
+  sendCampaign: fn(),
+  createSegment: fn(),
+  createCampaign: fn(),
+  createAbandonedCartSequence: fn(),
+  queueAbandonedCartSequence: fn(),
+  listCustomerGroups: fn(),
+  runImport: fn(),
+  loadPosAdminIndexData: fn(),
+  openPosSession: fn(),
+  closePosSession: fn(),
+  createPosDraftOrder: fn(),
+  loggerError: fn(),
+};
+
+await mockModule('#/utils/logger.server.js', {
+  default: {
+    error: mocks.loggerError,
+    warn: fn(),
+    info: fn(),
+    debug: fn(),
+  },
 });
-vi.mock('#/core/i18n/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  getAdminRequestLocale: vi.fn(async () => 'en'),
-  loadMessages: vi.fn(async () => {
+await mockModule('#/core/pricing/index.server.js', {
+  listCustomerGroups: mocks.listCustomerGroups,
+});
+await mockModule('#/libs/alerting/index.server.js', {
+  sendErrorAlert: fn(),
+});
+await mockModule(
+  '#/libs/auth/admin/index.server.js',
+  await (async (importOriginal) => {
+    const original = await importOriginal();
+    const { redirect } = await import('remix/response/redirect');
+    return {
+      ...original,
+      adminAuthMiddleware: async (context, next) => {
+        const session = await mocks.getSession();
+        if (!session?.user) return redirect('/admin/login', 302);
+        context.set(original.adminAuthContext, session.user);
+        return next();
+      },
+    };
+  })(() => import('#/libs/auth/admin/index.server.js'))
+);
+await mockModule('#/core/i18n/index.server.js', {
+  getAdminRequestLocale: fn(async () => 'en'),
+  loadMessages: fn(async () => {
     const { readFile } = await import('node:fs/promises');
     const url = new URL('../../core/i18n/messages/en.json', import.meta.url);
     return JSON.parse(await readFile(url, 'utf8'));
   }),
-}));
-vi.mock('#/core/marketing/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
+});
+await mockModule('#/core/marketing/index.server.js', {
   listSegments: mocks.listSegments,
   listCampaigns: mocks.listCampaigns,
   listAbandonedCartSequences: mocks.listAbandonedCartSequences,
@@ -52,40 +72,21 @@ vi.mock('#/core/marketing/index.server.js', async (importOriginal) => ({
   createSegment: mocks.createSegment,
   createCampaign: mocks.createCampaign,
   createAbandonedCartSequence: mocks.createAbandonedCartSequence,
-}));
-vi.mock('#/core/marketing/job.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
+});
+await mockModule('#/core/marketing/job.server.js', {
   queueAbandonedCartSequence: mocks.queueAbandonedCartSequence,
-}));
-vi.mock('#/core/pricing/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  listCustomerGroups: mocks.listCustomerGroups,
-}));
-vi.mock('#/core/imports/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
+});
+await mockModule('#/core/imports/index.server.js', {
   runImport: mocks.runImport,
-}));
-vi.mock('#/core/pos/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
+});
+await mockModule('#/core/pos/index.server.js', {
   loadPosAdminIndexData: mocks.loadPosAdminIndexData,
   openPosSession: mocks.openPosSession,
   closePosSession: mocks.closePosSession,
   createPosDraftOrder: mocks.createPosDraftOrder,
-}));
-vi.mock('#/utils/logger.server.js', () => ({
-  default: {
-    error: mocks.loggerError,
-    warn: vi.fn(),
-    info: vi.fn(),
-    debug: vi.fn(),
-  },
-}));
-vi.mock('#/libs/alerting/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  sendErrorAlert: vi.fn(),
-}));
+});
 
-import { fetchApp } from '#/test/helpers/router.js';
+const { fetchApp } = await import('#/test/helpers/router.js');
 
 const ADMIN = { id: 'u1', name: 'Ada Lovelace', email: 'ada@example.com' };
 
@@ -112,7 +113,7 @@ function domainError(message, code) {
 }
 
 beforeEach(() => {
-  vi.resetAllMocks();
+  resetAllMocks();
   mocks.getSession.mockResolvedValue({ user: ADMIN });
   mocks.listSegments.mockResolvedValue({
     segments: [{ id: 's1', name: 'VIPs', _count: { campaigns: 2 } }],
@@ -209,7 +210,7 @@ describe('the marketing pages', () => {
       intent: 'run-abandoned-cart-sequence',
     });
     expect(run.status).toBe(200);
-    expect(mocks.queueAbandonedCartSequence).toHaveBeenCalledOnce();
+    expect(mocks.queueAbandonedCartSequence).toHaveBeenCalledTimes(1);
   });
 
   it('answer 400 to a refused send or an unknown intent', async () => {
@@ -244,8 +245,9 @@ describe('the marketing pages', () => {
     });
     expect(response.status).toBe(302);
     expect(response.headers.get('location')).toBe('/admin/marketing');
-    expect(mocks.createSegment).toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'Big spenders' })
+    expectCalledWith(
+      mocks.createSegment,
+      match.objectContaining({ name: 'Big spenders' })
     );
   });
 
@@ -310,7 +312,7 @@ describe('the marketing pages', () => {
     const page = await segment.text();
     expect(page).toContain('Could not create segment.');
     expect(page).not.toContain('database is down');
-    expect(mocks.loggerError).toHaveBeenCalledOnce();
+    expect(mocks.loggerError).toHaveBeenCalledTimes(1);
   });
 
   it('create a campaign and a sequence step', async () => {
@@ -321,7 +323,7 @@ describe('the marketing pages', () => {
       bodyHtml: '<p>Hi</p>',
     });
     expect(campaign.status).toBe(302);
-    expect(mocks.createCampaign).toHaveBeenCalledOnce();
+    expect(mocks.createCampaign).toHaveBeenCalledTimes(1);
 
     const step = await post('/admin/marketing/sequences/new', {
       name: 'Reminder',
@@ -331,7 +333,7 @@ describe('the marketing pages', () => {
     });
     expect(step.status).toBe(302);
     expect(step.headers.get('location')).toBe('/admin/marketing');
-    expect(mocks.createAbandonedCartSequence).toHaveBeenCalledOnce();
+    expect(mocks.createAbandonedCartSequence).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -402,7 +404,7 @@ describe('a failed import', () => {
     const page = await response.text();
     expect(page).toContain('Import failed.');
     expect(page).not.toContain('disk I/O');
-    expect(mocks.loggerError).toHaveBeenCalledOnce();
+    expect(mocks.loggerError).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -417,8 +419,9 @@ describe('the point-of-sale page', () => {
       locationId: 'l1',
     });
     expect(response.status).toBe(200);
-    expect(mocks.openPosSession).toHaveBeenCalledWith(
-      expect.objectContaining({ staffId: 'u1', locationId: 'l1' })
+    expectCalledWith(
+      mocks.openPosSession,
+      match.objectContaining({ staffId: 'u1', locationId: 'l1' })
     );
   });
 
@@ -441,12 +444,12 @@ describe('the point-of-sale page', () => {
         })
       ).status
     ).toBe(200);
-    expect(mocks.createPosDraftOrder).toHaveBeenCalledOnce();
+    expect(mocks.createPosDraftOrder).toHaveBeenCalledTimes(1);
     expect(
       (await post('/admin/pos', { intent: 'close-session', sessionId: 'ps2' }))
         .status
     ).toBe(200);
-    expect(mocks.closePosSession).toHaveBeenCalledOnce();
+    expect(mocks.closePosSession).toHaveBeenCalledTimes(1);
   });
 
   it('answers 400 to a refused action', async () => {
@@ -467,6 +470,6 @@ describe('the point-of-sale page', () => {
     });
     expect(response.status).toBe(400);
     expect(await response.text()).not.toContain('database is down');
-    expect(mocks.loggerError).toHaveBeenCalledOnce();
+    expect(mocks.loggerError).toHaveBeenCalledTimes(1);
   });
 });

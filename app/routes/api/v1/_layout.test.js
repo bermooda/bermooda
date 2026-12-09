@@ -1,4 +1,6 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
 
 import { __resetRateLimits } from '#/utils/rate-limit/index.server.js';
 import { RATE_LIMITS } from '#/libs/rate-limit.server.js';

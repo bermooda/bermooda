@@ -1,17 +1,20 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-const { mockProcessPaymentProviderWebhook } = vi.hoisted(() => ({
-  mockProcessPaymentProviderWebhook: vi.fn(),
-}));
+import { expect } from 'remix/assert';
 
-vi.mock('#/core/payments/inbound/index.server.js', () => ({
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import { fn, mockModule } from '#/test/helpers/mock.js';
+
+const mockProcessPaymentProviderWebhook = fn();
+
+await mockModule('#/core/payments/inbound/index.server.js', {
   processPaymentProviderWebhook: mockProcessPaymentProviderWebhook,
-}));
+});
 
-import { __resetRateLimits } from '#/utils/rate-limit/index.server.js';
-import { RATE_LIMITS } from '#/libs/rate-limit.server.js';
-
-import { fetchApp } from '#/test/helpers/router.js';
+const { __resetRateLimits } =
+  await import('#/utils/rate-limit/index.server.js');
+const { RATE_LIMITS } = await import('#/libs/rate-limit.server.js');
+const { fetchApp } = await import('#/test/helpers/router.js');
 
 /** @param {string} [provider] @param {string} [method] */
 function deliver(provider = 'stripe', method = 'POST') {
@@ -33,9 +36,10 @@ describe('POST /webhooks/:provider', () => {
 
     expect(res.status).toBe(200);
     await expect(res.json()).resolves.toEqual({ received: true });
-    expect(mockProcessPaymentProviderWebhook).toHaveBeenCalledWith(
+    expectCalledWith(
+      mockProcessPaymentProviderWebhook,
       'stripe',
-      expect.any(Request)
+      match.any(Request)
     );
   });
 

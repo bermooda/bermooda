@@ -1,30 +1,32 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
+
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
 
 // Tags each response with the rate-limit policies it passed.
-vi.mock('#/libs/rate-limit.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
+await mockModule('#/libs/rate-limit.server.js', {
   rateLimitMiddleware: (policy) => async (_context, next) => {
     const response = await next();
     response.headers.append('X-Test-Rate-Limit', policy);
     return response;
   },
-}));
+});
 
-vi.mock('#/libs/error/index.server.js', () => ({
-  handleError: vi.fn(),
-}));
+await mockModule('#/libs/error/index.server.js', {
+  handleError: fn(),
+});
 
-vi.mock('#/libs/prisma.server.js', () => ({ default: {} }));
+await mockModule('#/libs/prisma.server.js', { default: {} });
 
-vi.mock('#/core/setup/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  createBootstrapApiKey: vi.fn(),
-}));
+await mockModule('#/core/setup/index.server.js', {
+  createBootstrapApiKey: fn(),
+});
 
-import { handleError } from '#/libs/error/index.server.js';
-import { createBootstrapApiKey } from '#/core/setup/index.server.js';
-
-import { fetchApp } from '#/test/helpers/router.js';
+const { handleError } = await import('#/libs/error/index.server.js');
+const { createBootstrapApiKey } = await import('#/core/setup/index.server.js');
+const { fetchApp } = await import('#/test/helpers/router.js');
 
 const URL = 'http://shop.example/api/admin/v1/setup/api-key';
 
@@ -39,7 +41,7 @@ function post({ token, body } = {}) {
 }
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  clearAllMocks();
   delete process.env.SETUP_TOKEN;
 });
 
@@ -100,27 +102,29 @@ describe('POST /api/admin/v1/setup/api-key', () => {
     });
   });
 
-  it.each([
+  for (const [code, status, expected] of [
     ['BOOTSTRAP_KEY_EXISTS', 409, 409],
     ['ADMIN_REQUIRED', 422, 422],
     ['SCOPES_INVALID', undefined, 400],
-  ])('maps domain error %s to %s', async (code, status, expected) => {
-    process.env.SETUP_TOKEN = 'shop-setup-secret';
-    createBootstrapApiKey.mockRejectedValue(
-      Object.assign(new Error(`${code} message`), { code, status })
-    );
+  ]) {
+    it(`maps domain error ${code} to ${status}`, async () => {
+      process.env.SETUP_TOKEN = 'shop-setup-secret';
+      createBootstrapApiKey.mockRejectedValue(
+        Object.assign(new Error(`${code} message`), { code, status })
+      );
 
-    const response = await fetchApp(
-      post({ token: 'shop-setup-secret', body: '{}' })
-    );
+      const response = await fetchApp(
+        post({ token: 'shop-setup-secret', body: '{}' })
+      );
 
-    expect(response.status).toBe(expected);
-    await expect(response.json()).resolves.toEqual({
-      error: `${code} message`,
-      code,
+      expect(response.status).toBe(expected);
+      await expect(response.json()).resolves.toEqual({
+        error: `${code} message`,
+        code,
+      });
+      expect(handleError).not.toHaveBeenCalled();
     });
-    expect(handleError).not.toHaveBeenCalled();
-  });
+  }
 
   it('returns a generic 500 and alerts on unexpected errors', async () => {
     process.env.SETUP_TOKEN = 'shop-setup-secret';
@@ -136,9 +140,10 @@ describe('POST /api/admin/v1/setup/api-key', () => {
       error: 'Internal server error',
       code: 'INTERNAL_ERROR',
     });
-    expect(handleError).toHaveBeenCalledWith(
+    expectCalledWith(
+      handleError,
       err,
-      expect.objectContaining({ source: 'api/admin/v1/setup/api-key' })
+      match.objectContaining({ source: 'api/admin/v1/setup/api-key' })
     );
   });
 });

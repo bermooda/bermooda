@@ -1,72 +1,71 @@
 // The extension admin pages on Remix (Phase 5.4d): themes, plugins and the
 // plugin admin dispatcher (/admin/plugins/:pluginId/*).
 
-import { jsx } from 'remix/component/jsx-runtime';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-const mocks = vi.hoisted(() => ({
-  getSession: vi.fn(),
+import { expect } from 'remix/assert';
+
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+const mocks = {
+  getSession: fn(),
   settings: /** @type {Record<string, unknown>} */ ({}),
-  listRegisteredThemes: vi.fn(),
-  listSkippedThemes: vi.fn(),
-  resolveActiveTheme: vi.fn(),
-  loadThemeSettings: vi.fn(),
-  getRegisteredTheme: vi.fn(),
-  saveThemeSettings: vi.fn(),
-  setActiveTheme: vi.fn(),
-  listRegisteredPlugins: vi.fn(),
-  setPluginEnabledState: vi.fn(),
-  setPluginOrder: vi.fn(),
-  getRegisteredPluginBySlug: vi.fn(),
-  loadPluginSettings: vi.fn(),
-  savePluginSettings: vi.fn(),
-  resolvePluginAdminRoute: vi.fn(),
-  sendErrorAlert: vi.fn(),
-}));
+  listRegisteredThemes: fn(),
+  listSkippedThemes: fn(),
+  resolveActiveTheme: fn(),
+  loadThemeSettings: fn(),
+  getRegisteredTheme: fn(),
+  saveThemeSettings: fn(),
+  setActiveTheme: fn(),
+  listRegisteredPlugins: fn(),
+  setPluginEnabledState: fn(),
+  setPluginOrder: fn(),
+  getRegisteredPluginBySlug: fn(),
+  loadPluginSettings: fn(),
+  savePluginSettings: fn(),
+  resolvePluginAdminRoute: fn(),
+  sendErrorAlert: fn(),
+};
 
-vi.mock('#/libs/auth/admin/index.server.js', async (importOriginal) => {
-  const original = await importOriginal();
-  const { redirect } = await import('remix/response/redirect');
-  return {
-    ...original,
-    adminAuthMiddleware: async (context, next) => {
-      const session = await mocks.getSession();
-      if (!session?.user) return redirect('/admin/login', 302);
-      context.set(original.adminAuthContext, session.user);
-      return next();
-    },
-  };
+await mockModule(
+  '#/core/settings/index.server.js',
+  await (async (importOriginal) => {
+    const original = await importOriginal();
+    return {
+      ...original,
+      get: fn(async (key) =>
+        key in mocks.settings ? mocks.settings[key] : original.get(key)
+      ),
+    };
+  })(() => import('#/core/settings/index.server.js'))
+);
+await mockModule('#/core/plugins/routes/index.js', {
+  resolvePluginAdminRoute: mocks.resolvePluginAdminRoute,
 });
-vi.mock('#/core/i18n/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  getAdminRequestLocale: vi.fn(async () => 'en'),
-  loadMessages: vi.fn(async () => {
-    const { readFile } = await import('node:fs/promises');
-    const url = new URL('../../core/i18n/messages/en.json', import.meta.url);
-    return JSON.parse(await readFile(url, 'utf8'));
-  }),
-}));
-vi.mock('#/core/settings/index.server.js', async (importOriginal) => {
-  const original = await importOriginal();
-  return {
-    ...original,
-    get: vi.fn(async (key) =>
-      key in mocks.settings ? mocks.settings[key] : original.get(key)
-    ),
-  };
+await mockModule('#/utils/logger.server.js', {
+  default: { error: fn(), warn: fn(), info: fn(), debug: fn() },
 });
-vi.mock('#/core/themes/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  listRegisteredThemes: mocks.listRegisteredThemes,
-  listSkippedThemes: mocks.listSkippedThemes,
-  resolveActiveTheme: mocks.resolveActiveTheme,
-  loadThemeSettings: mocks.loadThemeSettings,
-  getRegisteredTheme: mocks.getRegisteredTheme,
-  saveThemeSettings: mocks.saveThemeSettings,
-  setActiveTheme: mocks.setActiveTheme,
-}));
-vi.mock('#/core/plugins/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
+await mockModule('#/libs/alerting/index.server.js', {
+  sendErrorAlert: mocks.sendErrorAlert,
+});
+await mockModule(
+  '#/libs/auth/admin/index.server.js',
+  await (async (importOriginal) => {
+    const original = await importOriginal();
+    const { redirect } = await import('remix/response/redirect');
+    return {
+      ...original,
+      adminAuthMiddleware: async (context, next) => {
+        const session = await mocks.getSession();
+        if (!session?.user) return redirect('/admin/login', 302);
+        context.set(original.adminAuthContext, session.user);
+        return next();
+      },
+    };
+  })(() => import('#/libs/auth/admin/index.server.js'))
+);
+await mockModule('#/core/plugins/index.server.js', {
   listRegisteredPlugins: mocks.listRegisteredPlugins,
   setPluginEnabledState: mocks.setPluginEnabledState,
   setPluginOrder: mocks.setPluginOrder,
@@ -74,20 +73,27 @@ vi.mock('#/core/plugins/index.server.js', async (importOriginal) => ({
   loadPluginSettings: mocks.loadPluginSettings,
   savePluginSettings: mocks.savePluginSettings,
   resolvePluginAdminRoute: mocks.resolvePluginAdminRoute,
-}));
-vi.mock('#/core/plugins/routes/index.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  resolvePluginAdminRoute: mocks.resolvePluginAdminRoute,
-}));
-vi.mock('#/utils/logger.server.js', () => ({
-  default: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
-}));
-vi.mock('#/libs/alerting/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  sendErrorAlert: mocks.sendErrorAlert,
-}));
+});
+await mockModule('#/core/themes/index.server.js', {
+  listRegisteredThemes: mocks.listRegisteredThemes,
+  listSkippedThemes: mocks.listSkippedThemes,
+  resolveActiveTheme: mocks.resolveActiveTheme,
+  loadThemeSettings: mocks.loadThemeSettings,
+  getRegisteredTheme: mocks.getRegisteredTheme,
+  saveThemeSettings: mocks.saveThemeSettings,
+  setActiveTheme: mocks.setActiveTheme,
+});
+await mockModule('#/core/i18n/index.server.js', {
+  getAdminRequestLocale: fn(async () => 'en'),
+  loadMessages: fn(async () => {
+    const { readFile } = await import('node:fs/promises');
+    const url = new URL('../../core/i18n/messages/en.json', import.meta.url);
+    return JSON.parse(await readFile(url, 'utf8'));
+  }),
+});
 
-import { fetchApp } from '#/test/helpers/router.js';
+const { jsx } = await import('remix/component/jsx-runtime');
+const { fetchApp } = await import('#/test/helpers/router.js');
 
 const ADMIN = { id: 'u1', name: 'Ada Lovelace', email: 'ada@example.com' };
 
@@ -172,7 +178,7 @@ const SEARCH = {
 };
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  clearAllMocks();
   mocks.getSession.mockResolvedValue({ user: ADMIN });
   mocks.settings = {
     activeTheme: DEFAULT_THEME.id,
@@ -252,10 +258,11 @@ describe('/admin/themes', () => {
       tagline: 'Hi',
     });
     expect(response.status).toBe(200);
-    expect(mocks.saveThemeSettings).toHaveBeenCalledWith(
+    expectCalledWith(
+      mocks.saveThemeSettings,
       DEFAULT_THEME.id,
       DEFAULT_THEME,
-      expect.any(FormData)
+      match.any(FormData)
     );
     expect(await response.text()).toContain('Settings saved');
   });
@@ -410,7 +417,7 @@ describe('/admin/plugins/:pluginId/*', () => {
   });
 
   it('renders the route component with its loader data and params', async () => {
-    const loader = vi.fn(async () => ({ items: 3 }));
+    const loader = fn(async () => ({ items: 3 }));
     mocks.resolvePluginAdminRoute.mockImplementation((slug, path) =>
       path === 'items/7'
         ? {
@@ -423,8 +430,8 @@ describe('/admin/plugins/:pluginId/*', () => {
     );
     const page = await html('/admin/plugins/search/items/7');
     expect(page).toContain('items:3 result:- id:7 splat:items/7');
-    expect(loader).toHaveBeenCalledWith({
-      request: expect.any(Request),
+    expectCalledWith(loader, {
+      request: match.any(Request),
       params: { 'pluginId': 'search', '*': 'items/7', 'id': '7' },
     });
     // Nested paths show no settings form.
@@ -474,10 +481,11 @@ describe('/admin/plugins/:pluginId/*', () => {
       from: 'hi@example.com',
     });
     expect(response.status).toBe(200);
-    expect(mocks.savePluginSettings).toHaveBeenCalledWith(
+    expectCalledWith(
+      mocks.savePluginSettings,
       RESEND.id,
       RESEND,
-      expect.any(FormData)
+      match.any(FormData)
     );
     expect(await response.text()).toContain('Settings saved');
   });
@@ -499,7 +507,7 @@ describe('/admin/plugins/:pluginId/*', () => {
   });
 
   it('runs the route action and renders its result as actionData', async () => {
-    const action = vi.fn(async ({ request }) => ({
+    const action = fn(async ({ request }) => ({
       result: (await request.formData()).get('name'),
     }));
     mocks.resolvePluginAdminRoute.mockReturnValue({

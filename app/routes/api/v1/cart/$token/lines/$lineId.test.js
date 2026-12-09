@@ -1,19 +1,18 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/core/cart/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  getCart: vi.fn(),
-  removeLine: vi.fn(),
-  updateQuantity: vi.fn(),
-}));
+import { expect } from 'remix/assert';
 
-import {
-  getCart,
-  removeLine,
-  updateQuantity,
-} from '#/core/cart/index.server.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
 
-import { fetchApp } from '#/test/helpers/router.js';
+await mockModule('#/core/cart/index.server.js', {
+  getCart: fn(),
+  removeLine: fn(),
+  updateQuantity: fn(),
+});
+
+const { getCart, removeLine, updateQuantity } =
+  await import('#/core/cart/index.server.js');
+const { fetchApp } = await import('#/test/helpers/router.js');
 
 const PATH = '/api/v1/cart/tok_1/lines/line_1';
 const lineNotFound = () =>
@@ -23,7 +22,7 @@ const lineNotFound = () =>
   });
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  clearAllMocks();
   getCart.mockResolvedValue({ id: 'cart_1', token: 'tok_1', lines: [] });
 });
 
@@ -48,12 +47,11 @@ describe('/api/v1/cart/:token/lines/:lineId', () => {
     expect(updateQuantity).toHaveBeenCalledWith('cart_1', 'line_1', 3);
   });
 
-  it.each([
+  for (const [method, json, fn] of [
     ['DELETE', undefined, removeLine],
     ['PATCH', { quantity: 3 }, updateQuantity],
-  ])(
-    'answers 404 to %s on a line not in the cart',
-    async (method, json, fn) => {
+  ]) {
+    it(`answers 404 to ${method} on a line not in the cart`, async () => {
       fn.mockRejectedValue(lineNotFound());
 
       const response = await fetchApp(PATH, { method, json });
@@ -63,6 +61,6 @@ describe('/api/v1/cart/:token/lines/:lineId', () => {
         error: 'Cart line not found',
         code: 'LINE_NOT_FOUND',
       });
-    }
-  );
+    });
+  }
 });

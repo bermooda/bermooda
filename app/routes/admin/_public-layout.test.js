@@ -1,46 +1,42 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-const { api } = vi.hoisted(() => ({
-  api: {
-    getSession: vi.fn(),
-    signInEmail: vi.fn(),
-    signOut: vi.fn(),
-    requestPasswordReset: vi.fn(),
-    resetPassword: vi.fn(),
-  },
-}));
+import { expect } from 'remix/assert';
 
-vi.mock('#/libs/auth/admin/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+const api = {
+  getSession: fn(),
+  signInEmail: fn(),
+  signOut: fn(),
+  requestPasswordReset: fn(),
+  resetPassword: fn(),
+};
+
+await mockModule('#/core/admin-onboarding/index.server.js', {
+  resolveAdminEntryMode: fn(),
+  createFirstAdmin: fn(),
+});
+await mockModule('#/libs/rate-limit.server.js', {
+  rateLimitMiddleware: () => (_context, next) => next(),
+});
+await mockModule('#/libs/auth/admin/index.server.js', {
   adminAuth: { api },
-}));
-vi.mock('#/core/admin-onboarding/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  resolveAdminEntryMode: vi.fn(),
-  createFirstAdmin: vi.fn(),
-}));
-vi.mock('#/core/i18n/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  getAdminRequestLocale: vi.fn(async () => 'en'),
+});
+await mockModule('#/core/i18n/index.server.js', {
+  getAdminRequestLocale: fn(async () => 'en'),
   // The core English catalog, without the theme and plugin overlays (which
   // read settings from the database).
-  loadMessages: vi.fn(async () => {
+  loadMessages: fn(async () => {
     const { readFile } = await import('node:fs/promises');
     const url = new URL('../../core/i18n/messages/en.json', import.meta.url);
     return JSON.parse(await readFile(url, 'utf8'));
   }),
-}));
-vi.mock('#/libs/rate-limit.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  rateLimitMiddleware: () => (_context, next) => next(),
-}));
+});
 
-import {
-  createFirstAdmin,
-  resolveAdminEntryMode,
-} from '#/core/admin-onboarding/index.server.js';
-
-import { fetchApp } from '#/test/helpers/router.js';
+const { createFirstAdmin, resolveAdminEntryMode } =
+  await import('#/core/admin-onboarding/index.server.js');
+const { fetchApp } = await import('#/test/helpers/router.js');
 
 /** @param {string} path @param {Record<string, string>} fields */
 function post(path, fields) {
@@ -57,7 +53,7 @@ function authResponse(body, init = {}) {
 }
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  clearAllMocks();
   api.getSession.mockResolvedValue(null);
   resolveAdminEntryMode.mockResolvedValue('login');
 });
@@ -98,10 +94,11 @@ describe('/admin', () => {
     expect(response.headers.get('Set-Cookie')).toContain(
       'bermooda_admin_session=abc'
     );
-    expect(api.signInEmail).toHaveBeenCalledWith(
-      expect.objectContaining({
+    expectCalledWith(
+      api.signInEmail,
+      match.objectContaining({
         asResponse: true,
-        body: expect.objectContaining({ email: 'a@example.com' }),
+        body: match.objectContaining({ email: 'a@example.com' }),
       })
     );
   });

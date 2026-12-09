@@ -1,19 +1,20 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-const { prisma } = vi.hoisted(() => ({
-  prisma: { user: { count: vi.fn() } },
-}));
+import { expect } from 'remix/assert';
 
-vi.mock('#/libs/prisma.server.js', () => ({ default: prisma }));
+import { fn, mockModule, spyOn, stubEnv } from '#/test/helpers/mock.js';
 
-import logger from '#/utils/logger.server.js';
+const prisma = { user: { count: fn() } };
 
-import { fetchApp } from '#/test/helpers/router.js';
+await mockModule('#/libs/prisma.server.js', { default: prisma });
+
+const { default: logger } = await import('#/utils/logger.server.js');
+const { fetchApp } = await import('#/test/helpers/router.js');
 
 const TOKEN = 'health-secret';
 
 beforeEach(() => {
-  vi.stubEnv('HEALTH_TOKEN', TOKEN);
+  stubEnv('HEALTH_TOKEN', TOKEN);
   prisma.user.count.mockResolvedValue(1);
 });
 
@@ -39,7 +40,7 @@ describe('GET /health', () => {
   });
 
   it('answers 500 without the error message and logs the error', async () => {
-    const log = vi.spyOn(logger, 'error').mockImplementation(() => {});
+    const log = spyOn(logger, 'error').mockImplementation(() => {});
     const error = new Error('SQLITE_CANTOPEN: /srv/shop/prisma/prod.db');
     prisma.user.count.mockRejectedValue(error);
 

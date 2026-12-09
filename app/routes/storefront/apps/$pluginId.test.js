@@ -1,41 +1,40 @@
-import { jsx } from 'remix/component/jsx-runtime';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-const { components, rendered } = vi.hoisted(() => ({
-  components: new Map(),
-  rendered: vi.fn(),
-}));
+import { expect } from 'remix/assert';
 
-vi.mock('#/core/storefront/layout.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  loadStorefrontLayout: vi.fn(),
-}));
-vi.mock('#/core/themes/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  preloadStorefrontTheme: vi.fn(),
-}));
-vi.mock('#/core/themes/storefront-components/index.js', () => ({
-  getStorefrontComponent: vi.fn((name) => components.get(name)),
-}));
-vi.mock('#/core/plugins/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  getRegisteredPluginBySlug: vi.fn(),
-  isPluginEnabled: vi.fn(),
-}));
-vi.mock('#/core/plugins/routes/index.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  resolvePluginStorefrontRoute: vi.fn(),
-}));
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
 
-import {
-  getRegisteredPluginBySlug,
-  isPluginEnabled,
-} from '#/core/plugins/index.server.js';
-import { resolvePluginStorefrontRoute } from '#/core/plugins/routes/index.js';
-import { loadStorefrontLayout } from '#/core/storefront/layout.server.js';
-import { preloadStorefrontTheme } from '#/core/themes/index.server.js';
+const components = new Map();
+const rendered = fn();
 
-import { fetchApp } from '#/test/helpers/router.js';
+await mockModule('#/core/themes/storefront-components/index.js', {
+  getStorefrontComponent: fn((name) => components.get(name)),
+});
+await mockModule('#/core/plugins/routes/index.js', {
+  resolvePluginStorefrontRoute: fn(),
+});
+await mockModule('#/core/plugins/index.server.js', {
+  getRegisteredPluginBySlug: fn(),
+  isPluginEnabled: fn(),
+});
+await mockModule('#/core/themes/index.server.js', {
+  preloadStorefrontTheme: fn(),
+});
+await mockModule('#/core/storefront/layout.server.js', {
+  loadStorefrontLayout: fn(),
+});
+
+const { jsx } = await import('remix/component/jsx-runtime');
+const { getRegisteredPluginBySlug, isPluginEnabled } =
+  await import('#/core/plugins/index.server.js');
+const { resolvePluginStorefrontRoute } =
+  await import('#/core/plugins/routes/index.js');
+const { loadStorefrontLayout } =
+  await import('#/core/storefront/layout.server.js');
+const { preloadStorefrontTheme } =
+  await import('#/core/themes/index.server.js');
+const { fetchApp } = await import('#/test/helpers/router.js');
 
 const sampleManifest = {
   id: '@acme/demo-plugin',
@@ -67,7 +66,7 @@ function post(path) {
 
 describe('/apps/:pluginId dispatcher', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
     components.clear();
     components.set('Layout', MockLayout);
     preloadStorefrontTheme.mockResolvedValue('default');
@@ -131,7 +130,7 @@ describe('/apps/:pluginId dispatcher', () => {
   });
 
   it('renders the matched route Component with loaderData and params inside the theme Layout', async () => {
-    const pluginLoader = vi.fn().mockResolvedValue({ eventCount: 7 });
+    const pluginLoader = fn().mockResolvedValue({ eventCount: 7 });
     resolvePluginStorefrontRoute.mockImplementation((_slug, path) => ({
       path,
       params: path === 'reports/daily' ? { report: 'daily' } : {},
@@ -152,8 +151,8 @@ describe('/apps/:pluginId dispatcher', () => {
       '*': 'reports/daily',
       'report': 'daily',
     };
-    expect(pluginLoader).toHaveBeenCalledWith({
-      request: expect.any(Request),
+    expectCalledWith(pluginLoader, {
+      request: match.any(Request),
       params,
     });
     expect(rendered).toHaveBeenCalledWith({
@@ -184,7 +183,7 @@ describe('/apps/:pluginId dispatcher', () => {
   });
 
   it('passes a Response from the plugin action through', async () => {
-    const pluginAction = vi.fn().mockResolvedValue(
+    const pluginAction = fn().mockResolvedValue(
       new Response(null, {
         status: 303,
         headers: { Location: '/apps/demo-plugin/orders' },
@@ -206,8 +205,8 @@ describe('/apps/:pluginId dispatcher', () => {
       'demo-plugin',
       'orders/abc'
     );
-    expect(pluginAction).toHaveBeenCalledWith({
-      request: expect.any(Request),
+    expectCalledWith(pluginAction, {
+      request: match.any(Request),
       params: { 'pluginId': 'demo-plugin', '*': 'orders/abc', 'id': 'abc' },
     });
   });
@@ -216,16 +215,17 @@ describe('/apps/:pluginId dispatcher', () => {
     resolvePluginStorefrontRoute.mockReturnValue({
       path: '',
       params: {},
-      loader: vi.fn().mockResolvedValue({ eventCount: 3 }),
-      action: vi.fn().mockResolvedValue({ saved: true }),
+      loader: fn().mockResolvedValue({ eventCount: 3 }),
+      action: fn().mockResolvedValue({ saved: true }),
       Component: MockPluginPage,
     });
 
     const response = await post('/apps/demo-plugin');
 
     expect(response.status).toBe(200);
-    expect(rendered).toHaveBeenCalledWith(
-      expect.objectContaining({
+    expectCalledWith(
+      rendered,
+      match.objectContaining({
         loaderData: { eventCount: 3 },
         actionData: { saved: true },
       })
@@ -254,7 +254,7 @@ describe('/apps/:pluginId dispatcher', () => {
     resolvePluginStorefrontRoute.mockReturnValue({
       path: '',
       params: {},
-      loader: vi.fn(),
+      loader: fn(),
     });
 
     const response = await post('/apps/demo-plugin');

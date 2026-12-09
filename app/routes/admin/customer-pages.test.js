@@ -2,135 +2,131 @@
 // (with search), customer groups, companies, price lists, gift cards and
 // discounts.
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-const mocks = vi.hoisted(() => ({
-  getSession: vi.fn(),
-  slotBlocks: vi.fn(),
-  recordAdminAudit: vi.fn(),
-  listCustomers: vi.fn(),
-  countCustomersWithOrders: vi.fn(),
-  createCustomer: vi.fn(),
-  getCustomerAdminDetail: vi.fn(),
-  getCustomer: vi.fn(),
-  updateCustomer: vi.fn(),
-  exportCustomerData: vi.fn(),
-  updateCustomerConsent: vi.fn(),
-  listCustomerGroups: vi.fn(),
-  createCustomerGroup: vi.fn(),
-  getCustomerGroup: vi.fn(),
-  addCustomerToGroup: vi.fn(),
-  listPriceLists: vi.fn(),
-  createPriceList: vi.fn(),
-  loadCompanyAdminIndexData: vi.fn(),
-  getCompany: vi.fn(),
-  createCompany: vi.fn(),
-  issueGiftCard: vi.fn(),
-  listGiftCards: vi.fn(),
-  listDiscounts: vi.fn(),
-  getDiscount: vi.fn(),
-  deleteDiscount: vi.fn(),
-  toggleDiscountActive: vi.fn(),
-  updateDiscount: vi.fn(),
-  createDiscount: vi.fn(),
-}));
+import { expect } from 'remix/assert';
 
-vi.mock('#/libs/auth/admin/index.server.js', async (importOriginal) => {
-  const original = await importOriginal();
-  const { redirect } = await import('remix/response/redirect');
-  return {
-    ...original,
-    adminAuthMiddleware: async (context, next) => {
-      const session = await mocks.getSession();
-      if (!session?.user) return redirect('/admin/login', 302);
-      context.set(original.adminAuthContext, session.user);
-      return next();
-    },
-  };
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+const mocks = {
+  getSession: fn(),
+  slotBlocks: fn(),
+  recordAdminAudit: fn(),
+  listCustomers: fn(),
+  countCustomersWithOrders: fn(),
+  createCustomer: fn(),
+  getCustomerAdminDetail: fn(),
+  getCustomer: fn(),
+  updateCustomer: fn(),
+  exportCustomerData: fn(),
+  updateCustomerConsent: fn(),
+  listCustomerGroups: fn(),
+  createCustomerGroup: fn(),
+  getCustomerGroup: fn(),
+  addCustomerToGroup: fn(),
+  listPriceLists: fn(),
+  createPriceList: fn(),
+  loadCompanyAdminIndexData: fn(),
+  getCompany: fn(),
+  createCompany: fn(),
+  issueGiftCard: fn(),
+  listGiftCards: fn(),
+  listDiscounts: fn(),
+  getDiscount: fn(),
+  deleteDiscount: fn(),
+  toggleDiscountActive: fn(),
+  updateDiscount: fn(),
+  createDiscount: fn(),
+};
+
+await mockModule('#/core/settings/index.server.js', {
+  get: fn(async () => 'USD'),
+  getEnabledCurrencies: fn(async () => ['USD', 'JPY']),
 });
-vi.mock('#/core/i18n/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  getAdminRequestLocale: vi.fn(async () => 'en'),
-  loadMessages: vi.fn(async () => {
-    const { readFile } = await import('node:fs/promises');
-    const url = new URL('../../core/i18n/messages/en.json', import.meta.url);
-    return JSON.parse(await readFile(url, 'utf8'));
-  }),
-}));
-vi.mock('#/core/settings/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  get: vi.fn(async () => 'USD'),
-  getEnabledCurrencies: vi.fn(async () => ['USD', 'JPY']),
-}));
-vi.mock('#/core/admin/slots/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  getAdminSlotBlockComponents: mocks.slotBlocks,
-}));
-vi.mock('#/core/audit/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  recordAdminAudit: mocks.recordAdminAudit,
-}));
-vi.mock('#/core/customers/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
+await mockModule('#/core/customers/index.server.js', {
   listCustomers: mocks.listCustomers,
   countCustomersWithOrders: mocks.countCustomersWithOrders,
   createCustomer: mocks.createCustomer,
   getCustomerAdminDetail: mocks.getCustomerAdminDetail,
   getCustomer: mocks.getCustomer,
   updateCustomer: mocks.updateCustomer,
-}));
-vi.mock('#/core/gdpr/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  getCustomerConsentSummary: vi.fn(async () => ({
+});
+await mockModule('#/core/gdpr/index.server.js', {
+  getCustomerConsentSummary: fn(async () => ({
     consent: { analytics: true, marketing: false },
     erasedAt: null,
   })),
   exportCustomerData: mocks.exportCustomerData,
   updateCustomerConsent: mocks.updateCustomerConsent,
-}));
-vi.mock('#/core/store-credit/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  getCustomerStoreCreditSummary: vi.fn(async () => ({ balance: 1500 })),
-  listLedgerEntries: vi.fn(async () => ({ entries: [], total: 0 })),
-}));
-vi.mock('#/core/pricing/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  listCustomerGroups: mocks.listCustomerGroups,
-  createCustomerGroup: mocks.createCustomerGroup,
-  getCustomerGroup: mocks.getCustomerGroup,
-  addCustomerToGroup: mocks.addCustomerToGroup,
-  listPriceLists: mocks.listPriceLists,
-  createPriceList: mocks.createPriceList,
-}));
-vi.mock('#/core/b2b/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
+});
+await mockModule('#/core/b2b/index.server.js', {
   loadCompanyAdminIndexData: mocks.loadCompanyAdminIndexData,
   getCompany: mocks.getCompany,
   createCompany: mocks.createCompany,
-}));
-vi.mock('#/core/gift-cards/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  issueGiftCard: mocks.issueGiftCard,
-  listGiftCards: mocks.listGiftCards,
-}));
-vi.mock('#/core/discounts/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
+});
+await mockModule('#/core/discounts/index.server.js', {
   listDiscounts: mocks.listDiscounts,
   getDiscount: mocks.getDiscount,
   deleteDiscount: mocks.deleteDiscount,
   toggleDiscountActive: mocks.toggleDiscountActive,
   updateDiscount: mocks.updateDiscount,
   createDiscount: mocks.createDiscount,
-}));
-vi.mock('#/utils/logger.server.js', () => ({
-  default: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
-}));
-vi.mock('#/libs/alerting/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  sendErrorAlert: vi.fn(),
-}));
+});
+await mockModule('#/utils/logger.server.js', {
+  default: { error: fn(), warn: fn(), info: fn(), debug: fn() },
+});
+await mockModule('#/core/audit/index.server.js', {
+  recordAdminAudit: mocks.recordAdminAudit,
+});
+await mockModule('#/core/store-credit/index.server.js', {
+  getCustomerStoreCreditSummary: fn(async () => ({ balance: 1500 })),
+  listLedgerEntries: fn(async () => ({ entries: [], total: 0 })),
+});
+await mockModule('#/core/pricing/index.server.js', {
+  listCustomerGroups: mocks.listCustomerGroups,
+  createCustomerGroup: mocks.createCustomerGroup,
+  getCustomerGroup: mocks.getCustomerGroup,
+  addCustomerToGroup: mocks.addCustomerToGroup,
+  listPriceLists: mocks.listPriceLists,
+  createPriceList: mocks.createPriceList,
+});
+await mockModule('#/core/gift-cards/index.server.js', {
+  issueGiftCard: mocks.issueGiftCard,
+  listGiftCards: mocks.listGiftCards,
+});
+await mockModule('#/libs/alerting/index.server.js', {
+  sendErrorAlert: fn(),
+});
+await mockModule(
+  '#/libs/auth/admin/index.server.js',
+  await (async (importOriginal) => {
+    const original = await importOriginal();
+    const { redirect } = await import('remix/response/redirect');
+    return {
+      ...original,
+      adminAuthMiddleware: async (context, next) => {
+        const session = await mocks.getSession();
+        if (!session?.user) return redirect('/admin/login', 302);
+        context.set(original.adminAuthContext, session.user);
+        return next();
+      },
+    };
+  })(() => import('#/libs/auth/admin/index.server.js'))
+);
+await mockModule('#/core/i18n/index.server.js', {
+  getAdminRequestLocale: fn(async () => 'en'),
+  loadMessages: fn(async () => {
+    const { readFile } = await import('node:fs/promises');
+    const url = new URL('../../core/i18n/messages/en.json', import.meta.url);
+    return JSON.parse(await readFile(url, 'utf8'));
+  }),
+});
+await mockModule('#/core/admin/slots/index.server.js', {
+  getAdminSlotBlockComponents: mocks.slotBlocks,
+});
 
-import { fetchApp } from '#/test/helpers/router.js';
+const { fetchApp } = await import('#/test/helpers/router.js');
 
 const ADMIN = { id: 'u1', name: 'Ada Lovelace', email: 'ada@example.com' };
 
@@ -172,7 +168,7 @@ const CUSTOMER = {
 };
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  clearAllMocks();
   mocks.getSession.mockResolvedValue({ user: ADMIN });
   mocks.slotBlocks.mockResolvedValue([]);
   mocks.listCustomers.mockResolvedValue({
@@ -305,10 +301,11 @@ describe('the customer pages', () => {
 
   it('show a customer with plugin blocks and order links', async () => {
     const page = await html('/admin/customers/c1');
-    expect(mocks.slotBlocks).toHaveBeenCalledWith(
+    expectCalledWith(
+      mocks.slotBlocks,
       'customer.detail',
-      expect.objectContaining({
-        customer: expect.objectContaining({ id: 'c1' }),
+      match.objectContaining({
+        customer: match.objectContaining({ id: 'c1' }),
       })
     );
     expect(page).toContain('Grace Hopper');
@@ -337,8 +334,9 @@ describe('the customer pages', () => {
       phone: null,
       preferredLocale: null,
     });
-    expect(mocks.recordAdminAudit).toHaveBeenCalledWith(
-      expect.objectContaining({
+    expectCalledWith(
+      mocks.recordAdminAudit,
+      match.objectContaining({
         user: ADMIN,
         action: 'customer.updated',
         entityId: 'c1',
@@ -477,8 +475,9 @@ describe('the gift card pages', () => {
     });
     expect(response.status).toBe(302);
     expect(response.headers.get('Location')).toBe('/admin/gift-cards');
-    expect(mocks.issueGiftCard).toHaveBeenCalledWith(
-      expect.objectContaining({ balanceCents: 2550, currency: 'USD' })
+    expectCalledWith(
+      mocks.issueGiftCard,
+      match.objectContaining({ balanceCents: 2550, currency: 'USD' })
     );
   });
 
