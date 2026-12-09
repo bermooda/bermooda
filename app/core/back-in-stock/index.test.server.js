@@ -2,24 +2,15 @@
 
 import { beforeEach, describe, it } from 'node:test';
 
+import { eq } from 'drizzle-orm';
 import { expect } from 'remix/assert';
 
+import { BackInStockSubscription } from '#/libs/db/schema/index.server.js';
+
+import { db, resetDatabase } from '#/test/helpers/db.js';
 import { expectCalledWith, match, matching } from '#/test/helpers/expect.js';
 import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
-
-await mockModule('#/libs/prisma.server.js', {
-  default: {
-    backInStockSubscription: {
-      upsert: fn(),
-      findMany: fn(),
-      findUnique: fn(),
-      count: fn(),
-      update: fn(),
-      delete: fn(),
-    },
-    productVariant: { findUnique: fn() },
-  },
-});
+import { insertRow, insertVariant } from '#/test/helpers/rows.js';
 await mockModule('#/utils/logger.server.js', {
   default: { info: fn(), error: fn() },
 });
@@ -30,9 +21,7 @@ await mockModule('#/core/catalog/translations.server.js', {
   loadProductTitleMap: fn(),
 });
 
-const { default: prisma } = await import('#/libs/prisma.server.js');
-const { containsFilter } =
-  await import('#/libs/db/filters/index.server.js');
+const { containsFilter } = await import('#/libs/db/filters/index.server.js');
 const {
   buildSubscriptionWhere,
   deleteBackInStockSubscription,
@@ -53,10 +42,23 @@ const { loadProductTitleMap } =
   await import('#/core/catalog/translations.server.js');
 const { sendBackInStockEmail } = await import('#/emails/index.server.jsx');
 
-beforeEach(() => {
+beforeEach(async () => {
+  await resetDatabase();
   clearAllMocks();
   loadProductTitleMap.mockResolvedValue(new Map());
 });
+
+/**
+ * @param {string} variantId
+ * @param {Partial<typeof BackInStockSubscription.$inferInsert>} [values]
+ */
+function insertSubscription(variantId, values = {}) {
+  return insertRow(BackInStockSubscription, {
+    variantId,
+    email: 'buyer@example.com',
+    ...values,
+  });
+}
 
 describe('parseSubscriptionListParams', () => {
   it('parses pagination and filters', () => {
@@ -86,19 +88,19 @@ describe('parseSubscriptionListParams', () => {
 describe('buildSubscriptionWhere', () => {
   it('filters pending subscriptions', () => {
     expect(buildSubscriptionWhere({ status: 'pending' })).toEqual({
-      notifiedAt: null,
+      notifiedAt: { isNull: true },
     });
   });
 
   it('filters notified subscriptions', () => {
     expect(buildSubscriptionWhere({ status: 'notified' })).toEqual({
-      notifiedAt: { not: null },
+      notifiedAt: { isNotNull: true },
     });
   });
 
   it('searches by normalized email', () => {
     expect(buildSubscriptionWhere({ q: 'Shop@Example.com' })).toEqual({
-      notifiedAt: null,
+      notifiedAt: { isNull: true },
       email: containsFilter('shop@example.com'),
     });
   });
@@ -184,28 +186,31 @@ describe('serializeBackInStockSubscription', () => {
 });
 
 describe('subscribeBackInStock', () => {
-  it('upserts normalized subscription when variant exists', async () => {
-    prisma.productVariant.findUnique.mockResolvedValue({ id: 'v1' });
-    prisma.backInStockSubscription.upsert.mockResolvedValue({ id: 's1' });
-
-    await subscribeBackInStock({
-      variantId: 'v1',
+  it('stores a normalized subscription once per variant and email', async () => {
+    const variant = await insertVariant();
+    const first = await subscribeBackInStock({
+      variantId: variant.id,
       email: ' Shop@Example.com ',
     });
+    await db
+      .update(BackInStockSubscription)
+      .set({ notifiedAt: new Date() })
+      .where(eq(BackInStockSubscription.id, first.id));
 
-    expectCalledWith(
-      prisma.backInStockSubscription.upsert,
-      match.objectContaining({
-        where: {
-          variantId_email: { variantId: 'v1', email: 'shop@example.com' },
-        },
-      })
-    );
+    const again = await subscribeBackInStock({
+      variantId: variant.id,
+      email: 'shop@example.com',
+    });
+
+    expect(again).toMatchObject({
+      id: first.id,
+      email: 'shop@example.com',
+      notifiedAt: null,
+    });
+    expect(await db.$count(BackInStockSubscription)).toBe(1);
   });
 
   it('throws when variant is missing', async () => {
-    prisma.productVariant.findUnique.mockResolvedValue(null);
-
     await expect(
       subscribeBackInStock({ variantId: 'missing', email: 'buyer@example.com' })
     ).rejects.toMatchObject({ code: 'NOT_FOUND' });
@@ -214,21 +219,15 @@ describe('subscribeBackInStock', () => {
 
 describe('listBackInStockSubscriptions', () => {
   it('returns paginated serialized subscriptions', async () => {
-    const createdAt = new Date('2026-01-01T12:00:00.000Z');
-    prisma.backInStockSubscription.findMany.mockResolvedValue([
-      {
-        id: 'sub-1',
-        variantId: 'v1',
-        customerId: null,
-        email: 'buyer@example.com',
-        notifiedAt: null,
-        createdAt,
-        variant: { id: 'v1', sku: 'SKU-1', productId: 'prod-1' },
-        customer: null,
-      },
-    ]);
-    prisma.backInStockSubscription.count.mockResolvedValue(1);
-    loadProductTitleMap.mockResolvedValue(new Map([['prod-1', 'Blue shirt']]));
+    const variant = await insertVariant({ sku: 'SKU-1' });
+    const pending = await insertSubscription(variant.id);
+    await insertSubscription(variant.id, {
+      email: 'done@example.com',
+      notifiedAt: new Date(),
+    });
+    loadProductTitleMap.mockResolvedValue(
+      new Map([[variant.productId, 'Blue shirt']])
+    );
 
     const result = await listBackInStockSubscriptions({
       page: 1,
@@ -238,7 +237,7 @@ describe('listBackInStockSubscriptions', () => {
 
     expect(result.total).toBe(1);
     expect(result.subscriptions[0]).toMatchObject({
-      id: 'sub-1',
+      id: pending.id,
       productTitle: 'Blue shirt',
     });
   });
@@ -246,26 +245,17 @@ describe('listBackInStockSubscriptions', () => {
 
 describe('getBackInStockSubscription', () => {
   it('returns serialized subscription', async () => {
-    const createdAt = new Date('2026-01-01T12:00:00.000Z');
-    prisma.backInStockSubscription.findUnique.mockResolvedValue({
-      id: 'sub-1',
-      variantId: 'v1',
-      customerId: null,
-      email: 'buyer@example.com',
-      notifiedAt: null,
-      createdAt,
-      variant: { id: 'v1', sku: 'SKU-1', productId: 'prod-1' },
-      customer: null,
-    });
-    loadProductTitleMap.mockResolvedValue(new Map([['prod-1', 'Blue shirt']]));
+    const variant = await insertVariant();
+    const subscription = await insertSubscription(variant.id);
+    loadProductTitleMap.mockResolvedValue(
+      new Map([[variant.productId, 'Blue shirt']])
+    );
 
-    const subscription = await getBackInStockSubscription('sub-1');
-    expect(subscription.productTitle).toBe('Blue shirt');
+    const result = await getBackInStockSubscription(subscription.id);
+    expect(result.productTitle).toBe('Blue shirt');
   });
 
   it('throws when subscription is missing', async () => {
-    prisma.backInStockSubscription.findUnique.mockResolvedValue(null);
-
     await expect(getBackInStockSubscription('missing')).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
@@ -274,36 +264,34 @@ describe('getBackInStockSubscription', () => {
 
 describe('deleteBackInStockSubscription', () => {
   it('deletes existing subscription', async () => {
-    prisma.backInStockSubscription.findUnique.mockResolvedValue({
-      id: 'sub-1',
-    });
-    prisma.backInStockSubscription.delete.mockResolvedValue({ id: 'sub-1' });
+    const subscription = await insertSubscription((await insertVariant()).id);
 
-    await expect(deleteBackInStockSubscription('sub-1')).resolves.toEqual({
-      deleted: true,
-    });
+    await expect(
+      deleteBackInStockSubscription(subscription.id)
+    ).resolves.toEqual({ deleted: true });
+    expect(await db.$count(BackInStockSubscription)).toBe(0);
   });
 });
 
 describe('notifyBackInStockSubscribers', () => {
   it('sends emails and marks notified', async () => {
-    prisma.backInStockSubscription.findMany.mockResolvedValue([
-      { id: 's1', email: 'buyer@example.com' },
-    ]);
-    prisma.productVariant.findUnique.mockResolvedValue({
-      id: 'v1',
-      sku: 'SKU-1',
-      product: {},
-    });
+    const variant = await insertVariant({ sku: 'SKU-1' });
+    const subscription = await insertSubscription(variant.id);
     sendBackInStockEmail.mockResolvedValue({ success: true });
-    prisma.backInStockSubscription.update.mockResolvedValue({});
 
-    const result = await notifyBackInStockSubscribers('v1');
+    const result = await notifyBackInStockSubscribers(variant.id);
 
     expect(result.notified).toBe(1);
     expectCalledWith(sendBackInStockEmail, {
       to: 'buyer@example.com',
-      variant: match.objectContaining({ id: 'v1' }),
+      variant: match.objectContaining({ id: variant.id }),
+    });
+    const stored = await db.query.backInStockSubscription.findFirst({
+      where: { id: subscription.id },
+    });
+    expect(stored?.notifiedAt).toBeInstanceOf(Date);
+    expect(await notifyBackInStockSubscribers(variant.id)).toEqual({
+      notified: 0,
     });
   });
 });
@@ -316,9 +304,6 @@ describe('SUBSCRIPTION_STATUSES', () => {
 
 describe('back-in-stock edge cases', () => {
   beforeEach(() => {
-    prisma.backInStockSubscription.findMany.mockReset();
-    prisma.backInStockSubscription.count.mockReset();
-    prisma.productVariant.findUnique.mockReset();
     sendBackInStockEmail.mockReset();
   });
 
@@ -329,9 +314,13 @@ describe('back-in-stock edge cases', () => {
     });
     expect(
       buildSubscriptionWhere({ variantId: 'v1', customerId: 'c1' })
-    ).toEqual({ variantId: 'v1', customerId: 'c1', notifiedAt: null });
+    ).toEqual({
+      variantId: 'v1',
+      customerId: 'c1',
+      notifiedAt: { isNull: true },
+    });
     expect(buildSubscriptionWhere({ status: 'all', q: ' ' })).toEqual({});
-    expect(buildSubscriptionWhere()).toEqual({ notifiedAt: null });
+    expect(buildSubscriptionWhere()).toEqual({ notifiedAt: { isNull: true } });
   });
 
   it('parses a subscribe form without an email or variant', () => {
@@ -386,67 +375,65 @@ describe('back-in-stock edge cases', () => {
     );
   });
 
-  it('lists with raw params and titles subscriptions without a product', async () => {
-    prisma.backInStockSubscription.findMany.mockResolvedValue([
-      { id: 's1', variant: null },
-    ]);
-    prisma.backInStockSubscription.count.mockResolvedValue(1);
+  it('lists with raw params and titles untitled products by id', async () => {
+    const variant = await insertVariant();
+    await insertSubscription(variant.id);
 
     const result = await listBackInStockSubscriptions();
 
-    expect(result.subscriptions[0].productTitle).toBe(null);
+    expect(result.subscriptions[0].productTitle).toBe(
+      variant.productId.slice(0, 8)
+    );
   });
 
   it('loadBackInStockAdminIndexData defaults to pending with the page size', async () => {
-    prisma.backInStockSubscription.findMany.mockResolvedValue([]);
-    prisma.backInStockSubscription.count.mockResolvedValue(0);
+    const variant = await insertVariant();
+    for (let i = 0; i < 6; i += 1) {
+      await insertSubscription(variant.id, { email: `a${i}@example.com` });
+    }
+    await insertSubscription(variant.id, {
+      email: 'done@example.com',
+      notifiedAt: new Date(),
+    });
 
-    await loadBackInStockAdminIndexData({
+    const pending = await loadBackInStockAdminIndexData({
       request: new Request('http://shop.test/admin/back-in-stock?q=a'),
       pageSize: 5,
     });
-    await loadBackInStockAdminIndexData({
+    const all = await loadBackInStockAdminIndexData({
       request: new Request('http://shop.test/admin/back-in-stock?status=all'),
     });
 
-    const [first] = prisma.backInStockSubscription.findMany.mock.calls.map(
-      (call) => call.arguments[0]
-    );
-    expect(first.take).toBe(5);
-    expect(first.where.notifiedAt).toBe(null);
-    const [, second] = prisma.backInStockSubscription.findMany.mock.calls.map(
-      (call) => call.arguments[0]
-    );
-    expect(second.where).toEqual({});
+    expect(pending.subscriptions).toHaveLength(5);
+    expect(pending.total).toBe(6);
+    expect(all.total).toBe(7);
   });
 
   it('notifies nobody without subscriptions or variant, and logs failed emails', async () => {
-    prisma.backInStockSubscription.findMany.mockResolvedValue([]);
     expect(await notifyBackInStockSubscribers('v1')).toEqual({ notified: 0 });
 
-    prisma.backInStockSubscription.findMany.mockResolvedValue([
-      { id: 's1', email: 'a@example.com' },
-      { id: 's2', email: 'b@example.com' },
-    ]);
-    prisma.productVariant.findUnique.mockResolvedValue(null);
-    expect(await notifyBackInStockSubscribers('v1')).toEqual({ notified: 0 });
-
-    prisma.productVariant.findUnique.mockResolvedValue({ id: 'v1' });
+    const variant = await insertVariant();
+    await insertSubscription(variant.id, { email: 'a@example.com' });
+    await insertSubscription(variant.id, { email: 'b@example.com' });
     sendBackInStockEmail
       .mockRejectedValueOnce(new Error('smtp down'))
       .mockResolvedValueOnce(undefined);
-    expect(await notifyBackInStockSubscribers('v1')).toEqual({ notified: 1 });
+    expect(await notifyBackInStockSubscribers(variant.id)).toEqual({
+      notified: 1,
+    });
   });
 
   it('registerBackInStockSubscribers notifies on inventory.restocked', async () => {
     const on = fn();
     registerBackInStockSubscribers({ on });
-    prisma.backInStockSubscription.findMany.mockResolvedValue([]);
+    const variant = await insertVariant();
+    await insertSubscription(variant.id);
+    sendBackInStockEmail.mockResolvedValue(undefined);
 
     const [event, handler] = on.mock.calls[0].arguments;
-    await handler({ variantId: 'v1' });
+    await handler({ variantId: variant.id });
 
     expect(event).toBe('inventory.restocked');
-    expect(prisma.backInStockSubscription.findMany).toHaveBeenCalledTimes(1);
+    expect(sendBackInStockEmail).toHaveBeenCalledTimes(1);
   });
 });
