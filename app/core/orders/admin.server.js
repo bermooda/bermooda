@@ -78,9 +78,8 @@ function buildOrderListWhere({ q, status, customerId } = {}) {
       status && status !== 'all' ? eq(order.status, status) : undefined,
       query
         ? or(
-            // a plain Prisma `contains`: case-sensitive on Postgres
-            containsCondition(order.orderNumber, query, { mode: 'default' }),
-            containsCondition(order.email, query, { mode: 'default' })
+            containsCondition(order.orderNumber, query),
+            containsCondition(order.email, query)
           )
         : undefined
     ) ?? sql`1 = 1`;

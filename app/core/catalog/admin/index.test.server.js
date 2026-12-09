@@ -2,7 +2,6 @@ import { beforeEach, describe, it } from 'node:test';
 
 import { expect } from 'remix/assert';
 
-import { isPostgres } from '#/libs/db/provider/index.server.js';
 import {
   Category,
   ProductCategory,
@@ -110,9 +109,8 @@ describe('catalog admin helpers', () => {
     const search = await loadProductsAdminIndexData({ q: 'shi' });
     expect(search.rows.map((row) => row.id)).toEqual([product.id]);
     expect(search.total).toBe(1);
-    // As with Prisma's `contains`: case-sensitive on Postgres only.
     const upperCase = await loadProductsAdminIndexData({ q: 'SHI' });
-    expect(upperCase.total).toBe(isPostgres() ? 0 : 1);
+    expect(upperCase.total).toBe(1);
   });
 
   it('loadAdminProductEditorData maps the product, translations and slugs', async () => {

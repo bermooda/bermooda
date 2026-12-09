@@ -34,7 +34,7 @@ export async function loadProductsAdminIndexData({
     const slugRows = await db.query.slug.findMany({
       where: {
         entityType: 'product',
-        slug: containsFilter(search, { mode: 'default' }),
+        slug: containsFilter(search),
       },
       columns: { entityId: true },
     });

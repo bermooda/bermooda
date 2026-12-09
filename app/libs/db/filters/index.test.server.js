@@ -25,12 +25,9 @@ describe('text filters', () => {
     expect(equalsFilter('SAVE10')).toEqual({ eq: 'SAVE10' });
   });
 
-  it('uses ILIKE on postgres, and LIKE in the default mode', () => {
+  it('uses ILIKE on postgres', () => {
     process.env.DATABASE_PROVIDER = 'postgresql';
     expect(containsFilter('Summer')).toEqual({ ilike: '%Summer%' });
-    expect(containsFilter('Summer', { mode: 'default' })).toEqual({
-      like: '%Summer%',
-    });
     expect(equalsFilter('SAVE10')).toEqual({ ilike: 'SAVE10' });
   });
 

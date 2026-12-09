@@ -88,29 +88,17 @@ export function whereOf(where) {
  * pattern as it is: `%` and `_` in a search act as wildcards, and Postgres
  * reads `\` as its escape character. The helpers keep that, so searches find
  * what they found before.
- *
- * `mode: 'insensitive'` (the default) matches Prisma's `mode: 'insensitive'`:
- * `ILIKE` on Postgres. `mode: 'default'` matches a plain Prisma `contains`:
- * `LIKE`, case-sensitive on Postgres. SQLite's `LIKE` ignores ASCII case in
- * both modes, as Prisma's did.
- *
- * @typedef {{ mode?: 'insensitive' | 'default' }} MatchOptions
  */
-
-/** @param {MatchOptions} [options] */
-function insensitive({ mode = 'insensitive' } = {}) {
-  return isPostgres() && mode === 'insensitive';
-}
 
 /**
- * A "contains" filter for a text column.
+ * A case-insensitive "contains" filter for a text column: `ILIKE` on
+ * Postgres, `LIKE` on SQLite (case-insensitive for ASCII).
  *
  * @param {string} value
- * @param {MatchOptions} [options]
  */
-export function containsFilter(value, options) {
+export function containsFilter(value) {
   const pattern = `%${value}%`;
-  return insensitive(options) ? { ilike: pattern } : { like: pattern };
+  return isPostgres() ? { ilike: pattern } : { like: pattern };
 }
 
 /**
@@ -128,9 +116,8 @@ export function equalsFilter(value) {
  *
  * @param {import('drizzle-orm').Column} column
  * @param {string} value
- * @param {MatchOptions} [options]
  */
-export function containsCondition(column, value, options) {
+export function containsCondition(column, value) {
   const pattern = `%${value}%`;
-  return insensitive(options) ? ilike(column, pattern) : like(column, pattern);
+  return isPostgres() ? ilike(column, pattern) : like(column, pattern);
 }

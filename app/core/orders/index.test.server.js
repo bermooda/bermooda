@@ -4,7 +4,6 @@ import { beforeEach, describe, it } from 'node:test';
 
 import { expect } from 'remix/assert';
 
-import { isPostgres } from '#/libs/db/provider/index.server.js';
 import {
   Cart,
   CartLine,
@@ -554,8 +553,9 @@ describe('listOrders', () => {
 
     expect(paid.total).toBe(2);
     expect(search.orders.map((order) => order.orderNumber)).toEqual(['ORD-2']);
-    // As with Prisma's `contains`: case-sensitive on Postgres only.
-    expect(lowerCase.total).toBe(isPostgres() ? 0 : 1);
+    expect(lowerCase.orders.map((order) => order.orderNumber)).toEqual([
+      'ORD-2',
+    ]);
     expect(all.total).toBe(3);
   });
 });
