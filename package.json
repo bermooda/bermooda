@@ -53,7 +53,7 @@
     "@sturmfrei/litequu": "^2.0.1",
     "bcryptjs": "^3.0.3",
     "better-auth": "^1.6.26",
-    "nodemailer": "^9.0.5",
+    "nodemailer": "^10.6.5",
     "pdfkit": "^0.19.1",
     "pg": "^8.22.0",
     "pino": "^10.3.1",
@@ -76,6 +76,11 @@
     "oxc-parser": "^0.121.0",
     "oxfmt": "^0.62.0",
     "oxlint": "^1.77.0"
+  },
+  "overrides": {
+    "@prisma/config": {
+      "effect": "^3.22.6"
+    }
   },
   "files": [
     "app",
