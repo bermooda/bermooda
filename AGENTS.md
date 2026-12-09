@@ -43,7 +43,7 @@ bermooda is an open-source ecommerce platform built with Drizzle ORM on SQLite (
 
 The checked-in [`.cursor/environment.json`](.cursor/environment.json) configures the Cloud Agent install step. On each agent startup, Cursor runs [`.cursor/cloud-agent-install.sh`](.cursor/cloud-agent-install.sh), which:
 
-1. Runs `npm install` (the root `.npmrc` sets `legacy-peer-deps`).
+1. Runs `npm install`.
 2. Runs `npm run setup` (creates `.env` / `bermooda.config.js` when missing, `db:migrate`, default theme install).
 
 The install script is idempotent and safe to run repeatedly. To reset the local database, delete `db/dev.db` and re-run `npm run setup`.
