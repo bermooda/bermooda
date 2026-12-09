@@ -4,9 +4,11 @@
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { describe, it } from 'node:test';
 
 import { getAuthTables } from 'better-auth/db';
-import { describe, expect, it } from 'vitest';
+import * as assert from 'remix/assert';
+import { expect } from 'remix/assert';
 
 import { adminAuth } from '#/libs/auth/admin/index.server.js';
 import { customerAuth } from '#/libs/auth/customer/index.server.js';
@@ -100,47 +102,52 @@ function enumsWithValues(values) {
     .map(([name]) => name);
 }
 
-describe.each([
+for (const [label, auth] of [
   ['admin', adminAuth],
   ['customer', customerAuth],
-])('%s Better Auth schema', (_label, auth) => {
-  const tables = Object.values(getAuthTables(auth.options)).filter(
-    // Rate limits live in memory unless storage is "database".
-    (table) =>
-      table.modelName !== 'rateLimit' ||
-      auth.options.rateLimit?.storage === 'database'
-  );
+]) {
+  describe(`${label} Better Auth schema`, () => {
+    const tables = Object.values(getAuthTables(auth.options)).filter(
+      // Rate limits live in memory unless storage is "database".
+      (table) =>
+        table.modelName !== 'rateLimit' ||
+        auth.options.rateLimit?.storage === 'database'
+    );
 
-  it.each(tables.map((table) => [prismaModelName(table.modelName), table]))(
-    'prisma model %s has the fields Better Auth uses',
-    (modelName, table) => {
-      const model = models.get(modelName);
-      expect(model, `model ${modelName}`).toBeDefined();
-      expect(model.has('id'), `${modelName}.id`).toBe(true);
+    for (const [modelName, table] of tables.map((table) => [
+      prismaModelName(table.modelName),
+      table,
+    ])) {
+      it(`prisma model ${modelName} has the fields Better Auth uses`, () => {
+        const model = models.get(modelName);
+        expect(model, `model ${modelName}`).toBeDefined();
+        expect(model.has('id'), `${modelName}.id`).toBe(true);
 
-      for (const [key, attr] of Object.entries(table.fields)) {
-        const name = attr.fieldName ?? key;
-        const label = `${modelName}.${name}`;
-        const field = model.get(name);
-        expect(field, label).toBeDefined();
+        for (const [key, attr] of Object.entries(table.fields)) {
+          const name = attr.fieldName ?? key;
+          const label = `${modelName}.${name}`;
+          const field = model.get(name);
+          expect(field, label).toBeDefined();
 
-        // A list of literals is a string column or a Prisma enum of them.
-        const types = Array.isArray(attr.type)
-          ? ['String', ...enumsWithValues(attr.type)]
-          : PRISMA_TYPES[attr.type];
-        expect(types, `${label} type`).toContain(field.type);
+          // A list of literals is a string column or a Prisma enum of them.
+          const types = Array.isArray(attr.type)
+            ? ['String', ...enumsWithValues(attr.type)]
+            : PRISMA_TYPES[attr.type];
+          expect(types, `${label} type`).toContain(field.type);
 
-        // A field Better Auth may leave out needs a null or a default.
-        if (attr.required === false && attr.defaultValue === undefined) {
-          expect(field.optional || field.hasDefault, `${label} optional`).toBe(
-            true
-          );
+          // A field Better Auth may leave out needs a null or a default.
+          if (attr.required === false && attr.defaultValue === undefined) {
+            expect(
+              field.optional || field.hasDefault,
+              `${label} optional`
+            ).toBe(true);
+          }
+
+          if (field.unique && !attr.unique && !EXTRA_UNIQUE.has(label)) {
+            assert.fail(`${label} is @unique but Better Auth may repeat it`);
+          }
         }
-
-        if (field.unique && !attr.unique && !EXTRA_UNIQUE.has(label)) {
-          expect.fail(`${label} is @unique but Better Auth may repeat it`);
-        }
-      }
+      });
     }
-  );
-});
+  });
+}

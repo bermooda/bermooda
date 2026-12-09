@@ -1,12 +1,14 @@
-import '#/libs/auth/test-setup.server.js';
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'node:test';
 
-import {
+import { expect } from 'remix/assert';
+
+await import('#/libs/auth/test-setup.server.js');
+const {
   buildLoginRedirectUrl,
   getLocalNetworkUrl,
   getTrustedOrigins,
   pickAuthUserContextFields,
-} from '#/libs/auth/shared/index.server.js';
+} = await import('#/libs/auth/shared/index.server.js');
 
 describe('getLocalNetworkUrl', () => {
   it('returns null when no external IPv4 interfaces are available', () => {

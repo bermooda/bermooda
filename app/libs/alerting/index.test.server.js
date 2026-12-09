@@ -1,34 +1,38 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/utils/logger.server.js', () => ({
+import { expect } from 'remix/assert';
+
+import { fn, mockModule } from '#/test/helpers/mock.js';
+
+await mockModule('#/utils/logger.server.js', {
   default: {
-    info: vi.fn(),
-    error: vi.fn(),
-    warn: vi.fn(),
-    debug: vi.fn(),
+    info: fn(),
+    error: fn(),
+    warn: fn(),
+    debug: fn(),
   },
-}));
+});
 
-const telegramSendError = vi.fn(async () => true);
-const telegramSendMessage = vi.fn(async () => true);
+const telegramSendError = fn(async () => true);
+const telegramSendMessage = fn(async () => true);
 
-vi.mock('#/libs/alerting/telegram.server.js', () => ({
-  createTelegramAlertProvider: vi.fn(() => ({
+await mockModule('#/libs/alerting/telegram.server.js', {
+  createTelegramAlertProvider: fn(() => ({
     id: 'telegram',
     name: 'Telegram',
     sendError: telegramSendError,
     sendMessage: telegramSendMessage,
   })),
-}));
+});
 
-import {
+const {
   __resetAlertingRegistry,
   getActiveProvider,
   listProvidersWithDetails,
   registerProvider,
   sendAlertMessage,
   sendErrorAlert,
-} from '#/libs/alerting/index.server.js';
+} = await import('#/libs/alerting/index.server.js');
 
 describe('alerting.server', () => {
   beforeEach(() => {
@@ -65,7 +69,7 @@ describe('alerting.server', () => {
   });
 
   it('uses a custom provider when registered', async () => {
-    const customSendError = vi.fn(async () => true);
+    const customSendError = fn(async () => true);
 
     registerProvider('custom', {
       id: 'custom',
@@ -116,11 +120,11 @@ describe('alerting.server', () => {
   });
 
   it('uses a custom provider for messages when registered', async () => {
-    const customSendMessage = vi.fn(async () => true);
+    const customSendMessage = fn(async () => true);
 
     registerProvider('custom', {
       id: 'custom',
-      sendError: vi.fn(async () => true),
+      sendError: fn(async () => true),
       sendMessage: customSendMessage,
     });
 
@@ -136,7 +140,7 @@ describe('alerting.server', () => {
   it('returns false when the active provider has no sendMessage', async () => {
     registerProvider('errors-only', {
       id: 'errors-only',
-      sendError: vi.fn(async () => true),
+      sendError: fn(async () => true),
     });
 
     process.env.ERROR_ALERT_PROVIDER = 'errors-only';

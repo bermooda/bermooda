@@ -1,23 +1,27 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/utils/logger.server.js', () => ({
+import { expect } from 'remix/assert';
+
+import { fn, mockModule } from '#/test/helpers/mock.js';
+
+await mockModule('#/utils/logger.server.js', {
   default: {
-    info: vi.fn(),
-    error: vi.fn(),
-    warn: vi.fn(),
-    debug: vi.fn(),
+    info: fn(),
+    error: fn(),
+    warn: fn(),
+    debug: fn(),
   },
-}));
+});
 
-vi.mock('#/libs/email/nodemailer.server.js', () => ({
+await mockModule('#/libs/email/nodemailer.server.js', {
   createNodemailerEmailProvider: () => ({
     id: 'nodemailer',
     name: 'Nodemailer (SMTP)',
-    send: vi.fn(async () => ({ success: true, id: 'nm_1' })),
+    send: fn(async () => ({ success: true, id: 'nm_1' })),
   }),
-}));
+});
 
-import {
+const {
   __resetEmailRegistry,
   getActiveProvider,
   getActiveProviderId,
@@ -28,7 +32,7 @@ import {
   sendEmail,
   setActiveProvider,
   unregisterProvider,
-} from '#/libs/email/index.server.js';
+} = await import('#/libs/email/index.server.js');
 
 const sampleMessage = {
   from: 'Shop <noreply@example.com>',
@@ -55,7 +59,7 @@ describe('email registry', () => {
   });
 
   it('lets an email plugin take over as the active provider', async () => {
-    const send = vi.fn(async () => ({ success: true, id: '1' }));
+    const send = fn(async () => ({ success: true, id: '1' }));
     // Ensure builtin is registered first (as at runtime).
     expect(getActiveProviderId()).toBe('nodemailer');
 
@@ -73,8 +77,8 @@ describe('email registry', () => {
   });
 
   it('supports explicit providerId and setActiveProvider', async () => {
-    const resendSend = vi.fn(async () => ({ success: true }));
-    const sendgridSend = vi.fn(async () => ({ success: true }));
+    const resendSend = fn(async () => ({ success: true }));
+    const sendgridSend = fn(async () => ({ success: true }));
 
     registerProvider('resend', {
       id: 'resend',
@@ -89,11 +93,11 @@ describe('email registry', () => {
 
     setActiveProvider('sendgrid');
     await sendEmail(sampleMessage);
-    expect(sendgridSend).toHaveBeenCalledOnce();
+    expect(sendgridSend).toHaveBeenCalledTimes(1);
     expect(resendSend).not.toHaveBeenCalled();
 
     await sendEmail(sampleMessage, { providerId: 'resend' });
-    expect(resendSend).toHaveBeenCalledOnce();
+    expect(resendSend).toHaveBeenCalledTimes(1);
   });
 
   it('unregisters providers and falls back to another active id', () => {
@@ -101,7 +105,7 @@ describe('email registry', () => {
 
     registerProvider(
       'sendgrid',
-      { id: 'sendgrid', name: 'SendGrid', send: vi.fn() },
+      { id: 'sendgrid', name: 'SendGrid', send: fn() },
       { isActive: true }
     );
 

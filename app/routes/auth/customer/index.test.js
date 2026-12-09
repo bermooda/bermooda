@@ -1,10 +1,13 @@
-import '#/libs/auth/test-setup.server.js';
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'node:test';
 
-import { customerAuth } from '#/libs/auth/customer/index.server.js';
-import { checkRateLimit } from '#/libs/rate-limit.server.js';
+import { expect } from 'remix/assert';
 
-import { fetchApp } from '#/test/helpers/router.js';
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+
+await import('#/libs/auth/test-setup.server.js');
+const { customerAuth } = await import('#/libs/auth/customer/index.server.js');
+const { checkRateLimit } = await import('#/libs/rate-limit.server.js');
+const { fetchApp } = await import('#/test/helpers/router.js');
 
 describe('/account/auth/*', () => {
   it('answers every method with the customer Better Auth handler', async () => {
@@ -17,7 +20,7 @@ describe('/account/auth/*', () => {
 
     await expect(get.json()).resolves.toEqual({ session: null });
     expect(post.status).toBe(200);
-    const [request] = customerAuth.handler.mock.calls[1];
+    const [request] = customerAuth.handler.mock.calls[1].arguments;
     expect(request.method).toBe('POST');
     expect(new URL(request.url).pathname).toBe('/account/auth/sign-in/email');
   });
@@ -27,6 +30,6 @@ describe('/account/auth/*', () => {
 
     await fetchApp('/account/auth/get-session');
 
-    expect(checkRateLimit).toHaveBeenCalledWith(expect.any(Request), 'auth');
+    expectCalledWith(checkRateLimit, match.any(Request), 'auth');
   });
 });

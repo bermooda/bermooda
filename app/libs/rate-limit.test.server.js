@@ -1,7 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
 
 import { __resetRateLimits } from '#/utils/rate-limit/index.server.js';
 import { RATE_LIMITS, rateLimitMiddleware } from '#/libs/rate-limit.server.js';
+
+import { fn } from '#/test/helpers/mock.js';
 
 /** @param {string} path @param {string} [ip] */
 function contextFor(path, ip = '203.0.113.7') {
@@ -19,7 +23,7 @@ beforeEach(() => {
 describe('rateLimitMiddleware', () => {
   it('calls the handler until the limit, then answers 429', async () => {
     const middleware = rateLimitMiddleware('setup');
-    const next = vi.fn(async () => new Response('ok'));
+    const next = fn(async () => new Response('ok'));
     const { limit } = RATE_LIMITS.setup;
 
     for (let i = 0; i < limit; i++) {

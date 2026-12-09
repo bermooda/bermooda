@@ -1,10 +1,14 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, it } from 'node:test';
 
-vi.mock('#/libs/error/index.server.js', () => ({
-  handleError: vi.fn(),
-}));
+import { expect } from 'remix/assert';
 
-import {
+import { fn, mockModule } from '#/test/helpers/mock.js';
+
+await mockModule('#/libs/error/index.server.js', {
+  handleError: fn(),
+});
+
+const {
   createDomainErrorMapper,
   jsonListResponse,
   jsonUnexpectedError,
@@ -12,8 +16,8 @@ import {
   parseAdminListPagination,
   parseBooleanQueryParam,
   parseOptionalJsonBody,
-} from '#/libs/api/admin/index.server.js';
-import { handleError } from '#/libs/error/index.server.js';
+} = await import('#/libs/api/admin/index.server.js');
+const { handleError } = await import('#/libs/error/index.server.js');
 
 describe('parseOptionalJsonBody', () => {
   it('returns the default value for empty bodies', async () => {

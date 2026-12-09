@@ -1,38 +1,42 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-const sendMail = vi.fn(async () => ({ messageId: 'nm_abc' }));
-const createTransport = vi.fn(() => ({ sendMail }));
+import { expect } from 'remix/assert';
 
-vi.mock('nodemailer', () => ({
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+const sendMail = fn(async () => ({ messageId: 'nm_abc' }));
+const createTransport = fn(() => ({ sendMail }));
+
+await mockModule('nodemailer', {
   default: {
     createTransport: (...args) => createTransport(...args),
   },
-}));
+});
 
-vi.mock('#/libs/config/index.js', () => ({
+await mockModule('#/libs/config/index.js', {
   default: {
     email: {
       fromNoReply: 'Shop <noreply@example.com>',
       smtp: undefined,
     },
   },
-}));
+});
 
-vi.mock('#/utils/logger.server.js', () => ({
+await mockModule('#/utils/logger.server.js', {
   default: {
-    info: vi.fn(),
-    error: vi.fn(),
-    warn: vi.fn(),
-    debug: vi.fn(),
+    info: fn(),
+    error: fn(),
+    warn: fn(),
+    debug: fn(),
   },
-}));
+});
 
-import config from '#/libs/config/index.js';
-import {
+const { default: config } = await import('#/libs/config/index.js');
+const {
   __resetNodemailerTransporter,
   createNodemailerEmailProvider,
   resolveNodemailerTransportOptions,
-} from '#/libs/email/nodemailer.server.js';
+} = await import('#/libs/email/nodemailer.server.js');
 
 const sampleMessage = {
   from: 'Shop <noreply@example.com>',
@@ -62,7 +66,7 @@ describe('resolveNodemailerTransportOptions', () => {
 
 describe('createNodemailerEmailProvider', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
     __resetNodemailerTransporter();
     config.email.smtp = undefined;
   });
@@ -106,7 +110,7 @@ describe('createNodemailerEmailProvider', () => {
     const provider = createNodemailerEmailProvider();
     await provider.send(sampleMessage);
     await provider.send(sampleMessage);
-    expect(createTransport).toHaveBeenCalledOnce();
+    expect(createTransport).toHaveBeenCalledTimes(1);
     expect(sendMail).toHaveBeenCalledTimes(2);
   });
 });

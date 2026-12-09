@@ -1,41 +1,46 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-const mockJob = vi.hoisted(() => ({
-  process: vi.fn(),
-  on: vi.fn(),
-  add: vi.fn(),
-}));
+import { expect } from 'remix/assert';
 
-const mockQueue = vi.hoisted(() => ({
-  createJob: vi.fn(() => mockJob),
-  close: vi.fn(),
-}));
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
 
-vi.mock('@sturmfrei/litequu', () => ({
+const mockJob = {
+  process: fn(),
+  on: fn(),
+  add: fn(),
+};
+
+const mockQueue = {
+  createJob: fn(() => mockJob),
+  close: fn(),
+};
+
+await mockModule('@sturmfrei/litequu', {
   default: class MockQueue {
     constructor() {
       return mockQueue;
     }
   },
-}));
+});
 
-vi.mock('#/libs/error/index.server.js', () => ({
-  handleError: vi.fn(),
-}));
+await mockModule('#/libs/error/index.server.js', {
+  handleError: fn(),
+});
 
-vi.mock('#/utils/logger.server.js', () => ({
+await mockModule('#/utils/logger.server.js', {
   default: {
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
+    info: fn(),
+    warn: fn(),
+    error: fn(),
   },
-}));
+});
 
-import { handleError } from '#/libs/error/index.server.js';
+const { handleError } = await import('#/libs/error/index.server.js');
 
 describe('defineQueueJob', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
     mockJob.process.mockReset();
     mockJob.on.mockReset();
     mockQueue.createJob.mockClear();
@@ -51,7 +56,7 @@ describe('defineQueueJob', () => {
     });
 
     const { defineQueueJob } = await import('#/libs/queue/client.server.js');
-    const processFn = vi.fn();
+    const processFn = fn();
 
     const job = defineQueueJob('test_job', {
       process: processFn,
@@ -63,7 +68,7 @@ describe('defineQueueJob', () => {
 
     expect(mockQueue.createJob).toHaveBeenCalledWith('test_job');
     expect(mockJob.process).toHaveBeenCalledWith(processFn);
-    expect(mockJob.on).toHaveBeenCalledWith('failed', expect.any(Function));
+    expectCalledWith(mockJob.on, 'failed', match.any(Function));
     expect(job).toBe(mockJob);
 
     const error = new Error('boom');

@@ -1,4 +1,6 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
 
 import {
   containsFilter,

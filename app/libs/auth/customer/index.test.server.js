@@ -1,10 +1,15 @@
-import '#/libs/auth/test-setup.server.js';
 import { readFileSync } from 'node:fs';
+import { beforeEach, describe, it } from 'node:test';
 
-import { beforeEach, describe, expect, it } from 'vitest';
+import { expect } from 'remix/assert';
 
-import logger from '#/utils/logger.server.js';
-import {
+import { fn } from '#/test/helpers/mock.js';
+
+await import('#/libs/auth/test-setup.server.js');
+const { customerAuthTestState } =
+  await import('#/libs/auth/test-setup.server.js');
+const { default: logger } = await import('#/utils/logger.server.js');
+const {
   customerAuth,
   customerAuthHandler,
   customerAuthContext,
@@ -12,9 +17,8 @@ import {
   getCustomerSession,
   notifyCustomerRegistered,
   setOnCustomerRegistered,
-} from '#/libs/auth/customer/index.server.js';
-import { customerAuthTestState } from '#/libs/auth/test-setup.server.js';
-import { checkRateLimit } from '#/libs/rate-limit.server.js';
+} = await import('#/libs/auth/customer/index.server.js');
+const { checkRateLimit } = await import('#/libs/rate-limit.server.js');
 
 /**
  * Runs the middleware the way the router does.
@@ -25,9 +29,9 @@ async function runCustomerAuthMiddleware(url) {
   const values = new Map();
   const context = {
     request: new Request(url),
-    set: vi.fn((key, value) => values.set(key, value)),
+    set: fn((key, value) => values.set(key, value)),
   };
-  const next = vi.fn(async () => new Response('handler'));
+  const next = fn(async () => new Response('handler'));
   const response = await customerAuthMiddleware(context, next);
   return { response, context, next, values };
 }
@@ -35,12 +39,12 @@ async function runCustomerAuthMiddleware(url) {
 describe('customerAuthMiddleware', () => {
   beforeEach(() => {
     customerAuthTestState.sessionImpl.mockReset();
-    vi.mocked(checkRateLimit).mockReset();
+    checkRateLimit.mockReset();
   });
 
   it('answers 429 from the auth rate limit before checking the session', async () => {
     const limited = new Response(null, { status: 429 });
-    vi.mocked(checkRateLimit).mockReturnValue(limited);
+    checkRateLimit.mockReturnValue(limited);
 
     const { response, context, next } = await runCustomerAuthMiddleware(
       'http://localhost:3000/account/orders'
@@ -109,7 +113,7 @@ describe('customerAuthMiddleware', () => {
     );
 
     expect(await response.text()).toBe('handler');
-    expect(next).toHaveBeenCalledOnce();
+    expect(next).toHaveBeenCalledTimes(1);
     expect(values.get(customerAuthContext)).toMatchObject({
       id: 'c1',
       email: 'customer@example.com',
@@ -145,8 +149,8 @@ describe('customerAuth database hooks', () => {
   });
 
   it('invokes injected onCustomerRegistered after user create hook path', async () => {
-    const fn = vi.fn();
-    setOnCustomerRegistered(fn);
+    const callback = fn();
+    setOnCustomerRegistered(callback);
 
     const hook = customerAuth._cfg.databaseHooks.user.create.after;
     await hook({
@@ -155,7 +159,7 @@ describe('customerAuth database hooks', () => {
       name: 'New Customer',
     });
 
-    expect(fn).toHaveBeenCalledWith({
+    expect(callback).toHaveBeenCalledWith({
       customerId: 'cust_1',
       email: 'new@example.com',
       name: 'New Customer',
@@ -163,8 +167,8 @@ describe('customerAuth database hooks', () => {
   });
 
   it('notifyCustomerRegistered maps user fields to the injected callback', async () => {
-    const fn = vi.fn();
-    setOnCustomerRegistered(fn);
+    const callback = fn();
+    setOnCustomerRegistered(callback);
 
     await notifyCustomerRegistered({
       id: 'cust_2',
@@ -172,7 +176,7 @@ describe('customerAuth database hooks', () => {
       name: null,
     });
 
-    expect(fn).toHaveBeenCalledWith({
+    expect(callback).toHaveBeenCalledWith({
       customerId: 'cust_2',
       email: 'other@example.com',
       name: null,

@@ -1,26 +1,30 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/utils/logger.server.js', () => ({
-  default: { error: vi.fn() },
-}));
+import { expect } from 'remix/assert';
 
-vi.mock('#/libs/alerting/index.server.js', () => ({
-  sendErrorAlert: vi.fn(),
-}));
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
 
-import logger from '#/utils/logger.server.js';
-import { sendErrorAlert } from '#/libs/alerting/index.server.js';
-import {
+await mockModule('#/utils/logger.server.js', {
+  default: { error: fn() },
+});
+
+await mockModule('#/libs/alerting/index.server.js', {
+  sendErrorAlert: fn(),
+});
+
+const { default: logger } = await import('#/utils/logger.server.js');
+const { sendErrorAlert } = await import('#/libs/alerting/index.server.js');
+const {
   adminFormErrorMessage,
   handleAdminActionError,
   isDomainError,
   parseAdminSearchParams,
   parseAdminUiPagination,
-} from '#/libs/api/admin-ui/index.server.js';
+} = await import('#/libs/api/admin-ui/index.server.js');
 
 describe('admin-ui helpers', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
   });
 
   it('parseAdminUiPagination normalizes page and limit', () => {
@@ -79,7 +83,7 @@ describe('admin-ui helpers', () => {
 
     expect(() =>
       handleAdminActionError(response, { source: 'admin.test' })
-    ).toThrow(response);
+    ).toThrow((thrown) => thrown === response);
   });
   it('adminFormErrorMessage keeps domain messages and hides the rest', () => {
     const opts = { message: 'Could not save plan.', source: 'test' };

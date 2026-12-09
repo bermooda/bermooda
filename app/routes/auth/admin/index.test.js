@@ -1,10 +1,13 @@
-import '#/libs/auth/test-setup.server.js';
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'node:test';
 
-import { adminAuth } from '#/libs/auth/admin/index.server.js';
-import { checkRateLimit } from '#/libs/rate-limit.server.js';
+import { expect } from 'remix/assert';
 
-import { fetchApp } from '#/test/helpers/router.js';
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+
+await import('#/libs/auth/test-setup.server.js');
+const { adminAuth } = await import('#/libs/auth/admin/index.server.js');
+const { checkRateLimit } = await import('#/libs/rate-limit.server.js');
+const { fetchApp } = await import('#/test/helpers/router.js');
 
 describe('/admin/auth/*', () => {
   it('answers every method with the admin Better Auth handler', async () => {
@@ -17,7 +20,7 @@ describe('/admin/auth/*', () => {
 
     await expect(get.json()).resolves.toEqual({ session: null });
     expect(post.status).toBe(200);
-    const [request] = adminAuth.handler.mock.calls[1];
+    const [request] = adminAuth.handler.mock.calls[1].arguments;
     expect(request.method).toBe('POST');
     expect(new URL(request.url).pathname).toBe('/admin/auth/sign-in/email');
   });
@@ -27,6 +30,6 @@ describe('/admin/auth/*', () => {
 
     await fetchApp('/admin/auth/get-session');
 
-    expect(checkRateLimit).toHaveBeenCalledWith(expect.any(Request), 'auth');
+    expectCalledWith(checkRateLimit, match.any(Request), 'auth');
   });
 });

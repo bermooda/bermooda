@@ -1,51 +1,69 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('resend', () => {
-  class ResendMock {
-    /** @param {string} apiKey */
-    constructor(apiKey) {
-      this.apiKey = apiKey;
-      this.emails = {
-        send: vi.fn(async () => ({ data: { id: 're_abc' }, error: null })),
-      };
+import { expect } from 'remix/assert';
+
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import {
+  clearAllMocks,
+  fn,
+  mockModule,
+  stubGlobal,
+  unstubAllGlobals,
+} from '#/test/helpers/mock.js';
+
+await mockModule(
+  'resend',
+  (() => {
+    class ResendMock {
+      /** @param {string} apiKey */
+      constructor(apiKey) {
+        this.apiKey = apiKey;
+        this.emails = {
+          send: fn(async () => ({ data: { id: 're_abc' }, error: null })),
+        };
+      }
     }
-  }
 
-  return { Resend: ResendMock };
-});
+    return { Resend: ResendMock };
+  })()
+);
 
-vi.mock('@aws-sdk/client-ses', () => {
-  class SendEmailCommand {
-    /** @param {unknown} input */
-    constructor(input) {
-      this.input = input;
+await mockModule(
+  '@aws-sdk/client-ses',
+  (() => {
+    class SendEmailCommand {
+      /** @param {unknown} input */
+      constructor(input) {
+        this.input = input;
+      }
     }
-  }
 
-  class SESClient {
-    /** @param {unknown} config */
-    constructor(config) {
-      this.config = config;
-      this.send = vi.fn(async () => ({ MessageId: 'ses_abc' }));
+    class SESClient {
+      /** @param {unknown} config */
+      constructor(config) {
+        this.config = config;
+        this.send = fn(async () => ({ MessageId: 'ses_abc' }));
+      }
     }
-  }
 
-  return { SESClient, SendEmailCommand };
-});
+    return { SESClient, SendEmailCommand };
+  })()
+);
 
-const { getPluginSettingSecret, getPluginSettingValue } = vi.hoisted(() => ({
-  getPluginSettingSecret: vi.fn(),
-  getPluginSettingValue: vi.fn(),
-}));
+const getPluginSettingSecret = fn();
+const getPluginSettingValue = fn();
 
-vi.mock('#/core/plugins/settings.server.js', () => ({
+await mockModule('#/core/plugins/settings.server.js', {
   getPluginSettingSecret,
   getPluginSettingValue,
-}));
+});
 
-import { createResendEmailProvider } from '#/test/fixtures/email-providers/resend.server.js';
-import { createSendGridEmailProvider } from '#/test/fixtures/email-providers/sendgrid.server.js';
-import { createSesEmailProvider } from '#/test/fixtures/email-providers/ses.server.js';
+const { createResendEmailProvider } =
+  await import('#/test/fixtures/email-providers/resend.server.js');
+const { createSendGridEmailProvider } =
+  await import('#/test/fixtures/email-providers/sendgrid.server.js');
+const { createSesEmailProvider } =
+  await import('#/test/fixtures/email-providers/ses.server.js');
 
 const sampleMessage = {
   from: 'Shop <noreply@example.com>',
@@ -57,10 +75,10 @@ const sampleMessage = {
 
 describe('email provider adapters', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
     getPluginSettingSecret.mockResolvedValue(null);
     getPluginSettingValue.mockResolvedValue(null);
-    vi.unstubAllGlobals();
+    unstubAllGlobals();
   });
 
   it('sends via Resend when API key is set', async () => {
@@ -85,24 +103,25 @@ describe('email provider adapters', () => {
 
   it('sends via SendGrid HTTP API', async () => {
     getPluginSettingSecret.mockResolvedValue('sg_test');
-    const fetchMock = vi.fn(async () => ({
+    const fetchMock = fn(async () => ({
       ok: true,
       status: 202,
       headers: { get: () => 'sg_msg_1' },
       text: async () => '',
     }));
-    vi.stubGlobal('fetch', fetchMock);
+    stubGlobal('fetch', fetchMock);
 
     const provider = createSendGridEmailProvider();
     const result = await provider.send(sampleMessage);
 
     expect(result.success).toBe(true);
     expect(result.id).toBe('sg_msg_1');
-    expect(fetchMock).toHaveBeenCalledWith(
+    expectCalledWith(
+      fetchMock,
       'https://api.sendgrid.com/v3/mail/send',
-      expect.objectContaining({
+      match.objectContaining({
         method: 'POST',
-        headers: expect.objectContaining({
+        headers: match.objectContaining({
           Authorization: 'Bearer sg_test',
         }),
       })
