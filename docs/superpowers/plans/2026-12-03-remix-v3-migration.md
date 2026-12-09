@@ -569,7 +569,7 @@ Phase 6 findings:
 
 **Other repositories.** `theme-default` and `plugin-resend` have no tests (plugin-resend's compatibility test is `app/core/plugins/plugin-resend.test.server.js` here). `bermooda/cli` (Vitest, 23 files in `test/`) and `bermooda/mcp` (Vitest, 2 files) test Node CLIs, not Remix code, so this phase does not move them.
 
-Progress: 7.1 merged (#275). 7.2 merged (#276). 7.3 on branch `claude/hopeful-galileo-btsgs1`.
+Progress: 7.1 merged (#275). 7.2 merged (#276). 7.3 merged (#277). 7.4 on branch `claude/hopeful-galileo-btsgs1`.
 
 - **7.1 (spike).** Gates: lint, 177 files / 1952 tests (Vitest 173 / 1944, `node:test` 4 / 8), build; CI ran both parts.
 - **7.2 (`unit` project, happy-dom).** A codemod (not committed) does the mechanical part: the `vitest` import, `vi.mock` to `mockModule` with the imports after it made dynamic, `vi.fn`, `vi.hoisted`, the renamed matchers, `mock.calls[i][j]`. Hand work is what it flags.
@@ -584,6 +584,12 @@ Progress: 7.1 merged (#275). 7.2 merged (#276). 7.3 on branch `claude/hopeful-ga
   - **ESM exports cannot be spied on** (`vi.spyOn(namespace, 'export')`): the namespace is frozen. The router test mocks `#/ui/page.server.jsx` with a `fn()` that calls the real `renderErrorPage` until a test overrides it.
   - **`stubEnv`/`unstubAllEnvs` and `stubGlobal`/`unstubAllGlobals`** in `#/test/helpers/mock.js` replace Vitest's. `expect(value, message)` (Vitest's message argument) stays: `remix/assert` ignores the second argument.
   - **Gates:** lint, 177 files / 1952 tests (Vitest 128 / 1612, `node:test` 49 / 340), build.
+- **7.4 (`app/libs`, `app/routes/auth`).** 20 test files under `app/libs` (`app/libs/config` moved with the `unit` files in 7.2) and the two `app/routes/auth` tests that share `app/libs/auth/test-setup.server.js`.
+  - **A shared mock setup is imported first, dynamically.** `test-setup.server.js` mocks a dozen modules with top-level `await mockModule(…)`. ESM evaluates a file's static imports in order but does not wait for one with top-level `await` before evaluating its siblings, so a static import of the setup next to static imports of the modules under test loads them unmocked. The tests `await import()` the setup, then the modules under test.
+  - **CommonJS packages (`nodemailer`) are mocked as one `module.exports`.** Node gives `import` the mock's object as `default` and its keys as named exports; a `default` key of the mock is just a property. Importing the real package first (to keep its other exports) also makes a later `mock.module` miss. `mockModule` now reads a CommonJS package's real exports with `require` and merges the overrides, `default` included, into one object.
+  - **Fake timers:** `vi.useFakeTimers()` + `advanceTimersByTime` become `mock.timers.enable({ apis: ['Date', 'setTimeout'] })` + `mock.timers.tick` (`mock.timers.reset()` after each test).
+  - **The codemod treated `#/test/fixtures/*` as safe to import statically;** the email provider fixtures import `#/core/plugins/settings.server.js`, which the test mocks, so they now load after the mocks like any app module.
+  - **Gates:** lint, 177 files / 1952 tests (Vitest 106 / 1487, `node:test` 71 / 465), build.
 
 ---
 
