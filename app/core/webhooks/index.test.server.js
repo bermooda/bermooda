@@ -1,40 +1,47 @@
 // app/core/webhooks/index.test.server.js
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
+
+import { match, matching } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
 
 // ---------------------------------------------------------------------------
 // Mock prisma — must be hoisted before other imports
 // ---------------------------------------------------------------------------
 
-vi.mock('#/libs/prisma.server.js', () => {
-  const webhookSubscription = {
-    create: vi.fn(),
-    findMany: vi.fn(),
-    findUnique: vi.fn(),
-    delete: vi.fn(),
-    update: vi.fn(),
-    count: vi.fn(),
-  };
-  const webhookDelivery = {
-    create: vi.fn(),
-    findMany: vi.fn(),
-  };
-  return { default: { webhookSubscription, webhookDelivery } };
+await mockModule(
+  '#/libs/prisma.server.js',
+  (() => {
+    const webhookSubscription = {
+      create: fn(),
+      findMany: fn(),
+      findUnique: fn(),
+      delete: fn(),
+      update: fn(),
+      count: fn(),
+    };
+    const webhookDelivery = {
+      create: fn(),
+      findMany: fn(),
+    };
+    return { default: { webhookSubscription, webhookDelivery } };
+  })()
+);
+
+await mockModule('#/utils/logger.server.js', {
+  default: { info: fn(), warn: fn(), error: fn() },
 });
 
-vi.mock('#/utils/logger.server.js', () => ({
-  default: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}));
+await mockModule('#/core/webhooks/job.server.js', {
+  queueWebhookDelivery: fn(),
+});
 
-vi.mock('#/core/webhooks/job.server.js', () => ({
-  queueWebhookDelivery: vi.fn(),
-}));
-
-import prisma from '#/libs/prisma.server.js';
-import { DOMAIN_EVENT_WILDCARD } from '#/core/events/names/index.js';
-import { queueWebhookDelivery } from '#/core/webhooks/job.server.js';
-
-import {
+const { default: prisma } = await import('#/libs/prisma.server.js');
+const { DOMAIN_EVENT_WILDCARD } = await import('#/core/events/names/index.js');
+const { queueWebhookDelivery } = await import('#/core/webhooks/job.server.js');
+const {
   buildWebhookDispatchPayload,
   createSubscription,
   deleteSubscription,
@@ -48,10 +55,10 @@ import {
   subscriptionMatchesEvent,
   updateSubscription,
   validateSubscriptionEvents,
-} from './index.server.js';
+} = await import('./index.server.js');
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  clearAllMocks();
 });
 
 // ---------------------------------------------------------------------------
@@ -100,13 +107,13 @@ describe('validateSubscriptionEvents', () => {
 
   it('throws EVENTS_REQUIRED for empty arrays', () => {
     expect(() => validateSubscriptionEvents([])).toThrow(
-      expect.objectContaining({ code: 'EVENTS_REQUIRED' })
+      matching(match.objectContaining({ code: 'EVENTS_REQUIRED' }))
     );
   });
 
   it('throws EVENTS_INVALID for unknown events', () => {
     expect(() => validateSubscriptionEvents(['cart.created'])).toThrow(
-      expect.objectContaining({ code: 'EVENTS_INVALID' })
+      matching(match.objectContaining({ code: 'EVENTS_INVALID' }))
     );
   });
 });
@@ -180,7 +187,7 @@ describe('createSubscription', () => {
     expect(result.id).toBe('sub-1');
     expect(result.events).toEqual(['order.created']);
     expect(result.active).toBe(true);
-    expect(prisma.webhookSubscription.create).toHaveBeenCalledOnce();
+    expect(prisma.webhookSubscription.create).toHaveBeenCalledTimes(1);
   });
 
   it('throws URL_REQUIRED when url is empty', async () => {
@@ -314,7 +321,7 @@ describe('dispatchWebhookEvent', () => {
 
     await dispatchWebhookEvent('order.created', { orderId: '123' });
 
-    expect(prisma.webhookDelivery.create).toHaveBeenCalledOnce();
+    expect(prisma.webhookDelivery.create).toHaveBeenCalledTimes(1);
     expect(queueWebhookDelivery).toHaveBeenCalledWith({
       deliveryId: 'delivery-1',
     });

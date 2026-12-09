@@ -1,42 +1,45 @@
 // app/core/wishlists/index.test.server.js
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/libs/prisma.server.js', () => ({
+import { expect } from 'remix/assert';
+
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+await mockModule('#/libs/prisma.server.js', {
   default: {
     wishlist: {
-      findFirst: vi.fn(),
-      create: vi.fn(),
+      findFirst: fn(),
+      create: fn(),
     },
     wishlistItem: {
-      upsert: vi.fn(),
-      deleteMany: vi.fn(),
-      delete: vi.fn(),
-      findUnique: vi.fn(),
-      findMany: vi.fn(),
-      count: vi.fn(),
+      upsert: fn(),
+      deleteMany: fn(),
+      delete: fn(),
+      findUnique: fn(),
+      findMany: fn(),
+      count: fn(),
     },
-    productVariant: { findUnique: vi.fn() },
+    productVariant: { findUnique: fn() },
   },
-}));
+});
 
-vi.mock('#/core/catalog/translations.server.js', () => ({
-  loadProductTitleMap: vi.fn(),
-  loadProductSlugMap: vi.fn(),
-}));
+await mockModule('#/core/catalog/translations.server.js', {
+  loadProductTitleMap: fn(),
+  loadProductSlugMap: fn(),
+});
 
-vi.mock('#/core/customers/index.server.js', () => ({
-  getCustomer: vi.fn(),
-}));
+await mockModule('#/core/customers/index.server.js', {
+  getCustomer: fn(),
+});
 
-import prisma from '#/libs/prisma.server.js';
-import { containsFilter } from '#/libs/prisma/filters/index.server.js';
-import {
-  loadProductSlugMap,
-  loadProductTitleMap,
-} from '#/core/catalog/translations.server.js';
-import { getCustomer } from '#/core/customers/index.server.js';
-import {
+const { default: prisma } = await import('#/libs/prisma.server.js');
+const { containsFilter } =
+  await import('#/libs/prisma/filters/index.server.js');
+const { loadProductSlugMap, loadProductTitleMap } =
+  await import('#/core/catalog/translations.server.js');
+const { getCustomer } = await import('#/core/customers/index.server.js');
+const {
   addToWishlist,
   buildWishlistItemWhere,
   deleteWishlistItem,
@@ -53,10 +56,10 @@ import {
   parseWishlistMutationInput,
   removeFromWishlist,
   serializeWishlistItem,
-} from '#/core/wishlists/index.server.js';
+} = await import('#/core/wishlists/index.server.js');
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  clearAllMocks();
   loadProductTitleMap.mockResolvedValue(new Map());
   loadProductSlugMap.mockResolvedValue(new Map());
 });

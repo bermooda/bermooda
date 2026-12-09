@@ -1,28 +1,31 @@
 // app/core/settings/index.test.server.js
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/libs/prisma.server.js', () => ({
+import { expect } from 'remix/assert';
+
+import { expectCalledWith, expectEqual, match } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+await mockModule('#/libs/prisma.server.js', {
   default: {
     setting: {
-      findUnique: vi.fn(),
-      upsert: vi.fn(),
+      findUnique: fn(),
+      upsert: fn(),
     },
   },
-}));
+});
 
-vi.mock('#/utils/cache/index.server.js', () => ({
-  getCachedResult: vi.fn(async (_k, cb) => cb()),
-  invalidateCacheKey: vi.fn(),
-}));
+await mockModule('#/utils/cache/index.server.js', {
+  getCachedResult: fn(async (_k, cb) => cb()),
+  invalidateCacheKey: fn(),
+});
 
-import {
-  getCachedResult,
-  invalidateCacheKey,
-} from '#/utils/cache/index.server.js';
-import prisma from '#/libs/prisma.server.js';
-import { SETTING_DEFAULTS } from '#/core/settings/defaults.js';
-import {
+const { getCachedResult, invalidateCacheKey } =
+  await import('#/utils/cache/index.server.js');
+const { default: prisma } = await import('#/libs/prisma.server.js');
+const { SETTING_DEFAULTS } = await import('#/core/settings/defaults.js');
+const {
   applyAdminSettingsPatch,
   get,
   getAdminSettingsSnapshot,
@@ -35,10 +38,10 @@ import {
   seedDefaults,
   set,
   setMany,
-} from '#/core/settings/index.server.js';
+} = await import('#/core/settings/index.server.js');
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  clearAllMocks();
 });
 
 describe('get', () => {
@@ -50,9 +53,10 @@ describe('get', () => {
 
     const result = await get('defaultCurrency');
 
-    expect(getCachedResult).toHaveBeenCalledWith(
+    expectCalledWith(
+      getCachedResult,
       'setting:defaultCurrency',
-      expect.any(Function)
+      match.any(Function)
     );
     expect(result).toBe('USD');
   });
@@ -240,10 +244,11 @@ describe('applyAdminSettingsPatch', () => {
       values: { shopName: 'Acme', contactEmail: 'hello@example.com' },
     });
 
-    expect(prisma.setting.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
+    expectCalledWith(
+      prisma.setting.upsert,
+      match.objectContaining({
         where: { key: 'shopName' },
-        create: expect.objectContaining({ value: '"Acme"' }),
+        create: match.objectContaining({ value: '"Acme"' }),
       })
     );
   });
@@ -260,13 +265,15 @@ describe('seedDefaults', () => {
       Object.keys(SETTING_DEFAULTS).length
     );
 
-    const keys = prisma.setting.upsert.mock.calls.map((c) => c[0].where.key);
-    expect(keys).toEqual(expect.arrayContaining(Object.keys(SETTING_DEFAULTS)));
+    const keys = prisma.setting.upsert.mock.calls.map(
+      (c) => c.arguments[0].where.key
+    );
+    expectEqual(keys, match.arrayContaining(Object.keys(SETTING_DEFAULTS)));
 
     const currencyCall = prisma.setting.upsert.mock.calls.find(
-      (c) => c[0].where.key === 'defaultCurrency'
+      (c) => c.arguments[0].where.key === 'defaultCurrency'
     );
-    expect(currencyCall[0].create.value).toBe('"USD"');
+    expect(currencyCall.arguments[0].create.value).toBe('"USD"');
   });
 
   it('skips keys that already exist', async () => {
@@ -284,7 +291,9 @@ describe('seedDefaults', () => {
       Object.keys(SETTING_DEFAULTS).length - 1
     );
 
-    const keys = prisma.setting.upsert.mock.calls.map((c) => c[0].where.key);
+    const keys = prisma.setting.upsert.mock.calls.map(
+      (c) => c.arguments[0].where.key
+    );
     expect(keys).not.toContain('defaultCurrency');
   });
 });

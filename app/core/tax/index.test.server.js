@@ -1,16 +1,18 @@
 // app/core/tax/index.test.server.js
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-const { mockSettingsGet } = vi.hoisted(() => ({
-  mockSettingsGet: vi.fn(),
-}));
+import { expect } from 'remix/assert';
 
-vi.mock('#/core/settings/index.server.js', () => ({
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+const mockSettingsGet = fn();
+
+await mockModule('#/core/settings/index.server.js', {
   get: mockSettingsGet,
-}));
+});
 
-import {
+const {
   _registry,
   computeActiveTax,
   computeTax,
@@ -21,7 +23,7 @@ import {
   registerProvider,
   resolveRegionRate,
   simplePercentProvider,
-} from '#/core/tax/index.server.js';
+} = await import('#/core/tax/index.server.js');
 
 function makeAddress(country, state) {
   return state ? { country, state } : { country };
@@ -41,11 +43,11 @@ function mockTaxSettings({
 describe('tax registry', () => {
   beforeEach(() => {
     _registry.clear();
-    vi.clearAllMocks();
+    clearAllMocks();
   });
 
   it('registerProvider + getProvider returns the same provider object', () => {
-    const provider = { compute: vi.fn() };
+    const provider = { compute: fn() };
     registerProvider('my_tax', provider);
     expect(getProvider('my_tax')).toBe(provider);
   });
@@ -58,7 +60,7 @@ describe('tax registry', () => {
 
   it('computeTax delegates to named provider and passes vatId through', async () => {
     const provider = {
-      compute: vi.fn().mockResolvedValue({ taxCents: 100, rate: 0.1 }),
+      compute: fn().mockResolvedValue({ taxCents: 100, rate: 0.1 }),
     };
     registerProvider('test_tax', provider);
 
@@ -72,7 +74,7 @@ describe('tax registry', () => {
 
     const result = await computeTax('test_tax', params);
 
-    expect(provider.compute).toHaveBeenCalledOnce();
+    expect(provider.compute).toHaveBeenCalledTimes(1);
     expect(provider.compute).toHaveBeenCalledWith(params);
     expect(result).toEqual({ taxCents: 100, rate: 0.1, provider: 'test_tax' });
   });
@@ -122,7 +124,7 @@ describe('computeTaxCents', () => {
 
 describe('simplePercentProvider.compute', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
   });
 
   it('exclusive mode: taxCents = Math.round(base * rate)', async () => {
@@ -241,12 +243,12 @@ describe('simplePercentProvider.compute', () => {
 describe('computeActiveTax', () => {
   beforeEach(() => {
     _registry.clear();
-    vi.clearAllMocks();
+    clearAllMocks();
   });
 
   it('reads tax.provider setting and uses that provider', async () => {
     const customProvider = {
-      compute: vi.fn().mockResolvedValue({ taxCents: 200, rate: 0.2 }),
+      compute: fn().mockResolvedValue({ taxCents: 200, rate: 0.2 }),
     };
     registerProvider('custom_tax', customProvider);
 

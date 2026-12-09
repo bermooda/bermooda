@@ -1,6 +1,11 @@
 // app/core/storage/client.test.server.js
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
+
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import { fn, importFresh } from '#/test/helpers/mock.js';
 
 // We test client.server.js directly (index.test.server.js mocks it away).
 // Mock fetch at the global level so no real network calls happen.
@@ -16,7 +21,7 @@ beforeEach(() => {
   process.env.STORAGE_PUBLIC_URL = 'https://cdn.example.com';
 
   // Mock global fetch
-  globalThis.fetch = vi.fn();
+  globalThis.fetch = fn();
 });
 
 afterEach(() => {
@@ -54,14 +59,15 @@ describe('putObject', () => {
   it('throws Storage not configured error when env vars are missing', async () => {
     // Create a fresh module context by using a direct test
     // The module reads env at load time, so we test the throw path
-    // by unsetting vars and reimporting with vi.resetModules
-    vi.resetModules();
+    // by unsetting vars and importing a fresh instance
     delete process.env.STORAGE_ENDPOINT;
     delete process.env.STORAGE_BUCKET;
     delete process.env.STORAGE_ACCESS_KEY;
     delete process.env.STORAGE_SECRET_KEY;
 
-    const { putObject } = await import('#/core/storage/client/index.server.js');
+    const { putObject } = await importFresh(
+      '#/core/storage/client/index.server.js'
+    );
 
     await expect(
       putObject('key', Buffer.from('data'), 'image/jpeg')
@@ -69,42 +75,45 @@ describe('putObject', () => {
   });
 
   it('makes a PUT request with correct URL and headers when configured', async () => {
-    vi.resetModules();
     process.env.STORAGE_ENDPOINT = 'https://s3.example.com';
     process.env.STORAGE_BUCKET = 'my-bucket';
     process.env.STORAGE_ACCESS_KEY = 'key';
     process.env.STORAGE_SECRET_KEY = 'secret';
     process.env.STORAGE_PUBLIC_URL = 'https://cdn.example.com';
 
-    globalThis.fetch = vi.fn().mockResolvedValue({ ok: true });
+    globalThis.fetch = fn().mockResolvedValue({ ok: true });
 
-    const { putObject } = await import('#/core/storage/client/index.server.js');
+    const { putObject } = await importFresh(
+      '#/core/storage/client/index.server.js'
+    );
 
     await putObject('media/test.jpg', Buffer.from('data'), 'image/jpeg');
 
-    expect(globalThis.fetch).toHaveBeenCalledWith(
+    expectCalledWith(
+      globalThis.fetch,
       'https://s3.example.com/my-bucket/media/test.jpg',
-      expect.objectContaining({
+      match.objectContaining({
         method: 'PUT',
-        headers: expect.objectContaining({ 'Content-Type': 'image/jpeg' }),
+        headers: match.objectContaining({ 'Content-Type': 'image/jpeg' }),
       })
     );
   });
 
   it('throws when fetch response is not ok', async () => {
-    vi.resetModules();
     process.env.STORAGE_ENDPOINT = 'https://s3.example.com';
     process.env.STORAGE_BUCKET = 'my-bucket';
     process.env.STORAGE_ACCESS_KEY = 'key';
     process.env.STORAGE_SECRET_KEY = 'secret';
 
-    globalThis.fetch = vi.fn().mockResolvedValue({
+    globalThis.fetch = fn().mockResolvedValue({
       ok: false,
       status: 403,
       statusText: 'Forbidden',
     });
 
-    const { putObject } = await import('#/core/storage/client/index.server.js');
+    const { putObject } = await importFresh(
+      '#/core/storage/client/index.server.js'
+    );
 
     await expect(
       putObject('key', Buffer.from('data'), 'image/jpeg')
@@ -114,14 +123,14 @@ describe('putObject', () => {
 
 describe('deleteObject', () => {
   it('throws Storage not configured error when env vars are missing', async () => {
-    vi.resetModules();
     delete process.env.STORAGE_ENDPOINT;
     delete process.env.STORAGE_BUCKET;
     delete process.env.STORAGE_ACCESS_KEY;
     delete process.env.STORAGE_SECRET_KEY;
 
-    const { deleteObject } =
-      await import('#/core/storage/client/index.server.js');
+    const { deleteObject } = await importFresh(
+      '#/core/storage/client/index.server.js'
+    );
 
     await expect(deleteObject('media/old.jpg')).rejects.toThrow(
       /Storage is not configured/
@@ -129,55 +138,56 @@ describe('deleteObject', () => {
   });
 
   it('makes a DELETE request when configured', async () => {
-    vi.resetModules();
     process.env.STORAGE_ENDPOINT = 'https://s3.example.com';
     process.env.STORAGE_BUCKET = 'my-bucket';
     process.env.STORAGE_ACCESS_KEY = 'key';
     process.env.STORAGE_SECRET_KEY = 'secret';
 
-    globalThis.fetch = vi.fn().mockResolvedValue({ ok: true });
+    globalThis.fetch = fn().mockResolvedValue({ ok: true });
 
-    const { deleteObject } =
-      await import('#/core/storage/client/index.server.js');
+    const { deleteObject } = await importFresh(
+      '#/core/storage/client/index.server.js'
+    );
 
     await deleteObject('media/old.jpg');
 
-    expect(globalThis.fetch).toHaveBeenCalledWith(
+    expectCalledWith(
+      globalThis.fetch,
       'https://s3.example.com/my-bucket/media/old.jpg',
-      expect.objectContaining({ method: 'DELETE' })
+      match.objectContaining({ method: 'DELETE' })
     );
   });
 
   it('does not throw when response status is 404 (already deleted)', async () => {
-    vi.resetModules();
     process.env.STORAGE_ENDPOINT = 'https://s3.example.com';
     process.env.STORAGE_BUCKET = 'my-bucket';
     process.env.STORAGE_ACCESS_KEY = 'key';
     process.env.STORAGE_SECRET_KEY = 'secret';
 
-    globalThis.fetch = vi.fn().mockResolvedValue({ ok: false, status: 404 });
+    globalThis.fetch = fn().mockResolvedValue({ ok: false, status: 404 });
 
-    const { deleteObject } =
-      await import('#/core/storage/client/index.server.js');
+    const { deleteObject } = await importFresh(
+      '#/core/storage/client/index.server.js'
+    );
 
     await expect(deleteObject('media/gone.jpg')).resolves.toBeUndefined();
   });
 
   it('throws when DELETE response is not ok and not 404', async () => {
-    vi.resetModules();
     process.env.STORAGE_ENDPOINT = 'https://s3.example.com';
     process.env.STORAGE_BUCKET = 'my-bucket';
     process.env.STORAGE_ACCESS_KEY = 'key';
     process.env.STORAGE_SECRET_KEY = 'secret';
 
-    globalThis.fetch = vi.fn().mockResolvedValue({
+    globalThis.fetch = fn().mockResolvedValue({
       ok: false,
       status: 500,
       statusText: 'Server Error',
     });
 
-    const { deleteObject } =
-      await import('#/core/storage/client/index.server.js');
+    const { deleteObject } = await importFresh(
+      '#/core/storage/client/index.server.js'
+    );
 
     await expect(deleteObject('media/file.jpg')).rejects.toThrow(
       /Storage DELETE failed: 500 Server Error/

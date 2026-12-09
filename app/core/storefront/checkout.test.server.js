@@ -1,61 +1,62 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/libs/auth/customer/index.server.js', () => ({
-  getCustomerSession: vi.fn().mockResolvedValue(null),
-}));
-vi.mock('#/libs/error/index.server.js', () => ({
-  handleError: vi.fn(() => ({ error: 'handled' })),
-}));
-vi.mock('#/core/address-validation/index.server.js', () => ({
-  normalizeAddressForSession: vi.fn(),
-}));
-vi.mock('#/core/cart/index.server.js', () => ({
-  getCart: vi.fn(),
-}));
-vi.mock('#/core/checkout/index.server.js', () => ({
-  buildComputeTotalsParams: vi.fn(),
-  createCheckoutSession: vi.fn(),
-  getCheckoutSession: vi.fn(),
-  linkCheckoutCustomer: vi.fn(),
-  normaliseCheckoutSessionForDisplay: vi.fn(),
-  parseCheckoutSessionFields: vi.fn(),
-  updateCheckoutSession: vi.fn(),
-}));
-vi.mock('#/core/checkout/storefront.server.js', () => ({
-  buildCheckoutPayload: vi.fn(() => ({ shippingOptionId: 'standard' })),
-  buildSessionUpdateData: vi.fn(),
-  loadCheckoutDisplayData: vi.fn(),
-  persistCheckoutSessionForPlaceOrder: vi.fn(),
-  resolveCheckoutPlaceOrderResult: vi.fn(),
-}));
-vi.mock('#/core/checkout/totals.server.js', () => ({
-  computeTotals: vi.fn(),
-}));
-vi.mock('#/core/orders/index.server.js', () => ({
-  getOrderByOrderNumber: vi.fn(),
-}));
-vi.mock('#/core/shipping/index.server.js', () => ({
-  getAllQuotes: vi.fn(),
-}));
-vi.mock('#/core/storefront/page-context.server.js', () => ({
-  loadStorefrontPageContext: vi.fn().mockResolvedValue({
+import { expect } from 'remix/assert';
+
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+await mockModule('#/libs/error/index.server.js', {
+  handleError: fn(() => ({ error: 'handled' })),
+});
+await mockModule('#/libs/auth/customer/index.server.js', {
+  getCustomerSession: fn().mockResolvedValue(null),
+});
+await mockModule('#/core/address-validation/index.server.js', {
+  normalizeAddressForSession: fn(),
+});
+await mockModule('#/core/cart/index.server.js', {
+  getCart: fn(),
+});
+await mockModule('#/core/shipping/index.server.js', {
+  getAllQuotes: fn(),
+});
+await mockModule('#/core/checkout/totals.server.js', {
+  computeTotals: fn(),
+});
+await mockModule('#/core/checkout/index.server.js', {
+  buildComputeTotalsParams: fn(),
+  createCheckoutSession: fn(),
+  getCheckoutSession: fn(),
+  linkCheckoutCustomer: fn(),
+  normaliseCheckoutSessionForDisplay: fn(),
+  parseCheckoutSessionFields: fn(),
+  updateCheckoutSession: fn(),
+});
+await mockModule('#/core/checkout/storefront.server.js', {
+  buildCheckoutPayload: fn(() => ({ shippingOptionId: 'standard' })),
+  buildSessionUpdateData: fn(),
+  loadCheckoutDisplayData: fn(),
+  persistCheckoutSessionForPlaceOrder: fn(),
+  resolveCheckoutPlaceOrderResult: fn(),
+});
+await mockModule('#/core/orders/index.server.js', {
+  getOrderByOrderNumber: fn(),
+});
+await mockModule('#/core/storefront/page-context.server.js', {
+  loadStorefrontPageContext: fn().mockResolvedValue({
     themeId: 'default',
     locale: 'en',
     currency: 'USD',
   }),
-}));
+});
 
-import { handleError } from '#/libs/error/index.server.js';
-import { getCheckoutSession } from '#/core/checkout/index.server.js';
-import {
-  buildSessionUpdateData,
-  resolveCheckoutPlaceOrderResult,
-} from '#/core/checkout/storefront.server.js';
-import { getOrderByOrderNumber } from '#/core/orders/index.server.js';
-import {
-  checkoutPageAction,
-  loadThankYouPage,
-} from '#/core/storefront/checkout.server.js';
+const { handleError } = await import('#/libs/error/index.server.js');
+const { getCheckoutSession } = await import('#/core/checkout/index.server.js');
+const { buildSessionUpdateData, resolveCheckoutPlaceOrderResult } =
+  await import('#/core/checkout/storefront.server.js');
+const { getOrderByOrderNumber } = await import('#/core/orders/index.server.js');
+const { checkoutPageAction, loadThankYouPage } =
+  await import('#/core/storefront/checkout.server.js');
 
 function placeOrderRequest() {
   const form = new FormData();
@@ -69,7 +70,7 @@ function placeOrderRequest() {
 
 describe('checkoutPageAction', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
     getCheckoutSession.mockResolvedValue({ id: 'sess_1', cart: {} });
     buildSessionUpdateData.mockResolvedValue({
       hasAddress: true,
@@ -94,9 +95,10 @@ describe('checkoutPageAction', () => {
 
     const result = await checkoutPageAction({ request: placeOrderRequest() });
 
-    expect(handleError).toHaveBeenCalledWith(
-      expect.any(Error),
-      expect.objectContaining({ source: 'storefront.checkout.placeOrder' })
+    expectCalledWith(
+      handleError,
+      match.any(Error),
+      match.objectContaining({ source: 'storefront.checkout.placeOrder' })
     );
     expect(result).toEqual({ error: 'handled' });
   });
@@ -104,7 +106,7 @@ describe('checkoutPageAction', () => {
 
 describe('loadThankYouPage', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
   });
 
   it('returns order and clears checkout session cookie', async () => {

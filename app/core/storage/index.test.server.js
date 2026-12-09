@@ -1,26 +1,30 @@
 // app/core/storage/index.test.server.js
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/core/storage/client/index.server.js', () => ({
-  putObject: vi.fn(),
-  getObjectUrl: vi.fn(),
-  deleteObject: vi.fn(),
-  isStorageConfigured: vi.fn(),
-}));
+import { expect } from 'remix/assert';
 
-vi.mock('#/libs/prisma.server.js', () => ({
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+await mockModule('#/core/storage/client/index.server.js', {
+  putObject: fn(),
+  getObjectUrl: fn(),
+  deleteObject: fn(),
+  isStorageConfigured: fn(),
+});
+
+await mockModule('#/libs/prisma.server.js', {
   default: {
     media: {
-      create: vi.fn(),
-      findUnique: vi.fn(),
-      delete: vi.fn(),
+      create: fn(),
+      findUnique: fn(),
+      delete: fn(),
     },
   },
-}));
+});
 
-import prisma from '#/libs/prisma.server.js';
-import {
+const { default: prisma } = await import('#/libs/prisma.server.js');
+const {
   putObject,
   getObjectUrl,
   deleteObject,
@@ -33,7 +37,7 @@ import {
   getMedia,
   deleteMedia,
   loadStorageStatus,
-} from '#/core/storage/index.server.js';
+} = await import('#/core/storage/index.server.js');
 
 function makeFile({
   name = 'photo.jpg',
@@ -43,7 +47,7 @@ function makeFile({
   return {
     name,
     type,
-    arrayBuffer: vi.fn().mockResolvedValue(Buffer.from(content)),
+    arrayBuffer: fn().mockResolvedValue(Buffer.from(content)),
   };
 }
 
@@ -61,7 +65,7 @@ describe('parseUploadFileInput', () => {
 
 describe('uploadMedia', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
     putObject.mockResolvedValue('https://cdn.example.com/media/key.jpg');
   });
 
@@ -69,8 +73,8 @@ describe('uploadMedia', () => {
     const file = makeFile({ name: 'photo.jpg', type: 'image/jpeg' });
     await uploadMedia(file);
 
-    expect(putObject).toHaveBeenCalledOnce();
-    const [key, body, contentType] = putObject.mock.calls[0];
+    expect(putObject).toHaveBeenCalledTimes(1);
+    const [key, body, contentType] = putObject.mock.calls[0].arguments;
     expect(key).toMatch(/^media\/\d+-[a-z0-9]+\.jpg$/);
     expect(body).toBeInstanceOf(Buffer);
     expect(contentType).toBe('image/jpeg');
@@ -93,7 +97,7 @@ describe('uploadMedia', () => {
 
 describe('createMediaRecord', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
   });
 
   it('persists all upload fields including variantsJson', async () => {
@@ -137,7 +141,7 @@ describe('createMediaRecord', () => {
 
 describe('uploadAndCreateMedia', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
     putObject.mockResolvedValue('https://cdn.example.com/media/key.jpg');
     prisma.media.create.mockResolvedValue({
       id: 'media_1',
@@ -155,15 +159,15 @@ describe('uploadAndCreateMedia', () => {
 
   it('uploads and persists a media record', async () => {
     const result = await uploadAndCreateMedia(makeFile());
-    expect(putObject).toHaveBeenCalledOnce();
-    expect(prisma.media.create).toHaveBeenCalledOnce();
+    expect(putObject).toHaveBeenCalledTimes(1);
+    expect(prisma.media.create).toHaveBeenCalledTimes(1);
     expect(result.id).toBe('media_1');
   });
 });
 
 describe('getMedia', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
   });
 
   it('throws NOT_FOUND when media is missing', async () => {
@@ -176,7 +180,7 @@ describe('getMedia', () => {
 
 describe('deleteMedia', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
     isStorageConfigured.mockReturnValue(true);
     deleteObject.mockResolvedValue(undefined);
   });
@@ -203,7 +207,7 @@ describe('deleteMedia', () => {
 
 describe('deleteStoredObjects', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
     deleteObject.mockResolvedValue(undefined);
   });
 

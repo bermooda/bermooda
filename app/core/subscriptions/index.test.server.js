@@ -1,43 +1,48 @@
 // app/core/subscriptions/index.test.server.js
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/libs/prisma.server.js', () => ({
+import { expect } from 'remix/assert';
+
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+await mockModule('#/libs/prisma.server.js', {
   default: {
     subscriptionPlan: {
-      findMany: vi.fn(),
-      findUnique: vi.fn(),
-      count: vi.fn(),
-      create: vi.fn(),
-      update: vi.fn(),
+      findMany: fn(),
+      findUnique: fn(),
+      count: fn(),
+      create: fn(),
+      update: fn(),
     },
     subscription: {
-      findMany: vi.fn(),
-      findUnique: vi.fn(),
-      count: vi.fn(),
-      create: vi.fn(),
-      update: vi.fn(),
+      findMany: fn(),
+      findUnique: fn(),
+      count: fn(),
+      create: fn(),
+      update: fn(),
     },
-    productVariant: { findUnique: vi.fn() },
-    customer: { findUnique: vi.fn() },
+    productVariant: { findUnique: fn() },
+    customer: { findUnique: fn() },
   },
-}));
+});
 
-vi.mock('#/utils/logger.server.js', () => ({
-  default: { info: vi.fn(), error: vi.fn() },
-}));
+await mockModule('#/utils/logger.server.js', {
+  default: { info: fn(), error: fn() },
+});
 
-vi.mock('#/core/inventory/index.server.js', () => ({
-  listRecentVariantsForInventory: vi.fn(),
-}));
+await mockModule('#/core/inventory/index.server.js', {
+  listRecentVariantsForInventory: fn(),
+});
 
-vi.mock('#/core/catalog/translations.server.js', () => ({
-  loadProductTitleMap: vi.fn(),
-}));
+await mockModule('#/core/catalog/translations.server.js', {
+  loadProductTitleMap: fn(),
+});
 
-import prisma from '#/libs/prisma.server.js';
-import { loadProductTitleMap } from '#/core/catalog/translations.server.js';
-import {
+const { default: prisma } = await import('#/libs/prisma.server.js');
+const { loadProductTitleMap } =
+  await import('#/core/catalog/translations.server.js');
+const {
   buildPlanWhere,
   buildSubscriptionWhere,
   cancelSubscription,
@@ -58,10 +63,10 @@ import {
   SUBSCRIPTION_INTERVALS,
   SUBSCRIPTION_STATUSES,
   updateSubscriptionPlan,
-} from '#/core/subscriptions/index.server.js';
+} = await import('#/core/subscriptions/index.server.js');
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  clearAllMocks();
   loadProductTitleMap.mockResolvedValue(new Map());
 });
 
@@ -302,17 +307,15 @@ describe('getSubscriptionPlan', () => {
 
     const plan = await getSubscriptionPlan('plan_1');
 
-    expect(prisma.subscriptionPlan.findUnique).toHaveBeenCalledWith(
-      expect.objectContaining({
-        include: expect.objectContaining({
-          variant: expect.objectContaining({
-            select: expect.not.objectContaining({
-              product: expect.anything(),
-            }),
-          }),
-        }),
-      })
-    );
+    // Some lookup selects the variant without its product.
+    expect(
+      prisma.subscriptionPlan.findUnique.mock.calls.some(
+        ({ arguments: [query] }) => {
+          const select = query?.include?.variant?.select;
+          return Boolean(select) && select.product == null;
+        }
+      )
+    ).toBe(true);
     expect(loadProductTitleMap).toHaveBeenCalledWith(['prod_1'], 'en');
     expect(plan.variant.productTitle).toBe('Speaker');
   });

@@ -1,41 +1,47 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/libs/auth/customer/index.server.js', () => ({
-  getCustomerSession: vi.fn(),
-}));
-vi.mock('#/core/channels/index.server.js', () => ({
-  resolveChannelFromRequest: vi.fn().mockResolvedValue({
+import { expect } from 'remix/assert';
+
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+await mockModule('#/core/settings/index.server.js', {
+  getEnabledCurrencies: fn().mockResolvedValue(['USD']),
+  getEnabledLocales: fn().mockResolvedValue(['en']),
+});
+await mockModule('#/libs/auth/customer/index.server.js', {
+  getCustomerSession: fn(),
+});
+await mockModule('#/core/channels/index.server.js', {
+  resolveChannelFromRequest: fn().mockResolvedValue({
     id: 'ch_1',
     handle: 'default',
     name: 'Default',
     locale: 'en',
   }),
-}));
-vi.mock('#/core/content/index.server.js', () => ({
-  getMenuByHandle: vi.fn().mockResolvedValue(null),
-}));
-vi.mock('#/core/currency/index.server.js', () => ({
-  getRequestCurrency: vi.fn().mockResolvedValue('USD'),
-}));
-vi.mock('#/core/i18n/index.server.js', () => ({
-  loadStorefrontMessages: vi.fn().mockResolvedValue({}),
-  resolveLocale: vi.fn().mockResolvedValue('en'),
-}));
-vi.mock('#/core/loyalty/index.server.js', () => ({
+});
+await mockModule('#/core/content/index.server.js', {
+  getMenuByHandle: fn().mockResolvedValue(null),
+});
+await mockModule('#/core/currency/index.server.js', {
+  getRequestCurrency: fn().mockResolvedValue('USD'),
+});
+await mockModule('#/core/loyalty/index.server.js', {
   normalizeReferralCode: (code) => code.trim().toUpperCase(),
-  settleReferral: vi.fn(),
-}));
-vi.mock('#/core/settings/index.server.js', () => ({
-  getEnabledCurrencies: vi.fn().mockResolvedValue(['USD']),
-  getEnabledLocales: vi.fn().mockResolvedValue(['en']),
-}));
-vi.mock('#/core/themes/index.server.js', () => ({
-  getSlotBlocksMap: vi.fn().mockResolvedValue({}),
-}));
+  settleReferral: fn(),
+});
+await mockModule('#/core/themes/index.server.js', {
+  getSlotBlocksMap: fn().mockResolvedValue({}),
+});
+await mockModule('#/core/i18n/index.server.js', {
+  loadStorefrontMessages: fn().mockResolvedValue({}),
+  resolveLocale: fn().mockResolvedValue('en'),
+});
 
-import { getCustomerSession } from '#/libs/auth/customer/index.server.js';
-import { settleReferral } from '#/core/loyalty/index.server.js';
-import { loadStorefrontLayout } from '#/core/storefront/layout.server.js';
+const { getCustomerSession } =
+  await import('#/libs/auth/customer/index.server.js');
+const { settleReferral } = await import('#/core/loyalty/index.server.js');
+const { loadStorefrontLayout } =
+  await import('#/core/storefront/layout.server.js');
 
 function request(url = 'http://localhost/', cookie = '') {
   return new Request(url, { headers: cookie ? { cookie } : {} });
@@ -43,7 +49,7 @@ function request(url = 'http://localhost/', cookie = '') {
 
 describe('loadStorefrontLayout referral cookie', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
     getCustomerSession.mockResolvedValue(null);
   });
 

@@ -1,36 +1,33 @@
 // app/core/shipping/index.test.server.js
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
+
+import { expectEqual, match } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
 
 // ---------------------------------------------------------------------------
-// Mocks — vi.hoisted ensures variables are available inside vi.mock factories
-// (vi.mock calls are hoisted to the top of the file by Vitest/Vite).
+// Mocks — defined before the module mocks that use them.
 // ---------------------------------------------------------------------------
 
-const { mockSettingsGet } = vi.hoisted(() => ({
-  mockSettingsGet: vi.fn(),
-}));
-
-vi.mock('#/core/settings/index.server.js', () => ({
-  get: mockSettingsGet,
-}));
+const mockSettingsGet = fn();
 
 // prisma is imported by settings (transitively) — mock it to prevent
 // real database connections during tests.
-vi.mock('#/libs/prisma.server.js', () => ({
+await mockModule('#/libs/prisma.server.js', {
   default: {
     setting: {
-      findUnique: vi.fn(),
-      upsert: vi.fn(),
+      findUnique: fn(),
+      upsert: fn(),
     },
   },
-}));
+});
+await mockModule('#/core/settings/index.server.js', {
+  get: mockSettingsGet,
+});
 
-// ---------------------------------------------------------------------------
-// Import modules AFTER mocks are registered.
-// ---------------------------------------------------------------------------
-
-import {
+const {
   _registry,
   computeZonePriceCents,
   flatRateProvider,
@@ -43,7 +40,11 @@ import {
   parseAdminShippingZonesInput,
   registerProvider,
   resolveShippingOption,
-} from '#/core/shipping/index.server.js';
+} = await import('#/core/shipping/index.server.js');
+
+// ---------------------------------------------------------------------------
+// Import modules AFTER mocks are registered.
+// ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -64,12 +65,12 @@ function makeAddress(country = 'AU') {
 describe('shipping registry', () => {
   beforeEach(() => {
     _registry.clear();
-    vi.clearAllMocks();
+    clearAllMocks();
   });
 
   // 1. registerProvider + getProvider round-trip
   it('registerProvider + getProvider returns the same provider object', () => {
-    const provider = { getQuotes: vi.fn() };
+    const provider = { getQuotes: fn() };
     registerProvider('my_carrier', provider);
     expect(getProvider('my_carrier')).toBe(provider);
   });
@@ -83,10 +84,11 @@ describe('shipping registry', () => {
 
   // 3. listProviders returns registered ids
   it('listProviders returns all registered provider ids', () => {
-    registerProvider('carrier_a', { getQuotes: vi.fn() });
-    registerProvider('carrier_b', { getQuotes: vi.fn() });
-    expect(listProviders()).toEqual(
-      expect.arrayContaining(['carrier_a', 'carrier_b'])
+    registerProvider('carrier_a', { getQuotes: fn() });
+    registerProvider('carrier_b', { getQuotes: fn() });
+    expectEqual(
+      listProviders(),
+      match.arrayContaining(['carrier_a', 'carrier_b'])
     );
     expect(listProviders()).toHaveLength(2);
   });
@@ -100,13 +102,13 @@ describe('shipping registry', () => {
       priceCents: 999,
       estimatedDays: 2,
     };
-    const provider = { getQuotes: vi.fn().mockResolvedValue([fakeOption]) };
+    const provider = { getQuotes: fn().mockResolvedValue([fakeOption]) };
     registerProvider('carrier_a', provider);
 
     const params = { cart: makeCart(), shippingAddress: makeAddress() };
     const result = await getQuotes('carrier_a', params);
 
-    expect(provider.getQuotes).toHaveBeenCalledOnce();
+    expect(provider.getQuotes).toHaveBeenCalledTimes(1);
     expect(provider.getQuotes).toHaveBeenCalledWith(params);
     expect(result).toEqual([fakeOption]);
   });
@@ -128,8 +130,8 @@ describe('shipping registry', () => {
       estimatedDays: 1,
     };
 
-    registerProvider('a', { getQuotes: vi.fn().mockResolvedValue([optionA]) });
-    registerProvider('b', { getQuotes: vi.fn().mockResolvedValue([optionB]) });
+    registerProvider('a', { getQuotes: fn().mockResolvedValue([optionA]) });
+    registerProvider('b', { getQuotes: fn().mockResolvedValue([optionB]) });
 
     const result = await getAllQuotes({
       cart: makeCart(),
@@ -137,13 +139,13 @@ describe('shipping registry', () => {
     });
 
     expect(result).toHaveLength(2);
-    expect(result).toEqual(expect.arrayContaining([optionA, optionB]));
+    expectEqual(result, match.arrayContaining([optionA, optionB]));
   });
 });
 
 describe('flatRateProvider.getQuotes', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
   });
 
   // 6. Matches zone by country and returns correct option shape
@@ -356,7 +358,7 @@ describe('shipping zone helpers', () => {
   });
 
   it('parseAdminShippingZonesInput normalizes admin form zones', () => {
-    expect(
+    expectEqual(
       parseAdminShippingZonesInput([
         {
           name: 'US Domestic',
@@ -364,23 +366,24 @@ describe('shipping zone helpers', () => {
           rateCents: '999',
           freeOverCents: '5000',
         },
-      ])
-    ).toEqual([
-      expect.objectContaining({
-        id: 'us_domestic',
-        name: 'US Domestic',
-        countries: ['US', 'CA'],
-        rateCents: 999,
-        freeOverCents: 5000,
-      }),
-    ]);
+      ]),
+      [
+        match.objectContaining({
+          id: 'us_domestic',
+          name: 'US Domestic',
+          countries: ['US', 'CA'],
+          rateCents: 999,
+          freeOverCents: 5000,
+        }),
+      ]
+    );
   });
 });
 
 describe('resolveShippingOption', () => {
   beforeEach(() => {
     _registry.clear();
-    vi.clearAllMocks();
+    clearAllMocks();
   });
 
   it('returns persisted option when live quote is missing', async () => {
@@ -390,7 +393,7 @@ describe('resolveShippingOption', () => {
       name: 'Domestic',
     };
     registerProvider('flat_rate', {
-      getQuotes: vi.fn().mockResolvedValue([]),
+      getQuotes: fn().mockResolvedValue([]),
     });
 
     const result = await resolveShippingOption({

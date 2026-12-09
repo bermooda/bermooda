@@ -1,28 +1,31 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-const { prismaMock } = vi.hoisted(() => ({
-  prismaMock: {
-    location: {
-      findMany: vi.fn(),
-    },
-    inventoryLevel: {
-      findMany: vi.fn(),
-    },
-    productVariant: {
-      findMany: vi.fn(),
-    },
+import { expect } from 'remix/assert';
+
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+const prismaMock = {
+  location: {
+    findMany: fn(),
   },
-}));
+  inventoryLevel: {
+    findMany: fn(),
+  },
+  productVariant: {
+    findMany: fn(),
+  },
+};
 
-vi.mock('#/libs/prisma.server.js', () => ({
+await mockModule('#/libs/prisma.server.js', {
   default: prismaMock,
-}));
+});
 
-import { pickupProvider } from '#/core/shipping/pickup/index.server.js';
+const { pickupProvider } =
+  await import('#/core/shipping/pickup/index.server.js');
 
 describe('pickupProvider.getQuotes', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
   });
 
   it('returns pickup options for locations with stock', async () => {
