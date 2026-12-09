@@ -8,6 +8,38 @@ The philosophy is to test behavior through mocks and factories rather than hitti
 
 ---
 
+## Moving to `node:test` (Remix v3, Phase 7)
+
+The tests are moving from Vitest to Node's test runner, a few directories per PR ([plan](superpowers/plans/2026-12-03-remix-v3-migration.md), Phase 7). A file that imports `node:test` runs with `npm run test:node` (`scripts/test-node.mjs`) and Vitest skips it; `npm run test` runs both. Write new and moved tests this way:
+
+```js
+import { describe, it } from 'node:test';
+import { expect } from 'remix/assert';
+
+import { fn, makePrismaMock, mockModule } from '#/test/helpers/mock.js';
+
+const db = makePrismaMock(['cart']);
+await mockModule('#/libs/prisma.server.js', { default: db });
+
+// Mocks apply to later imports only: import what they affect afterwards.
+const { getCart } = await import('#/core/cart/index.server.js');
+
+describe('getCart', () => {
+  it('reads the cart', async () => {
+    db.cart.findUnique.mockResolvedValue({ id: 'c1' });
+    expect(await getCart('c1')).toEqual({ id: 'c1' });
+    expect(db.cart.findUnique).toHaveBeenCalledTimes(1);
+  });
+});
+```
+
+- `mockModule(specifier, exports)` keeps the module's other exports (ESM checks imported names); `{ actual: false }` skips the real module.
+- `fn()` mocks have `mockResolvedValue`, `mockReturnValue`, `mockRejectedValue`, their `*Once` forms and `mockImplementation`. Read calls as `spy.mock.calls[i].arguments`. Importing the helper clears every `fn()` call history after each test.
+- `expect` from `remix/assert` is strict (`undefined` properties and prototypes count) and has no `expect.any`, `toHaveBeenCalledOnce` or nested `expect.objectContaining`: assert on `spy.mock.calls[i].arguments` with `toMatchObject` instead.
+- `app/test/global-setup.js` gives each test file its own in-memory queue database.
+
+---
+
 ## File Naming Conventions
 
 | Pattern                    | Environment | Purpose                                               |
