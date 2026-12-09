@@ -5,6 +5,9 @@ import { beforeEach, describe, it } from 'node:test';
 
 import { expect } from 'remix/assert';
 
+import { Setting } from '#/libs/db/schema/index.server.js';
+
+import { db, resetDatabase } from '#/test/helpers/db.js';
 import {
   expectCalledWith,
   expectEqual,
@@ -27,14 +30,6 @@ await mockModule('#/utils/logger.server.js', {
     })),
     info: fn(),
     error: fn(),
-  },
-});
-
-await mockModule('#/libs/prisma.server.js', {
-  default: {
-    setting: {
-      findUnique: fn(),
-    },
   },
 });
 
@@ -62,7 +57,6 @@ const { REQUIRED_COMPONENTS, SLOT_NAMES } =
 const { invalidateCacheKey, invalidateCachePrefix } =
   await import('#/utils/cache/index.server.js');
 const { default: logger } = await import('#/utils/logger.server.js');
-const { default: prisma } = await import('#/libs/prisma.server.js');
 const { getPluginBlocksForSlot } =
   await import('#/core/plugins/index.server.js');
 const { get, set } = await import('#/core/settings/index.server.js');
@@ -123,6 +117,18 @@ function validRuntime(overrides = {}) {
 // defineTheme — runtime validation
 // ---------------------------------------------------------------------------
 
+/**
+ * Store the `activeTheme` setting as it is (no JSON encoding).
+ *
+ * @param {string} value
+ */
+async function storeActiveThemeSetting(value) {
+  await db
+    .insert(Setting)
+    .values({ key: 'activeTheme', value })
+    .onConflictDoUpdate({ target: Setting.key, set: { value } });
+}
+
 describe('defineTheme — runtime fields', () => {
   it('returns the runtime when required components are present', () => {
     const runtime = validRuntime();
@@ -157,7 +163,8 @@ describe('defineTheme — required component presence', () => {
 // ---------------------------------------------------------------------------
 
 describe('registerTheme + registry helpers', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await resetDatabase();
     __resetRegistry();
     clearAllMocks();
   });
@@ -187,7 +194,8 @@ describe('registerTheme + registry helpers', () => {
 });
 
 describe('registerTheme + resolveActiveTheme', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await resetDatabase();
     __resetRegistry();
     clearAllMocks();
   });
@@ -200,10 +208,7 @@ describe('registerTheme + resolveActiveTheme', () => {
     });
     registerTheme(manifest);
 
-    prisma.setting.findUnique.mockResolvedValueOnce({
-      key: 'activeTheme',
-      value: '@bermooda/my-theme',
-    });
+    await storeActiveThemeSetting('@bermooda/my-theme');
 
     const result = await resolveActiveTheme();
     expect(result).toBe(manifest);
@@ -217,27 +222,19 @@ describe('registerTheme + resolveActiveTheme', () => {
     });
     registerTheme(manifest);
 
-    prisma.setting.findUnique.mockResolvedValueOnce({
-      key: 'activeTheme',
-      value: JSON.stringify('@bermooda/my-theme'),
-    });
+    await storeActiveThemeSetting(JSON.stringify('@bermooda/my-theme'));
 
     const result = await resolveActiveTheme();
     expect(result).toBe(manifest);
   });
 
   it('returns null when DB returns no activeTheme setting', async () => {
-    prisma.setting.findUnique.mockResolvedValueOnce(null);
-
     const result = await resolveActiveTheme();
     expect(result).toBeNull();
   });
 
   it('returns null when the active theme id is not in the registry', async () => {
-    prisma.setting.findUnique.mockResolvedValueOnce({
-      key: 'activeTheme',
-      value: 'unknown-theme',
-    });
+    await storeActiveThemeSetting('unknown-theme');
 
     const result = await resolveActiveTheme();
     expect(result).toBeNull();
@@ -245,7 +242,8 @@ describe('registerTheme + resolveActiveTheme', () => {
 });
 
 describe('preloadStorefrontTheme', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await resetDatabase();
     __resetRegistry();
     clearAllMocks();
   });
@@ -257,48 +255,43 @@ describe('preloadStorefrontTheme', () => {
     });
     registerTheme(manifest);
 
-    prisma.setting.findUnique.mockResolvedValue({
-      key: 'activeTheme',
-      value: '@bermooda/shop-theme',
-    });
+    await storeActiveThemeSetting('@bermooda/shop-theme');
 
     await expect(preloadStorefrontTheme()).resolves.toBe(
       '@bermooda/shop-theme'
     );
+    // Preloaded once: a later change needs invalidateThemeCache().
+    await storeActiveThemeSetting('unknown-theme');
     await expect(preloadStorefrontTheme()).resolves.toBe(
       '@bermooda/shop-theme'
     );
-    expect(prisma.setting.findUnique).toHaveBeenCalledTimes(1);
   });
 
   it('returns default when no active theme is configured', async () => {
-    prisma.setting.findUnique.mockResolvedValueOnce(null);
-
     await expect(preloadStorefrontTheme()).resolves.toBe(
       '@bermooda/theme-default'
     );
   });
 
   it('invalidates the preload cache', async () => {
-    prisma.setting.findUnique.mockResolvedValueOnce({
-      key: 'activeTheme',
-      value: 'missing-theme',
-    });
+    await storeActiveThemeSetting('missing-theme');
 
     await expect(preloadStorefrontTheme()).resolves.toBe(
       '@bermooda/theme-default'
     );
+
+    registerTheme(
+      validManifest({ id: '@bermooda/next-theme', slug: 'next-theme' })
+    );
+    await storeActiveThemeSetting('@bermooda/next-theme');
+    await expect(preloadStorefrontTheme()).resolves.toBe(
+      '@bermooda/theme-default'
+    );
+
     invalidateThemeCache();
-
-    prisma.setting.findUnique.mockResolvedValueOnce({
-      key: 'activeTheme',
-      value: 'missing-theme',
-    });
-
     await expect(preloadStorefrontTheme()).resolves.toBe(
-      '@bermooda/theme-default'
+      '@bermooda/next-theme'
     );
-    expect(prisma.setting.findUnique).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -474,7 +467,8 @@ describe('discoverThemes soft-skip behavior', () => {
     };
   }
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    await resetDatabase();
     __resetRegistry();
     clearAllMocks();
   });
