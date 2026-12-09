@@ -85,7 +85,6 @@
     "!app/**/*.test.server.jsx",
     "!app/test",
     "!app/test/**",
-    "!app/test-setup.js",
     "!app/libs/auth/test-setup.server.js",
     "prisma",
     "public",
@@ -101,6 +100,7 @@
     "bermooda.config.example.js",
     "prisma.config.js",
     "server.js",
+    "tsconfig.json",
     "Dockerfile",
     ".dockerignore",
     ".env.example"

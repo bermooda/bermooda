@@ -43,7 +43,7 @@ bermooda is an open-source ecommerce platform built with Prisma 7 with SQLite an
 
 The checked-in [`.cursor/environment.json`](.cursor/environment.json) configures the Cloud Agent install step. On each agent startup, Cursor runs [`.cursor/cloud-agent-install.sh`](.cursor/cloud-agent-install.sh), which:
 
-1. Runs `npm install --legacy-peer-deps`.
+1. Runs `npm install` (the root `.npmrc` sets `legacy-peer-deps`).
 2. Runs `npm run setup` (creates `.env` / `bermooda.config.js` when missing, Prisma generate + migrate deploy, default theme install).
 
 The install script is idempotent and safe to run repeatedly. To reset the local database, delete `prisma/dev.db` and re-run `npm run setup`.
@@ -61,7 +61,7 @@ The install script is idempotent and safe to run repeatedly. To reset the local 
 
 **Do not add new ecommerce domain code under `app/services`.** Use `app/core/*` instead. See [.cursor/rules/ecommerce-architecture.mdc](.cursor/rules/ecommerce-architecture.mdc).
 
-**Further docs:** [docs/auth.md](docs/auth.md) (dual admin/customer auth), [docs/themes.md](docs/themes.md), [docs/plugins.md](docs/plugins.md), [docs/i18n.md](docs/i18n.md), [docs/api.md](docs/api.md).
+**Further docs:** [docs/improvement-plan.md](docs/improvement-plan.md) (the standing list of improvement areas, one per pass, with a progress log), [docs/auth.md](docs/auth.md) (dual admin/customer auth), [docs/themes.md](docs/themes.md), [docs/plugins.md](docs/plugins.md), [docs/i18n.md](docs/i18n.md), [docs/api.md](docs/api.md).
 
 ### Running the dev server
 

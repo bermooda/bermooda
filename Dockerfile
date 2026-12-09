@@ -17,7 +17,7 @@ RUN npm ci
 
 # Production environment
 FROM base AS production-dependencies-env
-COPY ./package.json package-lock.json /app/
+COPY ./package.json package-lock.json .npmrc /app/
 WORKDIR /app
 RUN npm ci --omit=dev
 
@@ -58,9 +58,10 @@ COPY --from=build-env /app/build /app/build
 COPY --from=build-env /app/public /app/public
 # server.js runs app/ from source (scripts/node-loader/), including the
 # generated Prisma client and the installed themes and plugins with their
-# nested node_modules. bermooda.config.js is read at startup.
+# nested node_modules. bermooda.config.js is read at startup, and
+# tsconfig.json names the JSX runtime (remix/component) for remix/node-tsx.
 COPY --from=build-env /app/app /app/app
-COPY --from=build-env /app/server.js /app/bermooda.config.js /app/
+COPY --from=build-env /app/server.js /app/bermooda.config.js /app/tsconfig.json /app/
 COPY --from=build-env /app/scripts/node-loader /app/scripts/node-loader
 WORKDIR /app
 

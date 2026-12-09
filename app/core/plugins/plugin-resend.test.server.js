@@ -1,7 +1,7 @@
 // Compatibility test: the published `@bermooda/plugin-resend` (a server-only
 // plugin, pinned in devDependencies) runs on the Remix server the way a shop
 // installs it. It runs in a child Node process with the loader hooks
-// `npm start` uses (`scripts/node-loader/register.mjs`), not through Vitest:
+// `npm start` uses (`scripts/node-loader/register.mjs`), not the test runner's:
 // runtime discovery reads `app/plugins/resend/package.json` and imports
 // `index.server.js` with `import()`; then the plugin is enabled the way the
 // admin does it, enabled again from the persisted setting the way

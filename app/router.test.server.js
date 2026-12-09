@@ -271,3 +271,96 @@ describe('createAppRouter', () => {
     expect(compressed).not.toEqual(brotliCompressSync(body, params(11)));
   });
 });
+
+describe('cross-origin protection', () => {
+  /**
+   * POSTs to `path` on shop.test with the given browser headers.
+   *
+   * @param {string} path
+   * @param {Record<string, string>} headers
+   */
+  function post(path, headers) {
+    const router = createAppRouter({ publicDir, notFound });
+    return router.fetch(
+      new Request(`http://shop.test${path}`, {
+        method: 'POST',
+        headers,
+        body: 'quantity=1',
+      })
+    );
+  }
+
+  it('rejects cross-site and same-site browser posts before any handler runs', async () => {
+    for (const site of ['cross-site', 'same-site']) {
+      for (const path of ['/cart', '/admin/settings', '/account/profile']) {
+        const response = await post(path, {
+          'Sec-Fetch-Site': site,
+          'Origin': 'https://evil.test',
+        });
+        expect(response.status, `${site} ${path}`).toBe(403);
+        expect(await response.text()).toBe('Forbidden: cross-origin request');
+      }
+    }
+    expectCalledWith(
+      logger.warn,
+      match.objectContaining({
+        reason: 'cross-origin-request',
+        method: 'POST',
+        path: '/cart',
+        origin: 'https://evil.test',
+        secFetchSite: 'cross-site',
+      }),
+      'Cross-origin request rejected'
+    );
+  });
+
+  it('rejects an Origin of another host when the browser sends no Sec-Fetch-Site', async () => {
+    const response = await post('/cart', { Origin: 'https://evil.test' });
+    expect(response.status).toBe(403);
+  });
+
+  it('lets same-origin posts, direct navigation and non-browser clients through', async () => {
+    for (const headers of [
+      { 'Sec-Fetch-Site': 'same-origin', 'Origin': 'http://shop.test' },
+      { 'Sec-Fetch-Site': 'none' },
+      { Origin: 'http://shop.test' },
+      {},
+    ]) {
+      const response = await post('/no/where', headers);
+      expect(response.status, JSON.stringify(headers)).toBe(404);
+      expect(await response.text()).toBe('storefront 404');
+    }
+  });
+
+  it('never checks safe methods', async () => {
+    const router = createAppRouter({ publicDir, notFound });
+    const response = await router.fetch(
+      new Request('http://shop.test/favicon.svg', {
+        headers: {
+          'Sec-Fetch-Site': 'cross-site',
+          'Origin': 'https://evil.test',
+        },
+      })
+    );
+    expect(response.status).toBe(200);
+  });
+
+  it('trusts the configured baseUrl as an origin', async () => {
+    const { getTrustedOrigins } =
+      await import('#/libs/auth/shared/index.server.js');
+    const [baseUrl] = getTrustedOrigins();
+    const response = await post('/no/where', {
+      'Sec-Fetch-Site': 'same-site',
+      'Origin': new URL(baseUrl).origin,
+    });
+    expect(response.status).toBe(404);
+  });
+
+  it('lets payment providers post webhooks from anywhere', async () => {
+    const response = await post('/webhooks/nope', {
+      'Sec-Fetch-Site': 'cross-site',
+      'Origin': 'https://psp.test',
+    });
+    expect(response.status).not.toBe(403);
+  });
+});
