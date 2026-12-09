@@ -2,13 +2,15 @@
 // Admin audit log: records domain events and explicit admin mutations.
 
 import logger from '#/utils/logger.server.js';
-import prisma from '#/libs/prisma.server.js';
+import { countWhere } from '#/libs/db/count/index.server.js';
+import db from '#/libs/db/index.server.js';
 import {
   buildPaginationMeta,
   buildPagination,
   parseListPagination,
   readQueryParam,
 } from '#/libs/db/pagination/index.server.js';
+import { AuditLog } from '#/libs/db/schema/index.server.js';
 import { DOMAIN_EVENTS } from '#/core/events/names/index.js';
 
 const DEFAULT_LIST_LIMIT = 50;
@@ -152,8 +154,9 @@ export async function recordAuditLog({
   diff = null,
   metadata = null,
 }) {
-  const entry = await prisma.auditLog.create({
-    data: {
+  const [entry] = await db
+    .insert(AuditLog)
+    .values({
       actorType,
       actorId,
       actorEmail,
@@ -162,8 +165,8 @@ export async function recordAuditLog({
       entityId,
       diffJson: diff ? JSON.stringify(diff) : null,
       metadataJson: metadata ? JSON.stringify(metadata) : null,
-    },
-  });
+    })
+    .returning();
 
   logger.info(
     { auditId: entry.id, action, entityType, entityId },
@@ -246,7 +249,7 @@ export async function recordApiKeyAudit({
  * @returns {Promise<object>}
  */
 export async function getAuditLog(id) {
-  const entry = await prisma.auditLog.findUnique({ where: { id } });
+  const entry = await db.query.auditLog.findFirst({ where: { id } });
   if (!entry) {
     throw Object.assign(new Error('Audit log entry not found'), {
       code: 'NOT_FOUND',
@@ -277,8 +280,7 @@ export async function listAuditLogs({
   const {
     page: safePage,
     limit: safeLimit,
-    skip,
-    take,
+    offset,
   } = buildPagination({
     page,
     limit,
@@ -287,13 +289,13 @@ export async function listAuditLogs({
   const where = buildAuditLogWhere({ action, entityType, actorId });
 
   const [items, total] = await Promise.all([
-    prisma.auditLog.findMany({
+    db.query.auditLog.findMany({
       where,
       orderBy: { createdAt: 'desc' },
-      skip,
-      take,
+      offset,
+      limit: safeLimit,
     }),
-    prisma.auditLog.count({ where }),
+    countWhere('auditLog', where),
   ]);
 
   return {
