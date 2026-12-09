@@ -71,7 +71,6 @@ function main() {
       '--experimental-test-module-mocks',
       '--disable-warning=ExperimentalWarning',
       '--test',
-      '--test-force-exit',
       '--test-global-setup=app/test/global-setup.js',
       ...coverageFlags,
       ...passThrough,
