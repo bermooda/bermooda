@@ -78,8 +78,9 @@ function buildOrderListWhere({ q, status, customerId } = {}) {
       status && status !== 'all' ? eq(order.status, status) : undefined,
       query
         ? or(
-            containsCondition(order.orderNumber, query),
-            containsCondition(order.email, query)
+            // a plain Prisma `contains`: case-sensitive on Postgres
+            containsCondition(order.orderNumber, query, { mode: 'default' }),
+            containsCondition(order.email, query, { mode: 'default' })
           )
         : undefined
     ) ?? sql`1 = 1`;
@@ -260,16 +261,19 @@ export async function loadOrdersAdminIndexData(
   const q = url.searchParams.get('q')?.trim() ?? '';
   const status = url.searchParams.get('status')?.trim() || 'all';
   const where = buildOrderListWhere({ q, status });
+  // The status cards count every status the search matches, whatever the
+  // status filter of the list.
+  const matching = buildOrderListWhere({ q })();
 
   const [total, pendingCount, paidCount, fulfilledCount, orders] =
     await Promise.all([
       db.$count(Order, where()),
       db.$count(
         Order,
-        and(where(), inArray(Order.status, ['pending', 'pending_payment']))
+        and(matching, inArray(Order.status, ['pending', 'pending_payment']))
       ),
-      db.$count(Order, and(where(), eq(Order.status, 'paid'))),
-      db.$count(Order, and(where(), eq(Order.status, 'fulfilled'))),
+      db.$count(Order, and(matching, eq(Order.status, 'paid'))),
+      db.$count(Order, and(matching, eq(Order.status, 'fulfilled'))),
       db.query.order.findMany({
         where: { RAW: where },
         orderBy: { createdAt: 'desc' },

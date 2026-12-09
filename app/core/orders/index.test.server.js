@@ -4,6 +4,7 @@ import { beforeEach, describe, it } from 'node:test';
 
 import { expect } from 'remix/assert';
 
+import { isPostgres } from '#/libs/db/provider/index.server.js';
 import {
   Cart,
   CartLine,
@@ -547,11 +548,14 @@ describe('listOrders', () => {
     await insertOrder({ orderNumber: 'ORD-3', status: 'pending' });
 
     const paid = await listOrders({ status: 'paid' });
-    const search = await listOrders({ q: 'anna@example' });
+    const search = await listOrders({ q: 'Anna@Example' });
+    const lowerCase = await listOrders({ q: 'anna@example' });
     const all = await listOrders({ status: 'all', q: 'ORD-' });
 
     expect(paid.total).toBe(2);
     expect(search.orders.map((order) => order.orderNumber)).toEqual(['ORD-2']);
+    // As with Prisma's `contains`: case-sensitive on Postgres only.
+    expect(lowerCase.total).toBe(isPostgres() ? 0 : 1);
     expect(all.total).toBe(3);
   });
 });
@@ -582,6 +586,27 @@ describe('loadOrdersAdminIndexData', () => {
     });
     expect(data.rows).toHaveLength(3);
     expect(typeof data.rows[0].createdAt).toBe('string');
+  });
+
+  it('counts every status in the cards when the list is filtered by one', async () => {
+    await insertOrder({ orderNumber: 'A-1', status: 'pending' });
+    await insertOrder({ orderNumber: 'A-2', status: 'paid' });
+    await insertOrder({ orderNumber: 'A-3', status: 'paid' });
+    await insertOrder({ orderNumber: 'A-4', status: 'fulfilled' });
+    await insertOrder({ orderNumber: 'B-1', status: 'paid' });
+
+    const data = await loadOrdersAdminIndexData(
+      new Request('http://shop.test/admin/orders?q=A-&status=fulfilled')
+    );
+
+    expect(data).toMatchObject({
+      total: 1,
+      pendingCount: 1,
+      paidCount: 2,
+      fulfilledCount: 1,
+      status: 'fulfilled',
+    });
+    expect(data.rows.map((row) => row.orderNumber)).toEqual(['A-4']);
   });
 });
 
