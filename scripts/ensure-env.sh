@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Ensure .env exists for local setup (Prisma needs DATABASE_URL).
+# Ensure .env exists for local setup (the database needs DATABASE_URL).
 # Copies from .env.example when missing; never overwrites an existing .env.
 set -euo pipefail
 

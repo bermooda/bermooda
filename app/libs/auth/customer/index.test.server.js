@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, it } from 'node:test';
 
+import { getColumns } from 'drizzle-orm';
 import { expect } from 'remix/assert';
 
 import { fn } from '#/test/helpers/mock.js';
@@ -9,6 +10,7 @@ await import('#/libs/auth/test-setup.server.js');
 const { customerAuthTestState } =
   await import('#/libs/auth/test-setup.server.js');
 const { default: logger } = await import('#/utils/logger.server.js');
+const customerAuthModule = await import('#/libs/auth/customer/index.server.js');
 const {
   customerAuth,
   customerAuthHandler,
@@ -17,7 +19,7 @@ const {
   getCustomerSession,
   notifyCustomerRegistered,
   setOnCustomerRegistered,
-} = await import('#/libs/auth/customer/index.server.js');
+} = customerAuthModule;
 const { checkRateLimit } = await import('#/libs/rate-limit.server.js');
 
 /**
@@ -210,7 +212,7 @@ describe('getCustomerSession', () => {
 
 describe('customerAuth models', () => {
   it('maps Better Auth userId to the customerId column of customer sessions and accounts', () => {
-    const schema = readFileSync('prisma/schema.prisma', 'utf8');
+    const { customerAuthSchema } = customerAuthModule;
     for (const [key, model] of [
       ['session', 'CustomerSession'],
       ['account', 'CustomerAccount'],
@@ -219,9 +221,9 @@ describe('customerAuth models', () => {
         modelName: model,
         fields: { userId: 'customerId' },
       });
-      const body = schema.match(new RegExp(`model ${model} \\{([^}]*)\\}`))[1];
-      expect(body).toMatch(/^\s+customerId\s+String/m);
-      expect(body).not.toMatch(/^\s+userId\s/m);
+      const columns = getColumns(customerAuthSchema[model]);
+      expect(columns.customerId?.notNull).toBe(true);
+      expect(columns.userId).toBe(undefined);
     }
   });
 });

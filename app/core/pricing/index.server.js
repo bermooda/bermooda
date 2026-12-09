@@ -1,7 +1,16 @@
 // app/core/pricing/index.server.js
 // B2B price lists and customer-group-aware variant pricing.
 
-import prisma from '#/libs/prisma.server.js';
+import { and, eq } from 'drizzle-orm';
+
+import { oneRow } from '#/libs/db/errors/index.server.js';
+import db from '#/libs/db/index.server.js';
+import {
+  CustomerGroup,
+  CustomerGroupMember,
+  PriceList,
+  PriceListEntry,
+} from '#/libs/db/schema/index.server.js';
 import { loadProductTitleMap } from '#/core/catalog/translations.server.js';
 import { getChannelPriceOverride } from '#/core/channels/index.server.js';
 
@@ -19,13 +28,13 @@ export function isPriceListActive(priceList, now = new Date()) {
 }
 
 /**
- * Prisma `OR` filter for price lists scoped to customer groups.
+ * Relational-query `OR` filter for price lists scoped to customer groups.
  *
  * @param {string[]} customerGroupIds
  */
 export function buildPriceListGroupWhere(customerGroupIds) {
   return [
-    { customerGroupId: null },
+    { customerGroupId: { isNull: true } },
     ...(customerGroupIds.length
       ? [{ customerGroupId: { in: customerGroupIds } }]
       : []),
@@ -103,9 +112,9 @@ export function pickBestVariantPrice({
  */
 export async function getCustomerGroupIds(customerId) {
   if (!customerId) return [];
-  const rows = await prisma.customerGroupMember.findMany({
+  const rows = await db.query.customerGroupMember.findMany({
     where: { customerId },
-    select: { customerGroupId: true },
+    columns: { customerGroupId: true },
   });
   return rows.map((row) => row.customerGroupId);
 }
@@ -135,14 +144,14 @@ async function loadActivePriceLists({
   customerGroupIds,
   variantIds,
 }) {
-  return prisma.priceList.findMany({
+  return db.query.priceList.findMany({
     where: {
       active: true,
       currency,
       OR: buildPriceListGroupWhere(customerGroupIds),
     },
-    orderBy: [{ priority: 'desc' }, { createdAt: 'desc' }],
-    include: {
+    orderBy: { priority: 'desc', createdAt: 'desc' },
+    with: {
       entries: {
         where: {
           variantId: { in: variantIds },
@@ -174,8 +183,8 @@ export async function resolveVariantPrice({
   salesChannelId,
 }) {
   const [base, channelOverride, priceLists] = await Promise.all([
-    prisma.variantPrice.findUnique({
-      where: { variantId_currency: { variantId, currency } },
+    db.query.variantPrice.findFirst({
+      where: { variantId, currency },
     }),
     salesChannelId
       ? getChannelPriceOverride(salesChannelId, variantId, currency)
@@ -218,11 +227,11 @@ export async function resolveVariantPrices(
   const variantIds = [...new Set(items.map((item) => item.variantId))];
 
   const [basePrices, channelOverrides, priceLists] = await Promise.all([
-    prisma.variantPrice.findMany({
+    db.query.variantPrice.findMany({
       where: { variantId: { in: variantIds }, currency },
     }),
     salesChannelId
-      ? prisma.channelPriceOverride.findMany({
+      ? db.query.channelPriceOverride.findMany({
           where: {
             channelId: salesChannelId,
             variantId: { in: variantIds },
@@ -294,11 +303,45 @@ export async function applyPriceListToCartLines(
 // Customer groups CRUD
 // ---------------------------------------------------------------------------
 
+/** Member and price list counts of a customer group. */
+const CUSTOMER_GROUP_COUNTS = {
+  memberCount: (group) =>
+    db.$count(
+      CustomerGroupMember,
+      eq(CustomerGroupMember.customerGroupId, group.id)
+    ),
+  priceListCount: (group) =>
+    db.$count(PriceList, eq(PriceList.customerGroupId, group.id)),
+};
+
+/** Entry count of a price list. */
+const PRICE_LIST_COUNTS = {
+  entryCount: (list) =>
+    db.$count(PriceListEntry, eq(PriceListEntry.priceListId, list.id)),
+};
+
+/** @param {{ memberCount: unknown, priceListCount: unknown }} group */
+function withGroupCounts({ memberCount, priceListCount, ...group }) {
+  return {
+    ...group,
+    _count: {
+      members: Number(memberCount),
+      priceLists: Number(priceListCount),
+    },
+  };
+}
+
+/** @param {{ entryCount: unknown }} list */
+function withEntryCount({ entryCount, ...list }) {
+  return { ...list, _count: { entries: Number(entryCount) } };
+}
+
 export async function listCustomerGroups() {
-  return prisma.customerGroup.findMany({
+  const groups = await db.query.customerGroup.findMany({
     orderBy: { name: 'asc' },
-    include: { _count: { select: { members: true, priceLists: true } } },
+    extras: CUSTOMER_GROUP_COUNTS,
   });
+  return groups.map(withGroupCounts);
 }
 
 /**
@@ -308,51 +351,66 @@ export async function listCustomerGroups() {
  * @returns {Promise<object | null>}
  */
 export async function getCustomerGroup(id) {
-  return prisma.customerGroup.findUnique({
+  const group = await db.query.customerGroup.findFirst({
     where: { id },
-    include: {
-      _count: { select: { members: true, priceLists: true } },
+    extras: CUSTOMER_GROUP_COUNTS,
+    with: {
       members: {
-        include: {
-          customer: { select: { id: true, email: true, name: true } },
+        with: {
+          customer: { columns: { id: true, email: true, name: true } },
         },
         orderBy: { createdAt: 'desc' },
       },
     },
   });
+  return group ? withGroupCounts(group) : null;
 }
 
 export async function listCustomerGroupMembers() {
-  return prisma.customerGroupMember.findMany({
-    include: {
-      customer: { select: { id: true, email: true, name: true } },
-      group: { select: { id: true, name: true } },
+  return db.query.customerGroupMember.findMany({
+    with: {
+      customer: { columns: { id: true, email: true, name: true } },
+      group: { columns: { id: true, name: true } },
     },
   });
 }
 
 export async function createCustomerGroup({ name, handle }) {
-  return prisma.customerGroup.create({
-    data: { name, handle },
-  });
+  const [group] = await db
+    .insert(CustomerGroup)
+    .values({ name, handle })
+    .returning();
+  return group;
 }
 
 export async function addCustomerToGroup(customerGroupId, customerId) {
-  return prisma.customerGroupMember.upsert({
-    where: {
-      customerGroupId_customerId: { customerGroupId, customerId },
-    },
-    create: { customerGroupId, customerId },
-    update: {},
+  await db
+    .insert(CustomerGroupMember)
+    .values({ customerGroupId, customerId })
+    .onConflictDoNothing({
+      target: [
+        CustomerGroupMember.customerGroupId,
+        CustomerGroupMember.customerId,
+      ],
+    });
+  return db.query.customerGroupMember.findFirst({
+    where: { customerGroupId, customerId },
   });
 }
 
 export async function removeCustomerFromGroup(customerGroupId, customerId) {
-  return prisma.customerGroupMember.delete({
-    where: {
-      customerGroupId_customerId: { customerGroupId, customerId },
-    },
-  });
+  return oneRow(
+    await db
+      .delete(CustomerGroupMember)
+      .where(
+        and(
+          eq(CustomerGroupMember.customerGroupId, customerGroupId),
+          eq(CustomerGroupMember.customerId, customerId)
+        )
+      )
+      .returning(),
+    'Customer group member not found'
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -360,13 +418,12 @@ export async function removeCustomerFromGroup(customerGroupId, customerId) {
 // ---------------------------------------------------------------------------
 
 export async function listPriceLists() {
-  return prisma.priceList.findMany({
-    orderBy: [{ priority: 'desc' }, { name: 'asc' }],
-    include: {
-      customerGroup: true,
-      _count: { select: { entries: true } },
-    },
+  const lists = await db.query.priceList.findMany({
+    orderBy: { priority: 'desc', name: 'asc' },
+    with: { customerGroup: true },
+    extras: PRICE_LIST_COUNTS,
   });
+  return lists.map(withEntryCount);
 }
 
 /**
@@ -378,27 +435,25 @@ export async function listPriceLists() {
  * @returns {Promise<object | null>}
  */
 export async function getPriceList(id, locale = 'en') {
-  const priceList = await prisma.priceList.findUnique({
+  const row = await db.query.priceList.findFirst({
     where: { id },
-    include: {
+    extras: PRICE_LIST_COUNTS,
+    with: {
       customerGroup: true,
-      _count: { select: { entries: true } },
       entries: {
-        include: {
+        with: {
           variant: {
-            select: {
-              id: true,
-              sku: true,
-              product: { select: { id: true } },
-            },
+            columns: { id: true, sku: true },
+            with: { product: { columns: { id: true } } },
           },
         },
-        orderBy: [{ variantId: 'asc' }, { minQuantity: 'asc' }],
+        orderBy: { variantId: 'asc', minQuantity: 'asc' },
       },
     },
   });
 
-  if (!priceList) return null;
+  if (!row) return null;
+  const priceList = withEntryCount(row);
 
   const productIds = priceList.entries
     .map(
@@ -433,7 +488,8 @@ export async function getPriceList(id, locale = 'en') {
 }
 
 export async function createPriceList(data) {
-  return prisma.priceList.create({ data });
+  const [priceList] = await db.insert(PriceList).values(data).returning();
+  return priceList;
 }
 
 export async function upsertPriceListEntry({
@@ -442,15 +498,17 @@ export async function upsertPriceListEntry({
   priceCents,
   minQuantity = 1,
 }) {
-  return prisma.priceListEntry.upsert({
-    where: {
-      priceListId_variantId_minQuantity: {
-        priceListId,
-        variantId,
-        minQuantity,
-      },
-    },
-    create: { priceListId, variantId, priceCents, minQuantity },
-    update: { priceCents },
-  });
+  const [entry] = await db
+    .insert(PriceListEntry)
+    .values({ priceListId, variantId, priceCents, minQuantity })
+    .onConflictDoUpdate({
+      target: [
+        PriceListEntry.priceListId,
+        PriceListEntry.variantId,
+        PriceListEntry.minQuantity,
+      ],
+      set: { priceCents },
+    })
+    .returning();
+  return entry;
 }

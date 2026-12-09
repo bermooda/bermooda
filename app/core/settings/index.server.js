@@ -5,7 +5,8 @@ import {
   getCachedResult,
   invalidateCacheKey,
 } from '#/utils/cache/index.server.js';
-import prisma from '#/libs/prisma.server.js';
+import db from '#/libs/db/index.server.js';
+import { Setting } from '#/libs/db/schema/index.server.js';
 import { parseAddressValidationSettingsInput } from '#/core/address-validation/input.js';
 import { resolveAddressValidationProvider } from '#/core/address-validation/registry.server.js';
 import { normalizeLocaleList } from '#/core/i18n/locales.js';
@@ -49,7 +50,7 @@ const CURRENCY_RE = /^[A-Z]{3}$/;
  */
 export async function get(key) {
   const raw = await getCachedResult(`setting:${key}`, async () => {
-    const row = await prisma.setting.findUnique({ where: { key } });
+    const row = await db.query.setting.findFirst({ where: { key } });
     return row?.value ?? null;
   });
 
@@ -85,11 +86,10 @@ export async function getMany(keys) {
 export async function set(key, value) {
   const serialized = JSON.stringify(value);
 
-  await prisma.setting.upsert({
-    where: { key },
-    create: { key, value: serialized },
-    update: { value: serialized },
-  });
+  await db
+    .insert(Setting)
+    .values({ key, value: serialized })
+    .onConflictDoUpdate({ target: Setting.key, set: { value: serialized } });
 
   invalidateCacheKey(`setting:${key}`);
 }
@@ -418,8 +418,8 @@ export async function applyAdminSettingsPatch({ section, values }) {
  */
 export async function seedDefaults() {
   for (const [key, value] of Object.entries(SETTING_DEFAULTS)) {
-    const existing = await prisma.setting.findUnique({ where: { key } });
-    if (existing === null) {
+    const existing = await db.query.setting.findFirst({ where: { key } });
+    if (!existing) {
       await set(key, value);
     }
   }

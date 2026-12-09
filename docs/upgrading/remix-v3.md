@@ -504,3 +504,28 @@ The tests run on Node's test runner (`node --test`) with `expect` from `remix/as
 - Code that creates credential accounts itself (`prisma.account` or `prisma.customerAccount` with `providerId: 'credential'`) must set `accountId` to the user's or customer's id, as better-auth does; any other value can no longer sign in. Sending mail through your own `nodemailer` import: version 10 ships its own types and ES module build; the API is unchanged.
 - `crossOriginProtection()` (`app/router.js`) runs `remix/middleware/cop` for every request, after the error middleware. Tests that post through `fetchApp` without `Sec-Fetch-Site` or `Origin` headers pass it, like any non-browser client.
 - `RATE_LIMITS` (`#/libs/rate-limit.server.js`) has an `admin` policy, and `adminAuthMiddleware` checks it instead of `auth`. Handlers behind it that need the stricter limit add `rateLimitMiddleware('auth')` themselves, as `/admin/security` does for its form.
+
+## Drizzle replaces Prisma
+
+The database layer moves from Prisma to [Drizzle ORM](https://orm.drizzle.team) 1.0. The schema is JavaScript in `app/libs/db/schema/`, and SQLite and Postgres each get their own migration history (`db/migrations/sqlite/`, `db/migrations/postgres/`). See [database.md](../database.md).
+
+### Shop owners
+
+- **Run `npm run db:migrate` before you start the new version**, and on every deploy (it replaces `npx prisma migrate deploy`). The first run takes over the database Prisma created: it records the new baseline as applied and keeps your data. A database with Prisma migration history must be on bermooda 0.13's last migration (`20261209101052_credential_account_id_is_user_id`); if it is not, the command stops and asks you to run `npx prisma migrate deploy` with 0.13 first. A Postgres database set up with `prisma db push` is taken as the 0.13 schema, and now has a migration history too: Postgres shops no longer need `db push` or hand-run SQL for data migrations.
+- **The default SQLite file is `db/dev.db`** (it was `prisma/dev.db`). A shop whose `DATABASE_URL` names `file:./prisma/dev.db` keeps working; move the file and update `DATABASE_URL` when convenient. `.env.example` also moves the queue database to `db/queue.db`.
+- **Removed scripts and dependencies:** `prisma`, `@prisma/client`, `@prisma/adapter-*`, `prisma.config.js` and the `prisma:*` scripts are gone, and the `@prisma/config` override with them. `npm run setup` runs `db:migrate`. The seed moved to `db/seed.js` (`npm run seed`). Run `npm install` after updating.
+- **Docker:** the image no longer generates a Prisma client. It copies `db/` (migrations) and `scripts/db-migrate.mjs`: run `npm run db:migrate` in the container before `npm start`, as you ran `prisma migrate deploy` before. If your shop has its own Dockerfile, drop `prisma generate` and copy `db/` instead of `prisma/`.
+- **`.npmrc` is gone.** Its `legacy-peer-deps=true` was only needed while peer dependencies conflicted (Prisma Studio's `react`, then `oxc-parser`); with `oxc-parser` 0.161 and an `overrides` entry in `package.json` that gives `drizzle-kit`'s optional `oxc-parser` peer (`^0.157`) the shop's own version, `npm install` and `npm ci` resolve without it. Keep that entry if you merge `package.json`. The Dockerfile no longer copies `.npmrc`: if your shop's Dockerfile copies it, take it out of that `COPY` line, or keep the file.
+
+- **Admin order and product searches ignore case on PostgreSQL**, as they already did on SQLite: the order search (`/admin/orders?q=`, order number and email) and the product search by slug. Other admin and storefront searches already ignored case.
+- **REST API errors from the database** have new codes and plain messages. A duplicate value (`POST /api/admin/v1/discounts` with a code that exists, say) answers `{ "error": "A record with that value already exists.", "code": "DB_UNIQUE_VIOLATION" }` instead of Prisma's message with `"code": "P2002"`, and a missing record `"code": "DB_RECORD_NOT_FOUND"` (with a message such as `Discount not found`) instead of `P2025`; the HTTP statuses are unchanged. Responses no longer carry SQL or Prisma's query dumps. A body field that is not a column is now ignored, where Prisma rejected the request.
+
+### Plugin authors
+
+- `ctx.db` is now the Drizzle database (`ctx.db.query.<table>.findMany({ where, with })`), not a Prisma client. It stays a deprecated escape hatch: prefer domain APIs in `app/core/*` and `ctx.plugin` storage. Oxlint blocks importing `#/libs/db` and `drizzle-orm` in plugins.
+
+### Custom code
+
+- `#/libs/prisma.server.js` is gone. Import `db` from `#/libs/db/index.server.js` and the tables from `#/libs/db/schema/index.server.js`. Prisma's `include` is `with`, `select` is `columns`, `take`/`skip` are `limit`/`offset`; writes use `db.insert`, `db.update` and `db.delete`. Helpers in `#/libs/db/` cover Prisma-style patterns: `updateById`, `oneRow` (throws `DB_RECORD_NOT_FOUND` like Prisma's `P2025`), `isUniqueViolation` (`P2002`), `countWhere`, `whereOf`.
+- Schema changes: edit `app/libs/db/schema/tables.server.js` (and `relations.server.js`), run `npm run db:generate -- --name <name>` for both dialects, then `npm run db:migrate`.
+- Tests run against a real database per test file (`resetDatabase()` from `#/test/helpers/db.js`, row helpers in `#/test/helpers/rows.js`). `makePrismaMock` is removed from `#/test/helpers/mock.js`.

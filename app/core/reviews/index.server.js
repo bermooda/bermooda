@@ -1,14 +1,18 @@
 // app/core/reviews/index.server.js
 // Product reviews and ratings.
 
+import { and, avg, count, eq, inArray } from 'drizzle-orm';
+
 import logger from '#/utils/logger.server.js';
-import prisma from '#/libs/prisma.server.js';
+import { countWhere } from '#/libs/db/count/index.server.js';
+import db from '#/libs/db/index.server.js';
 import {
   buildPaginationMeta,
-  buildPrismaPagination,
+  buildPagination,
   parseListPagination,
   readQueryParam,
-} from '#/libs/prisma/pagination/index.server.js';
+} from '#/libs/db/pagination/index.server.js';
+import { Review } from '#/libs/db/schema/index.server.js';
 import { loadProductTitleMap } from '#/core/catalog/translations.server.js';
 
 export const REVIEW_STATUSES = ['pending', 'approved', 'rejected'];
@@ -19,19 +23,16 @@ export const MAX_REVIEW_LIST_RESULTS = 100;
 const REVIEW_STATUS_SET = new Set(REVIEW_STATUSES);
 const PURCHASE_STATUSES = new Set(['paid', 'fulfilled']);
 
-const REVIEW_LIST_INCLUDE = {
-  product: { select: { id: true } },
-  customer: { select: { id: true, name: true, email: true } },
-};
+const REVIEW_LIST_WITH = /** @type {const} */ ({
+  product: { columns: { id: true } },
+  customer: { columns: { id: true, name: true, email: true } },
+});
 
-const REVIEW_DETAIL_INCLUDE = {
-  product: { select: { id: true } },
-  customer: { select: { id: true, name: true, email: true } },
-};
+const REVIEW_DETAIL_WITH = REVIEW_LIST_WITH;
 
-const REVIEW_PUBLIC_INCLUDE = {
-  customer: { select: { id: true, name: true } },
-};
+const REVIEW_PUBLIC_WITH = /** @type {const} */ ({
+  customer: { columns: { id: true, name: true } },
+});
 
 // ---------------------------------------------------------------------------
 // Input parsing
@@ -69,7 +70,7 @@ export function parseReviewListParams(source = {}) {
 }
 
 /**
- * Build a Prisma where clause for review list filters.
+ * Build a relational-query where clause for review list filters.
  *
  * @param {{ productId?: string, customerId?: string, status?: string }} filters
  */
@@ -278,10 +279,10 @@ function throwReviewNotFound(reviewId) {
   });
 }
 
-async function requireReviewRecord(reviewId, include = REVIEW_DETAIL_INCLUDE) {
-  const review = await prisma.review.findUnique({
+async function requireReviewRecord(reviewId, include = REVIEW_DETAIL_WITH) {
+  const review = await db.query.review.findFirst({
     where: { id: reviewId },
-    include,
+    with: include,
   });
   if (!review) throwReviewNotFound(reviewId);
   return review;
@@ -304,17 +305,13 @@ async function serializeReviewsWithProductTitles(reviews, locale = 'en') {
 // ---------------------------------------------------------------------------
 
 export async function hasVerifiedPurchase(customerId, productId) {
-  const order = await prisma.order.findFirst({
+  const order = await db.query.order.findFirst({
     where: {
       customerId,
       status: { in: [...PURCHASE_STATUSES] },
-      lines: {
-        some: {
-          variant: { productId },
-        },
-      },
+      lines: { variant: { productId } },
     },
-    select: { id: true },
+    columns: { id: true },
   });
   return Boolean(order);
 }
@@ -342,26 +339,25 @@ export async function listReviews(options = {}) {
   const {
     page: safePage,
     limit: safeLimit,
-    skip,
-    take,
-  } = buildPrismaPagination({
+    offset,
+  } = buildPagination({
     page: params.page,
     limit: params.limit,
     defaultLimit: DEFAULT_REVIEW_LIST_LIMIT,
     maxLimit: MAX_REVIEW_LIST_RESULTS,
   });
   const where = buildReviewWhere(params);
-  const include = options.public ? REVIEW_PUBLIC_INCLUDE : REVIEW_LIST_INCLUDE;
+  const include = options.public ? REVIEW_PUBLIC_WITH : REVIEW_LIST_WITH;
 
   const [items, total] = await Promise.all([
-    prisma.review.findMany({
+    db.query.review.findMany({
       where,
-      include,
+      with: include,
       orderBy: { createdAt: 'desc' },
-      skip,
-      take,
+      offset,
+      limit: safeLimit,
     }),
-    prisma.review.count({ where }),
+    countWhere('review', where),
   ]);
 
   const reviews = options.public
@@ -394,30 +390,32 @@ export async function listReviewsForProduct(
 }
 
 export async function getReviewSummary(productId) {
-  const result = await prisma.review.aggregate({
-    where: { productId, status: 'approved' },
-    _avg: { rating: true },
-    _count: { id: true },
-  });
+  const [result] = await db
+    .select({ rating: avg(Review.rating).mapWith(Number), count: count() })
+    .from(Review)
+    .where(and(eq(Review.productId, productId), eq(Review.status, 'approved')));
 
-  return formatReviewSummary(result._avg.rating, result._count.id);
+  return formatReviewSummary(result.rating, result.count);
 }
 
 export async function attachReviewSummaries(products) {
   if (!products?.length) return products;
 
   const ids = products.map((product) => product.id);
-  const rows = await prisma.review.groupBy({
-    by: ['productId'],
-    where: { productId: { in: ids }, status: 'approved' },
-    _avg: { rating: true },
-    _count: { id: true },
-  });
+  const rows = await db
+    .select({
+      productId: Review.productId,
+      rating: avg(Review.rating).mapWith(Number),
+      count: count(),
+    })
+    .from(Review)
+    .where(and(inArray(Review.productId, ids), eq(Review.status, 'approved')))
+    .groupBy(Review.productId);
 
   const summaryMap = Object.fromEntries(
     rows.map((row) => [
       row.productId,
-      formatReviewSummary(row._avg.rating, row._count.id),
+      formatReviewSummary(row.rating, row.count),
     ])
   );
 
@@ -431,8 +429,8 @@ export async function createReview(input) {
   const { productId, customerId, rating, title, body } =
     parseCreateReviewInput(input);
 
-  const existing = await prisma.review.findUnique({
-    where: { productId_customerId: { productId, customerId } },
+  const existing = await db.query.review.findFirst({
+    where: { productId, customerId },
   });
   if (existing) {
     throw Object.assign(new Error('You have already reviewed this product.'), {
@@ -442,8 +440,9 @@ export async function createReview(input) {
 
   const verifiedPurchase = await hasVerifiedPurchase(customerId, productId);
 
-  const review = await prisma.review.create({
-    data: {
+  const [created] = await db
+    .insert(Review)
+    .values({
       productId,
       customerId,
       rating,
@@ -451,9 +450,9 @@ export async function createReview(input) {
       body,
       status: 'pending',
       verifiedPurchase,
-    },
-    include: REVIEW_DETAIL_INCLUDE,
-  });
+    })
+    .returning();
+  const review = await requireReviewRecord(created.id);
 
   logger.info({ reviewId: review.id, productId }, 'review submitted');
   return serializeReview(review);
@@ -472,11 +471,8 @@ export async function moderateReview(id, input) {
   await requireReviewRecord(id);
   const { status } = parseModerateReviewInput(input);
 
-  const updated = await prisma.review.update({
-    where: { id },
-    data: { status },
-    include: REVIEW_DETAIL_INCLUDE,
-  });
+  await db.update(Review).set({ status }).where(eq(Review.id, id));
+  const updated = await requireReviewRecord(id);
 
   const [serialized] = await serializeReviewsWithProductTitles([updated]);
   return serialized;
@@ -484,9 +480,9 @@ export async function moderateReview(id, input) {
 
 export async function deleteReview(id) {
   await requireReviewRecord(id);
-  await prisma.review.delete({ where: { id } });
+  await db.delete(Review).where(eq(Review.id, id));
 }
 
 export async function countPendingReviews() {
-  return prisma.review.count({ where: { status: 'pending' } });
+  return db.$count(Review, eq(Review.status, 'pending'));
 }

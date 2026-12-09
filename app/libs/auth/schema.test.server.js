@@ -1,27 +1,33 @@
-// Checks that prisma/schema.prisma has every table and column the admin and
-// customer Better Auth instances (with their plugins) read and write, so an
-// upgrade of better-auth that adds fields fails here instead of at runtime.
+// Checks that the Drizzle tables the admin and customer Better Auth instances
+// get (`adminAuthSchema`, `customerAuthSchema`) have every column they (with
+// their plugins) read and write, so an upgrade of better-auth that adds
+// fields fails here instead of at runtime.
 
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, it } from 'node:test';
 
 import { getAuthTables } from 'better-auth/db';
+import { getColumns } from 'drizzle-orm';
+import { getTableConfig as getPgTableConfig } from 'drizzle-orm/pg-core';
+import { getTableConfig as getSqliteTableConfig } from 'drizzle-orm/sqlite-core';
 import * as assert from 'remix/assert';
 import { expect } from 'remix/assert';
 
-import { adminAuth } from '#/libs/auth/admin/index.server.js';
-import { customerAuth } from '#/libs/auth/customer/index.server.js';
+import { adminAuth, adminAuthSchema } from '#/libs/auth/admin/index.server.js';
+import {
+  customerAuth,
+  customerAuthSchema,
+} from '#/libs/auth/customer/index.server.js';
+import { isPostgres } from '#/libs/db/provider/index.server.js';
 
-/** Prisma scalar types each Better Auth field type may be stored as. */
-const PRISMA_TYPES = {
-  'string': ['String'],
-  'number': ['Int', 'BigInt', 'Float', 'Decimal'],
-  'boolean': ['Boolean'],
-  'date': ['DateTime'],
-  'json': ['Json', 'String'],
-  'string[]': ['String[]', 'Json', 'String'],
-  'number[]': ['Int[]', 'Json', 'String'],
+/** SQL types each Better Auth field type may be stored as (lowercase). */
+const SQL_TYPES = {
+  'string': ['text'],
+  'number': ['integer', 'real', 'double precision'],
+  'boolean': ['boolean'],
+  'date': ['datetime', 'timestamp(3)'],
+  'json': ['text'],
+  'string[]': ['text'],
+  'number[]': ['text'],
 };
 
 /**
@@ -34,77 +40,38 @@ const EXTRA_UNIQUE = new Set([
 ]);
 
 /**
- * Reads the scalar fields of each model in schema.prisma.
+ * The columns of a table, with the single-column unique indexes marked.
  *
- * @returns {Map<string, Map<string, { type: string, optional: boolean, hasDefault: boolean, unique: boolean }>>}
+ * @param {any} table
+ * @returns {{ name: string, columns: Map<string, { sqlType: string, enumValues?: string[], optional: boolean, hasDefault: boolean, unique: boolean }> }}
  */
-function readPrismaModels() {
-  const schema = readFileSync(resolve('prisma/schema.prisma'), 'utf8');
-  const models = new Map();
-  for (const [, name, body] of schema.matchAll(
-    /^model (\w+) \{\n([^}]*)\}/gm
-  )) {
-    const fields = new Map();
-    for (const line of body.split('\n')) {
-      const match = line.trim().match(/^(\w+)\s+(\w+(?:\[\])?)(\?)?(.*)$/);
-      if (!match) continue;
-      const [, field, type, optional, attrs] = match;
-      fields.set(field, {
-        type,
-        optional: Boolean(optional),
-        hasDefault: /@default\(|@updatedAt/.test(attrs),
-        unique: /@unique\b|@id\b/.test(attrs),
-      });
-    }
-    models.set(name, fields);
+function describeTable(table) {
+  const config = isPostgres()
+    ? getPgTableConfig(table)
+    : getSqliteTableConfig(table);
+  const unique = new Set(
+    config.indexes
+      .filter(
+        (index) => index.config.unique && index.config.columns.length === 1
+      )
+      .map((index) => index.config.columns[0].name)
+  );
+  const columns = new Map();
+  for (const column of Object.values(getColumns(table))) {
+    columns.set(column.name, {
+      sqlType: column.getSQLType().toLowerCase().replaceAll(' ', ''),
+      enumValues: column.enumValues,
+      optional: !column.notNull,
+      hasDefault: column.hasDefault,
+      unique: column.primary || unique.has(column.name),
+    });
   }
-  return models;
+  return { name: config.name, columns };
 }
 
-/** The Prisma model name the Prisma adapter uses for a Better Auth model name. */
-function prismaModelName(modelName) {
-  return modelName.charAt(0).toUpperCase() + modelName.slice(1);
-}
-
-/**
- * The values of each enum in schema.prisma.
- *
- * @returns {Map<string, string[]>}
- */
-function readPrismaEnums() {
-  const schema = readFileSync(resolve('prisma/schema.prisma'), 'utf8');
-  const enums = new Map();
-  for (const [, name, body] of schema.matchAll(/^enum (\w+) \{\n([^}]*)\}/gm)) {
-    enums.set(
-      name,
-      body
-        .split('\n')
-        .map((line) => line.trim())
-        .filter((line) => /^\w+$/.test(line))
-    );
-  }
-  return enums;
-}
-
-const models = readPrismaModels();
-const enums = readPrismaEnums();
-
-/**
- * The Prisma enums whose values are exactly `values` (a Better Auth field
- * typed as a list of literals).
- *
- * @param {string[]} values
- */
-function enumsWithValues(values) {
-  const wanted = [...values].sort().join();
-  return [...enums]
-    .filter(([, members]) => [...members].sort().join() === wanted)
-    .map(([name]) => name);
-}
-
-for (const [label, auth] of [
-  ['admin', adminAuth],
-  ['customer', customerAuth],
+for (const [label, auth, schema] of [
+  ['admin', adminAuth, adminAuthSchema],
+  ['customer', customerAuth, customerAuthSchema],
 ]) {
   describe(`${label} Better Auth schema`, () => {
     const tables = Object.values(getAuthTables(auth.options)).filter(
@@ -114,37 +81,48 @@ for (const [label, auth] of [
         auth.options.rateLimit?.storage === 'database'
     );
 
-    for (const [modelName, table] of tables.map((table) => [
-      prismaModelName(table.modelName),
-      table,
-    ])) {
-      it(`prisma model ${modelName} has the fields Better Auth uses`, () => {
-        const model = models.get(modelName);
-        expect(model, `model ${modelName}`).toBeDefined();
-        expect(model.has('id'), `${modelName}.id`).toBe(true);
+    for (const table of tables) {
+      it(`table for ${table.modelName} has the columns Better Auth uses`, () => {
+        const drizzleTable = schema[table.modelName];
+        expect(drizzleTable, `table for ${table.modelName}`).toBeDefined();
+        const { name: tableName, columns } = describeTable(drizzleTable);
+        expect(columns.has('id'), `${tableName}.id`).toBe(true);
 
         for (const [key, attr] of Object.entries(table.fields)) {
           const name = attr.fieldName ?? key;
-          const label = `${modelName}.${name}`;
-          const field = model.get(name);
-          expect(field, label).toBeDefined();
+          const label = `${tableName}.${name}`;
+          const column = columns.get(name);
+          expect(column, label).toBeDefined();
 
-          // A list of literals is a string column or a Prisma enum of them.
-          const types = Array.isArray(attr.type)
-            ? ['String', ...enumsWithValues(attr.type)]
-            : PRISMA_TYPES[attr.type];
-          expect(types, `${label} type`).toContain(field.type);
+          if (Array.isArray(attr.type)) {
+            // A list of literals is a text column or an enum of exactly them.
+            const values = [...(column.enumValues ?? [])].sort().join();
+            expect(
+              column.sqlType === 'text' ||
+                values === [...attr.type].sort().join(),
+              `${label} type`
+            ).toBe(true);
+          } else {
+            expect(SQL_TYPES[attr.type], `${label} type`).toContain(
+              column.sqlType
+            );
+          }
 
           // A field Better Auth may leave out needs a null or a default.
           if (attr.required === false && attr.defaultValue === undefined) {
             expect(
-              field.optional || field.hasDefault,
+              column.optional || column.hasDefault,
               `${label} optional`
             ).toBe(true);
           }
 
-          if (field.unique && !attr.unique && !EXTRA_UNIQUE.has(label)) {
-            assert.fail(`${label} is @unique but Better Auth may repeat it`);
+          if (
+            column.unique &&
+            name !== 'id' &&
+            !attr.unique &&
+            !EXTRA_UNIQUE.has(label)
+          ) {
+            assert.fail(`${label} is unique but Better Auth may repeat it`);
           }
         }
       });

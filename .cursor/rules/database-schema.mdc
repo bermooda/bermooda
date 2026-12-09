@@ -1,0 +1,17 @@
+---
+description: Rules for changes to the Drizzle schema that require migrations for SQLite and Postgres
+globs: app/libs/db/schema/**
+alwaysApply: false
+---
+
+# Database Schema Changes
+
+When `app/libs/db/schema/tables.server.js` or `relations.server.js` changes, complete these steps before finishing:
+
+1. Generate the migration for both dialects:
+   - `npm run db:generate -- --name <descriptive_snake_case_name>`
+   - Confirm the SQL in `db/migrations/sqlite/` and `db/migrations/postgres/` matches the intent.
+2. Apply it locally: `npm run db:migrate`.
+3. Run the tests on SQLite, and on Postgres when you can (`DATABASE_URL=postgresql://… npm run test`).
+
+Do not ship schema changes without a migration, and never edit a migration that has shipped. See [docs/database.md](mdc:docs/database.md).

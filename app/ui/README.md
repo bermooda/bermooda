@@ -57,7 +57,7 @@ with no JavaScript.
   export in a `public/` folder. The asset server serves only `public/`
   folders (and denies `*.server.*` and tests), so every module an island
   imports must be in a `public/` folder too, or be an allowed package
-  (`remix`, `@remix-run/ui`). Server modules (`#/core/*.server`, Prisma,
+  (`remix`, `@remix-run/ui`). Server modules (`#/core/*.server`, the database,
   settings) can never be imported from `public/`.
 - **Props are serialized** into the page: plain data only (strings, numbers,
   booleans, arrays, plain objects). No functions, class instances or `Date`s.

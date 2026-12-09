@@ -35,7 +35,7 @@ Conventional Commits. See
 
 ### Overview
 
-bermooda is an open-source ecommerce platform built with Prisma 7 with SQLite and served by a Remix v3 server (`server.js`, `remix/router`, UI in `remix/component`). It is a single-service monolith — no Docker, no external database server needed for development. One app serves the themed storefront, merchant admin, and REST API. Requires Node ≥ 24.3.
+bermooda is an open-source ecommerce platform built with Drizzle ORM on SQLite (or Postgres) and served by a Remix v3 server (`server.js`, `remix/router`, UI in `remix/component`). It is a single-service monolith — no Docker, no external database server needed for development. One app serves the themed storefront, merchant admin, and REST API. Requires Node ≥ 24.3.
 
 **Remix v3:** there is no React, React Router or Vite ([migration plan](docs/superpowers/plans/2026-12-03-remix-v3-migration.md); Phases 0–7 are done, its close-out lists what is left). Read the installed version's docs in `node_modules/remix/INDEX.md` and `node_modules/remix/guides/`. Shop-facing changes get a note in [docs/upgrading/remix-v3.md](docs/upgrading/remix-v3.md). See [CLAUDE.md](CLAUDE.md#remix-v3).
 
@@ -43,12 +43,12 @@ bermooda is an open-source ecommerce platform built with Prisma 7 with SQLite an
 
 The checked-in [`.cursor/environment.json`](.cursor/environment.json) configures the Cloud Agent install step. On each agent startup, Cursor runs [`.cursor/cloud-agent-install.sh`](.cursor/cloud-agent-install.sh), which:
 
-1. Runs `npm install` (the root `.npmrc` sets `legacy-peer-deps`).
-2. Runs `npm run setup` (creates `.env` / `bermooda.config.js` when missing, Prisma generate + migrate deploy, default theme install).
+1. Runs `npm install`.
+2. Runs `npm run setup` (creates `.env` / `bermooda.config.js` when missing, `db:migrate`, default theme install).
 
-The install script is idempotent and safe to run repeatedly. To reset the local database, delete `prisma/dev.db` and re-run `npm run setup`.
+The install script is idempotent and safe to run repeatedly. To reset the local database, delete `db/dev.db` and re-run `npm run setup`.
 
-**Themes are not bundled in the repo.** `npm run setup` creates `.env` from `.env.example` when missing, ensures config, runs Prisma generate + migrate, then installs the default theme (`@bermooda/theme-default`) from a sibling checkout (`../theme-default`) or npm pack into `app/themes/default/`, installs that theme's npm dependencies, and sets `activeTheme` when `DATABASE_URL` is available. It does not install plugins. Re-run `npm run extensions:install` after pulling new theme code. To only (re)install nested deps for extensions already on disk: `npm run extensions:install-deps`.
+**Themes are not bundled in the repo.** `npm run setup` creates `.env` from `.env.example` when missing, ensures config, runs `npm run db:migrate`, then installs the default theme (`@bermooda/theme-default`) from a sibling checkout (`../theme-default`) or npm pack into `app/themes/default/`, installs that theme's npm dependencies, and sets `activeTheme` when `DATABASE_URL` is available. It does not install plugins. Re-run `npm run extensions:install` after pulling new theme code. To only (re)install nested deps for extensions already on disk: `npm run extensions:install-deps`.
 
 **Architecture layers:**
 
@@ -81,29 +81,31 @@ A `.env` file must exist in the repo root (see `.env.example`). `npm run setup` 
 
 ### Key commands
 
-| Task                   | Command                                            |
-| ---------------------- | -------------------------------------------------- |
-| Install deps           | `npm install`                                      |
-| Full local setup       | `npm run setup` (`.env` + config + Prisma + theme) |
-| Install default theme  | `npm run extensions:install`                       |
-| Install extension deps | `npm run extensions:install-deps`                  |
-| Dev server             | `npm run dev:server`                               |
-| Production server      | `npm run build && npm start`                       |
-| Lint                   | `npm run lint` (oxlint + oxfmt --check)            |
-| Format                 | `npm run fmt`                                      |
-| Build                  | `npm run build`                                    |
-| Remix page stylesheet  | `npm run build:css` (also run by `build`)          |
-| UI kit visual tests    | `npm run visual:ui -- check` (dev server running)  |
-| UI kit icons           | `npm run icons:generate` (`--check` to compare)    |
-| Tests                  | `npm run test`                                     |
-| New migration          | `npm run prisma:migrate -- --name <name>`          |
-| Set extension settings | `npm run cli:set-extensions`                       |
+| Task                   | Command                                             |
+| ---------------------- | --------------------------------------------------- |
+| Install deps           | `npm install`                                       |
+| Full local setup       | `npm run setup` (`.env` + config + migrate + theme) |
+| Install default theme  | `npm run extensions:install`                        |
+| Install extension deps | `npm run extensions:install-deps`                   |
+| Dev server             | `npm run dev:server`                                |
+| Production server      | `npm run build && npm start`                        |
+| Lint                   | `npm run lint` (oxlint + oxfmt --check)             |
+| Format                 | `npm run fmt`                                       |
+| Build                  | `npm run build`                                     |
+| Remix page stylesheet  | `npm run build:css` (also run by `build`)           |
+| UI kit visual tests    | `npm run visual:ui -- check` (dev server running)   |
+| UI kit icons           | `npm run icons:generate` (`--check` to compare)     |
+| Tests                  | `npm run test`                                      |
+| New migration          | `npm run db:generate -- --name <name>`              |
+| Apply migrations       | `npm run db:migrate`                                |
+| Demo data              | `npm run seed`                                      |
+| Set extension settings | `npm run cli:set-extensions`                        |
 
 ### Non-obvious notes
 
 - **Tests** run on Node's test runner ([docs/testing.md](docs/testing.md)): `npm run test` (`scripts/test.mjs`: `node --test`, JSX through `remix/node-tsx` and the root `tsconfig.json`, `app/test/global-setup.js`); `npm run test -- <paths>` narrows it; `npm run test:coverage` checks the `app/core` thresholds. Use `node:test` and `remix/assert`, with `#/test/helpers/mock.js` and `#/test/helpers/expect.js` for Vitest-style mocks and matchers.
-- The SQLite database file is created at `prisma/dev.db` on first `prisma migrate deploy`. Delete it and re-run `npm run setup` to reset.
-- The Prisma client under `app/generated/prisma/` is gitignored; create it with `npm run prisma:generate` (also run by `npm run setup`). Do not call `npx prisma generate` or `prisma generate` directly.
+- The SQLite database file is created at `db/dev.db` (the `.env.example` `DATABASE_URL`) on first `npm run db:migrate`. Delete it and re-run `npm run setup` to reset. Migrations live in `db/migrations/{sqlite,postgres}/`; see [docs/database.md](docs/database.md).
+- Tests use a real database: the global setup migrates a template SQLite file (or Postgres database for a `postgresql://` `DATABASE_URL`) and each test file gets its own copy.
 - Lint exit code 1 from pre-existing oxfmt formatting warnings is expected and not a sign of breakage.
 - The `#/*` import alias maps to `./app/*` through `package.json` `"imports"`, and imports name their file (extension included), so Node resolves the shop's code natively. The hooks in `scripts/node-loader/` only resolve installed themes' and plugins' `#/…` and extensionless imports (Node resolves an extension's `#` imports against its own `package.json`). The server discovers themes, plugins and message catalogs at runtime (`#/core/extensions/discovery.server`, `fs` + `import()`); do not use `import.meta.glob`.
 - Inside `app/themes/<slug>/` and `app/plugins/<slug>/`, use relative imports for sibling modules; keep `#/…` for core app modules. Oxlint enforces this via `no-restricted-imports` overrides.

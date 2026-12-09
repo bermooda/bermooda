@@ -1,6 +1,7 @@
 import logger from '#/utils/logger.server.js';
 import { sendErrorAlert, SEVERITY } from '#/libs/alerting/index.server.js';
 import { buildHandleErrorAlert } from '#/libs/alerting/shared/index.server.js';
+import { publicError } from '#/libs/db/errors/index.server.js';
 
 const DATA_WITH_STATUS = Symbol('dataWithStatus');
 
@@ -63,7 +64,14 @@ export const handleError = (
   );
 
   return dataWithStatus(
-    { error: userMessage || resolvedMessage, success: false },
+    {
+      error:
+        userMessage ||
+        message ||
+        (error instanceof Error ? publicError(error).message : undefined) ||
+        'Something went wrong',
+      success: false,
+    },
     status || 400
   );
 };

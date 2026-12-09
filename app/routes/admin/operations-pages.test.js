@@ -412,7 +412,7 @@ describe('the inventory pages', () => {
 
   it('report a taken code', async () => {
     mocks.createLocation.mockRejectedValue(
-      Object.assign(new Error('Unique constraint failed'), { code: 'P2002' })
+      Object.assign(new Error('Unique constraint failed'), { code: '23505' })
     );
     const response = await post('/admin/inventory/new', {
       name: 'Main',

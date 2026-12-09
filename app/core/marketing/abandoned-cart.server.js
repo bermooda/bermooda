@@ -1,8 +1,15 @@
 // app/core/marketing/abandoned-cart.server.js
 // Abandoned-cart sequence parsers, CRUD, processing, and seed defaults.
 
-import prisma from '#/libs/prisma.server.js';
-import { buildPrismaPagination } from '#/libs/prisma/pagination/index.server.js';
+import { eq } from 'drizzle-orm';
+
+import { oneRow } from '#/libs/db/errors/index.server.js';
+import db from '#/libs/db/index.server.js';
+import { buildPagination } from '#/libs/db/pagination/index.server.js';
+import {
+  AbandonedCartSend,
+  AbandonedCartSequence,
+} from '#/libs/db/schema/index.server.js';
 import { queueEmit } from '#/core/events/job.server.js';
 import { hasMarketingConsent } from '#/core/gdpr/index.server.js';
 import { notFound } from '#/core/marketing/shared.server.js';
@@ -125,21 +132,20 @@ export async function listAbandonedCartSequences({
   const {
     page: safePage,
     limit: safeLimit,
-    skip,
-    take,
-  } = buildPrismaPagination({
+    offset,
+  } = buildPagination({
     page,
     limit,
     defaultLimit: 50,
   });
 
   const [sequences, total] = await Promise.all([
-    prisma.abandonedCartSequence.findMany({
+    db.query.abandonedCartSequence.findMany({
       orderBy: { stepNumber: 'asc' },
-      skip,
-      take,
+      offset,
+      limit: safeLimit,
     }),
-    prisma.abandonedCartSequence.count(),
+    db.$count(AbandonedCartSequence),
   ]);
 
   return {
@@ -156,7 +162,7 @@ export async function listAbandonedCartSequences({
  * @param {string} id
  */
 export async function getAbandonedCartSequence(id) {
-  const sequence = await prisma.abandonedCartSequence.findUnique({
+  const sequence = await db.query.abandonedCartSequence.findFirst({
     where: { id },
   });
   if (!sequence) notFound('Abandoned cart sequence');
@@ -167,9 +173,11 @@ export async function createAbandonedCartSequence(input) {
   const { name, stepNumber, delayMinutes, subject } =
     parseCreateAbandonedCartSequenceInput(input);
 
-  return prisma.abandonedCartSequence.create({
-    data: { name, stepNumber, delayMinutes, subject, active: true },
-  });
+  const [sequence] = await db
+    .insert(AbandonedCartSequence)
+    .values({ name, stepNumber, delayMinutes, subject, active: true })
+    .returning();
+  return sequence;
 }
 
 export async function updateAbandonedCartSequence(id, input) {
@@ -182,17 +190,21 @@ export async function updateAbandonedCartSequence(id, input) {
     });
   }
 
-  return prisma.abandonedCartSequence.update({
-    where: { id },
-    data: parsed,
-  });
+  return oneRow(
+    await db
+      .update(AbandonedCartSequence)
+      .set(parsed)
+      .where(eq(AbandonedCartSequence.id, id))
+      .returning(),
+    'Abandoned cart sequence not found'
+  );
 }
 
 /**
  * Process abandoned carts and enqueue sequence emails.
  */
 export async function processAbandonedCarts() {
-  const sequences = await prisma.abandonedCartSequence.findMany({
+  const sequences = await db.query.abandonedCartSequence.findMany({
     where: { active: true },
     orderBy: { stepNumber: 'asc' },
   });
@@ -200,23 +212,23 @@ export async function processAbandonedCarts() {
 
   const cutoff = new Date(Date.now() - sequences[0].delayMinutes * 60 * 1000);
 
-  const carts = await prisma.cart.findMany({
+  const carts = await db.query.cart.findMany({
     where: {
-      lockedAt: null,
+      lockedAt: { isNull: true },
       updatedAt: { lt: cutoff },
-      lines: { some: {} },
-      checkouts: { none: { step: 'completed' } },
-    },
-    include: {
       lines: true,
-      customer: { select: { email: true, name: true, consentJson: true } },
+      NOT: { checkouts: { step: 'completed' } },
+    },
+    with: {
+      lines: true,
+      customer: { columns: { email: true, name: true, consentJson: true } },
       checkouts: {
-        where: { step: { not: 'completed' } },
+        where: { step: { ne: 'completed' } },
         orderBy: { updatedAt: 'desc' },
-        take: 1,
+        limit: 1,
       },
     },
-    take: 100,
+    limit: 100,
   });
 
   let processed = 0;
@@ -233,10 +245,8 @@ export async function processAbandonedCarts() {
       );
       if (cart.updatedAt > sequenceCutoff) continue;
 
-      const alreadySent = await prisma.abandonedCartSend.findUnique({
-        where: {
-          cartId_sequenceId: { cartId: cart.id, sequenceId: sequence.id },
-        },
+      const alreadySent = await db.query.abandonedCartSend.findFirst({
+        where: { cartId: cart.id, sequenceId: sequence.id },
       });
       if (alreadySent) continue;
 
@@ -262,12 +272,10 @@ export async function processAbandonedCarts() {
         currency: cart.currency,
       });
 
-      await prisma.abandonedCartSend.create({
-        data: {
-          cartId: cart.id,
-          sequenceId: sequence.id,
-          email,
-        },
+      await db.insert(AbandonedCartSend).values({
+        cartId: cart.id,
+        sequenceId: sequence.id,
+        email,
       });
       processed += 1;
     }
@@ -280,10 +288,10 @@ export async function processAbandonedCarts() {
  * Seed default abandoned-cart sequence steps if none exist.
  */
 export async function seedDefaultAbandonedCartSequences() {
-  const count = await prisma.abandonedCartSequence.count();
+  const count = await db.$count(AbandonedCartSequence);
   if (count > 0) return;
 
-  await prisma.abandonedCartSequence.createMany({
-    data: DEFAULT_ABANDONED_CART_SEQUENCES,
-  });
+  await db
+    .insert(AbandonedCartSequence)
+    .values(DEFAULT_ABANDONED_CART_SEQUENCES);
 }

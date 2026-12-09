@@ -1,7 +1,18 @@
 // app/core/gdpr/index.server.js
 // GDPR data export, erasure, and consent/cookie management hooks.
 
-import prisma from '#/libs/prisma.server.js';
+import { eq } from 'drizzle-orm';
+
+import db from '#/libs/db/index.server.js';
+import {
+  Address,
+  Cart,
+  Customer,
+  CustomerAccount,
+  CustomerSession,
+  CustomerTwoFactor,
+  Order,
+} from '#/libs/db/schema/index.server.js';
 
 const ANONYMIZED_EMAIL_DOMAIN = 'anonymized.invalid';
 
@@ -12,26 +23,26 @@ export const DEFAULT_CONSENT = {
   updatedAt: null,
 };
 
-const CUSTOMER_DATA_EXPORT_INCLUDE = {
+const CUSTOMER_DATA_EXPORT_WITH = /** @type {const} */ ({
   addresses: true,
   orders: {
-    include: {
+    with: {
       lines: true,
       refunds: true,
       discounts: true,
     },
   },
   carts: {
-    include: { lines: true },
+    with: { lines: true },
   },
   sessions: {
-    select: {
+    columns: {
       id: true,
       expiresAt: true,
       createdAt: true,
     },
   },
-};
+});
 
 // ---------------------------------------------------------------------------
 // Consent parsing
@@ -142,9 +153,9 @@ export function parseUpdateConsentFormData(formData) {
  * @param {string} customerId
  */
 export async function getCustomerConsentSummary(customerId) {
-  const customer = await prisma.customer.findUnique({
+  const customer = await db.query.customer.findFirst({
     where: { id: customerId },
-    select: { id: true, consentJson: true, erasedAt: true },
+    columns: { id: true, consentJson: true, erasedAt: true },
   });
 
   if (!customer) {
@@ -168,9 +179,9 @@ export async function getCustomerConsentSummary(customerId) {
  * @param {string} customerId
  */
 export async function exportCustomerData(customerId) {
-  const customer = await prisma.customer.findUnique({
+  const customer = await db.query.customer.findFirst({
     where: { id: customerId },
-    include: CUSTOMER_DATA_EXPORT_INCLUDE,
+    with: CUSTOMER_DATA_EXPORT_WITH,
   });
 
   if (!customer) {
@@ -212,9 +223,9 @@ export async function exportCustomerData(customerId) {
  * @param {{ analytics?: boolean, marketing?: boolean }} consents
  */
 export async function updateCustomerConsent(customerId, consents) {
-  const customer = await prisma.customer.findUnique({
+  const customer = await db.query.customer.findFirst({
     where: { id: customerId },
-    select: { consentJson: true },
+    columns: { consentJson: true },
   });
 
   if (!customer) {
@@ -235,10 +246,10 @@ export async function updateCustomerConsent(customerId, consents) {
     updatedAt: new Date().toISOString(),
   };
 
-  await prisma.customer.update({
-    where: { id: customerId },
-    data: { consentJson: JSON.stringify(next) },
-  });
+  await db
+    .update(Customer)
+    .set({ consentJson: JSON.stringify(next) })
+    .where(eq(Customer.id, customerId));
 
   return next;
 }
@@ -280,9 +291,9 @@ function anonymizeAddressJson(json) {
  * @param {string} customerId
  */
 export async function eraseCustomer(customerId) {
-  const customer = await prisma.customer.findUnique({
+  const customer = await db.query.customer.findFirst({
     where: { id: customerId },
-    select: { id: true, erasedAt: true },
+    columns: { id: true, erasedAt: true },
   });
 
   if (!customer) {
@@ -296,39 +307,45 @@ export async function eraseCustomer(customerId) {
 
   const anonymizedEmail = `erased-${customerId.slice(0, 8)}@${ANONYMIZED_EMAIL_DOMAIN}`;
 
-  const orders = await prisma.order.findMany({
+  const orders = await db.query.order.findMany({
     where: { customerId },
-    select: {
+    columns: {
       id: true,
       shippingAddressJson: true,
       billingAddressJson: true,
     },
   });
 
-  await prisma.$transaction(async (tx) => {
-    await tx.customerSession.deleteMany({ where: { customerId } });
-    await tx.customerAccount.deleteMany({ where: { customerId } });
-    await tx.customerTwoFactor.deleteMany({ where: { customerId } });
-    await tx.address.deleteMany({ where: { customerId } });
-    await tx.cart.updateMany({
-      where: { customerId },
-      data: { customerId: null },
-    });
+  await db.transaction(async (tx) => {
+    await tx
+      .delete(CustomerSession)
+      .where(eq(CustomerSession.customerId, customerId));
+    await tx
+      .delete(CustomerAccount)
+      .where(eq(CustomerAccount.customerId, customerId));
+    await tx
+      .delete(CustomerTwoFactor)
+      .where(eq(CustomerTwoFactor.customerId, customerId));
+    await tx.delete(Address).where(eq(Address.customerId, customerId));
+    await tx
+      .update(Cart)
+      .set({ customerId: null })
+      .where(eq(Cart.customerId, customerId));
 
     for (const order of orders) {
-      await tx.order.update({
-        where: { id: order.id },
-        data: {
+      await tx
+        .update(Order)
+        .set({
           email: anonymizedEmail,
           shippingAddressJson: anonymizeAddressJson(order.shippingAddressJson),
           billingAddressJson: anonymizeAddressJson(order.billingAddressJson),
-        },
-      });
+        })
+        .where(eq(Order.id, order.id));
     }
 
-    await tx.customer.update({
-      where: { id: customerId },
-      data: {
+    await tx
+      .update(Customer)
+      .set({
         email: anonymizedEmail,
         name: null,
         phone: null,
@@ -336,8 +353,8 @@ export async function eraseCustomer(customerId) {
         consentJson: null,
         emailVerified: false,
         erasedAt: new Date(),
-      },
-    });
+      })
+      .where(eq(Customer.id, customerId));
   });
 
   return { customerId, anonymizedEmail };

@@ -1,7 +1,7 @@
 // app/core/shipping/pickup/index.server.js
 // BOPIS (buy online, pick up in store) shipping provider.
 
-import prisma from '#/libs/prisma.server.js';
+import db from '#/libs/db/index.server.js';
 
 /**
  * Return true when every cart line has sufficient stock at the location.
@@ -15,16 +15,12 @@ async function cartAvailableAtLocation(cart, locationId) {
 
   const variantIds = lines.map((line) => line.variantId);
   const [levels, variants] = await Promise.all([
-    prisma.inventoryLevel.findMany({
-      where: {
-        locationId,
-        variantId: { in: variantIds },
-      },
-      include: { variant: { select: { inventoryTracked: true } } },
+    db.query.inventoryLevel.findMany({
+      where: { locationId, variantId: { in: variantIds } },
     }),
-    prisma.productVariant.findMany({
+    db.query.productVariant.findMany({
       where: { id: { in: variantIds } },
-      select: { id: true, inventoryTracked: true },
+      columns: { id: true, inventoryTracked: true },
     }),
   ]);
 
@@ -66,9 +62,9 @@ export const pickupProvider = {
    * @returns {Promise<object[]>}
    */
   async getQuotes({ cart }) {
-    const locations = await prisma.location.findMany({
+    const locations = await db.query.location.findMany({
       where: { active: true, allowsPickup: true },
-      orderBy: [{ isDefault: 'desc' }, { name: 'asc' }],
+      orderBy: { isDefault: 'desc', name: 'asc' },
     });
 
     const quotes = [];

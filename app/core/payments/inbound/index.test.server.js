@@ -4,26 +4,18 @@ import { beforeEach, describe, it } from 'node:test';
 
 import { expect } from 'remix/assert';
 
+import { WebhookEvent } from '#/libs/db/schema/index.server.js';
+
+import { db, resetDatabase } from '#/test/helpers/db.js';
 import { match, matching } from '#/test/helpers/expect.js';
 import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+import { insertRow } from '#/test/helpers/rows.js';
 
-const { mockGetProvider, mockQueueEmit, mockFindUnique, mockCreate } = (() => ({
-  mockGetProvider: fn(),
-  mockQueueEmit: fn(),
-  mockFindUnique: fn(),
-  mockCreate: fn(),
-}))();
+const mockGetProvider = fn();
+const mockQueueEmit = fn();
 
 await mockModule('#/core/payments/index.server.js', {
   getProvider: mockGetProvider,
-});
-await mockModule('#/libs/prisma.server.js', {
-  default: {
-    webhookEvent: {
-      findUnique: mockFindUnique,
-      create: mockCreate,
-    },
-  },
 });
 await mockModule('#/utils/logger.server.js', {
   default: {
@@ -79,7 +71,8 @@ describe('normalizeWebhookEventType', () => {
 });
 
 describe('processPaymentProviderWebhook', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await resetDatabase();
     clearAllMocks();
     mockQueueEmit.mockResolvedValue(undefined);
   });
@@ -92,15 +85,17 @@ describe('processPaymentProviderWebhook', () => {
         rawBody: '{"id":"evt_dup"}',
       }),
     });
-    mockFindUnique.mockResolvedValue({
+    await insertRow(WebhookEvent, {
       provider: 'stripe',
       eventId: 'evt_dup',
+      type: 'payment_intent.succeeded',
+      payload: '{}',
     });
 
     const result = await processPaymentProviderWebhook('stripe', makeRequest());
 
     expect(result).toEqual({ received: true, duplicate: true });
-    expect(mockCreate).not.toHaveBeenCalled();
+    expect(await db.$count(WebhookEvent)).toBe(1);
     expect(mockQueueEmit).not.toHaveBeenCalled();
   });
 
@@ -117,14 +112,12 @@ describe('processPaymentProviderWebhook', () => {
       verifyWebhook: fn().mockResolvedValue({ event: fakeEvent, rawBody }),
       handleWebhookEvent: fn().mockResolvedValue(domainResult),
     });
-    mockFindUnique.mockResolvedValue(null);
-    mockCreate.mockResolvedValue({});
-
     const result = await processPaymentProviderWebhook('stripe', makeRequest());
 
     expect(result).toEqual({ received: true });
-    expect(mockCreate).toHaveBeenCalledTimes(1);
-    expect(mockCreate.mock.calls[0].arguments[0].data).toMatchObject({
+    const events = await db.query.webhookEvent.findMany();
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
       provider: 'stripe',
       eventId: 'evt_new',
       type: 'payment_intent.succeeded',
@@ -148,7 +141,7 @@ describe('processPaymentProviderWebhook', () => {
       status: 400,
       message: 'Webhook verification failed',
     });
-    expect(mockCreate).not.toHaveBeenCalled();
+    expect(await db.$count(WebhookEvent)).toBe(0);
   });
 
   it('propagates processing errors from handleWebhookEvent', async () => {
@@ -160,9 +153,6 @@ describe('processPaymentProviderWebhook', () => {
       }),
       handleWebhookEvent: fn().mockRejectedValue(new Error('DB exploded')),
     });
-    mockFindUnique.mockResolvedValue(null);
-    mockCreate.mockResolvedValue({});
-
     await expect(
       processPaymentProviderWebhook('stripe', makeRequest())
     ).rejects.toThrow('DB exploded');

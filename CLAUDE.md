@@ -135,12 +135,17 @@ Dual auth — admin/staff and customers are separate better-auth instances ([doc
 - Templates are `remix/component` components rendered to HTML (`#/emails/render.server.js`).
 - Queue: `#/emails/job.server.js`.
 
-## Prisma schema changes (`prisma/schema.prisma`)
+## Database (`app/libs/db/`)
 
-When `prisma/schema.prisma` changes, complete these steps before finishing:
+Drizzle ORM on SQLite (libsql) or Postgres, picked from `DATABASE_URL` ([docs/database.md](docs/database.md)).
 
-1. Create a migration: `npm run prisma:migrate -- --name <descriptive_snake_case_name>`. Confirm generated SQL in `prisma/migrations/` matches the intent.
-2. Always regenerate with: `DATABASE_URL="file:./prisma/dev.db" npm run prisma:generate`.
-3. Always use `npm run prisma:generate` — do not call `npx prisma generate` or `prisma generate` directly. The generated client under `app/generated/prisma/` is gitignored; do not commit it.
+- Query with `db` from `#/libs/db/index.server.js` and tables from `#/libs/db/schema/index.server.js`. Prefer relational queries (`db.query.<table>.findMany({ where, with })`); `countWhere`, `updateById`, `oneRow` and `whereOf` in `#/libs/db/` cover counts, Prisma-style updates and optional filters. Functions that join a transaction take a `tx` (`DatabaseOrTransaction`).
+- Tests run against a real database: `resetDatabase()` from `#/test/helpers/db.js` and the row helpers in `#/test/helpers/rows.js`. Do not mock `#/libs/db`.
 
-Do not ship schema changes without a migration.
+**Schema changes** (`app/libs/db/schema/tables.server.js`, `relations.server.js`) — complete these steps before finishing:
+
+1. Generate the migration for both dialects: `npm run db:generate -- --name <descriptive_snake_case_name>`. Check the SQL in `db/migrations/sqlite/` and `db/migrations/postgres/` matches the intent.
+2. Apply it locally: `npm run db:migrate`.
+3. Run the tests on SQLite, and on Postgres when you can (`DATABASE_URL=postgresql://… npm run test`).
+
+Do not ship schema changes without a migration, and never edit a migration that has shipped.

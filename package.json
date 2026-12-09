@@ -19,11 +19,9 @@
     "start": "NODE_ENV=production node --env-file-if-exists=.env --import ./scripts/node-loader/register.mjs server.js",
     "docker:build": "docker build -t bermooda .",
     "docker:run": "docker run -p 3000:3000 --env-file .env -e DATABASE_URL=file:/data/sqlite.db bermooda",
-    "setup": "bash scripts/ensure-env.sh && node scripts/ensure-bermooda-config.mjs && npm run prisma:generate && prisma migrate deploy && npm run extensions:install",
-    "prisma:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate dev",
-    "prisma:reset": "prisma migrate reset",
-    "prisma": "prisma",
+    "setup": "bash scripts/ensure-env.sh && node scripts/ensure-bermooda-config.mjs && npm run db:migrate && npm run extensions:install",
+    "db:migrate": "node --env-file-if-exists=.env scripts/db-migrate.mjs",
+    "db:generate": "node scripts/db-generate.mjs",
     "lint": "oxlint . && oxfmt --check .",
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check .",
@@ -32,9 +30,9 @@
     "test": "node scripts/test.mjs",
     "test:watch": "node scripts/test.mjs --watch",
     "test:coverage": "node scripts/ensure-bermooda-config.mjs && node scripts/test.mjs --coverage",
-    "seed": "node --env-file-if-exists=.env --experimental-strip-types prisma/seed.js",
+    "seed": "node --env-file-if-exists=.env db/seed.js",
     "cli:bootstrap": "node scripts/cli-bootstrap.mjs",
-    "cli:set-extensions": "node --experimental-strip-types scripts/cli-set-extensions.mjs",
+    "cli:set-extensions": "node scripts/cli-set-extensions.mjs",
     "extensions:install": "node scripts/install-default-extensions.mjs",
     "extensions:install-deps": "node scripts/install-extension-deps.mjs",
     "visual:admin": "node scripts/admin-visual-baseline.mjs",
@@ -46,19 +44,18 @@
   "dependencies": {
     "@aws-sdk/client-ses": "^3.1106.0",
     "@isaacs/ttlcache": "^2.1.5",
-    "@prisma/adapter-better-sqlite3": "^7.9.1",
-    "@prisma/adapter-pg": "^7.9.1",
-    "@prisma/client": "^7.9.1",
+    "@libsql/client": "^0.18.0",
+    "@paralleldrive/cuid2": "^3.3.0",
     "@remix-run/ui": "0.14.0",
     "@sturmfrei/litequu": "^2.0.1",
     "bcryptjs": "^3.0.3",
     "better-auth": "^1.6.26",
+    "drizzle-orm": "^1.0.0-rc.6",
     "nodemailer": "^10.6.5",
     "pdfkit": "^0.19.1",
     "pg": "^8.22.0",
     "pino": "^10.3.1",
     "pino-pretty": "^13.1.3",
-    "prisma": "^7.9.1",
     "remix": "3.3.0",
     "resend": "^6.18.1",
     "semver": "^7.8.5",
@@ -69,18 +66,14 @@
   },
   "devDependencies": {
     "@bermooda/plugin-resend": "https://codeload.github.com/bermooda/plugin-resend/tar.gz/820ba68c6be21b837eac20415f833d5e5d882f2d",
-    "@tailwindcss/cli": "4.3.3",
+    "@tailwindcss/cli": "4.3.5",
     "@types/nodemailer": "^8.0.1",
     "@types/semver": "^7.8.0",
+    "drizzle-kit": "^1.0.0-rc.6",
     "heroicons": "^2.2.0",
-    "oxc-parser": "^0.121.0",
+    "oxc-parser": "^0.161.0",
     "oxfmt": "^0.62.0",
     "oxlint": "^1.77.0"
-  },
-  "overrides": {
-    "@prisma/config": {
-      "effect": "^3.22.6"
-    }
   },
   "files": [
     "app",
@@ -91,7 +84,7 @@
     "!app/test",
     "!app/test/**",
     "!app/libs/auth/test-setup.server.js",
-    "prisma",
+    "db",
     "public",
     "scripts",
     "!scripts/record-admin-design-demo.mjs",
@@ -103,7 +96,7 @@
     "!scripts/lib",
     "!scripts/node-loader/*.test.mjs",
     "bermooda.config.example.js",
-    "prisma.config.js",
+    "drizzle.config.js",
     "server.js",
     "tsconfig.json",
     "Dockerfile",
@@ -121,5 +114,10 @@
   "homepage": "https://github.com/bermooda/bermooda",
   "description": "Open-source ecommerce platform — themed storefront, merchant admin, and REST API",
   "license": "MIT",
-  "bugs": "https://github.com/bermooda/bermooda/issues"
+  "bugs": "https://github.com/bermooda/bermooda/issues",
+  "overrides": {
+    "drizzle-kit": {
+      "oxc-parser": "$oxc-parser"
+    }
+  }
 }

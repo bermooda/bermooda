@@ -1,7 +1,7 @@
 // app/core/inventory/index.server.js
 // Inventory service: atomic decrement/increment and availability.
 
-import prisma from '#/libs/prisma.server.js';
+import db from '#/libs/db/index.server.js';
 import { queueEmit } from '#/core/events/job.server.js';
 import {
   decrementLocationLevels,
@@ -17,7 +17,7 @@ import { filterTrackedInventoryItems } from '#/core/inventory/tracking/index.ser
 /**
  * Decrement inventory for one or more variants atomically in a transaction.
  * @param {Array<{variantId: string, quantity: number}>} items
- * @param {object} [tx] - Optional Prisma transaction client
+ * @param {import('#/libs/db/index.server.js').Transaction} [tx] - run inside this transaction
  * @throws {Error} 'INSUFFICIENT_INVENTORY' with `.details` array if any item lacks stock
  */
 export async function decrementInventory(items, tx) {
@@ -49,7 +49,7 @@ export async function decrementInventory(items, tx) {
     return run(tx);
   }
 
-  return prisma.$transaction(run);
+  return db.transaction(run);
 }
 
 // ---------------------------------------------------------------------------
@@ -59,7 +59,7 @@ export async function decrementInventory(items, tx) {
 /**
  * Increment inventory for one or more variants (for refunds/cancellations).
  * @param {Array<{variantId: string, quantity: number}>} items
- * @param {object} [tx] - Optional Prisma transaction client
+ * @param {import('#/libs/db/index.server.js').Transaction} [tx] - run inside this transaction
  */
 export async function incrementInventory(items, tx) {
   const run = async (client) => {
@@ -81,7 +81,7 @@ export async function incrementInventory(items, tx) {
     return restocked;
   };
 
-  const restocked = tx ? await run(tx) : await prisma.$transaction(run);
+  const restocked = tx ? await run(tx) : await db.transaction(run);
 
   for (const variantId of restocked) {
     await queueEmit('inventory.restocked', { variantId });

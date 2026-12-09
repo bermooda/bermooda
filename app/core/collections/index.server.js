@@ -1,8 +1,16 @@
 // app/core/collections/index.server.js
 // Manual and smart product collections.
 
-import prisma from '#/libs/prisma.server.js';
-import { containsFilter } from '#/libs/prisma/filters/index.server.js';
+import { eq } from 'drizzle-orm';
+
+import { countWhere } from '#/libs/db/count/index.server.js';
+import { containsFilter } from '#/libs/db/filters/index.server.js';
+import db from '#/libs/db/index.server.js';
+import {
+  Collection,
+  CollectionProduct,
+} from '#/libs/db/schema/index.server.js';
+import { updateById } from '#/libs/db/update/index.server.js';
 import {
   getTranslations,
   setSlug,
@@ -15,8 +23,13 @@ import {
   productMatchesCollectionRules,
 } from '#/core/collections/rules/index.server.js';
 
-const COLLECTION_LIST_INCLUDE = {
-  _count: { select: { products: true } },
+/** Counts each collection's products (as `productCount`). */
+const COLLECTION_LIST_EXTRAS = {
+  productCount: (collection) =>
+    db.$count(
+      CollectionProduct,
+      eq(CollectionProduct.collectionId, collection.id)
+    ),
 };
 
 // ---------------------------------------------------------------------------
@@ -24,7 +37,7 @@ const COLLECTION_LIST_INCLUDE = {
 // ---------------------------------------------------------------------------
 
 /**
- * Build a Prisma where clause for collection list search.
+ * Build a relational-query where clause for collection list search.
  *
  * @param {string} [q]
  * @returns {Promise<object>}
@@ -33,13 +46,13 @@ export async function buildCollectionSearchWhere(q) {
   const query = q?.trim();
   if (!query) return {};
 
-  const titleMatches = await prisma.translation.findMany({
+  const titleMatches = await db.query.translation.findMany({
     where: {
       entityType: 'collection',
       field: 'title',
       value: containsFilter(query),
     },
-    select: { entityId: true },
+    columns: { entityId: true },
   });
   const titleIds = titleMatches.map((row) => row.entityId);
 
@@ -165,7 +178,7 @@ export async function loadCollectionAdminEditorOptions(selectedProductIds) {
 async function attachCollectionTitles(collections, locale = 'en') {
   if (!collections.length) return collections;
 
-  const rows = await prisma.translation.findMany({
+  const rows = await db.query.translation.findMany({
     where: {
       entityType: 'collection',
       entityId: { in: collections.map((collection) => collection.id) },
@@ -191,9 +204,9 @@ async function attachCollectionTitles(collections, locale = 'en') {
  * List product tags for smart collection rules.
  */
 export async function listProductTags() {
-  return prisma.productTag.findMany({
+  return db.query.productTag.findMany({
     orderBy: { name: 'asc' },
-    select: { id: true, name: true },
+    columns: { id: true, name: true },
   });
 }
 
@@ -204,11 +217,11 @@ export async function listProductTags() {
  */
 export async function listCollectionRuleOptions({ locale = 'en' } = {}) {
   const [categories, tags] = await Promise.all([
-    prisma.category.findMany({ orderBy: { position: 'asc' } }),
+    db.query.category.findMany({ orderBy: { position: 'asc' } }),
     listProductTags(),
   ]);
 
-  const titleRows = await prisma.translation.findMany({
+  const titleRows = await db.query.translation.findMany({
     where: {
       entityType: 'category',
       entityId: { in: categories.map((category) => category.id) },
@@ -238,16 +251,16 @@ export async function listProductsForCollectionPicker({
   locale = 'en',
   selectedProductIds = [],
 } = {}) {
-  const products = await prisma.product.findMany({
-    orderBy: [{ position: 'asc' }, { createdAt: 'desc' }],
-    include: {
-      variants: { select: { sku: true }, take: 1 },
+  const products = await db.query.product.findMany({
+    orderBy: { position: 'asc', createdAt: 'desc' },
+    with: {
+      variants: { columns: { sku: true }, limit: 1 },
     },
   });
 
   const productIds = products.map((product) => product.id);
   const [slugRows, translationRows] = await Promise.all([
-    prisma.slug.findMany({
+    db.query.slug.findMany({
       where: {
         entityType: 'product',
         entityId: { in: productIds },
@@ -255,7 +268,7 @@ export async function listProductsForCollectionPicker({
         canonical: true,
       },
     }),
-    prisma.translation.findMany({
+    db.query.translation.findMany({
       where: {
         entityType: 'product',
         entityId: { in: productIds },
@@ -294,33 +307,38 @@ export async function listCollections({
 } = {}) {
   const searchWhere = await buildCollectionSearchWhere(q);
   const where = {
-    ...(publishedOnly ? { publishedAt: { not: null } } : {}),
+    ...(publishedOnly ? { publishedAt: { isNotNull: true } } : {}),
     ...searchWhere,
   };
-  const skip = (page - 1) * limit;
 
   const [rows, total] = await Promise.all([
-    prisma.collection.findMany({
+    db.query.collection.findMany({
       where,
-      orderBy: [{ position: 'asc' }, { createdAt: 'desc' }],
-      include: COLLECTION_LIST_INCLUDE,
-      skip,
-      take: limit,
+      orderBy: { position: 'asc', createdAt: 'desc' },
+      extras: COLLECTION_LIST_EXTRAS,
+      offset: (page - 1) * limit,
+      limit,
     }),
-    prisma.collection.count({ where }),
+    countWhere('collection', where),
   ]);
 
-  const collections = await attachCollectionTitles(rows, locale);
+  const collections = await attachCollectionTitles(
+    rows.map(({ productCount, ...collection }) => ({
+      ...collection,
+      _count: { products: Number(productCount) },
+    })),
+    locale
+  );
   return { collections, total };
 }
 
 export async function getCollection(id, { locale = 'en' } = {}) {
-  const collection = await prisma.collection.findUnique({
+  const collection = await db.query.collection.findFirst({
     where: { id },
-    include: {
+    with: {
       products: {
         orderBy: { position: 'asc' },
-        select: { productId: true, position: true },
+        columns: { productId: true, position: true },
       },
     },
   });
@@ -346,12 +364,12 @@ export async function getCollectionByHandle(
   handle,
   { locale = 'en', publishedOnly = false } = {}
 ) {
-  const collection = await prisma.collection.findUnique({
+  const collection = await db.query.collection.findFirst({
     where: { handle },
-    include: {
+    with: {
       products: {
         orderBy: { position: 'asc' },
-        select: { productId: true },
+        columns: { productId: true },
       },
     },
   });
@@ -381,14 +399,15 @@ export async function createCollection(input) {
     });
   }
 
-  const collection = await prisma.collection.create({
-    data: {
+  const [collection] = await db
+    .insert(Collection)
+    .values({
       handle,
       collectionType,
       rulesJson: rules ? JSON.stringify(rules) : null,
       publishedAt: new Date(),
-    },
-  });
+    })
+    .returning();
 
   await setTranslation('collection', collection.id, 'en', 'title', title);
   if (description) {
@@ -412,7 +431,7 @@ export async function createCollection(input) {
 }
 
 export async function updateCollection(id, input = {}) {
-  const existing = await prisma.collection.findUnique({ where: { id } });
+  const existing = await db.query.collection.findFirst({ where: { id } });
   if (!existing) {
     throw Object.assign(new Error('Collection not found.'), {
       code: 'COLLECTION_NOT_FOUND',
@@ -439,19 +458,16 @@ export async function updateCollection(id, input = {}) {
         ? parseCollectionRules(existing.rulesJson)
         : null;
 
-  const collection = await prisma.collection.update({
-    where: { id },
-    data: {
-      ...(parsed.handle !== undefined ? { handle: parsed.handle } : {}),
-      ...(parsed.collectionType !== undefined
-        ? { collectionType: nextType }
-        : {}),
-      ...(parsed.rules !== undefined || parsed.collectionType !== undefined
-        ? { rulesJson: nextType === 'smart' ? JSON.stringify(nextRules) : null }
-        : {}),
-      ...(parsed.published === true ? { publishedAt: new Date() } : {}),
-      ...(parsed.published === false ? { publishedAt: null } : {}),
-    },
+  const collection = await updateById(Collection, id, {
+    ...(parsed.handle !== undefined ? { handle: parsed.handle } : {}),
+    ...(parsed.collectionType !== undefined
+      ? { collectionType: nextType }
+      : {}),
+    ...(parsed.rules !== undefined || parsed.collectionType !== undefined
+      ? { rulesJson: nextType === 'smart' ? JSON.stringify(nextRules) : null }
+      : {}),
+    ...(parsed.published === true ? { publishedAt: new Date() } : {}),
+    ...(parsed.published === false ? { publishedAt: null } : {}),
   });
 
   if (parsed.title !== undefined) {
@@ -480,39 +496,41 @@ export async function updateCollection(id, input = {}) {
 }
 
 async function setCollectionProducts(collectionId, productIds) {
-  await prisma.collectionProduct.deleteMany({ where: { collectionId } });
+  await db
+    .delete(CollectionProduct)
+    .where(eq(CollectionProduct.collectionId, collectionId));
   if (!productIds.length) return;
 
-  await prisma.collectionProduct.createMany({
-    data: productIds.map((productId, index) => ({
+  await db.insert(CollectionProduct).values(
+    productIds.map((productId, index) => ({
       collectionId,
       productId,
       position: index,
-    })),
-  });
+    }))
+  );
 }
 
 /**
  * Re-evaluate a smart collection and sync CollectionProduct rows.
  */
 export async function refreshSmartCollection(collectionId) {
-  const collection = await prisma.collection.findUnique({
+  const collection = await db.query.collection.findFirst({
     where: { id: collectionId },
   });
   if (!collection || collection.collectionType !== 'smart') return { count: 0 };
 
   const rules = parseCollectionRules(collection.rulesJson);
-  const products = await prisma.product.findMany({
-    where: { publishedAt: { not: null } },
-    include: {
-      tags: { include: { tag: true } },
+  const products = await db.query.product.findMany({
+    where: { publishedAt: { isNotNull: true } },
+    with: {
+      tags: { with: { tag: true } },
       categories: true,
       variants: {
         orderBy: { position: 'asc' },
-        include: { prices: true },
+        with: { prices: true },
       },
     },
-    orderBy: [{ position: 'asc' }, { createdAt: 'desc' }],
+    orderBy: { position: 'asc', createdAt: 'desc' },
   });
 
   const matchedIds = products
@@ -524,12 +542,16 @@ export async function refreshSmartCollection(collectionId) {
 }
 
 export async function deleteCollection(id) {
-  const existing = await prisma.collection.findUnique({ where: { id } });
+  const existing = await db.query.collection.findFirst({ where: { id } });
   if (!existing) {
     throw Object.assign(new Error('Collection not found.'), {
       code: 'COLLECTION_NOT_FOUND',
     });
   }
 
-  return prisma.collection.delete({ where: { id } });
+  const [deleted] = await db
+    .delete(Collection)
+    .where(eq(Collection.id, id))
+    .returning();
+  return deleted;
 }

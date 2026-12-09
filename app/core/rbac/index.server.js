@@ -1,11 +1,14 @@
 // app/core/rbac/index.server.js
 // Granular role-based access control for admin users and API keys.
 
+import { eq } from 'drizzle-orm';
+
 import config from '#/libs/config/index.js';
 import { isValidEmail, normalizeEmail } from '#/utils/email.js';
 import { adminAuth } from '#/libs/auth/admin/index.server.js';
-import prisma from '#/libs/prisma.server.js';
-import { DEFAULT_MAX_LIST_RESULTS } from '#/libs/prisma/pagination/index.server.js';
+import db from '#/libs/db/index.server.js';
+import { DEFAULT_MAX_LIST_RESULTS } from '#/libs/db/pagination/index.server.js';
+import { RolePermission, User } from '#/libs/db/schema/index.server.js';
 import { isAdminEmailReady } from '#/core/auth/email-ready.server.js';
 import {
   ADMIN_ROLES,
@@ -52,7 +55,7 @@ async function loadRolePermissions() {
     return _permissionCache;
   }
 
-  const rows = await prisma.rolePermission.findMany();
+  const rows = await db.query.rolePermission.findMany();
   const map = { admin: new Set(), staff: new Set() };
 
   for (const row of rows) {
@@ -91,7 +94,7 @@ export function parseAdminRole(role) {
  * Seed default role permissions when the table is empty.
  */
 export async function seedRolePermissions() {
-  const count = await prisma.rolePermission.count();
+  const count = await db.$count(RolePermission);
   if (count > 0) return;
 
   const rows = [];
@@ -104,7 +107,7 @@ export async function seedRolePermissions() {
   }
 
   if (rows.length > 0) {
-    await prisma.rolePermission.createMany({ data: rows });
+    await db.insert(RolePermission).values(rows);
   }
 
   _permissionCache = null;
@@ -160,10 +163,10 @@ export async function requirePermission(user, permission) {
  * @returns {Promise<object[]>}
  */
 export async function listAdminUsers() {
-  const users = await prisma.user.findMany({
+  const users = await db.query.user.findMany({
     orderBy: { createdAt: 'asc' },
-    take: DEFAULT_MAX_LIST_RESULTS,
-    select: {
+    limit: DEFAULT_MAX_LIST_RESULTS,
+    columns: {
       id: true,
       email: true,
       name: true,
@@ -183,9 +186,9 @@ export async function listAdminUsers() {
  * @returns {Promise<object|null>}
  */
 export async function getAdminUser(id) {
-  const user = await prisma.user.findUnique({
+  const user = await db.query.user.findFirst({
     where: { id },
-    select: {
+    columns: {
       id: true,
       email: true,
       name: true,
@@ -235,15 +238,16 @@ export function parseCreateAdminUserInput(input = {}) {
 export async function createAdminStaffUser(input) {
   const { email, name } = parseCreateAdminUserInput(input);
 
-  const existing = await prisma.user.findUnique({ where: { email } });
+  const existing = await db.query.user.findFirst({ where: { email } });
   if (existing) {
     throw Object.assign(new Error('A user with that email already exists'), {
       code: 'EMAIL_TAKEN',
     });
   }
 
-  const user = await prisma.user.create({
-    data: {
+  const [user] = await db
+    .insert(User)
+    .values({
       email,
       name: name || email,
       role: 'staff',
@@ -251,17 +255,16 @@ export async function createAdminStaffUser(input) {
       emailVerified: true,
       // Auto-enable 2FA for new staff only once email delivery works.
       twoFactorEnabled: isAdminEmailReady(),
-    },
-    select: {
-      id: true,
-      email: true,
-      name: true,
-      role: true,
-      createdAt: true,
-      emailVerified: true,
-      twoFactorEnabled: true,
-    },
-  });
+    })
+    .returning({
+      id: User.id,
+      email: User.email,
+      name: User.name,
+      role: User.role,
+      createdAt: User.createdAt,
+      emailVerified: User.emailVerified,
+      twoFactorEnabled: User.twoFactorEnabled,
+    });
 
   await adminAuth.api.requestPasswordReset({
     body: {
@@ -291,9 +294,9 @@ export async function updateAdminUserRole(userId, role) {
   }
 
   const nextRole = parseAdminRole(role);
-  const existing = await prisma.user.findUnique({
+  const existing = await db.query.user.findFirst({
     where: { id: userId },
-    select: { id: true },
+    columns: { id: true },
   });
 
   if (!existing) {
@@ -303,18 +306,18 @@ export async function updateAdminUserRole(userId, role) {
     });
   }
 
-  const user = await prisma.user.update({
-    where: { id: userId },
-    data: { role: nextRole },
-    select: {
-      id: true,
-      email: true,
-      name: true,
-      role: true,
-      createdAt: true,
-      emailVerified: true,
-    },
-  });
+  const [user] = await db
+    .update(User)
+    .set({ role: nextRole })
+    .where(eq(User.id, userId))
+    .returning({
+      id: User.id,
+      email: User.email,
+      name: User.name,
+      role: User.role,
+      createdAt: User.createdAt,
+      emailVerified: User.emailVerified,
+    });
 
   return serializeAdminUser(user);
 }

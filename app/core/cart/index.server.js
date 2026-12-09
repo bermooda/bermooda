@@ -3,8 +3,16 @@
 
 import { randomUUID } from 'crypto';
 
+import { and, eq, lt, notExists } from 'drizzle-orm';
+
 import logger from '#/utils/logger.server.js';
-import prisma from '#/libs/prisma.server.js';
+import { oneRow } from '#/libs/db/errors/index.server.js';
+import db from '#/libs/db/index.server.js';
+import {
+  Cart,
+  CartLine,
+  CheckoutSession,
+} from '#/libs/db/schema/index.server.js';
 import { queueEmit } from '#/core/events/job.server.js';
 import {
   getCustomerGroupIds,
@@ -16,15 +24,8 @@ export { cartLineTotal, summarizeCartLines } from '#/core/cart/lines/index.js';
 const CART_EXPIRY_MS = 30 * 24 * 60 * 60 * 1000;
 
 async function findTitle(entityType, entityId, locale) {
-  const translation = await prisma.translation.findUnique({
-    where: {
-      entityType_entityId_locale_field: {
-        entityType,
-        entityId,
-        locale,
-        field: 'title',
-      },
-    },
+  const translation = await db.query.translation.findFirst({
+    where: { entityType, entityId, locale, field: 'title' },
   });
   return translation?.value ?? null;
 }
@@ -37,9 +38,9 @@ async function resolveTitleSnapshot(variantId, locale) {
   const variantTitle = await findTitle('variant', variantId, locale);
   if (variantTitle) return variantTitle;
 
-  const variant = await prisma.productVariant.findUnique({
+  const variant = await db.query.productVariant.findFirst({
     where: { id: variantId },
-    select: { productId: true },
+    columns: { productId: true },
   });
   const productTitle = variant
     ? await findTitle('product', variant.productId, locale)
@@ -49,31 +50,39 @@ async function resolveTitleSnapshot(variantId, locale) {
 }
 
 async function rotateCartToken(cartId, extraData = {}) {
-  return prisma.cart.update({
-    where: { id: cartId },
-    data: { token: randomUUID(), ...extraData },
-  });
+  return oneRow(
+    await db
+      .update(Cart)
+      .set({ token: randomUUID(), ...extraData })
+      .where(eq(Cart.id, cartId))
+      .returning()
+  );
 }
 
 async function mergeLineIntoCart(cartId, guestLine, existingLines) {
   const match = existingLines.find((l) => l.variantId === guestLine.variantId);
 
   if (match) {
-    return prisma.cartLine.update({
-      where: { id: match.id },
-      data: { quantity: match.quantity + guestLine.quantity },
-    });
+    return oneRow(
+      await db
+        .update(CartLine)
+        .set({ quantity: match.quantity + guestLine.quantity })
+        .where(eq(CartLine.id, match.id))
+        .returning()
+    );
   }
 
-  return prisma.cartLine.create({
-    data: {
+  const [line] = await db
+    .insert(CartLine)
+    .values({
       cartId,
       variantId: guestLine.variantId,
       quantity: guestLine.quantity,
       priceCentsSnapshot: guestLine.priceCentsSnapshot,
       titleSnapshot: guestLine.titleSnapshot,
-    },
-  });
+    })
+    .returning();
+  return line;
 }
 
 // ---------------------------------------------------------------------------
@@ -94,15 +103,16 @@ export async function createCart({
   const token = randomUUID();
   const expiresAt = new Date(Date.now() + CART_EXPIRY_MS);
 
-  const cart = await prisma.cart.create({
-    data: {
+  const [cart] = await db
+    .insert(Cart)
+    .values({
       token,
       currency,
       customerId,
       expiresAt,
       salesChannelId: salesChannelId ?? null,
-    },
-  });
+    })
+    .returning();
 
   await queueEmit('cart.created', {
     cartId: cart.id,
@@ -122,14 +132,15 @@ export async function createCart({
 // ---------------------------------------------------------------------------
 
 export async function getCart(token) {
-  return prisma.cart.findUnique({
+  const cart = await db.query.cart.findFirst({
     where: { token },
-    include: {
+    with: {
       lines: {
-        include: { variant: true },
+        with: { variant: true },
       },
     },
   });
+  return cart ?? null;
 }
 
 // ---------------------------------------------------------------------------
@@ -143,10 +154,10 @@ export async function getCart(token) {
  * @returns {Promise<boolean>} true when deleted, false when not found
  */
 export async function deleteCart(token) {
-  const cart = await prisma.cart.findUnique({ where: { token } });
+  const cart = await db.query.cart.findFirst({ where: { token } });
   if (!cart) return false;
 
-  await prisma.cart.delete({ where: { id: cart.id } });
+  await db.delete(Cart).where(eq(Cart.id, cart.id));
   return true;
 }
 
@@ -160,7 +171,7 @@ export async function addLine(
   quantity,
   { currency, locale, customerId } = {}
 ) {
-  const cart = await prisma.cart.findUnique({ where: { id: cartId } });
+  const cart = await db.query.cart.findFirst({ where: { id: cartId } });
   if (!cart) {
     throw new Error('CART_NOT_FOUND');
   }
@@ -177,7 +188,7 @@ export async function addLine(
   const titleSnapshot = await resolveTitleSnapshot(variantId, locale);
 
   // Upsert: increment quantity if a line already exists for this variant.
-  const existing = await prisma.cartLine.findFirst({
+  const existing = await db.query.cartLine.findFirst({
     where: { cartId, variantId },
   });
 
@@ -193,23 +204,25 @@ export async function addLine(
     throw new Error('PRICE_NOT_FOUND');
   }
 
-  const line = existing
-    ? await prisma.cartLine.update({
-        where: { id: existing.id },
-        data: {
+  const [line] = existing
+    ? await db
+        .update(CartLine)
+        .set({
           quantity: lineQuantity,
           priceCentsSnapshot: resolved.priceCents,
-        },
-      })
-    : await prisma.cartLine.create({
-        data: {
+        })
+        .where(eq(CartLine.id, existing.id))
+        .returning()
+    : await db
+        .insert(CartLine)
+        .values({
           cartId,
           variantId,
           quantity: lineQuantity,
           priceCentsSnapshot: resolved.priceCents,
           titleSnapshot,
-        },
-      });
+        })
+        .returning();
 
   await queueEmit('cart.itemAdded', {
     cartId,
@@ -235,9 +248,9 @@ export async function addLine(
  * @returns {Promise<object>} updated Cart
  */
 export async function setCartCurrency(cartId, currency) {
-  const cart = await prisma.cart.findUnique({
+  const cart = await db.query.cart.findFirst({
     where: { id: cartId },
-    include: { lines: true },
+    with: { lines: true },
   });
   if (!cart) {
     throw new Error('CART_NOT_FOUND');
@@ -262,19 +275,25 @@ export async function setCartCurrency(cartId, currency) {
     })
   );
 
-  const results = await prisma.$transaction([
-    ...repriced.map((line) =>
-      prisma.cartLine.update({
-        where: { id: line.id },
-        data: { priceCentsSnapshot: line.priceCents },
-      })
-    ),
-    prisma.cart.update({ where: { id: cartId }, data: { currency } }),
-  ]);
+  const updated = await db.transaction(async (tx) => {
+    for (const line of repriced) {
+      await tx
+        .update(CartLine)
+        .set({ priceCentsSnapshot: line.priceCents })
+        .where(eq(CartLine.id, line.id));
+    }
+    return oneRow(
+      await tx
+        .update(Cart)
+        .set({ currency })
+        .where(eq(Cart.id, cartId))
+        .returning()
+    );
+  });
 
   await queueEmit('cart.updated', { cartId, currency });
 
-  return results.at(-1);
+  return updated;
 }
 
 // ---------------------------------------------------------------------------
@@ -290,13 +309,11 @@ function lineNotFound() {
 }
 
 export async function removeLine(cartId, lineId) {
-  try {
-    await prisma.cartLine.delete({ where: { id: lineId, cartId } });
-  } catch (err) {
-    // P2025: no record matched the where clause.
-    if (err?.code === 'P2025') throw lineNotFound();
-    throw err;
-  }
+  const deleted = await db
+    .delete(CartLine)
+    .where(and(eq(CartLine.id, lineId), eq(CartLine.cartId, cartId)))
+    .returning({ id: CartLine.id });
+  if (deleted.length === 0) throw lineNotFound();
 
   await queueEmit('cart.itemRemoved', {
     cartId,
@@ -313,14 +330,14 @@ export async function updateQuantity(cartId, lineId, quantity) {
     return removeLine(cartId, lineId);
   }
 
-  const existingLine = await prisma.cartLine.findFirst({
+  const existingLine = await db.query.cartLine.findFirst({
     where: { id: lineId, cartId },
   });
   if (!existingLine) {
     throw lineNotFound();
   }
 
-  const cart = await prisma.cart.findUnique({ where: { id: cartId } });
+  const cart = await db.query.cart.findFirst({ where: { id: cartId } });
   if (!cart) {
     throw new Error('CART_NOT_FOUND');
   }
@@ -339,13 +356,15 @@ export async function updateQuantity(cartId, lineId, quantity) {
     throw new Error('PRICE_NOT_FOUND');
   }
 
-  const line = await prisma.cartLine.update({
-    where: { id: lineId, cartId },
-    data: {
+  const [line] = await db
+    .update(CartLine)
+    .set({
       quantity,
       priceCentsSnapshot: resolved.priceCents,
-    },
-  });
+    })
+    .where(and(eq(CartLine.id, lineId), eq(CartLine.cartId, cartId)))
+    .returning();
+  if (!line) throw lineNotFound();
 
   await queueEmit('cart.updated', {
     cartId,
@@ -361,9 +380,9 @@ export async function updateQuantity(cartId, lineId, quantity) {
 // ---------------------------------------------------------------------------
 
 export async function mergeGuestCart(guestToken, customerId) {
-  const guestCart = await prisma.cart.findUnique({
+  const guestCart = await db.query.cart.findFirst({
     where: { token: guestToken },
-    include: { lines: true },
+    with: { lines: true },
   });
 
   if (!guestCart) return null;
@@ -372,9 +391,9 @@ export async function mergeGuestCart(guestToken, customerId) {
     return null; // cart already belongs to another customer
   }
 
-  const customerCart = await prisma.cart.findFirst({
-    where: { customerId, lockedAt: null },
-    include: { lines: true },
+  const customerCart = await db.query.cart.findFirst({
+    where: { customerId, lockedAt: { isNull: true } },
+    with: { lines: true },
   });
 
   if (!customerCart) {
@@ -385,7 +404,7 @@ export async function mergeGuestCart(guestToken, customerId) {
   // Customer already has a cart — merge guest lines into it, then delete guest cart.
   if (guestCart.currency !== customerCart.currency) {
     // Cannot merge carts with different currencies; discard guest cart
-    await prisma.cart.delete({ where: { id: guestCart.id } });
+    await db.delete(Cart).where(eq(Cart.id, guestCart.id));
     return customerCart;
   }
 
@@ -393,7 +412,7 @@ export async function mergeGuestCart(guestToken, customerId) {
     await mergeLineIntoCart(customerCart.id, guestLine, customerCart.lines);
   }
 
-  await prisma.cart.delete({ where: { id: guestCart.id } });
+  await db.delete(Cart).where(eq(Cart.id, guestCart.id));
 
   return rotateCartToken(customerCart.id);
 }
@@ -404,12 +423,21 @@ export async function mergeGuestCart(guestToken, customerId) {
 
 export async function expireCarts() {
   // skip carts with active checkouts to avoid FK constraint violations
-  const result = await prisma.cart.deleteMany({
-    where: {
-      expiresAt: { lt: new Date() },
-      checkouts: { none: {} },
-    },
-  });
+  const deleted = await db
+    .delete(Cart)
+    .where(
+      and(
+        lt(Cart.expiresAt, new Date()),
+        notExists(
+          db
+            .select({ id: CheckoutSession.id })
+            .from(CheckoutSession)
+            .where(eq(CheckoutSession.cartId, Cart.id))
+        )
+      )
+    )
+    .returning({ id: Cart.id });
+  const result = { count: deleted.length };
   logger.info({ count: result.count }, 'expired carts deleted');
   return result;
 }
@@ -419,15 +447,21 @@ export async function expireCarts() {
 // ---------------------------------------------------------------------------
 
 export async function lockCart(cartId) {
-  return prisma.cart.update({
-    where: { id: cartId },
-    data: { lockedAt: new Date() },
-  });
+  return oneRow(
+    await db
+      .update(Cart)
+      .set({ lockedAt: new Date() })
+      .where(eq(Cart.id, cartId))
+      .returning()
+  );
 }
 
 export async function unlockCart(cartId) {
-  return prisma.cart.update({
-    where: { id: cartId },
-    data: { lockedAt: null },
-  });
+  return oneRow(
+    await db
+      .update(Cart)
+      .set({ lockedAt: null })
+      .where(eq(Cart.id, cartId))
+      .returning()
+  );
 }

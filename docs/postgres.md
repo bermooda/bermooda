@@ -1,49 +1,42 @@
 # Postgres deployment
 
-bermooda defaults to **SQLite** for local development (`DATABASE_URL=file:./prisma/dev.db`). Production and CI can run on **PostgreSQL** using the same Prisma schema and application code.
+bermooda defaults to **SQLite** for local development (`DATABASE_URL=file:./db/dev.db`). Production and CI can run on **PostgreSQL** with the same schema and application code ([database.md](database.md)).
 
 ## Environment variables
 
-| Variable            | Default                | Description                                    |
-| ------------------- | ---------------------- | ---------------------------------------------- |
-| `DATABASE_URL`      | `file:./prisma/dev.db` | SQLite file path or Postgres connection string |
-| `DATABASE_PROVIDER` | inferred from URL      | Optional override: `sqlite` or `postgresql`    |
+| Variable            | Default            | Description                                    |
+| ------------------- | ------------------ | ---------------------------------------------- |
+| `DATABASE_URL`      | `file:./db/dev.db` | SQLite file path or Postgres connection string |
+| `DATABASE_PROVIDER` | inferred from URL  | Optional override: `sqlite` or `postgresql`    |
 
 Examples:
 
 ```bash
 # Local SQLite (default)
-DATABASE_URL="file:./prisma/dev.db"
+DATABASE_URL="file:./db/dev.db"
 
 # Postgres
 DATABASE_URL="postgresql://user:pass@localhost:5432/bermooda"
-DATABASE_PROVIDER="postgresql"
 ```
 
 ## Application wiring
 
-- `app/libs/prisma/client.server.js` selects `@prisma/adapter-better-sqlite3` or `@prisma/adapter-pg` based on the provider.
-- Better Auth adapters use the matching provider via `getBetterAuthProvider()` from `#/libs/prisma/provider/index.server`.
-- Case-insensitive filters use `#/libs/prisma/filters/index.server` so queries work on both engines (`mode: 'insensitive'` is applied only on Postgres).
+- `#/libs/db/client.server.js` connects with libsql for SQLite or node-postgres (`pg`) for Postgres.
+- The schema (`#/libs/db/schema/index.server.js`) uses the column types of the active dialect, and each dialect has its own migrations under `db/migrations/`.
+- Better Auth uses the matching Drizzle adapter provider via `getBetterAuthProvider()` from `#/libs/db/provider/index.server.js`.
+- Case-insensitive filters use `#/libs/db/filters/index.server.js` so queries behave the same on both engines (`ILIKE` on Postgres, `LIKE` on SQLite).
 
-## CI / fresh Postgres database
+## Setting up a Postgres database
 
-1. Sync the schema provider:
+Create the database, then apply the migrations:
 
-   ```bash
-   DATABASE_PROVIDER=postgresql node scripts/sync-prisma-provider.js
-   ```
+```bash
+DATABASE_URL="postgresql://user:pass@host:5432/bermooda" npm run db:migrate
+```
 
-2. Push schema (recommended for ephemeral CI databases):
+Run the same command on every deploy; it applies only what is new. A database set up with `prisma db push` (bermooda 0.13 and older) is taken over on the first run ([database.md](database.md#upgrading-a-database-prisma-created)).
 
-   ```bash
-   npx prisma db push
-   npx prisma generate
-   ```
-
-3. Run the app/tests against the Postgres URL.
-
-For long-lived Postgres deployments, prefer `prisma migrate deploy` once migrations have been generated against the Postgres provider.
+The tests run on Postgres when `DATABASE_URL` is a `postgresql://` URL: they create a template database next to it and one copy per test file, and drop them afterwards.
 
 ## Local Postgres (optional)
 

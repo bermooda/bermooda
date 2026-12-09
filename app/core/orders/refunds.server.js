@@ -1,7 +1,8 @@
 // app/core/orders/refunds.server.js
 // Order refund creation and inventory restore.
 
-import prisma from '#/libs/prisma.server.js';
+import db from '#/libs/db/index.server.js';
+import { Refund } from '#/libs/db/schema/index.server.js';
 import { emitBefore } from '#/core/events/index.server.js';
 import { queueEmit } from '#/core/events/job.server.js';
 import { incrementInventory } from '#/core/inventory/index.server.js';
@@ -35,9 +36,9 @@ export async function createRefund(
   orderId,
   { amountCents, reason, providerRefundId, restoreInventory = true } = {}
 ) {
-  const order = await prisma.order.findUnique({
+  const order = await db.query.order.findFirst({
     where: { id: orderId },
-    include: { lines: true },
+    with: { lines: true },
   });
 
   if (!order) {
@@ -66,14 +67,15 @@ export async function createRefund(
     }
   }
 
-  const refund = await prisma.refund.create({
-    data: {
+  const [refund] = await db
+    .insert(Refund)
+    .values({
       orderId,
       amountCents,
       reason: reason ?? null,
       providerRefundId: effectiveProviderRefundId,
-    },
-  });
+    })
+    .returning();
 
   if (restoreInventory) {
     await restoreOrderLineInventory(order.lines);
