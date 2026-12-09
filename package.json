@@ -66,12 +66,12 @@
   },
   "devDependencies": {
     "@bermooda/plugin-resend": "https://codeload.github.com/bermooda/plugin-resend/tar.gz/820ba68c6be21b837eac20415f833d5e5d882f2d",
-    "@tailwindcss/cli": "4.3.3",
+    "@tailwindcss/cli": "4.3.5",
     "@types/nodemailer": "^8.0.1",
     "@types/semver": "^7.8.0",
     "drizzle-kit": "^1.0.0-rc.6",
     "heroicons": "^2.2.0",
-    "oxc-parser": "^0.121.0",
+    "oxc-parser": "^0.161.0",
     "oxfmt": "^0.62.0",
     "oxlint": "^1.77.0"
   },
@@ -114,5 +114,10 @@
   "homepage": "https://github.com/bermooda/bermooda",
   "description": "Open-source ecommerce platform — themed storefront, merchant admin, and REST API",
   "license": "MIT",
-  "bugs": "https://github.com/bermooda/bermooda/issues"
+  "bugs": "https://github.com/bermooda/bermooda/issues",
+  "overrides": {
+    "drizzle-kit": {
+      "oxc-parser": "$oxc-parser"
+    }
+  }
 }
