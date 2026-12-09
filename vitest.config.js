@@ -1,4 +1,9 @@
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
+
+import { nodeTestFiles } from './scripts/test-node.mjs';
+
+// Phase 7: files that moved to `node:test` run with `npm run test:node`.
+const onNodeTest = nodeTestFiles();
 
 export default defineConfig({
   test: {
@@ -14,6 +19,7 @@ export default defineConfig({
             'app/**/*.test.server.jsx',
             'app/routes/**/*.test.jsx',
             'app/routes/**/*.test.js',
+            ...onNodeTest,
           ],
           setupFiles: ['./app/test-setup.js'],
         },
@@ -30,6 +36,7 @@ export default defineConfig({
             'app/routes/**/*.test.js',
             'scripts/**/*.test.mjs',
           ],
+          exclude: [...configDefaults.exclude, ...onNodeTest],
           setupFiles: ['./app/test-setup.js'],
         },
       },

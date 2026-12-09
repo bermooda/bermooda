@@ -1,0 +1,152 @@
+// app/test/helpers/mock.js
+// Mock functions and module mocks for tests on `node:test`.
+//
+// Importing this module registers a root `afterEach` that clears the call
+// history of every `fn()` mock, so calls never bleed between tests.
+
+import { afterEach, mock } from 'node:test';
+
+/** @type {Set<MockFn>} */
+const created = new Set();
+
+/**
+ * @typedef {((...args: any[]) => any) & {
+ *   mock: any,
+ *   mockImplementation: (impl: (...args: any[]) => any) => MockFn,
+ *   mockImplementationOnce: (impl: (...args: any[]) => any) => MockFn,
+ *   mockReturnValue: (value: unknown) => MockFn,
+ *   mockReturnValueOnce: (value: unknown) => MockFn,
+ *   mockResolvedValue: (value: unknown) => MockFn,
+ *   mockResolvedValueOnce: (value: unknown) => MockFn,
+ *   mockRejectedValue: (error: unknown) => MockFn,
+ *   mockRejectedValueOnce: (error: unknown) => MockFn,
+ *   mockReset: () => MockFn,
+ * }} MockFn
+ */
+
+/**
+ * A `node:test` mock function (`mock.calls[i].arguments`, works with the
+ * `toHaveBeenCalled*` matchers of `remix/assert`) with shortcuts to set what it
+ * returns. `*Once` values queue up for the next calls, in order.
+ *
+ * @param {(...args: any[]) => any} [implementation] - default: returns `undefined`
+ * @returns {MockFn}
+ */
+export function fn(implementation = () => undefined) {
+  const spy = /** @type {MockFn} */ (
+    /** @type {unknown} */ (mock.fn(implementation))
+  );
+  // The call index the next `*Once` override is for.
+  let nextOnce = 0;
+
+  /** @param {(...args: any[]) => any} impl */
+  const always = (impl) => {
+    spy.mock.mockImplementation(impl);
+    return spy;
+  };
+  /** @param {(...args: any[]) => any} impl */
+  const once = (impl) => {
+    const index = Math.max(spy.mock.callCount(), nextOnce);
+    spy.mock.mockImplementationOnce(impl, index);
+    nextOnce = index + 1;
+    return spy;
+  };
+
+  Object.assign(spy, {
+    mockImplementation: always,
+    mockImplementationOnce: once,
+    mockReturnValue: (/** @type {unknown} */ value) => always(() => value),
+    mockReturnValueOnce: (/** @type {unknown} */ value) => once(() => value),
+    mockResolvedValue: (/** @type {unknown} */ value) =>
+      always(async () => value),
+    mockResolvedValueOnce: (/** @type {unknown} */ value) =>
+      once(async () => value),
+    mockRejectedValue: (/** @type {unknown} */ error) =>
+      always(async () => {
+        throw error;
+      }),
+    mockRejectedValueOnce: (/** @type {unknown} */ error) =>
+      once(async () => {
+        throw error;
+      }),
+    mockReset: () => {
+      spy.mock.resetCalls();
+      nextOnce = 0;
+      return always(implementation);
+    },
+  });
+  created.add(spy);
+  return spy;
+}
+
+/** Clears the call history of every `fn()` mock (implementations stay). */
+export function clearAllMocks() {
+  for (const spy of created) {
+    spy.mock.resetCalls();
+  }
+}
+
+afterEach(() => {
+  clearAllMocks();
+});
+
+/**
+ * Replaces a module for every later import in this test file (Node's
+ * `mock.module`, `--experimental-test-module-mocks`). Import the modules under
+ * test afterwards, with `await import(…)`: static imports run first.
+ *
+ * ESM checks imported names when it links, so the mock keeps the module's
+ * real exports and overrides the given ones. Pass `{ actual: false }` when
+ * `exports` is the whole module or the real one must not load.
+ *
+ * @param {string} specifier - `#/…` or a package name
+ * @param {Record<string, unknown>} exports - named exports, `default` included
+ * @param {{ actual?: boolean }} [options]
+ */
+export async function mockModule(specifier, exports, { actual = true } = {}) {
+  const real = actual ? await import(specifier) : {};
+  mock.module(specifier, { exports: { ...real, ...exports } });
+}
+
+/**
+ * A minimal Prisma client mock with the given models.
+ * Usage: `const db = makePrismaMock(['product', 'variant']);`
+ *
+ * @param {string[]} [models]
+ */
+export function makePrismaMock(models = []) {
+  /** @type {Record<string, any>} */
+  const prisma = {
+    $transaction: fn(async (ops) => {
+      if (typeof ops === 'function') return ops(prisma);
+      return Promise.all(ops);
+    }),
+  };
+  for (const model of models) {
+    prisma[model] = {
+      findUnique: fn(),
+      findFirst: fn(),
+      findMany: fn(),
+      create: fn(),
+      update: fn(),
+      upsert: fn(),
+      delete: fn(),
+      deleteMany: fn(),
+      count: fn(),
+    };
+  }
+  return prisma;
+}
+
+/** A logger mock: `info`, `error`, `warn`, `debug`, and `child` (returns itself). */
+export function makeLoggerMock() {
+  /** @type {Record<string, MockFn>} */
+  const logger = {
+    info: fn(),
+    error: fn(),
+    warn: fn(),
+    debug: fn(),
+    child: fn(() => logger),
+  };
+  return logger;
+}
