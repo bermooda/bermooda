@@ -2,12 +2,18 @@
 // Outbound webhook subscription management and event fan-out.
 // Delivery is handled by the LiteQuu job in webhooks/job.server.js.
 
+import { eq } from 'drizzle-orm';
+
 import logger from '#/utils/logger.server.js';
-import prisma from '#/libs/prisma.server.js';
+import db from '#/libs/db/index.server.js';
 import {
   buildPagination,
   normalizePagination,
 } from '#/libs/db/pagination/index.server.js';
+import {
+  WebhookDelivery,
+  WebhookSubscription,
+} from '#/libs/db/schema/index.server.js';
 import {
   DOMAIN_EVENT_WILDCARD,
   DOMAIN_EVENTS,
@@ -179,15 +185,16 @@ export function buildWebhookDispatchPayload(event, payload) {
 export async function createSubscription(params) {
   const { url, events, secret, label } = parseCreateSubscriptionInput(params);
 
-  const sub = await prisma.webhookSubscription.create({
-    data: {
+  const [sub] = await db
+    .insert(WebhookSubscription)
+    .values({
       url,
       events: JSON.stringify(events),
       secret,
       label,
       active: true,
-    },
-  });
+    })
+    .returning();
 
   logger.info(
     { id: sub.id, url: sub.url, events },
@@ -206,8 +213,7 @@ export async function listSubscriptions({ page = 1, limit = 50 } = {}) {
   const {
     page: safePage,
     limit: safeLimit,
-    skip,
-    take,
+    offset,
   } = buildPagination({
     page,
     limit,
@@ -215,12 +221,12 @@ export async function listSubscriptions({ page = 1, limit = 50 } = {}) {
   });
 
   const [subs, total] = await Promise.all([
-    prisma.webhookSubscription.findMany({
+    db.query.webhookSubscription.findMany({
       orderBy: { createdAt: 'desc' },
-      skip,
-      take,
+      offset,
+      limit: safeLimit,
     }),
-    prisma.webhookSubscription.count(),
+    db.$count(WebhookSubscription),
   ]);
 
   return {
@@ -237,7 +243,7 @@ export async function listSubscriptions({ page = 1, limit = 50 } = {}) {
  * @returns {Promise<object>}
  */
 export async function getSubscription(id) {
-  const sub = await prisma.webhookSubscription.findUnique({ where: { id } });
+  const sub = await db.query.webhookSubscription.findFirst({ where: { id } });
   if (!sub) {
     throw Object.assign(new Error('Subscription not found'), {
       code: 'NOT_FOUND',
@@ -269,10 +275,11 @@ export async function updateSubscription(id, input) {
     data.events = JSON.stringify(parsed.events);
   }
 
-  const sub = await prisma.webhookSubscription.update({
-    where: { id },
-    data,
-  });
+  const [sub] = await db
+    .update(WebhookSubscription)
+    .set(data)
+    .where(eq(WebhookSubscription.id, id))
+    .returning();
 
   logger.info(
     { id, fields: Object.keys(parsed) },
@@ -287,7 +294,7 @@ export async function updateSubscription(id, input) {
  */
 export async function deleteSubscription(id) {
   await getSubscription(id);
-  await prisma.webhookSubscription.delete({ where: { id } });
+  await db.delete(WebhookSubscription).where(eq(WebhookSubscription.id, id));
   logger.info({ id }, 'Webhook subscription deleted');
 }
 
@@ -300,14 +307,14 @@ export async function deleteSubscription(id) {
 export async function listDeliveries(subscriptionId, { limit = 50 } = {}) {
   await getSubscription(subscriptionId);
 
-  const { take } = normalizePagination({
+  const { limit: safeLimit } = normalizePagination({
     limit,
     defaultLimit: 50,
   });
-  const deliveries = await prisma.webhookDelivery.findMany({
+  const deliveries = await db.query.webhookDelivery.findMany({
     where: { subscriptionId },
     orderBy: { createdAt: 'desc' },
-    take,
+    limit: safeLimit,
   });
   return deliveries.map(serializeDelivery);
 }
@@ -324,7 +331,7 @@ export async function listDeliveries(subscriptionId, { limit = 50 } = {}) {
  * @param {object} payload - event payload
  */
 export async function dispatchWebhookEvent(event, payload) {
-  const subs = await prisma.webhookSubscription.findMany({
+  const subs = await db.query.webhookSubscription.findMany({
     where: { active: true },
   });
 
@@ -339,14 +346,15 @@ export async function dispatchWebhookEvent(event, payload) {
 
   await Promise.all(
     matching.map(async (sub) => {
-      const delivery = await prisma.webhookDelivery.create({
-        data: {
+      const [delivery] = await db
+        .insert(WebhookDelivery)
+        .values({
           subscriptionId: sub.id,
           event,
           payload: payloadJson,
           status: 'pending',
-        },
-      });
+        })
+        .returning();
 
       queueWebhookDelivery({ deliveryId: delivery.id });
     })
