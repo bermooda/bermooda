@@ -491,6 +491,13 @@ The tests run on Node's test runner (`node --test`) with `expect` from `remix/as
 - **Signed-in admin pages have their own rate limit.** Since Phase 5, each signed-in admin page counted toward the sign-in `auth` limit: 20 requests a minute per client IP and path. Staff sharing one IP, or repeated saves of one page, got a `429` JSON response. They now count toward a separate `admin` limit of 300 a minute per IP and path, the same budget as the admin API. Sign-in, password reset and the security page's form keep the `auth` limit.
 - **The Docker image builds and starts again.** Since Phase 6, `docker build` stopped at `npm ci` (the lockfile has no `react`, which `prisma`'s Studio asks for as a peer), and an image built anyway crashed at startup, because `tsconfig.json`, which names the JSX runtime (`remix/component`), was not copied into it. The repository now has an `.npmrc` with `legacy-peer-deps=true`, the Dockerfile copies `.npmrc` and `tsconfig.json`, and the npm package includes `tsconfig.json`. If your shop has its own Dockerfile, copy `tsconfig.json` into the final image next to `server.js`, and run `npm ci --legacy-peer-deps` (or add the same `.npmrc`). Without `tsconfig.json`, `npm start` fails with `Cannot find package 'react'`.
 
+- **Cross-site form posts are rejected.** The router now answers an unsafe browser request (POST, PUT, PATCH, DELETE) that another site sends with `403 Forbidden: cross-origin request`, before any route runs: a page elsewhere can no longer submit a form to your admin, cart, checkout or account pages with a signed-in visitor's cookies. Your own pages, API clients, webhooks and scripts are not affected; posts from `baseUrl` count as your own. If you serve the shop under several hostnames, set `baseUrl` to the one shoppers use. Rejections are logged as `Cross-origin request rejected`.
+
+### Plugin authors
+
+- A browser POST to a plugin's storefront route (`/apps/<slug>/*`) from another site gets `403` before the `action` runs. Server-to-server callbacks are not affected. If a provider sends the shopper back with a cross-site form POST, give it a GET return URL; webhooks belong at `/webhooks/:provider`, which skips the check.
+
 ### Custom code
 
+- `crossOriginProtection()` (`app/router.js`) runs `remix/middleware/cop` for every request, after the error middleware. Tests that post through `fetchApp` without `Sec-Fetch-Site` or `Origin` headers pass it, like any non-browser client.
 - `RATE_LIMITS` (`#/libs/rate-limit.server.js`) has an `admin` policy, and `adminAuthMiddleware` checks it instead of `auth`. Handlers behind it that need the stricter limit add `rateLimitMiddleware('auth')` themselves, as `/admin/security` does for its form.

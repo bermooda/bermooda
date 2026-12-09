@@ -769,6 +769,8 @@ A plugin that includes `storefront/routes/index.server.js` gets a dedicated stor
 
 **Enable policy:** `/apps/:pluginId/*` requires the plugin to be **enabled** (loader and action). Disabled or unknown plugins return 404. This differs from the admin dispatcher, which stays reachable for config while disabled.
 
+**Cross-origin posts:** a browser POST to `/apps/<slug>/*` (or any other shop URL) from another site gets `403` before the plugin's `action` runs ([docs/auth.md](auth.md#cross-origin-requests-csrf)). Server-to-server callbacks (no `Sec-Fetch-Site` or `Origin` header) are not affected. A provider that returns the shopper to the plugin with a cross-site form POST needs a GET return URL; payment and carrier webhooks belong at `/webhooks/:provider`.
+
 Storefront routes have the same descriptors as admin routes (a `Component` from `storefront/routes.client.js`, merged by path, still wins):
 
 ```js

@@ -145,6 +145,18 @@ controller's or action's `middleware`.
   verifies the session and redirects to `/account/login` without one. On
   success it sets `customerAuthContext`.
 
+### Cross-origin requests (CSRF)
+
+The router rejects unsafe cross-origin browser requests (POST, PUT, PATCH,
+DELETE) with `403` before any route runs (`crossOriginProtection()` in
+`app/router.js`, Remix's `remix/middleware/cop`). A browser says where a
+request comes from (`Sec-Fetch-Site`, or `Origin` in older browsers), so a form
+or `fetch` on another site cannot post to the admin, cart, checkout or account
+pages with the visitor's cookies; no CSRF token is needed in forms. Requests
+without those headers (API clients, webhooks, `curl`) pass, and so do posts
+from `baseUrl` (better-auth's trusted origins). `POST /webhooks/:provider`
+skips the check. Rejections are logged as `Cross-origin request rejected`.
+
 ### Customer account pages
 
 - **Customer account** — the account middleware in

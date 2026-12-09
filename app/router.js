@@ -10,12 +10,14 @@ import { fileURLToPath } from 'node:url';
 import { constants as zlib } from 'node:zlib';
 
 import { compression } from 'remix/middleware/compression';
+import { cop } from 'remix/middleware/cop';
 import { logger as accessLog } from 'remix/middleware/logger';
 import { render } from 'remix/middleware/render';
 import { staticFiles } from 'remix/middleware/static';
 import { createRouter, RequestMethods } from 'remix/router';
 
 import logger from '#/utils/logger.server.js';
+import { getTrustedOrigins } from '#/libs/auth/shared/index.server.js';
 import { errorMiddleware } from '#/libs/error/middleware.server.js';
 
 import { assets } from '#/assets.server.js';
@@ -53,6 +55,46 @@ const ONE_HOUR = 'public, max-age=3600';
 export const BROTLI_QUALITY = 4;
 
 /**
+ * Unsafe requests (POST, PUT, PATCH, DELETE) that skip the cross-origin
+ * check: payment and carrier webhooks, which providers send from their own
+ * servers.
+ */
+const CROSS_ORIGIN_BYPASS = ['POST /webhooks/{provider}'];
+
+/**
+ * Rejects unsafe cross-origin browser requests (CSRF) with `403`, before any
+ * handler runs: a form on another site cannot post to the admin, the cart or
+ * the account pages with the visitor's cookies. Browsers say where a request
+ * comes from (`Sec-Fetch-Site`, else `Origin`); requests without either, such
+ * as API clients, webhooks and `curl`, pass. `baseUrl` (and in development the
+ * LAN address) counts as same-origin, like better-auth's trusted origins.
+ *
+ * @returns {import('remix/router').Middleware}
+ */
+export function crossOriginProtection() {
+  return cop({
+    trustedOrigins: getTrustedOrigins().flatMap(toOrigin),
+    insecureBypassPatterns: CROSS_ORIGIN_BYPASS,
+    onDeny(reason, context) {
+      logger.warn(
+        {
+          reason,
+          method: context.request.method,
+          path: context.url.pathname,
+          origin: context.headers.get('Origin'),
+          secFetchSite: context.headers.get('Sec-Fetch-Site'),
+        },
+        'Cross-origin request rejected'
+      );
+      return new Response('Forbidden: cross-origin request', {
+        status: 403,
+        headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+      });
+    },
+  });
+}
+
+/**
  * Creates the app router.
  *
  * @param {object} [options]
@@ -77,6 +119,7 @@ export function createAppRouter({
       brotli: { params: { [zlib.BROTLI_PARAM_QUALITY]: BROTLI_QUALITY } },
     }),
     errorMiddleware({ renderHtml: renderErrorPage }),
+    crossOriginProtection(),
     staticFiles(publicDir, { cacheControl: ONE_HOUR, index: false }),
     // `context.render` for Remix pages, resolving islands (`clientEntry`) to
     // script URLs through the asset server.
@@ -116,6 +159,17 @@ export function createAppRouter({
   }
 
   return router;
+}
+
+/**
+ * `scheme://host[:port]` of `url`, or nothing for a value that is not a URL.
+ *
+ * @param {string} url
+ * @returns {string[]}
+ */
+function toOrigin(url) {
+  const origin = URL.parse(url)?.origin;
+  return origin && origin !== 'null' ? [origin] : [];
 }
 
 /**
