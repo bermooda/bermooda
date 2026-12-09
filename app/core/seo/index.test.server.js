@@ -295,7 +295,7 @@ describe('buildAlternateLinks', () => {
     });
 
     expect(links).toHaveLength(2);
-    expect(links[0].hrefLang).toBe('en');
+    expect(links.map((link) => link.hrefLang).sort()).toEqual(['de', 'en']);
   });
 });
 

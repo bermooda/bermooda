@@ -1,7 +1,3 @@
-// Checks that prisma/schema.prisma has every table and column the admin and
-// customer Better Auth instances (with their plugins) read and write, so an
-// upgrade of better-auth that adds fields fails here instead of at runtime.
-
 // Checks that the Drizzle tables the admin and customer Better Auth instances
 // get (`adminAuthSchema`, `customerAuthSchema`) have every column they (with
 // their plugins) read and write, so an upgrade of better-auth that adds
@@ -63,7 +59,7 @@ function describeTable(table) {
   const columns = new Map();
   for (const column of Object.values(getColumns(table))) {
     columns.set(column.name, {
-      sqlType: column.getSQLType().toLowerCase(),
+      sqlType: column.getSQLType().toLowerCase().replaceAll(' ', ''),
       enumValues: column.enumValues,
       optional: !column.notNull,
       hasDefault: column.hasDefault,
