@@ -8,6 +8,7 @@ import {
   handleAdminActionError,
   isDomainError,
 } from '#/libs/api/admin-ui/index.server.js';
+import { isRecordNotFound } from '#/libs/db/errors/index.server.js';
 import { getAdminSlotBlockComponents } from '#/core/admin/slots/index.server.js';
 import {
   loadAdminProductEditorContext,
@@ -37,8 +38,8 @@ async function render(context, { actionData, status } = {}) {
   try {
     editorData = await loadAdminProductEditorData(context.params.id);
   } catch (err) {
-    // `findUniqueOrThrow`: no product with this id.
-    if (err?.code === 'P2025') return renderStatusPage(context, 404);
+    // No product with this id.
+    if (isRecordNotFound(err)) return renderStatusPage(context, 404);
     throw err;
   }
   const editorContext = await loadAdminProductEditorContext();

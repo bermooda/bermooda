@@ -1,51 +1,33 @@
 // app/core/cart/index.test.server.js
+// The cart service against the test database; pricing and events are mocked.
 
 import { beforeEach, describe, it } from 'node:test';
 
 import { expect } from 'remix/assert';
 
 import {
-  expectCalledWith,
-  expectLastCalledWith,
-  match,
-} from '#/test/helpers/expect.js';
-import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+  Cart,
+  CartLine,
+  CheckoutSession,
+  SalesChannel,
+  Translation,
+} from '#/libs/db/schema/index.server.js';
 
-await mockModule('#/libs/prisma.server.js', {
-  default: {
-    cart: {
-      create: fn(),
-      findUnique: fn(),
-      findFirst: fn(),
-      update: fn(),
-      delete: fn(),
-      deleteMany: fn(),
-    },
-    cartLine: {
-      create: fn(),
-      findFirst: fn(),
-      update: fn(),
-      delete: fn(),
-    },
-    variantPrice: {
-      findUnique: fn(),
-    },
-    productVariant: {
-      findUnique: fn(),
-    },
-    translation: {
-      findUnique: fn(),
-    },
-    $transaction: fn((ops) => Promise.all(ops)),
-  },
-});
+import { db, resetDatabase } from '#/test/helpers/db.js';
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+import {
+  insertCustomer,
+  insertRow,
+  insertVariant,
+} from '#/test/helpers/rows.js';
 
 await mockModule('#/utils/logger.server.js', {
   default: { info: fn(), error: fn() },
 });
 
 await mockModule('#/core/pricing/index.server.js', {
-  getCustomerGroupIds: fn(),
+  getCustomerGroupIds: fn(async () => []),
   resolveVariantPrice: fn(),
 });
 
@@ -53,9 +35,9 @@ await mockModule('#/core/events/job.server.js', {
   queueEmit: fn(),
 });
 
-const { default: prisma } = await import('#/libs/prisma.server.js');
 const {
   createCart,
+  getCart,
   addLine,
   removeLine,
   updateQuantity,
@@ -67,12 +49,33 @@ const {
   setCartCurrency,
 } = await import('#/core/cart/index.server.js');
 const { queueEmit } = await import('#/core/events/job.server.js');
-const { resolveVariantPrice } = await import('#/core/pricing/index.server.js');
+const { getCustomerGroupIds, resolveVariantPrice } =
+  await import('#/core/pricing/index.server.js');
 
-beforeEach(() => {
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+beforeEach(async () => {
+  await resetDatabase();
   clearAllMocks();
+  getCustomerGroupIds.mockResolvedValue([]);
   resolveVariantPrice.mockResolvedValue({ priceCents: 1000, source: 'base' });
 });
+
+/** A cart row (currency USD unless given). */
+function insertCart(values = {}) {
+  return insertRow(Cart, {
+    token: `tok-${Math.random()}`,
+    ...values,
+  });
+}
+
+/** @param {string} cartId */
+function linesOf(cartId) {
+  return db.query.cartLine.findMany({
+    where: { cartId },
+    orderBy: { createdAt: 'asc' },
+  });
+}
 
 // ---------------------------------------------------------------------------
 // createCart
@@ -81,60 +84,42 @@ beforeEach(() => {
 describe('createCart', () => {
   it('generates a UUID token and sets expiresAt ~30 days from now', async () => {
     const before = Date.now();
-
-    prisma.cart.create.mockImplementation(({ data }) =>
-      Promise.resolve({ id: 'cart_1', ...data })
-    );
-
     const cart = await createCart({ currency: 'USD' });
-
     const after = Date.now();
     const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
 
-    expect(cart.token).toMatch(
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
-    );
+    expect(cart.token).toMatch(UUID);
     expect(cart.expiresAt.getTime()).toBeGreaterThanOrEqual(
       before + thirtyDaysMs - 100
     );
     expect(cart.expiresAt.getTime()).toBeLessThanOrEqual(
       after + thirtyDaysMs + 100
     );
+    expect(await db.query.cart.findFirst({ where: { id: cart.id } })).toEqual(
+      cart
+    );
   });
 
   it('uses USD as default currency when none provided', async () => {
-    prisma.cart.create.mockImplementation(({ data }) =>
-      Promise.resolve({ id: 'cart_1', ...data })
-    );
-
     const cart = await createCart();
-
     expect(cart.currency).toBe('USD');
   });
 
-  it('passes customerId when provided', async () => {
-    prisma.cart.create.mockImplementation(({ data }) =>
-      Promise.resolve({ id: 'cart_1', ...data })
-    );
+  it('stores customerId and salesChannelId, and emits cart.created', async () => {
+    const customer = await insertCustomer();
+    const channel = await insertRow(SalesChannel, {
+      name: 'Web',
+      handle: 'web',
+    });
 
-    const cart = await createCart({ customerId: 'cust_1' });
+    const cart = await createCart({
+      currency: 'EUR',
+      customerId: customer.id,
+      salesChannelId: channel.id,
+    });
 
-    expectCalledWith(
-      prisma.cart.create,
-      match.objectContaining({
-        data: match.objectContaining({ customerId: 'cust_1' }),
-      })
-    );
-    expect(cart.customerId).toBe('cust_1');
-  });
-
-  it('emits cart.created after creating the cart', async () => {
-    prisma.cart.create.mockImplementation(({ data }) =>
-      Promise.resolve({ id: 'cart_1', ...data })
-    );
-
-    const cart = await createCart({ currency: 'EUR', customerId: 'cust_1' });
-
+    expect(cart.customerId).toBe(customer.id);
+    expect(cart.salesChannelId).toBe(channel.id);
     expectCalledWith(
       queueEmit,
       'cart.created',
@@ -142,384 +127,328 @@ describe('createCart', () => {
         cartId: cart.id,
         token: cart.token,
         currency: 'EUR',
-        customerId: 'cust_1',
+        customerId: customer.id,
+        salesChannelId: channel.id,
         expiresAt: match.any(Date),
       })
     );
   });
+});
 
-  it('persists salesChannelId', async () => {
-    prisma.cart.create.mockImplementation(({ data }) =>
-      Promise.resolve({ id: 'cart_1', ...data })
-    );
-
-    await createCart({ currency: 'USD', salesChannelId: 'ch_1' });
-
-    expectCalledWith(prisma.cart.create, {
-      data: match.objectContaining({ salesChannelId: 'ch_1' }),
+describe('getCart', () => {
+  it('returns the cart with its lines and their variants', async () => {
+    const variant = await insertVariant({ sku: 'HAT' });
+    const cart = await insertCart({ token: 'tok_1' });
+    await insertRow(CartLine, {
+      cartId: cart.id,
+      variantId: variant.id,
+      quantity: 2,
+      priceCentsSnapshot: 500,
+      titleSnapshot: 'Hat',
     });
+
+    const found = await getCart('tok_1');
+
+    expect(found?.id).toBe(cart.id);
+    expect(found?.lines.length).toBe(1);
+    expect(found?.lines[0].variant?.sku).toBe('HAT');
   });
 
-  it('emits salesChannelId on cart.created', async () => {
-    prisma.cart.create.mockImplementation(({ data }) =>
-      Promise.resolve({ id: 'cart_1', ...data })
-    );
-
-    await createCart({ currency: 'USD', salesChannelId: 'ch_1' });
-
-    expectCalledWith(
-      queueEmit,
-      'cart.created',
-      match.objectContaining({ salesChannelId: 'ch_1' })
-    );
+  it('returns null for an unknown token', async () => {
+    expect(await getCart('missing')).toBe(null);
   });
 });
 
 describe('deleteCart', () => {
   it('returns false when the cart token is not found', async () => {
-    prisma.cart.findUnique.mockResolvedValue(null);
-
     await expect(deleteCart('missing')).resolves.toBe(false);
-    expect(prisma.cart.delete).not.toHaveBeenCalled();
   });
 
-  it('deletes the cart when the token exists', async () => {
-    prisma.cart.findUnique.mockResolvedValue({ id: 'cart_1', token: 'tok_1' });
-    prisma.cart.delete.mockResolvedValue({ id: 'cart_1' });
+  it('deletes the cart and its lines when the token exists', async () => {
+    const cart = await insertCart({ token: 'tok_1' });
+    await insertRow(CartLine, {
+      cartId: cart.id,
+      quantity: 1,
+      priceCentsSnapshot: 100,
+      titleSnapshot: 'x',
+    });
 
     await expect(deleteCart('tok_1')).resolves.toBe(true);
-    expect(prisma.cart.delete).toHaveBeenCalledWith({
-      where: { id: 'cart_1' },
-    });
+    expect(await db.query.cart.findMany()).toEqual([]);
+    expect(await db.query.cartLine.findMany()).toEqual([]);
   });
 });
 
 // ---------------------------------------------------------------------------
-// addLine — cart not found
+// addLine
 // ---------------------------------------------------------------------------
 
-describe('addLine — CART_NOT_FOUND', () => {
+describe('addLine', () => {
   it('throws CART_NOT_FOUND when cart does not exist', async () => {
-    prisma.cart.findUnique.mockResolvedValue(null);
-
     await expect(addLine('missing_cart', 'variant_1', 1)).rejects.toThrow(
       'CART_NOT_FOUND'
     );
   });
-});
 
-// ---------------------------------------------------------------------------
-// addLine — currency mismatch
-// ---------------------------------------------------------------------------
-
-describe('addLine — CURRENCY_MISMATCH', () => {
   it('throws CURRENCY_MISMATCH when caller currency differs from cart currency', async () => {
-    prisma.cart.findUnique.mockResolvedValue({ id: 'cart_1', currency: 'USD' });
-
+    const cart = await insertCart();
     await expect(
-      addLine('cart_1', 'variant_1', 1, { currency: 'EUR', locale: 'en' })
+      addLine(cart.id, 'variant_1', 1, { currency: 'EUR', locale: 'en' })
     ).rejects.toThrow('CURRENCY_MISMATCH');
   });
-});
 
-// ---------------------------------------------------------------------------
-// addLine — price not found
-// ---------------------------------------------------------------------------
-
-describe('addLine — PRICE_NOT_FOUND', () => {
-  it('throws PRICE_NOT_FOUND when no VariantPrice row exists', async () => {
-    prisma.cart.findUnique.mockResolvedValue({ id: 'cart_1', currency: 'USD' });
+  it('throws PRICE_NOT_FOUND when the variant has no price', async () => {
+    const cart = await insertCart();
+    const variant = await insertVariant();
     resolveVariantPrice.mockResolvedValue(null);
 
     await expect(
-      addLine('cart_1', 'variant_1', 1, { currency: 'USD', locale: 'en' })
+      addLine(cart.id, variant.id, 1, { currency: 'USD', locale: 'en' })
     ).rejects.toThrow('PRICE_NOT_FOUND');
+    expect(await linesOf(cart.id)).toEqual([]);
   });
-});
 
-// ---------------------------------------------------------------------------
-// addLine — upsert (increment) behavior
-// ---------------------------------------------------------------------------
-
-describe('addLine — upsert', () => {
-  it('increments quantity when a line already exists for the same variantId', async () => {
-    prisma.cart.findUnique.mockResolvedValue({ id: 'cart_1', currency: 'USD' });
-    resolveVariantPrice.mockResolvedValue({ priceCents: 800, source: 'base' });
-    prisma.translation.findUnique.mockResolvedValue(null);
-    prisma.cartLine.findFirst.mockResolvedValue({
-      id: 'line_1',
+  it('increments quantity and reprices when a line exists for the variant', async () => {
+    const customer = await insertCustomer();
+    const cart = await insertCart({ customerId: customer.id });
+    const variant = await insertVariant();
+    const existing = await insertRow(CartLine, {
+      cartId: cart.id,
+      variantId: variant.id,
       quantity: 2,
-      variantId: 'variant_1',
+      priceCentsSnapshot: 1000,
+      titleSnapshot: 'Hat',
     });
-    prisma.cartLine.update.mockResolvedValue({ id: 'line_1', quantity: 5 });
+    getCustomerGroupIds.mockResolvedValue(['g1']);
+    resolveVariantPrice.mockResolvedValue({ priceCents: 800, source: 'tier' });
 
-    await addLine('cart_1', 'variant_1', 3, { locale: 'en' });
+    const line = await addLine(cart.id, variant.id, 3, {
+      locale: 'en',
+      customerId: customer.id,
+    });
 
     expect(resolveVariantPrice).toHaveBeenCalledWith({
-      variantId: 'variant_1',
+      variantId: variant.id,
       currency: 'USD',
       quantity: 5,
-      customerGroupIds: [],
+      customerGroupIds: ['g1'],
     });
-    expect(prisma.cartLine.update).toHaveBeenCalledWith({
-      where: { id: 'line_1' },
-      data: { quantity: 5, priceCentsSnapshot: 800 },
-    });
-    expect(prisma.cartLine.create).not.toHaveBeenCalled();
-    expect(queueEmit).toHaveBeenCalledWith('cart.itemAdded', {
-      cartId: 'cart_1',
-      variantId: 'variant_1',
+    expect(line.id).toBe(existing.id);
+    expect(line.quantity).toBe(5);
+    expect(line.priceCentsSnapshot).toBe(800);
+    expect((await linesOf(cart.id)).length).toBe(1);
+    expectCalledWith(queueEmit, 'cart.itemAdded', {
+      cartId: cart.id,
+      variantId: variant.id,
       quantity: 3,
-      lineId: 'line_1',
+      lineId: existing.id,
     });
   });
 
-  it('creates a new line when no existing line for this variantId', async () => {
-    prisma.cart.findUnique.mockResolvedValue({ id: 'cart_1', currency: 'USD' });
-    resolveVariantPrice.mockResolvedValue({ priceCents: 2500, source: 'base' });
-    prisma.translation.findUnique.mockResolvedValue({ value: 'Blue T-Shirt' });
-    prisma.cartLine.findFirst.mockResolvedValue(null);
-    prisma.cartLine.create.mockResolvedValue({ id: 'line_2', quantity: 1 });
-
-    await addLine('cart_1', 'variant_2', 1, { locale: 'en' });
-
-    expectCalledWith(prisma.cartLine.create, {
-      data: match.objectContaining({
-        cartId: 'cart_1',
-        variantId: 'variant_2',
-        quantity: 1,
-        priceCentsSnapshot: 2500,
-        titleSnapshot: 'Blue T-Shirt',
-      }),
+  it('creates a line titled with the variant translation', async () => {
+    const cart = await insertCart();
+    const variant = await insertVariant();
+    await insertRow(Translation, {
+      entityType: 'variant',
+      entityId: variant.id,
+      locale: 'en',
+      field: 'title',
+      value: 'Red Hat',
     });
-    expect(queueEmit).toHaveBeenCalledWith('cart.itemAdded', {
-      cartId: 'cart_1',
-      variantId: 'variant_2',
-      quantity: 1,
-      lineId: 'line_2',
+
+    const line = await addLine(cart.id, variant.id, 2, { locale: 'en' });
+
+    expect(line).toMatchObject({
+      cartId: cart.id,
+      variantId: variant.id,
+      quantity: 2,
+      priceCentsSnapshot: 1000,
+      titleSnapshot: 'Red Hat',
     });
   });
 
   it('falls back to the product title when the variant has no title', async () => {
-    prisma.cart.findUnique.mockResolvedValue({ id: 'cart_1', currency: 'USD' });
-    resolveVariantPrice.mockResolvedValue({ priceCents: 999, source: 'base' });
-    prisma.translation.findUnique.mockImplementation(({ where }) =>
-      Promise.resolve(
-        where.entityType_entityId_locale_field.entityType === 'product'
-          ? { value: 'Stoneware mug' }
-          : null
-      )
-    );
-    prisma.productVariant.findUnique.mockResolvedValue({
-      productId: 'product_1',
+    const cart = await insertCart();
+    const variant = await insertVariant();
+    await insertRow(Translation, {
+      entityType: 'product',
+      entityId: variant.productId,
+      locale: 'en',
+      field: 'title',
+      value: 'Hat',
     });
-    prisma.cartLine.findFirst.mockResolvedValue(null);
-    prisma.cartLine.create.mockResolvedValue({ id: 'line_4', quantity: 1 });
 
-    await addLine('cart_1', 'variant_untitled', 1, { locale: 'en' });
+    const line = await addLine(cart.id, variant.id, 1, { locale: 'en' });
 
-    expectLastCalledWith(prisma.translation.findUnique, {
-      where: {
-        entityType_entityId_locale_field: {
-          entityType: 'product',
-          entityId: 'product_1',
-          locale: 'en',
-          field: 'title',
-        },
-      },
-    });
-    expectCalledWith(prisma.cartLine.create, {
-      data: match.objectContaining({ titleSnapshot: 'Stoneware mug' }),
-    });
+    expect(line.titleSnapshot).toBe('Hat');
   });
 
-  it('falls back to variantId as titleSnapshot when no translation found', async () => {
-    prisma.cart.findUnique.mockResolvedValue({ id: 'cart_1', currency: 'USD' });
-    resolveVariantPrice.mockResolvedValue({ priceCents: 999, source: 'base' });
-    prisma.translation.findUnique.mockResolvedValue(null);
-    prisma.productVariant.findUnique.mockResolvedValue(null);
-    prisma.cartLine.findFirst.mockResolvedValue(null);
-    prisma.cartLine.create.mockResolvedValue({ id: 'line_3', quantity: 1 });
+  it('falls back to the variant id when there is no translation or locale', async () => {
+    const cart = await insertCart();
+    const variant = await insertVariant();
 
-    await addLine('cart_1', 'variant_no_title', 1, { locale: 'en' });
+    const translated = await addLine(cart.id, variant.id, 1, { locale: 'en' });
+    expect(translated.titleSnapshot).toBe(variant.id);
 
-    expectCalledWith(prisma.cartLine.create, {
-      data: match.objectContaining({ titleSnapshot: 'variant_no_title' }),
-    });
+    const other = await insertVariant();
+    const untranslated = await addLine(cart.id, other.id, 1);
+    expect(untranslated.titleSnapshot).toBe(other.id);
   });
 });
 
 // ---------------------------------------------------------------------------
-// removeLine
+// setCartCurrency
 // ---------------------------------------------------------------------------
 
 describe('setCartCurrency', () => {
-  const cart = {
-    id: 'cart_1',
-    currency: 'USD',
-    customerId: null,
-    lines: [
-      { id: 'line_1', variantId: 'var_1', quantity: 2 },
-      { id: 'line_2', variantId: 'var_2', quantity: 1 },
-    ],
-  };
+  async function cartWithLines() {
+    const cart = await insertCart({ currency: 'USD' });
+    const a = await insertVariant();
+    const b = await insertVariant();
+    for (const [variant, quantity] of [
+      [a, 1],
+      [b, 2],
+    ]) {
+      await insertRow(CartLine, {
+        cartId: cart.id,
+        variantId: variant.id,
+        quantity,
+        priceCentsSnapshot: 1000,
+        titleSnapshot: 'x',
+      });
+    }
+    return { cart, a, b };
+  }
 
   it('throws CART_NOT_FOUND when the cart is missing', async () => {
-    prisma.cart.findUnique.mockResolvedValueOnce(null);
     await expect(setCartCurrency('missing', 'EUR')).rejects.toThrow(
       'CART_NOT_FOUND'
     );
   });
 
   it('returns the cart unchanged when the currency already matches', async () => {
-    prisma.cart.findUnique.mockResolvedValueOnce(cart);
-    await expect(setCartCurrency('cart_1', 'USD')).resolves.toBe(cart);
-    expect(prisma.$transaction).not.toHaveBeenCalled();
+    const { cart } = await cartWithLines();
+    const result = await setCartCurrency(cart.id, 'USD');
+    expect(result.currency).toBe('USD');
+    expect(resolveVariantPrice).not.toHaveBeenCalled();
   });
 
   it('reprices every line and switches the cart currency', async () => {
-    prisma.cart.findUnique.mockResolvedValueOnce(cart);
-    resolveVariantPrice
-      .mockResolvedValueOnce({ priceCents: 900 })
-      .mockResolvedValueOnce({ priceCents: 1800 });
-    prisma.cartLine.update.mockImplementation(({ where, data }) =>
-      Promise.resolve({ id: where.id, ...data })
-    );
-    prisma.cart.update.mockResolvedValueOnce({ ...cart, currency: 'EUR' });
+    const { cart, a } = await cartWithLines();
+    resolveVariantPrice.mockImplementation(async ({ variantId }) => ({
+      priceCents: variantId === a.id ? 900 : 1800,
+      source: 'base',
+    }));
 
-    const updated = await setCartCurrency('cart_1', 'EUR');
+    const result = await setCartCurrency(cart.id, 'EUR');
 
-    expect(resolveVariantPrice).toHaveBeenCalledWith({
-      variantId: 'var_1',
-      currency: 'EUR',
-      quantity: 2,
-      customerGroupIds: [],
-    });
-    expect(prisma.cartLine.update).toHaveBeenCalledWith({
-      where: { id: 'line_1' },
-      data: { priceCentsSnapshot: 900 },
-    });
-    expect(prisma.cartLine.update).toHaveBeenCalledWith({
-      where: { id: 'line_2' },
-      data: { priceCentsSnapshot: 1800 },
-    });
-    expect(prisma.cart.update).toHaveBeenCalledWith({
-      where: { id: 'cart_1' },
-      data: { currency: 'EUR' },
-    });
-    expect(updated.currency).toBe('EUR');
-    expect(queueEmit).toHaveBeenCalledWith('cart.updated', {
-      cartId: 'cart_1',
+    expect(result.currency).toBe('EUR');
+    const prices = (await linesOf(cart.id))
+      .map((line) => line.priceCentsSnapshot)
+      .sort();
+    expect(prices).toEqual([1800, 900]);
+    expectCalledWith(queueEmit, 'cart.updated', {
+      cartId: cart.id,
       currency: 'EUR',
     });
   });
 
   it('leaves the cart untouched when a line has no price in the new currency', async () => {
-    prisma.cart.findUnique.mockResolvedValueOnce(cart);
-    resolveVariantPrice
-      .mockResolvedValueOnce({ priceCents: 900 })
-      .mockResolvedValueOnce(null);
+    const { cart, b } = await cartWithLines();
+    resolveVariantPrice.mockImplementation(async ({ variantId }) =>
+      variantId === b.id ? null : { priceCents: 900, source: 'base' }
+    );
 
-    await expect(setCartCurrency('cart_1', 'EUR')).rejects.toThrow(
+    await expect(setCartCurrency(cart.id, 'EUR')).rejects.toThrow(
       'PRICE_NOT_FOUND'
     );
-    expect(prisma.$transaction).not.toHaveBeenCalled();
-    expect(prisma.cart.update).not.toHaveBeenCalled();
+    const stored = await db.query.cart.findFirst({ where: { id: cart.id } });
+    expect(stored?.currency).toBe('USD');
+    expect(
+      (await linesOf(cart.id)).every((line) => line.priceCentsSnapshot === 1000)
+    ).toBe(true);
   });
 });
+
+// ---------------------------------------------------------------------------
+// removeLine / updateQuantity
+// ---------------------------------------------------------------------------
+
+async function cartWithLine(quantity = 1) {
+  const cart = await insertCart();
+  const variant = await insertVariant();
+  const line = await insertRow(CartLine, {
+    cartId: cart.id,
+    variantId: variant.id,
+    quantity,
+    priceCentsSnapshot: 1000,
+    titleSnapshot: 'x',
+  });
+  return { cart, variant, line };
+}
 
 describe('removeLine', () => {
   it('throws LINE_NOT_FOUND when the line is not in the cart', async () => {
-    prisma.cartLine.delete.mockRejectedValue(
-      Object.assign(new Error('No record was found for a delete.'), {
-        code: 'P2025',
-      })
-    );
+    const { line } = await cartWithLine();
+    const other = await insertCart();
 
-    await expect(removeLine('cart_1', 'nope')).rejects.toMatchObject({
+    await expect(removeLine(other.id, line.id)).rejects.toMatchObject({
       code: 'LINE_NOT_FOUND',
       status: 404,
     });
-    expect(queueEmit).not.toHaveBeenCalled();
+    expect((await db.query.cartLine.findMany()).length).toBe(1);
   });
 
-  it('calls prisma.cartLine.delete with correct ids', async () => {
-    prisma.cartLine.delete.mockResolvedValue({});
+  it('deletes the line and emits cart.itemRemoved', async () => {
+    const { cart, line } = await cartWithLine();
 
-    await removeLine('cart_1', 'line_1');
+    await removeLine(cart.id, line.id);
 
-    expect(prisma.cartLine.delete).toHaveBeenCalledWith({
-      where: { id: 'line_1', cartId: 'cart_1' },
-    });
-    expect(queueEmit).toHaveBeenCalledWith('cart.itemRemoved', {
-      cartId: 'cart_1',
-      lineId: 'line_1',
+    expect(await linesOf(cart.id)).toEqual([]);
+    expectCalledWith(queueEmit, 'cart.itemRemoved', {
+      cartId: cart.id,
+      lineId: line.id,
     });
   });
 });
 
-// ---------------------------------------------------------------------------
-// updateQuantity
-// ---------------------------------------------------------------------------
-
 describe('updateQuantity', () => {
   it('throws LINE_NOT_FOUND when the line is not in the cart', async () => {
-    prisma.cartLine.findFirst.mockResolvedValue(null);
-
-    await expect(updateQuantity('cart_1', 'nope', 2)).rejects.toMatchObject({
+    const { line } = await cartWithLine();
+    const other = await insertCart();
+    await expect(updateQuantity(other.id, line.id, 2)).rejects.toMatchObject({
       code: 'LINE_NOT_FOUND',
-      status: 404,
     });
   });
 
-  it('removes line when quantity is 0', async () => {
-    prisma.cartLine.delete.mockResolvedValue({});
-
-    await updateQuantity('cart_1', 'line_1', 0);
-
-    expect(prisma.cartLine.delete).toHaveBeenCalledWith({
-      where: { id: 'line_1', cartId: 'cart_1' },
-    });
-    expect(prisma.cartLine.update).not.toHaveBeenCalled();
+  it('removes the line when quantity is 0 or negative', async () => {
+    for (const quantity of [0, -1]) {
+      const { cart, line } = await cartWithLine();
+      await updateQuantity(cart.id, line.id, quantity);
+      expect(await linesOf(cart.id)).toEqual([]);
+    }
   });
 
-  it('removes line when quantity is negative', async () => {
-    prisma.cartLine.delete.mockResolvedValue({});
+  it('updates quantity and price when quantity is positive', async () => {
+    const { cart, variant, line } = await cartWithLine(1);
+    resolveVariantPrice.mockResolvedValue({ priceCents: 700, source: 'tier' });
 
-    await updateQuantity('cart_1', 'line_1', -5);
-
-    expect(prisma.cartLine.delete).toHaveBeenCalled();
-  });
-
-  it('updates quantity when quantity is positive', async () => {
-    prisma.cartLine.findFirst.mockResolvedValue({
-      id: 'line_1',
-      variantId: 'variant_1',
-      quantity: 2,
-    });
-    prisma.cart.findUnique.mockResolvedValue({
-      id: 'cart_1',
-      currency: 'USD',
-      customerId: null,
-    });
-    resolveVariantPrice.mockResolvedValue({ priceCents: 700, source: 'base' });
-    prisma.cartLine.update.mockResolvedValue({ id: 'line_1', quantity: 4 });
-
-    await updateQuantity('cart_1', 'line_1', 4);
+    const updated = await updateQuantity(cart.id, line.id, 4);
 
     expect(resolveVariantPrice).toHaveBeenCalledWith({
-      variantId: 'variant_1',
+      variantId: variant.id,
       currency: 'USD',
       quantity: 4,
       customerGroupIds: [],
     });
-    expect(prisma.cartLine.update).toHaveBeenCalledWith({
-      where: { id: 'line_1', cartId: 'cart_1' },
-      data: { quantity: 4, priceCentsSnapshot: 700 },
+    expect(updated).toMatchObject({
+      id: line.id,
+      quantity: 4,
+      priceCentsSnapshot: 700,
     });
-    expect(queueEmit).toHaveBeenCalledWith('cart.updated', {
-      cartId: 'cart_1',
-      lineId: 'line_1',
+    expectCalledWith(queueEmit, 'cart.updated', {
+      cartId: cart.id,
+      lineId: line.id,
       quantity: 4,
     });
   });
@@ -530,199 +459,130 @@ describe('updateQuantity', () => {
 // ---------------------------------------------------------------------------
 
 describe('mergeGuestCart', () => {
-  it('reassigns guest cart to customer and rotates token when customer has no cart', async () => {
-    prisma.cart.findUnique.mockResolvedValue({
-      id: 'guest_cart',
-      token: 'guest-token',
-      lines: [
-        {
-          id: 'line_1',
-          variantId: 'v1',
-          quantity: 2,
-          priceCentsSnapshot: 500,
-          titleSnapshot: 'Item A',
-        },
-      ],
-    });
-    prisma.cart.findFirst.mockResolvedValue(null); // no existing customer cart
-    prisma.cart.update.mockImplementation(({ data }) =>
-      Promise.resolve({ id: 'guest_cart', customerId: 'cust_1', ...data })
-    );
+  it('reassigns the guest cart to the customer and rotates its token', async () => {
+    const customer = await insertCustomer();
+    const guest = await insertCart({ token: 'guest-token' });
 
-    const result = await mergeGuestCart('guest-token', 'cust_1');
+    const result = await mergeGuestCart('guest-token', customer.id);
 
-    expectCalledWith(
-      prisma.cart.update,
-      match.objectContaining({
-        where: { id: 'guest_cart' },
-        data: match.objectContaining({ customerId: 'cust_1' }),
-      })
-    );
-    // New token must be a UUID, not the old one.
-    expect(result.token).toMatch(/^[0-9a-f]{8}-/);
-    expect(result.token).not.toBe('guest-token');
+    expect(result.id).toBe(guest.id);
+    expect(result.customerId).toBe(customer.id);
+    expect(result.token).toMatch(UUID);
   });
 
-  it('merges guest lines into existing customer cart, deletes guest cart, rotates token', async () => {
-    const guestLines = [
-      {
-        id: 'gl_1',
-        variantId: 'v1',
-        quantity: 3,
+  it('merges guest lines into the customer cart, deletes the guest cart, rotates the token', async () => {
+    const customer = await insertCustomer();
+    const v1 = await insertVariant();
+    const v2 = await insertVariant();
+    const guest = await insertCart({ token: 'guest-token' });
+    const own = await insertCart({ token: 'own', customerId: customer.id });
+    await insertRow(CartLine, {
+      cartId: own.id,
+      variantId: v1.id,
+      quantity: 1,
+      priceCentsSnapshot: 500,
+      titleSnapshot: 'A',
+    });
+    for (const [variant, quantity] of [
+      [v1, 3],
+      [v2, 1],
+    ]) {
+      await insertRow(CartLine, {
+        cartId: guest.id,
+        variantId: variant.id,
+        quantity,
         priceCentsSnapshot: 500,
-        titleSnapshot: 'Item A',
-      },
-      {
-        id: 'gl_2',
-        variantId: 'v2',
-        quantity: 1,
-        priceCentsSnapshot: 800,
-        titleSnapshot: 'Item B',
-      },
-    ];
-    const customerLines = [
-      { id: 'cl_1', variantId: 'v1', quantity: 1 }, // same variant — should increment
-    ];
+        titleSnapshot: 'G',
+      });
+    }
 
-    prisma.cart.findUnique.mockResolvedValue({
-      id: 'guest_cart',
-      token: 'guest-token',
-      currency: 'USD',
-      lines: guestLines,
-    });
-    prisma.cart.findFirst.mockResolvedValue({
-      id: 'cust_cart',
-      customerId: 'cust_1',
-      currency: 'USD',
-      lines: customerLines,
-    });
-    prisma.cartLine.update.mockResolvedValue({});
-    prisma.cartLine.create.mockResolvedValue({});
-    prisma.cart.delete.mockResolvedValue({});
-    prisma.cart.update.mockResolvedValue({
-      id: 'cust_cart',
-      token: 'new-token',
-    });
+    const result = await mergeGuestCart('guest-token', customer.id);
 
-    await mergeGuestCart('guest-token', 'cust_1');
+    expect(result.id).toBe(own.id);
+    expect(result.token).not.toBe('own');
+    expect(await db.query.cart.findFirst({ where: { id: guest.id } })).toBe(
+      undefined
+    );
+    const lines = await linesOf(own.id);
+    const quantities = Object.fromEntries(
+      lines.map((line) => [line.variantId, line.quantity])
+    );
+    expect(quantities).toEqual({ [v1.id]: 4, [v2.id]: 1 });
+  });
 
-    // v1 should be incremented on customer cart (1 + 3 = 4).
-    expect(prisma.cartLine.update).toHaveBeenCalledWith({
-      where: { id: 'cl_1' },
-      data: { quantity: 4 },
-    });
-    // v2 is new on customer cart — should be created.
-    expectCalledWith(prisma.cartLine.create, {
-      data: match.objectContaining({
-        cartId: 'cust_cart',
-        variantId: 'v2',
-        quantity: 1,
-      }),
-    });
-    // Guest cart deleted.
-    expect(prisma.cart.delete).toHaveBeenCalledWith({
-      where: { id: 'guest_cart' },
-    });
-    // Token rotated on surviving cart.
-    expectCalledWith(
-      prisma.cart.update,
-      match.objectContaining({ where: { id: 'cust_cart' } })
+  it('deletes the guest cart and returns the customer cart when currencies differ', async () => {
+    const customer = await insertCustomer();
+    const guest = await insertCart({ token: 'guest-token', currency: 'EUR' });
+    const own = await insertCart({ token: 'own', customerId: customer.id });
+
+    const result = await mergeGuestCart('guest-token', customer.id);
+
+    expect(result).toMatchObject({ id: own.id, currency: 'USD', token: 'own' });
+    expect(await db.query.cart.findFirst({ where: { id: guest.id } })).toBe(
+      undefined
     );
   });
 
-  it('deletes guest cart and returns customer cart unchanged when currencies differ', async () => {
-    prisma.cart.findUnique.mockResolvedValue({
-      id: 'guest_cart',
-      token: 'guest-token',
-      currency: 'EUR',
-      lines: [],
-    });
-    prisma.cart.findFirst.mockResolvedValue({
-      id: 'cust_cart',
-      customerId: 'cust_1',
-      currency: 'USD',
-      lines: [],
-    });
-    prisma.cart.delete.mockResolvedValue({});
+  it('ignores locked customer carts', async () => {
+    const customer = await insertCustomer();
+    const guest = await insertCart({ token: 'guest-token' });
+    await insertCart({ customerId: customer.id, lockedAt: new Date() });
 
-    const result = await mergeGuestCart('guest-token', 'cust_1');
+    const result = await mergeGuestCart('guest-token', customer.id);
 
-    expect(prisma.cart.delete).toHaveBeenCalledWith({
-      where: { id: 'guest_cart' },
-    });
-    expect(result).toMatchObject({ id: 'cust_cart', currency: 'USD' });
-    expect(prisma.cartLine.update).not.toHaveBeenCalled();
-    expect(prisma.cartLine.create).not.toHaveBeenCalled();
+    expect(result.id).toBe(guest.id);
   });
 
-  it('returns null when guest cart is already claimed by a different customer', async () => {
-    prisma.cart.findUnique.mockResolvedValue({
-      id: 'guest_cart',
-      token: 'guest-token',
-      currency: 'USD',
-      customerId: 'other_cust',
-      lines: [],
-    });
+  it('returns null for an unknown token or a cart another customer owns', async () => {
+    const owner = await insertCustomer();
+    const customer = await insertCustomer();
+    await insertCart({ token: 'guest-token', customerId: owner.id });
 
-    const result = await mergeGuestCart('guest-token', 'cust_1');
-
-    expect(result).toBeNull();
-    expect(prisma.cart.findFirst).not.toHaveBeenCalled();
+    expect(await mergeGuestCart('missing', customer.id)).toBe(null);
+    expect(await mergeGuestCart('guest-token', customer.id)).toBe(null);
   });
 });
 
 // ---------------------------------------------------------------------------
-// lockCart / unlockCart
+// lockCart / unlockCart / expireCarts
 // ---------------------------------------------------------------------------
 
-describe('lockCart', () => {
-  it('sets lockedAt to a Date', async () => {
+describe('lockCart / unlockCart', () => {
+  it('sets and clears lockedAt', async () => {
+    const cart = await insertCart();
     const before = Date.now();
-    prisma.cart.update.mockImplementation(({ data }) =>
-      Promise.resolve({ id: 'cart_1', ...data })
-    );
 
-    const result = await lockCart('cart_1');
+    const locked = await lockCart(cart.id);
+    expect(locked.lockedAt).toBeInstanceOf(Date);
+    expect(locked.lockedAt.getTime()).toBeGreaterThanOrEqual(before - 5);
 
-    expect(result.lockedAt).toBeInstanceOf(Date);
-    expect(result.lockedAt.getTime()).toBeGreaterThanOrEqual(before);
-    expectCalledWith(prisma.cart.update, {
-      where: { id: 'cart_1' },
-      data: { lockedAt: match.any(Date) },
+    const unlocked = await unlockCart(cart.id);
+    expect(unlocked.lockedAt).toBe(null);
+  });
+
+  it('throws for an unknown cart', async () => {
+    await expect(lockCart('missing')).rejects.toMatchObject({
+      code: 'DB_RECORD_NOT_FOUND',
     });
   });
 });
-
-describe('unlockCart', () => {
-  it('clears lockedAt to null', async () => {
-    prisma.cart.update.mockResolvedValue({ id: 'cart_1', lockedAt: null });
-
-    await unlockCart('cart_1');
-
-    expect(prisma.cart.update).toHaveBeenCalledWith({
-      where: { id: 'cart_1' },
-      data: { lockedAt: null },
-    });
-  });
-});
-
-// ---------------------------------------------------------------------------
-// expireCarts
-// ---------------------------------------------------------------------------
 
 describe('expireCarts', () => {
-  it('calls deleteMany with expiresAt < now', async () => {
-    const before = Date.now();
-    prisma.cart.deleteMany.mockResolvedValue({ count: 3 });
+  it('deletes expired carts without checkouts', async () => {
+    const past = new Date(Date.now() - 1000);
+    const expired = await insertCart({ expiresAt: past });
+    const checkingOut = await insertCart({ expiresAt: past });
+    await insertRow(CheckoutSession, { cartId: checkingOut.id });
+    const current = await insertCart({
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+    const noExpiry = await insertCart();
 
     const result = await expireCarts();
 
-    const call = prisma.cart.deleteMany.mock.calls[0].arguments[0];
-    expect(call.where.expiresAt.lt).toBeInstanceOf(Date);
-    expect(call.where.expiresAt.lt.getTime()).toBeGreaterThanOrEqual(
-      before - 100
-    );
-    expect(call.where.checkouts).toEqual({ none: {} });
-    expect(result.count).toBe(3);
+    expect(result).toEqual({ count: 1 });
+    const left = (await db.query.cart.findMany()).map((cart) => cart.id).sort();
+    expect(left).toEqual([checkingOut.id, current.id, noExpiry.id].sort());
+    expect(left).not.toContain(expired.id);
   });
 });

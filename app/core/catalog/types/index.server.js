@@ -1,12 +1,12 @@
 // app/core/catalog/types/index.server.js
 // Bundle expansion helpers for inventory.
 
-import prisma from '#/libs/prisma.server.js';
+import db from '#/libs/db/index.server.js';
 
 async function getBundleComponents(productId) {
-  return prisma.bundleItem.findMany({
+  return db.query.bundleItem.findMany({
     where: { bundleProductId: productId },
-    include: { componentVariant: true },
+    with: { componentVariant: true },
     orderBy: { createdAt: 'asc' },
   });
 }
@@ -20,9 +20,9 @@ export async function expandBundleInventoryItems(items) {
   const expanded = [];
 
   for (const item of items) {
-    const variant = await prisma.productVariant.findUnique({
+    const variant = await db.query.productVariant.findFirst({
       where: { id: item.variantId },
-      include: { product: { select: { productType: true } } },
+      with: { product: { columns: { productType: true } } },
     });
     if (!variant) continue;
 

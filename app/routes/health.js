@@ -4,7 +4,8 @@ import { redirect } from 'remix/response/redirect';
 import { createController } from 'remix/router';
 
 import logger from '#/utils/logger.server.js';
-import prisma from '#/libs/prisma.server.js';
+import db from '#/libs/db/index.server.js';
+import { User } from '#/libs/db/schema/index.server.js';
 
 import { routes } from '#/routes.js';
 
@@ -17,7 +18,7 @@ async function index({ request }) {
 
   try {
     // Check database connectivity
-    await prisma.user.count();
+    await db.$count(User);
     return Response.json(
       { status: 'ok', database: 'connected' },
       { status: 200 }

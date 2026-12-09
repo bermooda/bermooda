@@ -157,14 +157,31 @@ describe('auth isolation', () => {
 });
 
 describe('sendAdminPasswordResetOrInvite', () => {
+  beforeEach(async () => {
+    const { resetDatabase } = await import('#/test/helpers/db.js');
+    await resetDatabase();
+  });
+
+  /** A staff user with a credential account (and `password`, if given). */
+  async function staffWithAccount(password) {
+    const { db } = await import('#/test/helpers/db.js');
+    const { Account, User } = await import('#/libs/db/schema/index.server.js');
+    await db.insert(User).values({ id: 'u1', email: 'staff@example.com' });
+    await db.insert(Account).values({
+      accountId: 'u1',
+      providerId: 'credential',
+      userId: 'u1',
+      password,
+    });
+  }
+
   it('queues a staff invite when the user has no credential password', async () => {
-    const prisma = (await import('#/libs/prisma.server.js')).default;
     const { queueStaffInviteEmail, queuePasswordResetEmail } =
       await import('#/emails/job.server.js');
     const { sendAdminPasswordResetOrInvite } =
       await import('#/libs/auth/admin/index.server.js');
 
-    prisma.account.findFirst.mockResolvedValue(null);
+    await staffWithAccount(null);
 
     const result = await sendAdminPasswordResetOrInvite({
       user: { id: 'u1', email: 'staff@example.com', name: 'Staff' },
@@ -181,13 +198,12 @@ describe('sendAdminPasswordResetOrInvite', () => {
   });
 
   it('queues a password reset when the user already has a password', async () => {
-    const prisma = (await import('#/libs/prisma.server.js')).default;
     const { queueStaffInviteEmail, queuePasswordResetEmail } =
       await import('#/emails/job.server.js');
     const { sendAdminPasswordResetOrInvite } =
       await import('#/libs/auth/admin/index.server.js');
 
-    prisma.account.findFirst.mockResolvedValue({ password: 'hashed' });
+    await staffWithAccount('hashed');
     queueStaffInviteEmail.mockClear();
     queuePasswordResetEmail.mockClear();
 

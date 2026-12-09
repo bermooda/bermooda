@@ -2,35 +2,22 @@ import { beforeEach, describe, it } from 'node:test';
 
 import { expect } from 'remix/assert';
 
+import {
+  Category,
+  ProductCategory,
+  Slug,
+  Translation,
+} from '#/libs/db/schema/index.server.js';
+
+import { db, resetDatabase } from '#/test/helpers/db.js';
 import { expectEqual, match } from '#/test/helpers/expect.js';
 import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+import {
+  insertProduct,
+  insertRow,
+  insertVariant,
+} from '#/test/helpers/rows.js';
 
-await mockModule('#/libs/prisma.server.js', {
-  default: {
-    product: {
-      count: fn(),
-      findMany: fn(),
-      findUniqueOrThrow: fn(),
-    },
-    category: {
-      findMany: fn(),
-      findFirst: fn(),
-      findUnique: fn(),
-      create: fn(),
-      update: fn(),
-      delete: fn(),
-    },
-    translation: {
-      findMany: fn(),
-      deleteMany: fn(),
-    },
-    slug: {
-      findMany: fn(),
-      deleteMany: fn(),
-    },
-    $transaction: fn((ops) => Promise.all(ops)),
-  },
-});
 await mockModule('#/core/catalog/translations.server.js', {
   loadCategoryTitleMap: fn(),
   loadProductTitleMap: fn(),
@@ -43,9 +30,10 @@ await mockModule('#/core/catalog/index.server.js', {
   setSlug: fn(),
 });
 
-const { default: prisma } = await import('#/libs/prisma.server.js');
 const {
   createCategoryFromAdminInput,
+  deleteCategoryRecursive,
+  loadAdminProductEditorData,
   loadCategoryAdminTreeData,
   loadProductsAdminIndexData,
   parseCategoryCreateInput,
@@ -58,82 +46,121 @@ const { loadCategoryTitleMap, loadProductTitleMap, setTranslation } =
 const { get } = await import('#/core/settings/index.server.js');
 
 describe('catalog admin helpers', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await resetDatabase();
     clearAllMocks();
     get.mockResolvedValue(['en']);
     loadCategoryTitleMap.mockResolvedValue(new Map());
     loadProductTitleMap.mockResolvedValue(new Map());
   });
 
-  it('loadProductsAdminIndexData returns paginated rows', async () => {
-    prisma.product.count
-      .mockResolvedValueOnce(1)
-      .mockResolvedValueOnce(1)
-      .mockResolvedValueOnce(0);
-    prisma.product.findMany.mockResolvedValue([
-      {
-        id: 'prod_1',
-        publishedAt: new Date('2026-01-01T00:00:00.000Z'),
-        createdAt: new Date('2026-01-01T00:00:00.000Z'),
-        variants: [{ id: 'var_1' }],
-        categories: [{ categoryId: 'cat_1' }],
-      },
-    ]);
-    loadProductTitleMap.mockResolvedValue(new Map([['prod_1', 'Shirt']]));
-    loadCategoryTitleMap.mockResolvedValue(new Map([['cat_1', 'Apparel']]));
-    prisma.slug.findMany.mockResolvedValue([
-      { entityId: 'prod_1', slug: 'shirt' },
-    ]);
+  /** @param {string | null} [parentId] @param {number} [position] */
+  function insertCategory(parentId = null, position = 0) {
+    return insertRow(Category, { parentId, position });
+  }
 
-    const result = await loadProductsAdminIndexData({ page: 1, limit: 20 });
+  /** @param {string | null} parentId */
+  async function siblingOrder(parentId) {
+    const rows = await db.query.category.findMany({
+      where: parentId ? { parentId } : { parentId: { isNull: true } },
+      orderBy: { position: 'asc' },
+    });
+    return rows.map((row) => row.id);
+  }
+
+  it('loadProductsAdminIndexData returns paginated rows', async () => {
+    const product = await insertProduct({
+      publishedAt: new Date('2026-01-01T00:00:00.000Z'),
+      position: 0,
+    });
+    await insertVariant({ productId: product.id });
+    await insertProduct({ position: 1 });
+    const category = await insertCategory();
+    await insertRow(ProductCategory, {
+      productId: product.id,
+      categoryId: category.id,
+    });
+    await insertRow(Slug, {
+      entityType: 'product',
+      entityId: product.id,
+      locale: 'en',
+      slug: 'shirt',
+    });
+    loadProductTitleMap.mockResolvedValue(new Map([[product.id, 'Shirt']]));
+    loadCategoryTitleMap.mockResolvedValue(new Map([[category.id, 'Apparel']]));
+
+    const result = await loadProductsAdminIndexData({ page: 1, limit: 1 });
 
     expectEqual(result.rows, [
       match.objectContaining({
-        id: 'prod_1',
+        id: product.id,
         title: 'Shirt',
         slug: 'shirt',
+        published: true,
         variantCount: 1,
-        categories: [{ id: 'cat_1', title: 'Apparel' }],
+        categories: [{ id: category.id, title: 'Apparel' }],
       }),
     ]);
-    expect(result.total).toBe(1);
+    expect(result.total).toBe(2);
     expect(result.publishedCount).toBe(1);
-    expect(result.draftCount).toBe(0);
+    expect(result.draftCount).toBe(1);
+    expect(result.totalPages).toBe(2);
+
+    const search = await loadProductsAdminIndexData({ q: 'shi' });
+    expect(search.rows.map((row) => row.id)).toEqual([product.id]);
+    expect(search.total).toBe(1);
+    const upperCase = await loadProductsAdminIndexData({ q: 'SHI' });
+    expect(upperCase.total).toBe(1);
+  });
+
+  it('loadAdminProductEditorData maps the product, translations and slugs', async () => {
+    const product = await insertProduct();
+    await insertVariant({ productId: product.id, sku: 'S-1' });
+    await insertRow(Translation, {
+      entityType: 'product',
+      entityId: product.id,
+      locale: 'de',
+      field: 'title',
+      value: 'Hemd',
+    });
+
+    const data = await loadAdminProductEditorData(product.id);
+
+    expect(data.product.variants[0]).toMatchObject({ sku: 'S-1', prices: {} });
+    expect(data.translationMap).toEqual({ de: { title: 'Hemd' } });
+    await expect(loadAdminProductEditorData('missing')).rejects.toMatchObject({
+      code: 'DB_RECORD_NOT_FOUND',
+    });
   });
 
   it('loadCategoryAdminTreeData builds nested tree rows', async () => {
-    prisma.category.findMany.mockResolvedValue([
-      { id: 'cat_root', parentId: null, position: 0 },
-      { id: 'cat_child', parentId: 'cat_root', position: 0 },
-    ]);
-    prisma.translation.findMany.mockResolvedValue([
-      {
-        entityId: 'cat_root',
+    const root = await insertCategory();
+    const child = await insertCategory(root.id);
+    for (const [entityId, value] of [
+      [root.id, 'Root'],
+      [child.id, 'Child'],
+    ]) {
+      await insertRow(Translation, {
+        entityType: 'category',
+        entityId,
         locale: 'en',
         field: 'title',
-        value: 'Root',
-      },
-      {
-        entityId: 'cat_child',
-        locale: 'en',
-        field: 'title',
-        value: 'Child',
-      },
-    ]);
-    prisma.slug.findMany.mockResolvedValue([]);
+        value,
+      });
+    }
 
     const result = await loadCategoryAdminTreeData();
 
     expect(result.locales).toEqual(['en']);
     expect(result.tree).toHaveLength(2);
     expect(result.tree[0]).toMatchObject({
-      id: 'cat_root',
+      id: root.id,
       depth: 0,
       enTitle: 'Root',
       childCount: 1,
     });
     expect(result.tree[1]).toMatchObject({
-      id: 'cat_child',
+      id: child.id,
       depth: 1,
       enTitle: 'Child',
     });
@@ -146,59 +173,82 @@ describe('catalog admin helpers', () => {
     });
   });
 
-  it('createCategoryFromAdminInput creates category and translation', async () => {
-    prisma.category.findFirst.mockResolvedValue({ position: 2 });
-    prisma.category.create.mockResolvedValue({ id: 'cat_new' });
+  it('createCategoryFromAdminInput appends the category to its siblings', async () => {
+    await insertCategory(null, 2);
+    const parent = await insertCategory(null, 3);
 
-    await createCategoryFromAdminInput({
+    const category = await createCategoryFromAdminInput({
       title: 'Accessories',
       slugValue: 'accessories',
       parentId: null,
     });
-
-    expect(prisma.category.create).toHaveBeenCalledWith({
-      data: { parentId: null, position: 3 },
+    const child = await createCategoryFromAdminInput({
+      title: 'Hats',
+      slugValue: '',
+      parentId: parent.id,
     });
+
+    expect(category).toMatchObject({ parentId: null, position: 4 });
+    expect(child).toMatchObject({ parentId: parent.id, position: 0 });
     expect(setTranslation).toHaveBeenCalledWith(
       'category',
-      'cat_new',
+      category.id,
       'en',
       'title',
       'Accessories'
     );
     expect(setSlug).toHaveBeenCalledWith(
       'category',
-      'cat_new',
+      category.id,
       'en',
       'accessories'
     );
   });
 
   it('reorderCategory swaps sibling positions', async () => {
-    prisma.category.findUnique.mockResolvedValue({
-      id: 'cat_b',
-      parentId: null,
-      position: 1,
+    const a = await insertCategory(null, 0);
+    const b = await insertCategory(null, 1);
+
+    expect(await reorderCategory(b.id, 'reorder-up')).toEqual({ moved: true });
+    expect(await siblingOrder(null)).toEqual([b.id, a.id]);
+    expect(await reorderCategory(b.id, 'reorder-up')).toEqual({
+      moved: false,
     });
-    prisma.category.findMany.mockResolvedValue([
-      { id: 'cat_a', position: 0 },
-      { id: 'cat_b', position: 1 },
-    ]);
-
-    const result = await reorderCategory('cat_b', 'reorder-up');
-
-    expect(result).toEqual({ moved: true });
-    expect(prisma.$transaction).toHaveBeenCalled();
+    await expect(
+      reorderCategory('missing', 'reorder-up')
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 
   it('setCategorySiblingOrder persists sibling positions', async () => {
-    prisma.category.findMany.mockResolvedValue([
-      { id: 'cat_b', position: 1 },
-      { id: 'cat_a', position: 0 },
+    const parent = await insertCategory();
+    const a = await insertCategory(parent.id, 0);
+    const b = await insertCategory(parent.id, 1);
+
+    await setCategorySiblingOrder(parent.id, [b.id, a.id]);
+
+    expect(await siblingOrder(parent.id)).toEqual([b.id, a.id]);
+    await expect(
+      setCategorySiblingOrder(parent.id, [a.id])
+    ).rejects.toMatchObject({ code: 'INVALID_ORDER' });
+  });
+
+  it('deleteCategoryRecursive deletes descendants and their translations and slugs', async () => {
+    const root = await insertCategory();
+    const child = await insertCategory(root.id);
+    await insertCategory(child.id);
+    const other = await insertCategory();
+    await insertRow(Slug, {
+      entityType: 'category',
+      entityId: child.id,
+      locale: 'en',
+      slug: 'child',
+    });
+
+    await deleteCategoryRecursive(root.id);
+
+    expect((await db.query.category.findMany()).map((c) => c.id)).toEqual([
+      other.id,
     ]);
-
-    await setCategorySiblingOrder(null, ['cat_b', 'cat_a']);
-
-    expect(prisma.$transaction).toHaveBeenCalled();
+    expect(await db.$count(Slug)).toBe(0);
   });
 });

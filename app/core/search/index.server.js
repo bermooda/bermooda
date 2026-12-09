@@ -25,8 +25,9 @@
 //   }
 
 import logger from '#/utils/logger.server.js';
-import prisma from '#/libs/prisma.server.js';
-import { containsFilter } from '#/libs/prisma/filters/index.server.js';
+import { countWhere } from '#/libs/db/count/index.server.js';
+import { containsFilter } from '#/libs/db/filters/index.server.js';
+import db from '#/libs/db/index.server.js';
 import { localizeEntity } from '#/core/catalog/locale.server.js';
 import {
   applyChannelPricesToProducts,
@@ -145,8 +146,8 @@ async function hydrateProducts(rawProducts, locale) {
  * Return product IDs whose translations (title/description) or SKUs match the
  * query string. Returns null when the query is blank (= no text filter).
  *
- * SQLite: `contains` is case-insensitive for ASCII by default.
- * Postgres: uses `mode: 'insensitive'` via containsFilter().
+ * Case-insensitive on both databases (containsFilter(): `LIKE` on SQLite,
+ * `ILIKE` on Postgres).
  *
  * @param {string} query
  * @param {string|undefined} locale
@@ -157,17 +158,17 @@ async function getTextMatchIds(query, locale) {
   const q = query.trim();
 
   const [translationRows, variantRows] = await Promise.all([
-    prisma.translation.findMany({
+    db.query.translation.findMany({
       where: {
         entityType: 'product',
         ...(locale ? { locale } : {}),
         value: containsFilter(q),
       },
-      select: { entityId: true },
+      columns: { entityId: true },
     }),
-    prisma.productVariant.findMany({
+    db.query.productVariant.findMany({
       where: { sku: containsFilter(q) },
-      select: { productId: true },
+      columns: { productId: true },
     }),
   ]);
 
@@ -198,9 +199,10 @@ async function getPriceMatchIds(priceMin, priceMax, currency) {
     priceWhere.priceCents = { ...(priceWhere.priceCents ?? {}), lte: priceMax };
   }
 
-  const rows = await prisma.variantPrice.findMany({
+  const rows = await db.query.variantPrice.findMany({
     where: priceWhere,
-    select: { variant: { select: { productId: true } } },
+    columns: {},
+    with: { variant: { columns: { productId: true } } },
   });
 
   return [...new Set(rows.map((r) => r.variant.productId))];
@@ -223,12 +225,12 @@ function intersectIds(a, b) {
 }
 
 const ORDER_BY = {
-  relevance: [{ position: 'asc' }, { createdAt: 'desc' }],
-  newest: [{ createdAt: 'desc' }],
+  relevance: { position: 'asc', createdAt: 'desc' },
+  newest: { createdAt: 'desc' },
   // price_asc / price_desc are sorted client-side after fetch so that results
   // reflect the currency-selected price rather than a non-deterministic join.
-  price_asc: [{ position: 'asc' }],
-  price_desc: [{ position: 'asc' }],
+  price_asc: { position: 'asc' },
+  price_desc: { position: 'asc' },
 };
 
 async function fetchPage({ where, sort, page, limit, currency }) {
@@ -236,25 +238,25 @@ async function fetchPage({ where, sort, page, limit, currency }) {
   const skip = (page - 1) * limit;
 
   const [rawProducts, total] = await Promise.all([
-    prisma.product.findMany({
+    db.query.product.findMany({
       where,
-      skip,
-      take: limit,
+      offset: skip,
+      limit,
       orderBy,
-      include: {
+      with: {
         variants: {
           orderBy: { position: 'asc' },
-          take: 1,
-          include: { prices: currency ? { where: { currency } } : true },
+          limit: 1,
+          with: { prices: currency ? { where: { currency } } : true },
         },
         media: {
           orderBy: { position: 'asc' },
-          take: 1,
-          include: { media: true },
+          limit: 1,
+          with: { media: true },
         },
       },
     }),
-    prisma.product.count({ where }),
+    countWhere('product', where),
   ]);
 
   if (sort === 'price_asc') {
@@ -275,16 +277,16 @@ async function fetchPage({ where, sort, page, limit, currency }) {
 }
 
 async function buildFacets({ where, currency, locale }) {
-  const allProducts = await prisma.product.findMany({
+  const allProducts = await db.query.product.findMany({
     where,
-    include: {
-      categories: { include: { category: { select: { id: true } } } },
+    with: {
+      categories: { with: { category: { columns: { id: true } } } },
       variants: {
-        include: {
+        with: {
           prices: currency ? { where: { currency } } : true,
         },
       },
-      attributes: { include: { values: true } },
+      attributes: { with: { values: true } },
     },
   });
 
@@ -298,14 +300,14 @@ async function buildFacets({ where, currency, locale }) {
 
   const catIds = Object.keys(catCountMap);
   const catTranslations = locale
-    ? await prisma.translation.findMany({
+    ? await db.query.translation.findMany({
         where: {
           entityType: 'category',
           entityId: { in: catIds },
           locale,
           field: 'name',
         },
-        select: { entityId: true, value: true },
+        columns: { entityId: true, value: true },
       })
     : [];
   const catNameMap = Object.fromEntries(
@@ -407,12 +409,12 @@ export const dbProvider = {
       idFilter = productIds.length ? intersectIds(idFilter, productIds) : [];
     }
 
-    const where = { publishedAt: { not: null } };
+    const where = { publishedAt: { isNotNull: true } };
     if (idFilter !== null) {
       where.id = { in: idFilter.length ? idFilter : ['__none__'] };
     }
     if (categoryId) {
-      where.categories = { some: { categoryId } };
+      where.categories = { categoryId };
     }
 
     const channelWhere = buildChannelPublishedWhere(channelId);
@@ -424,9 +426,7 @@ export const dbProvider = {
     if (inStock === true) {
       andConditions.push({
         variants: {
-          some: {
-            OR: [{ inventoryTracked: false }, { inventoryCount: { gt: 0 } }],
-          },
+          OR: [{ inventoryTracked: false }, { inventoryCount: { gt: 0 } }],
         },
       });
     }
@@ -436,9 +436,7 @@ export const dbProvider = {
     );
     for (const [name, values] of attrEntries) {
       andConditions.push({
-        attributes: {
-          some: { name, values: { some: { value: { in: values } } } },
-        },
+        attributes: { name, values: { value: { in: values } } },
       });
     }
 

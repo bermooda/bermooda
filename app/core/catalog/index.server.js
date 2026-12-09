@@ -1,12 +1,23 @@
 // app/core/catalog/index.server.js
 // Catalog service: product/variant/category CRUD, slug resolution, translations, media.
 
+import { and, eq } from 'drizzle-orm';
+
 import {
   getCachedResult,
   invalidateCachePrefix,
 } from '#/utils/cache/index.server.js';
 import logger from '#/utils/logger.server.js';
-import prisma from '#/libs/prisma.server.js';
+import { countWhere } from '#/libs/db/count/index.server.js';
+import { oneRow } from '#/libs/db/errors/index.server.js';
+import db from '#/libs/db/index.server.js';
+import {
+  Category,
+  Product,
+  ProductMedia,
+  Slug,
+} from '#/libs/db/schema/index.server.js';
+import { updateById } from '#/libs/db/update/index.server.js';
 import { localizeEntity } from '#/core/catalog/locale.server.js';
 import {
   getTranslations,
@@ -41,7 +52,7 @@ function invalidateCatalogCache() {
 
 export async function setSlug(entityType, entityId, locale, slug) {
   // Reject if this slug string is already claimed by a different entity.
-  const existing = await prisma.slug.findUnique({ where: { slug } });
+  const existing = await db.query.slug.findFirst({ where: { slug } });
   if (
     existing &&
     (existing.entityType !== entityType || existing.entityId !== entityId)
@@ -51,15 +62,17 @@ export async function setSlug(entityType, entityId, locale, slug) {
 
   // Upsert by the compound unique (entityType, entityId, locale) — the schema
   // allows only one slug row per entity+locale, so there is nothing to un-canonicalize.
-  await prisma.slug.upsert({
-    where: { entityType_entityId_locale: { entityType, entityId, locale } },
-    create: { entityType, entityId, locale, slug, canonical: true },
-    update: { slug, canonical: true },
-  });
+  await db
+    .insert(Slug)
+    .values({ entityType, entityId, locale, slug, canonical: true })
+    .onConflictDoUpdate({
+      target: [Slug.entityType, Slug.entityId, Slug.locale],
+      set: { slug, canonical: true },
+    });
 }
 
 export async function resolveSlug(slug) {
-  const row = await prisma.slug.findUnique({ where: { slug } });
+  const row = await db.query.slug.findFirst({ where: { slug } });
   if (!row) return null;
   return {
     entityType: row.entityType,
@@ -93,39 +106,37 @@ export async function listProducts({
     }),
     async () => {
       const where = {};
-      if (published === true) where.publishedAt = { not: null };
-      if (published === false) where.publishedAt = null;
-      if (categoryId) where.categories = { some: { categoryId } };
+      if (published === true) where.publishedAt = { isNotNull: true };
+      if (published === false) where.publishedAt = { isNull: true };
+      if (categoryId) where.categories = { categoryId };
 
       const channelWhere = buildChannelPublishedWhere(channelId);
       if (Object.keys(channelWhere).length > 0) {
         where.AND = [...(where.AND ?? []), channelWhere];
       }
 
-      const skip = (page - 1) * limit;
-
       const [rawProducts, total] = await Promise.all([
-        prisma.product.findMany({
+        db.query.product.findMany({
           where,
-          skip,
-          take: limit,
-          orderBy: [{ position: 'asc' }, { createdAt: 'desc' }],
-          include: {
+          offset: (page - 1) * limit,
+          limit,
+          orderBy: { position: 'asc', createdAt: 'desc' },
+          with: {
             variants: {
               orderBy: { position: 'asc' },
-              take: 1,
-              include: {
+              limit: 1,
+              with: {
                 prices: currency ? { where: { currency } } : true,
               },
             },
             media: {
               orderBy: { position: 'asc' },
-              take: 1,
-              include: { media: true },
+              limit: 1,
+              with: { media: true },
             },
           },
         }),
-        prisma.product.count({ where }),
+        countWhere('product', where),
       ]);
 
       if (!locale) {
@@ -157,27 +168,27 @@ export async function listProducts({
 }
 
 export async function getProduct(id, { locale, currency, channelId } = {}) {
-  const product = await prisma.product.findUnique({
+  const product = await db.query.product.findFirst({
     where: { id },
-    include: {
+    with: {
       variants: {
         orderBy: { position: 'asc' },
-        include: {
+        with: {
           prices: currency ? { where: { currency } } : true,
         },
       },
       options: {
         orderBy: { position: 'asc' },
-        include: {
+        with: {
           values: { orderBy: { position: 'asc' } },
         },
       },
       media: {
         orderBy: { position: 'asc' },
-        include: { media: true },
+        with: { media: true },
       },
       categories: {
-        include: { category: true },
+        with: { category: true },
       },
     },
   });
@@ -246,7 +257,7 @@ export async function createProduct(data) {
     });
   }
 
-  const product = await prisma.product.create({ data: productData });
+  const [product] = await db.insert(Product).values(productData).returning();
 
   await setTranslation('product', product.id, locale, 'title', title);
   if (description) {
@@ -269,9 +280,8 @@ export async function createProduct(data) {
 export async function updateProduct(id, data) {
   const { title, description, locale, ...productData } = data;
 
-  const product = await prisma.product.update({
-    where: { id },
-    data: productData,
+  const product = await updateById(Product, id, productData, {
+    message: 'Product not found',
   });
 
   if (locale && title !== undefined) {
@@ -288,26 +298,36 @@ export async function updateProduct(id, data) {
 }
 
 export async function deleteProduct(id) {
-  await prisma.product.delete({ where: { id } });
+  oneRow(
+    await db
+      .delete(Product)
+      .where(eq(Product.id, id))
+      .returning({ id: Product.id }),
+    'Product not found'
+  );
   await queueEmit('product.deleted', { productId: id });
   invalidateCatalogCache();
   logger.info({ productId: id }, 'product deleted');
 }
 
 export async function publishProduct(id) {
-  const product = await prisma.product.update({
-    where: { id },
-    data: { publishedAt: new Date() },
-  });
+  const product = await updateById(
+    Product,
+    id,
+    { publishedAt: new Date() },
+    { message: 'Product not found' }
+  );
   invalidateCatalogCache();
   return product;
 }
 
 export async function unpublishProduct(id) {
-  const product = await prisma.product.update({
-    where: { id },
-    data: { publishedAt: null },
-  });
+  const product = await updateById(
+    Product,
+    id,
+    { publishedAt: null },
+    { message: 'Product not found' }
+  );
   invalidateCatalogCache();
   return product;
 }
@@ -320,10 +340,10 @@ export async function listCategories({ locale } = {}) {
   return getCachedResult(
     catalogCacheKey('catalog:categories', { locale }),
     async () => {
-      const categories = await prisma.category.findMany({
-        where: { parentId: null },
+      const categories = await db.query.category.findMany({
+        where: { parentId: { isNull: true } },
         orderBy: { position: 'asc' },
-        include: {
+        with: {
           children: {
             orderBy: { position: 'asc' },
           },
@@ -339,10 +359,10 @@ export async function listCategories({ locale } = {}) {
       const allIds = [...parentIds, ...childIds];
 
       const [allTranslationRows, allSlugRows] = await Promise.all([
-        prisma.translation.findMany({
+        db.query.translation.findMany({
           where: { entityType: 'category', entityId: { in: allIds }, locale },
         }),
-        prisma.slug.findMany({
+        db.query.slug.findMany({
           where: {
             entityType: 'category',
             entityId: { in: allIds },
@@ -389,12 +409,12 @@ export async function listCategories({ locale } = {}) {
 }
 
 export async function getCategory(id, { locale } = {}) {
-  const category = await prisma.category.findUnique({
+  const category = await db.query.category.findFirst({
     where: { id },
-    include: {
+    with: {
       children: { orderBy: { position: 'asc' } },
       products: {
-        include: { product: true },
+        with: { product: true },
         orderBy: { position: 'asc' },
       },
     },
@@ -435,7 +455,7 @@ export async function createCategory(data) {
   } = data;
   const displayTitle = resolveCategoryTitle(data);
 
-  const category = await prisma.category.create({ data: categoryData });
+  const [category] = await db.insert(Category).values(categoryData).returning();
 
   if (locale && displayTitle) {
     // Persist as `title` to match admin UI / seed / storefront.
@@ -466,9 +486,8 @@ export async function updateCategory(id, data) {
   } = data;
   const displayTitle = resolveCategoryTitle(data);
 
-  const category = await prisma.category.update({
-    where: { id },
-    data: categoryData,
+  const category = await updateById(Category, id, categoryData, {
+    message: 'Category not found',
   });
 
   if (locale && displayTitle !== undefined) {
@@ -483,7 +502,13 @@ export async function updateCategory(id, data) {
 }
 
 export async function deleteCategory(id) {
-  await prisma.category.delete({ where: { id } });
+  oneRow(
+    await db
+      .delete(Category)
+      .where(eq(Category.id, id))
+      .returning({ id: Category.id }),
+    'Category not found'
+  );
   invalidateCatalogCache();
 }
 
@@ -492,11 +517,14 @@ export async function deleteCategory(id) {
 // ---------------------------------------------------------------------------
 
 export async function attachMedia(productId, mediaId, position = 0) {
-  const result = await prisma.productMedia.upsert({
-    where: { productId_mediaId: { productId, mediaId } },
-    create: { productId, mediaId, position },
-    update: { position },
-  });
+  const [result] = await db
+    .insert(ProductMedia)
+    .values({ productId, mediaId, position })
+    .onConflictDoUpdate({
+      target: [ProductMedia.productId, ProductMedia.mediaId],
+      set: { position },
+    })
+    .returning();
   invalidateCatalogCache();
   return result;
 }
@@ -504,7 +532,7 @@ export async function attachMedia(productId, mediaId, position = 0) {
 export async function uploadProductMedia(productId, file) {
   const media = await uploadAndCreateMedia(file);
 
-  const lastMedia = await prisma.productMedia.findFirst({
+  const lastMedia = await db.query.productMedia.findFirst({
     where: { productId },
     orderBy: { position: 'desc' },
   });
@@ -514,11 +542,23 @@ export async function uploadProductMedia(productId, file) {
 }
 
 export async function detachMedia(productId, mediaId) {
-  await prisma.productMedia.delete({
-    where: { productId_mediaId: { productId, mediaId } },
-  });
+  oneRow(
+    await db
+      .delete(ProductMedia)
+      .where(
+        and(
+          eq(ProductMedia.productId, productId),
+          eq(ProductMedia.mediaId, mediaId)
+        )
+      )
+      .returning({ id: ProductMedia.id }),
+    'Product media not found'
+  );
 
-  const remaining = await prisma.productMedia.count({ where: { mediaId } });
+  const remaining = await db.$count(
+    ProductMedia,
+    eq(ProductMedia.mediaId, mediaId)
+  );
   if (remaining === 0) {
     await deleteMedia(mediaId);
   }
@@ -527,13 +567,22 @@ export async function detachMedia(productId, mediaId) {
 }
 
 export async function reorderMedia(productId, mediaIds) {
-  await prisma.$transaction(
-    mediaIds.map((mediaId, index) =>
-      prisma.productMedia.update({
-        where: { productId_mediaId: { productId, mediaId } },
-        data: { position: index },
-      })
-    )
-  );
+  await db.transaction(async (tx) => {
+    for (const [index, mediaId] of mediaIds.entries()) {
+      oneRow(
+        await tx
+          .update(ProductMedia)
+          .set({ position: index })
+          .where(
+            and(
+              eq(ProductMedia.productId, productId),
+              eq(ProductMedia.mediaId, mediaId)
+            )
+          )
+          .returning({ id: ProductMedia.id }),
+        'Product media not found'
+      );
+    }
+  });
   invalidateCatalogCache();
 }

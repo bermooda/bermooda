@@ -24,7 +24,7 @@ If you want a full shop you can fork, understand, and grow—welcome.
 | App framework | [Remix v3](https://github.com/remix-run/remix) (`remix/router`, server-rendered pages)   |
 | UI            | `remix/component` (islands for interactivity), Tailwind CSS                              |
 | Build         | None for code (Node runs it from source); Tailwind CLI for the stylesheet                |
-| Data          | Prisma · SQLite (local) · PostgreSQL (production-ready)                                  |
+| Data          | Drizzle ORM · SQLite (local) · PostgreSQL (production-ready)                             |
 | Auth          | [better-auth](https://www.better-auth.com/) (separate admin/staff and customer sessions) |
 | Payments      | Stripe                                                                                   |
 | Email         | Nodemailer (SMTP) by default, provider plugins (Resend, …); `remix/component` templates  |
@@ -88,7 +88,7 @@ Useful if you are contributing to the platform itself:
 
 ```bash
 npm install
-npm run setup          # .env + config + prisma generate/migrate + default theme
+npm run setup          # .env + config + db:migrate + default theme
 npm run seed           # optional demo catalog + admin
 ```
 
@@ -108,26 +108,27 @@ App: [http://localhost:3000](http://localhost:3000)
 
 ### Common scripts
 
-| Task                   | Command                                   |
-| ---------------------- | ----------------------------------------- |
-| Full local setup       | `npm run setup`                           |
-| Seed demo data         | `npm run seed`                            |
-| Install default theme  | `npm run extensions:install`              |
-| Install extension deps | `npm run extensions:install-deps`         |
-| Tests                  | `npm run test`                            |
-| Lint                   | `npm run lint`                            |
-| Format                 | `npm run fmt`                             |
-| Production build       | `npm run build`                           |
-| New migration          | `npm run prisma:migrate -- --name <name>` |
+| Task                   | Command                                |
+| ---------------------- | -------------------------------------- |
+| Full local setup       | `npm run setup`                        |
+| Seed demo data         | `npm run seed`                         |
+| Install default theme  | `npm run extensions:install`           |
+| Install extension deps | `npm run extensions:install-deps`      |
+| Tests                  | `npm run test`                         |
+| Lint                   | `npm run lint`                         |
+| Format                 | `npm run fmt`                          |
+| Production build       | `npm run build`                        |
+| New migration          | `npm run db:generate -- --name <name>` |
+| Apply migrations       | `npm run db:migrate`                   |
 
-Reset local SQLite: delete `prisma/dev.db` and re-run `npm run setup`.
+Reset local SQLite: delete `db/dev.db` and re-run `npm run setup`.
 
 ## Architecture (at a glance)
 
 ```
 app/
   core/       # Domain workflows (catalog, cart, orders, payments, …)
-  libs/       # Infrastructure (auth, Prisma, queue, alerting, SDKs)
+  libs/       # Infrastructure (auth, database, queue, alerting, SDKs)
   routes/     # Storefront, admin, API, webhooks, auth
   themes/     # Storefront themes (active theme renders the shop)
   plugins/    # Hook-based extensions (blocks, admin pages, providers)
@@ -152,13 +153,13 @@ Copy [`.env.example`](.env.example) to `.env` (or run `npm run setup`, which cre
 
 Notable variables:
 
-| Variable                                    | Purpose                                                         |
-| ------------------------------------------- | --------------------------------------------------------------- |
-| `DATABASE_URL`                              | SQLite (`file:./prisma/dev.db`) or PostgreSQL connection string |
-| `BETTER_AUTH_SECRET`                        | Auth secret; also encrypts plugin password settings at rest     |
-| `STRIPE_*`                                  | Payments                                                        |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Optional Google OAuth                                           |
-| `STORAGE_*`                                 | S3-compatible object storage (AWS S3, MinIO, R2, etc.)          |
+| Variable                                    | Purpose                                                     |
+| ------------------------------------------- | ----------------------------------------------------------- |
+| `DATABASE_URL`                              | SQLite (`file:./db/dev.db`) or PostgreSQL connection string |
+| `BETTER_AUTH_SECRET`                        | Auth secret; also encrypts plugin password settings at rest |
+| `STRIPE_*`                                  | Payments                                                    |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Optional Google OAuth                                       |
+| `STORAGE_*`                                 | S3-compatible object storage (AWS S3, MinIO, R2, etc.)      |
 
 ### Google OAuth (optional)
 

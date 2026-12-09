@@ -2,13 +2,19 @@
 // Recurring billing foundation (Stripe subscription mode).
 
 import logger from '#/utils/logger.server.js';
-import prisma from '#/libs/prisma.server.js';
+import { countWhere } from '#/libs/db/count/index.server.js';
+import db from '#/libs/db/index.server.js';
 import {
   buildPaginationMeta,
-  buildPrismaPagination,
+  buildPagination,
   parseListPagination,
   readQueryParam,
-} from '#/libs/prisma/pagination/index.server.js';
+} from '#/libs/db/pagination/index.server.js';
+import {
+  Subscription,
+  SubscriptionPlan,
+} from '#/libs/db/schema/index.server.js';
+import { updateById } from '#/libs/db/update/index.server.js';
 import { loadProductTitleMap } from '#/core/catalog/translations.server.js';
 import { listRecentVariantsForInventory } from '#/core/inventory/index.server.js';
 
@@ -30,22 +36,22 @@ export const MAX_SUBSCRIPTION_LIST_RESULTS = 100;
 const SUBSCRIPTION_INTERVAL_SET = new Set(SUBSCRIPTION_INTERVALS);
 const SUBSCRIPTION_STATUS_SET = new Set(SUBSCRIPTION_STATUSES);
 
-const PLAN_LIST_INCLUDE = {
-  variant: { select: { id: true, sku: true, productId: true } },
-};
+const PLAN_LIST_WITH = /** @type {const} */ ({
+  variant: { columns: { id: true, sku: true, productId: true } },
+});
 
-const PLAN_DETAIL_INCLUDE = PLAN_LIST_INCLUDE;
+const PLAN_DETAIL_WITH = PLAN_LIST_WITH;
 
-const SUBSCRIPTION_LIST_INCLUDE = {
+const SUBSCRIPTION_LIST_WITH = /** @type {const} */ ({
   plan: {
-    select: { id: true, name: true, interval: true, intervalCount: true },
+    columns: { id: true, name: true, interval: true, intervalCount: true },
   },
-  customer: { select: { id: true, email: true, name: true } },
-};
+  customer: { columns: { id: true, email: true, name: true } },
+});
 
-const SUBSCRIPTION_DETAIL_INCLUDE = {
+const SUBSCRIPTION_DETAIL_WITH = /** @type {const} */ ({
   plan: {
-    select: {
+    columns: {
       id: true,
       name: true,
       interval: true,
@@ -53,8 +59,8 @@ const SUBSCRIPTION_DETAIL_INCLUDE = {
       active: true,
     },
   },
-  customer: { select: { id: true, email: true, name: true } },
-};
+  customer: { columns: { id: true, email: true, name: true } },
+});
 
 // ---------------------------------------------------------------------------
 // Input parsing
@@ -85,7 +91,7 @@ export function parsePlanListParams(source = {}) {
 }
 
 /**
- * Build a Prisma where clause for subscription plan list filters.
+ * Build a relational-query where clause for subscription plan list filters.
  *
  * @param {{ activeOnly?: boolean }} filters
  */
@@ -234,7 +240,7 @@ export function parseSubscriptionListParams(source = {}) {
 }
 
 /**
- * Build a Prisma where clause for subscription list filters.
+ * Build a relational-query where clause for subscription list filters.
  *
  * @param {{ customerId?: string, planId?: string, status?: string }} filters
  */
@@ -402,10 +408,10 @@ function throwSubscriptionNotFound(subscriptionId) {
  * @param {string} planId
  * @param {object|null} [include]
  */
-async function requirePlanRecord(planId, include = PLAN_DETAIL_INCLUDE) {
-  const plan = await prisma.subscriptionPlan.findUnique({
+async function requirePlanRecord(planId, include = PLAN_DETAIL_WITH) {
+  const plan = await db.query.subscriptionPlan.findFirst({
     where: { id: planId },
-    ...(include ? { include } : {}),
+    ...(include ? { with: include } : {}),
   });
   if (!plan) throwPlanNotFound(planId);
   return plan;
@@ -417,11 +423,11 @@ async function requirePlanRecord(planId, include = PLAN_DETAIL_INCLUDE) {
  */
 async function requireSubscriptionRecord(
   subscriptionId,
-  include = SUBSCRIPTION_DETAIL_INCLUDE
+  include = SUBSCRIPTION_DETAIL_WITH
 ) {
-  const subscription = await prisma.subscription.findUnique({
+  const subscription = await db.query.subscription.findFirst({
     where: { id: subscriptionId },
-    ...(include ? { include } : {}),
+    ...(include ? { with: include } : {}),
   });
   if (!subscription) throwSubscriptionNotFound(subscriptionId);
   return subscription;
@@ -472,9 +478,8 @@ export async function listSubscriptionPlans(options = {}) {
   const {
     page: safePage,
     limit: safeLimit,
-    skip,
-    take,
-  } = buildPrismaPagination({
+    offset,
+  } = buildPagination({
     page: params.page,
     limit: params.limit,
     defaultLimit: DEFAULT_PLAN_LIST_LIMIT,
@@ -485,14 +490,14 @@ export async function listSubscriptionPlans(options = {}) {
   });
 
   const [items, total] = await Promise.all([
-    prisma.subscriptionPlan.findMany({
+    db.query.subscriptionPlan.findMany({
       where,
-      include: PLAN_LIST_INCLUDE,
+      with: PLAN_LIST_WITH,
       orderBy: { createdAt: 'desc' },
-      skip,
-      take,
+      offset,
+      limit: safeLimit,
     }),
-    prisma.subscriptionPlan.count({ where }),
+    countWhere('subscriptionPlan', where),
   ]);
 
   const plans = await serializePlansWithProductTitles(items);
@@ -513,9 +518,9 @@ export async function createSubscriptionPlan(input) {
   const data = parseCreatePlanInput(input);
 
   if (data.variantId) {
-    const variant = await prisma.productVariant.findUnique({
+    const variant = await db.query.productVariant.findFirst({
       where: { id: data.variantId },
-      select: { id: true },
+      columns: { id: true },
     });
     if (!variant) {
       throw Object.assign(new Error('Product variant not found.'), {
@@ -525,10 +530,11 @@ export async function createSubscriptionPlan(input) {
     }
   }
 
-  const plan = await prisma.subscriptionPlan.create({
-    data: { ...data, active: true },
-    include: PLAN_DETAIL_INCLUDE,
-  });
+  const [created] = await db
+    .insert(SubscriptionPlan)
+    .values({ ...data, active: true })
+    .returning();
+  const plan = await requirePlanRecord(created.id);
 
   logger.info({ planId: plan.id }, 'subscription plan created');
   const [serialized] = await serializePlansWithProductTitles([plan]);
@@ -539,11 +545,8 @@ export async function updateSubscriptionPlan(planId, input) {
   await requirePlanRecord(planId, null);
   const data = parseUpdatePlanInput(input);
 
-  const plan = await prisma.subscriptionPlan.update({
-    where: { id: planId },
-    data,
-    include: PLAN_DETAIL_INCLUDE,
-  });
+  await updateById(SubscriptionPlan, planId, data);
+  const plan = await requirePlanRecord(planId);
 
   logger.info({ planId }, 'subscription plan updated');
   const [serialized] = await serializePlansWithProductTitles([plan]);
@@ -575,9 +578,8 @@ export async function listSubscriptions(options = {}) {
   const {
     page: safePage,
     limit: safeLimit,
-    skip,
-    take,
-  } = buildPrismaPagination({
+    offset,
+  } = buildPagination({
     page: params.page,
     limit: params.limit,
     defaultLimit: DEFAULT_SUBSCRIPTION_LIST_LIMIT,
@@ -586,14 +588,14 @@ export async function listSubscriptions(options = {}) {
   const where = buildSubscriptionWhere(params);
 
   const [items, total] = await Promise.all([
-    prisma.subscription.findMany({
+    db.query.subscription.findMany({
       where,
-      include: SUBSCRIPTION_LIST_INCLUDE,
+      with: SUBSCRIPTION_LIST_WITH,
       orderBy: { createdAt: 'desc' },
-      skip,
-      take,
+      offset,
+      limit: safeLimit,
     }),
-    prisma.subscription.count({ where }),
+    countWhere('subscription', where),
   ]);
 
   return {
@@ -612,9 +614,9 @@ export async function createSubscription(input) {
 
   await requirePlanRecord(data.planId, null);
 
-  const customer = await prisma.customer.findUnique({
+  const customer = await db.query.customer.findFirst({
     where: { id: data.customerId },
-    select: { id: true },
+    columns: { id: true },
   });
   if (!customer) {
     throw Object.assign(new Error('Customer not found.'), {
@@ -623,13 +625,11 @@ export async function createSubscription(input) {
     });
   }
 
-  const subscription = await prisma.subscription.create({
-    data: {
-      ...data,
-      status: 'active',
-    },
-    include: SUBSCRIPTION_DETAIL_INCLUDE,
-  });
+  const [created] = await db
+    .insert(Subscription)
+    .values({ ...data, status: 'active' })
+    .returning();
+  const subscription = await requireSubscriptionRecord(created.id);
 
   logger.info(
     { subscriptionId: subscription.id, customerId: data.customerId },
@@ -641,11 +641,8 @@ export async function createSubscription(input) {
 export async function cancelSubscription(id) {
   await requireSubscriptionRecord(id, null);
 
-  const subscription = await prisma.subscription.update({
-    where: { id },
-    data: { status: 'cancelled' },
-    include: SUBSCRIPTION_DETAIL_INCLUDE,
-  });
+  await updateById(Subscription, id, { status: 'cancelled' });
+  const subscription = await requireSubscriptionRecord(id);
 
   logger.info({ subscriptionId: id }, 'subscription cancelled');
   return serializeSubscription(subscription);

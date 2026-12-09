@@ -4,21 +4,21 @@
 import PDFDocument from 'pdfkit';
 
 import { PLATFORM_NAME } from '#/libs/config/index.js';
-import prisma from '#/libs/prisma.server.js';
+import db from '#/libs/db/index.server.js';
 import { formatPrice } from '#/core/currency/format.js';
 import {
   get as settingsGet,
   SETTING_KEYS,
 } from '#/core/settings/index.server.js';
 
-const INVOICE_ORDER_INCLUDE = {
+const INVOICE_ORDER_WITH = /** @type {const} */ ({
   lines: { orderBy: { createdAt: 'asc' } },
-};
+});
 
-const PACKING_SLIP_SHIPMENT_INCLUDE = {
-  lines: { include: { orderLine: true } },
+const PACKING_SLIP_SHIPMENT_WITH = /** @type {const} */ ({
+  lines: { with: { orderLine: true } },
   order: true,
-};
+});
 
 // ---------------------------------------------------------------------------
 // Formatting helpers
@@ -133,9 +133,9 @@ function notFound(entity) {
  * @param {string} orderId
  */
 export async function loadOrderForInvoice(orderId) {
-  const order = await prisma.order.findUnique({
+  const order = await db.query.order.findFirst({
     where: { id: orderId },
-    include: INVOICE_ORDER_INCLUDE,
+    with: INVOICE_ORDER_WITH,
   });
   if (!order) notFound('Order');
   return order;
@@ -147,9 +147,9 @@ export async function loadOrderForInvoice(orderId) {
  * @param {string} shipmentId
  */
 export async function loadShipmentForPackingSlip(shipmentId) {
-  const shipment = await prisma.shipment.findUnique({
+  const shipment = await db.query.shipment.findFirst({
     where: { id: shipmentId },
-    include: PACKING_SLIP_SHIPMENT_INCLUDE,
+    with: PACKING_SLIP_SHIPMENT_WITH,
   });
   if (!shipment) notFound('Shipment');
   return shipment;
@@ -169,7 +169,7 @@ export async function resolvePackingSlipLines(shipment) {
     }));
   }
 
-  const orderLines = await prisma.orderLine.findMany({
+  const orderLines = await db.query.orderLine.findMany({
     where: { orderId: shipment.orderId },
     orderBy: { createdAt: 'asc' },
   });

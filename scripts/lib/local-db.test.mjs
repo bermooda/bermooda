@@ -7,8 +7,8 @@ import { resolveLocalSqlitePath } from './local-db.mjs';
 
 describe('resolveLocalSqlitePath', () => {
   it('resolves file: URLs against the shop root', () => {
-    expect(resolveLocalSqlitePath('/shop', 'file:./prisma/dev.db')).toBe(
-      path.resolve('/shop/prisma/dev.db')
+    expect(resolveLocalSqlitePath('/shop', 'file:./db/dev.db')).toBe(
+      path.resolve('/shop/db/dev.db')
     );
     expect(resolveLocalSqlitePath('/shop', 'file:/data/sqlite.db')).toBe(
       '/data/sqlite.db'

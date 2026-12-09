@@ -1,14 +1,24 @@
 // app/core/orders/place.server.js
 // Transactional order placement from checkout.
 
+import { eq } from 'drizzle-orm';
+
 import logger from '#/utils/logger.server.js';
-import prisma from '#/libs/prisma.server.js';
+import { oneRow } from '#/libs/db/errors/index.server.js';
+import db from '#/libs/db/index.server.js';
+import {
+  Cart,
+  CartLine,
+  CheckoutSession,
+  Order,
+  OrderLine,
+} from '#/libs/db/schema/index.server.js';
 import { cartLineTotal } from '#/core/cart/lines/index.js';
 import { expandBundleInventoryItems } from '#/core/catalog/types/index.server.js';
 import { CHECKOUT_STEP } from '#/core/checkout/session.js';
 import {
   buildComputeTotalsParams,
-  CHECKOUT_CART_INCLUDE,
+  CHECKOUT_CART_WITH,
   parseCheckoutSessionFields,
 } from '#/core/checkout/session.server.js';
 import { computeTotals } from '#/core/checkout/totals.server.js';
@@ -51,7 +61,7 @@ function buildOrderEventPayload(order, checkoutSessionId) {
  * Tax is recomputed from the session's shippingAddressJson + the checkout
  * totals engine (W0-2 fix — replaces the previous taxCents = 0 stub).
  *
- * All DB writes occur in a single $transaction. After commit:
+ * All DB writes occur in a single transaction. After commit:
  * - Inventory is decremented
  * - Cart is cleared
  * - CheckoutSession is marked completed
@@ -65,13 +75,9 @@ export async function placeOrder(
   checkoutSessionId,
   { paymentProvider, paymentIntentId } = {}
 ) {
-  const preSession = await prisma.checkoutSession.findUnique({
+  const preSession = await db.query.checkoutSession.findFirst({
     where: { id: checkoutSessionId },
-    include: {
-      cart: {
-        include: CHECKOUT_CART_INCLUDE,
-      },
-    },
+    with: { cart: { with: CHECKOUT_CART_WITH } },
   });
 
   if (!preSession) {
@@ -102,15 +108,11 @@ export async function placeOrder(
 
   let createdOrder;
 
-  await prisma.$transaction(async (tx) => {
+  await db.transaction(async (tx) => {
     // 1. Fetch CheckoutSession with cart + lines
-    const session = await tx.checkoutSession.findUnique({
+    const session = await tx.query.checkoutSession.findFirst({
       where: { id: checkoutSessionId },
-      include: {
-        cart: {
-          include: CHECKOUT_CART_INCLUDE,
-        },
-      },
+      with: { cart: { with: CHECKOUT_CART_WITH } },
     });
 
     if (!session) {
@@ -159,8 +161,9 @@ export async function placeOrder(
       await decrementInventory(inventoryItems, tx);
     }
 
-    const order = await tx.order.create({
-      data: {
+    const [order] = await tx
+      .insert(Order)
+      .values({
         orderNumber,
         customerId: session.customerId ?? null,
         email: session.email ?? '',
@@ -183,8 +186,8 @@ export async function placeOrder(
         vatId: session.vatId ?? null,
         taxExempt: session.taxExempt ?? false,
         salesChannelId: session.salesChannelId ?? null,
-      },
-    });
+      })
+      .returning();
 
     if (appliedDiscounts.length > 0) {
       await persistOrderDiscounts(order.id, appliedDiscounts, tx);
@@ -231,34 +234,32 @@ export async function placeOrder(
     // 6. Create OrderLine rows from cart lines
     for (const line of lines) {
       const lineTotalCents = cartLineTotal(line);
-      await tx.orderLine.create({
-        data: {
-          orderId: order.id,
-          variantId: line.variantId ?? null,
-          title: line.titleSnapshot,
-          sku: line.variant?.sku ?? null,
-          quantity: line.quantity,
-          priceCents: line.priceCentsSnapshot,
-          totalCents: lineTotalCents,
-        },
+      await tx.insert(OrderLine).values({
+        orderId: order.id,
+        variantId: line.variantId ?? null,
+        title: line.titleSnapshot,
+        sku: line.variant?.sku ?? null,
+        quantity: line.quantity,
+        priceCents: line.priceCentsSnapshot,
+        totalCents: lineTotalCents,
       });
     }
 
     // 7. Clear cart
-    await tx.cartLine.deleteMany({ where: { cartId } });
-    await tx.cart.update({
-      where: { id: cartId },
-      data: {
+    await tx.delete(CartLine).where(eq(CartLine.cartId, cartId));
+    await tx
+      .update(Cart)
+      .set({
         lockedAt: null,
         expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-      },
-    });
+      })
+      .where(eq(Cart.id, cartId));
 
     // 8. Mark CheckoutSession as completed
-    await tx.checkoutSession.update({
-      where: { id: checkoutSessionId },
-      data: { step: 'completed' },
-    });
+    await tx
+      .update(CheckoutSession)
+      .set({ step: 'completed' })
+      .where(eq(CheckoutSession.id, checkoutSessionId));
 
     createdOrder = order;
   });
@@ -284,8 +285,12 @@ export async function placeOrder(
  * @returns {Promise<object>}
  */
 export async function attachPaymentIntent(orderId, paymentIntentId) {
-  return prisma.order.update({
-    where: { id: orderId },
-    data: { paymentIntentId },
-  });
+  return oneRow(
+    await db
+      .update(Order)
+      .set({ paymentIntentId })
+      .where(eq(Order.id, orderId))
+      .returning(),
+    'Order not found'
+  );
 }

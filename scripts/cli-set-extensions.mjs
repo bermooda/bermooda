@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Sets activeTheme and enabledPlugins settings via Prisma.
+ * Sets activeTheme and enabledPlugins settings in the database.
  *
  * Used by the bermooda CLI (theme add --activate, plugin add --enable) and by
  * the contributor theme install script. Reads env vars:
@@ -15,62 +15,33 @@
  * Nothing to do only when none of the three vars are set.
  *
  * Usage:
- *   node --experimental-strip-types scripts/cli-set-extensions.mjs
+ *   node scripts/cli-set-extensions.mjs
  *   npm run cli:set-extensions
  */
 
-import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3';
-import { PrismaPg } from '@prisma/adapter-pg';
-import pg from 'pg';
-
-import { PrismaClient } from '../app/generated/prisma/client.ts';
-
-// Load .env when present; variables already set win (as with dotenv).
+// Load .env when present; variables already set win (as with dotenv). The
+// database modules are imported afterwards: the schema picks SQLite or
+// Postgres from DATABASE_URL when it loads.
 try {
   process.loadEnvFile();
 } catch (error) {
   if (error?.code !== 'ENOENT') throw error;
 }
 
-/** @returns {'sqlite' | 'postgresql'} */
-function getDatabaseProvider() {
-  const explicit = process.env.DATABASE_PROVIDER?.trim().toLowerCase();
-  if (explicit === 'postgresql' || explicit === 'postgres') return 'postgresql';
-  if (explicit === 'sqlite') return 'sqlite';
-  const url = process.env.DATABASE_URL ?? '';
-  if (url.startsWith('postgresql://') || url.startsWith('postgres://')) {
-    return 'postgresql';
-  }
-  return 'sqlite';
-}
-
-function createPrismaClient() {
-  const databaseUrl = process.env.DATABASE_URL;
-  if (!databaseUrl) {
-    throw new Error('DATABASE_URL is required');
-  }
-  const provider = getDatabaseProvider();
-  if (provider === 'postgresql') {
-    const pool = new pg.Pool({ connectionString: databaseUrl });
-    return new PrismaClient({ adapter: new PrismaPg(pool) });
-  }
-  return new PrismaClient({
-    adapter: new PrismaBetterSqlite3({ url: databaseUrl }),
-  });
-}
+const { closeDb, createDb } = await import('#/libs/db/client.server.js');
+const { Setting } = await import('#/libs/db/schema/index.server.js');
 
 /**
- * @param {import('../app/generated/prisma/client.ts').PrismaClient} prisma
+ * @param {import('#/libs/db/client.server.js').Database} db
  * @param {string} key
  * @param {unknown} value
  */
-async function upsertSetting(prisma, key, value) {
+async function upsertSetting(db, key, value) {
   const serialized = JSON.stringify(value);
-  await prisma.setting.upsert({
-    where: { key },
-    create: { key, value: serialized },
-    update: { value: serialized },
-  });
+  await db
+    .insert(Setting)
+    .values({ key, value: serialized })
+    .onConflictDoUpdate({ target: Setting.key, set: { value: serialized } });
 }
 
 /**
@@ -85,11 +56,11 @@ function parseCommaSeparatedIds(raw) {
 }
 
 /**
- * @param {import('../app/generated/prisma/client.ts').PrismaClient} prisma
+ * @param {import('#/libs/db/client.server.js').Database} db
  * @returns {Promise<string[]>}
  */
-async function readEnabledPlugins(prisma) {
-  const row = await prisma.setting.findUnique({
+async function readEnabledPlugins(db) {
+  const row = await db.query.setting.findFirst({
     where: { key: 'enabledPlugins' },
   });
   if (!row?.value) return [];
@@ -127,10 +98,13 @@ async function main() {
     return;
   }
 
-  const prisma = createPrismaClient();
+  if (!process.env.DATABASE_URL) {
+    throw new Error('DATABASE_URL is required');
+  }
+  const db = createDb();
   try {
     if (activeTheme) {
-      await upsertSetting(prisma, 'activeTheme', activeTheme);
+      await upsertSetting(db, 'activeTheme', activeTheme);
       console.log(`cli-set-extensions: activeTheme → ${activeTheme}`);
     }
 
@@ -142,12 +116,12 @@ async function main() {
 
       if (enablePlugin) {
         if (enabledPlugins === null) {
-          enabledPlugins = await readEnabledPlugins(prisma);
+          enabledPlugins = await readEnabledPlugins(db);
         }
         enabledPlugins = appendIfMissing(enabledPlugins, enablePlugin);
       }
 
-      await upsertSetting(prisma, 'enabledPlugins', enabledPlugins);
+      await upsertSetting(db, 'enabledPlugins', enabledPlugins);
       console.log(
         `cli-set-extensions: enabledPlugins → [${enabledPlugins.join(', ')}]`
       );
@@ -155,7 +129,7 @@ async function main() {
 
     console.log('cli-set-extensions: done.');
   } finally {
-    await prisma.$disconnect();
+    await closeDb(db);
   }
 }
 

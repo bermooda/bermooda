@@ -1,30 +1,50 @@
 // app/core/catalog/attributes.server.js
 // Product attribute CRUD for faceted search metadata.
 
-import prisma from '#/libs/prisma.server.js';
+import { eq } from 'drizzle-orm';
+
+import { oneRow } from '#/libs/db/errors/index.server.js';
+import db from '#/libs/db/index.server.js';
+import {
+  ProductAttribute,
+  ProductAttributeValue,
+} from '#/libs/db/schema/index.server.js';
 
 export async function listProductAttributes(productId) {
-  return prisma.productAttribute.findMany({
+  return db.query.productAttribute.findMany({
     where: { productId },
     orderBy: { position: 'asc' },
-    include: { values: { orderBy: { position: 'asc' } } },
+    with: { values: { orderBy: { position: 'asc' } } },
   });
 }
 
 export async function createProductAttribute(productId, { name, values = [] }) {
-  const attribute = await prisma.productAttribute.create({
-    data: {
-      productId,
-      name,
-      values: {
-        create: values.map((value, index) => ({ value, position: index })),
-      },
-    },
-    include: { values: true },
+  return db.transaction(async (tx) => {
+    const [attribute] = await tx
+      .insert(ProductAttribute)
+      .values({ productId, name })
+      .returning();
+    const rows = values.length
+      ? await tx
+          .insert(ProductAttributeValue)
+          .values(
+            values.map((value, index) => ({
+              attributeId: attribute.id,
+              value,
+              position: index,
+            }))
+          )
+          .returning()
+      : [];
+    return { ...attribute, values: rows };
   });
-  return attribute;
 }
 
 export async function deleteProductAttribute(attributeId) {
-  return prisma.productAttribute.delete({ where: { id: attributeId } });
+  return oneRow(
+    await db
+      .delete(ProductAttribute)
+      .where(eq(ProductAttribute.id, attributeId))
+      .returning()
+  );
 }

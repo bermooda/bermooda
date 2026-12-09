@@ -4,24 +4,16 @@ import { beforeEach, describe, it } from 'node:test';
 
 import { expect } from 'remix/assert';
 
-import { expectCalledWith, match } from '#/test/helpers/expect.js';
-import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+import {
+  DB_RECORD_NOT_FOUND,
+  DB_UNIQUE_VIOLATION,
+  databaseErrorCode,
+} from '#/libs/db/errors/index.server.js';
+import { Discount } from '#/libs/db/schema/index.server.js';
 
-await mockModule('#/libs/prisma.server.js', {
-  default: {
-    discount: {
-      findFirst: fn(),
-      findMany: fn(),
-      findUnique: fn(),
-      create: fn(),
-      update: fn(),
-      delete: fn(),
-      count: fn(),
-    },
-  },
-});
+import { db, resetDatabase } from '#/test/helpers/db.js';
+import { insertOrder, insertRow } from '#/test/helpers/rows.js';
 
-const { default: prisma } = await import('#/libs/prisma.server.js');
 const {
   validateDiscount,
   getDiscount,
@@ -65,32 +57,34 @@ function makeDiscount(overrides = {}) {
   };
 }
 
-beforeEach(() => {
-  clearAllMocks();
-});
+/**
+ * Insert a discount (`makeDiscount` defaults; codes must be unique).
+ *
+ * @param {object} [overrides]
+ */
+function insertDiscount(overrides = {}) {
+  const { id: _id, ...values } = makeDiscount(overrides);
+  return insertRow(Discount, values);
+}
+
+beforeEach(resetDatabase);
 
 // ---------------------------------------------------------------------------
-// validateDiscount — does NOT call prisma update
+// validateDiscount — does not count a use
 // ---------------------------------------------------------------------------
 
 describe('validateDiscount', () => {
   it('throws when discount.active is false', async () => {
-    prisma.discount.findFirst.mockResolvedValue(
-      makeDiscount({ active: false })
-    );
+    await insertDiscount({ active: false });
 
     await expect(
       validateDiscount('SAVE10', { subtotalCents: 1000, currency: 'USD' })
     ).rejects.toThrow('DISCOUNT_INACTIVE');
-
-    expect(prisma.discount.update).not.toHaveBeenCalled();
   });
 
   it('throws when expiresAt is in the past', async () => {
     const pastDate = new Date(Date.now() - 1000);
-    prisma.discount.findFirst.mockResolvedValue(
-      makeDiscount({ expiresAt: pastDate })
-    );
+    await insertDiscount({ expiresAt: pastDate });
 
     await expect(
       validateDiscount('SAVE10', { subtotalCents: 1000, currency: 'USD' })
@@ -98,9 +92,7 @@ describe('validateDiscount', () => {
   });
 
   it('throws when usedCount equals maxUsesCount', async () => {
-    prisma.discount.findFirst.mockResolvedValue(
-      makeDiscount({ maxUsesCount: 5, usedCount: 5 })
-    );
+    await insertDiscount({ maxUsesCount: 5, usedCount: 5 });
 
     await expect(
       validateDiscount('SAVE10', { subtotalCents: 1000, currency: 'USD' })
@@ -108,9 +100,7 @@ describe('validateDiscount', () => {
   });
 
   it('throws when subtotalCents is below minSubtotalCents', async () => {
-    prisma.discount.findFirst.mockResolvedValue(
-      makeDiscount({ minSubtotalCents: 5000 })
-    );
+    await insertDiscount({ minSubtotalCents: 5000 });
 
     await expect(
       validateDiscount('SAVE10', { subtotalCents: 4999, currency: 'USD' })
@@ -118,9 +108,7 @@ describe('validateDiscount', () => {
   });
 
   it('throws when discount currency does not match params currency', async () => {
-    prisma.discount.findFirst.mockResolvedValue(
-      makeDiscount({ currency: 'EUR' })
-    );
+    await insertDiscount({ currency: 'EUR' });
 
     await expect(
       validateDiscount('SAVE10', { subtotalCents: 1000, currency: 'USD' })
@@ -128,9 +116,7 @@ describe('validateDiscount', () => {
   });
 
   it('calculates correct discountCents for percent type', async () => {
-    prisma.discount.findFirst.mockResolvedValue(
-      makeDiscount({ type: 'percent', value: 20 })
-    );
+    await insertDiscount({ type: 'percent', value: 20 });
 
     const result = await validateDiscount('SAVE10', {
       subtotalCents: 1000,
@@ -141,9 +127,7 @@ describe('validateDiscount', () => {
   });
 
   it('caps fixed discount at subtotalCents', async () => {
-    prisma.discount.findFirst.mockResolvedValue(
-      makeDiscount({ type: 'fixed', value: 5000 })
-    );
+    await insertDiscount({ code: 'FLAT50', type: 'fixed', value: 5000 });
 
     const result = await validateDiscount('FLAT50', {
       subtotalCents: 2000,
@@ -153,19 +137,27 @@ describe('validateDiscount', () => {
     expect(result.discountCents).toBe(2000);
   });
 
-  it('does not call prisma.discount.update', async () => {
-    prisma.discount.findFirst.mockResolvedValue(
-      makeDiscount({ type: 'percent', value: 15 })
-    );
+  it('does not count a use', async () => {
+    await insertDiscount({ type: 'percent', value: 15 });
 
     await validateDiscount('SAVE10', { subtotalCents: 2000, currency: 'USD' });
 
-    expect(prisma.discount.update).not.toHaveBeenCalled();
+    expect((await getDiscount('SAVE10'))?.usedCount).toBe(0);
+  });
+
+  it('finds the code case-insensitively on Postgres and exactly on SQLite', async () => {
+    await insertDiscount();
+
+    await expect(
+      validateDiscount('SAVE10', { subtotalCents: 2000, currency: 'USD' })
+    ).resolves.toMatchObject({ code: 'SAVE10' });
+    await expect(
+      validateDiscount('NOPE', { subtotalCents: 2000, currency: 'USD' })
+    ).rejects.toThrow('DISCOUNT_NOT_FOUND');
   });
 
   it('returns discount record with discountCents', async () => {
-    const discount = makeDiscount({ type: 'percent', value: 15 });
-    prisma.discount.findFirst.mockResolvedValue(discount);
+    await insertDiscount({ type: 'percent', value: 15 });
 
     const result = await validateDiscount('SAVE10', {
       subtotalCents: 2000,
@@ -183,68 +175,56 @@ describe('validateDiscount', () => {
 
 describe('getDiscount', () => {
   it('returns null when discount is not found', async () => {
-    prisma.discount.findFirst.mockResolvedValue(null);
-
-    const result = await getDiscount('NOPE');
-
-    expect(result).toBeNull();
+    expect(await getDiscount('NOPE')).toBeNull();
   });
 
-  it('returns the discount record when found', async () => {
-    const discount = makeDiscount();
-    prisma.discount.findFirst.mockResolvedValue(discount);
+  it('finds the discount by code or by id', async () => {
+    const discount = await insertDiscount();
 
-    const result = await getDiscount('SAVE10');
-
-    expect(result).toEqual(discount);
+    expect(await getDiscount('SAVE10')).toEqual(discount);
+    expect(await getDiscount(discount.id)).toEqual(discount);
   });
 });
 
 // ---------------------------------------------------------------------------
-// createDiscount
+// CRUD
 // ---------------------------------------------------------------------------
 
-describe('createDiscount', () => {
-  it('calls prisma.discount.create with provided data', async () => {
-    const data = { code: 'NEW20', type: 'percent', value: 20, active: true };
-    prisma.discount.create.mockResolvedValue({ id: 'disc_new', ...data });
-
-    const result = await createDiscount(data);
-
-    expect(prisma.discount.create).toHaveBeenCalledWith({ data });
-    expect(result.id).toBe('disc_new');
-  });
-});
-
-// ---------------------------------------------------------------------------
-// updateDiscount
-// ---------------------------------------------------------------------------
-
-describe('updateDiscount', () => {
-  it('calls prisma.discount.update with id and data', async () => {
-    prisma.discount.update.mockResolvedValue({ id: 'disc_1', active: false });
-
-    await updateDiscount('disc_1', { active: false });
-
-    expect(prisma.discount.update).toHaveBeenCalledWith({
-      where: { id: 'disc_1' },
-      data: { active: false },
+describe('createDiscount / updateDiscount / deleteDiscount', () => {
+  it('creates, updates and deletes a discount', async () => {
+    const created = await createDiscount({
+      code: 'NEW20',
+      type: 'percent',
+      value: 20,
+      active: true,
     });
+    expect(created).toMatchObject({ code: 'NEW20', value: 20, usedCount: 0 });
+
+    const updated = await updateDiscount(created.id, { active: false });
+    expect(updated.active).toBe(false);
+
+    await deleteDiscount(created.id);
+    expect(await db.$count(Discount)).toBe(0);
   });
-});
 
-// ---------------------------------------------------------------------------
-// deleteDiscount
-// ---------------------------------------------------------------------------
+  it('rejects duplicate codes with a unique violation', async () => {
+    await insertDiscount();
 
-describe('deleteDiscount', () => {
-  it('calls prisma.discount.delete with id', async () => {
-    prisma.discount.delete.mockResolvedValue({});
+    const error = await createDiscount({
+      code: 'SAVE10',
+      type: 'percent',
+      value: 5,
+    }).catch((err) => err);
 
-    await deleteDiscount('disc_1');
+    expect(databaseErrorCode(error)).toBe(DB_UNIQUE_VIOLATION);
+  });
 
-    expect(prisma.discount.delete).toHaveBeenCalledWith({
-      where: { id: 'disc_1' },
+  it('fails to update or delete a missing discount', async () => {
+    await expect(
+      updateDiscount('missing', { active: false })
+    ).rejects.toMatchObject({ code: DB_RECORD_NOT_FOUND });
+    await expect(deleteDiscount('missing')).rejects.toMatchObject({
+      code: DB_RECORD_NOT_FOUND,
     });
   });
 });
@@ -254,68 +234,48 @@ describe('deleteDiscount', () => {
 // ---------------------------------------------------------------------------
 
 describe('listDiscounts', () => {
-  it('returns discounts and total with no filter', async () => {
-    prisma.discount.findMany.mockResolvedValue([makeDiscount()]);
-    prisma.discount.count.mockResolvedValue(1);
+  beforeEach(async () => {
+    await insertDiscount({ code: 'SAVE10', createdAt: new Date('2026-01-01') });
+    await insertDiscount({
+      code: 'SAVE20',
+      active: false,
+      createdAt: new Date('2026-01-02'),
+    });
+    await insertDiscount({
+      code: 'WELCOME',
+      createdAt: new Date('2026-01-03'),
+    });
+  });
 
+  /** @param {Awaited<ReturnType<typeof listDiscounts>>} result */
+  const codes = (result) => result.discounts.map((d) => d.code);
+
+  it('returns discounts by code with the total', async () => {
     const result = await listDiscounts();
 
-    expectCalledWith(
-      prisma.discount.findMany,
-      match.objectContaining({ where: {} })
-    );
-    expect(result.discounts).toHaveLength(1);
-    expect(result.total).toBe(1);
+    expect(codes(result)).toEqual(['SAVE10', 'SAVE20', 'WELCOME']);
+    expect(result.total).toBe(3);
   });
 
-  it('filters by active when provided', async () => {
-    prisma.discount.findMany.mockResolvedValue([]);
-    prisma.discount.count.mockResolvedValue(0);
-
-    await listDiscounts({ active: true });
-
-    expectCalledWith(
-      prisma.discount.findMany,
-      match.objectContaining({ where: { active: true } })
-    );
+  it('filters by active and by code', async () => {
+    expect(codes(await listDiscounts({ active: true }))).toEqual([
+      'SAVE10',
+      'WELCOME',
+    ]);
+    const search = await listDiscounts({ q: 'save' });
+    expect(codes(search)).toEqual(['SAVE10', 'SAVE20']);
+    expect(search.total).toBe(2);
   });
 
-  it('filters by code when q is provided', async () => {
-    prisma.discount.findMany.mockResolvedValue([]);
-    prisma.discount.count.mockResolvedValue(0);
+  it('applies pagination and custom orderBy', async () => {
+    const result = await listDiscounts({
+      page: 2,
+      limit: 1,
+      orderBy: { createdAt: 'desc' },
+    });
 
-    await listDiscounts({ q: 'save' });
-
-    expectCalledWith(
-      prisma.discount.findMany,
-      match.objectContaining({
-        where: { code: match.objectContaining({ contains: 'SAVE' }) },
-      })
-    );
-  });
-
-  it('applies pagination via page and limit', async () => {
-    prisma.discount.findMany.mockResolvedValue([]);
-    prisma.discount.count.mockResolvedValue(0);
-
-    await listDiscounts({ page: 3, limit: 5 });
-
-    expectCalledWith(
-      prisma.discount.findMany,
-      match.objectContaining({ skip: 10, take: 5 })
-    );
-  });
-
-  it('supports custom orderBy', async () => {
-    prisma.discount.findMany.mockResolvedValue([]);
-    prisma.discount.count.mockResolvedValue(0);
-
-    await listDiscounts({ orderBy: { createdAt: 'desc' } });
-
-    expectCalledWith(
-      prisma.discount.findMany,
-      match.objectContaining({ orderBy: { createdAt: 'desc' } })
-    );
+    expect(codes(result)).toEqual(['SAVE20']);
+    expect(result.total).toBe(3);
   });
 });
 
@@ -379,23 +339,15 @@ describe('parseDiscountFormData', () => {
 
 describe('toggleDiscountActive', () => {
   it('flips the active flag', async () => {
-    prisma.discount.findFirst.mockResolvedValue(null);
-    prisma.discount.findUnique.mockResolvedValue({ id: 'd1', active: true });
-    prisma.discount.update.mockResolvedValue({ id: 'd1', active: false });
+    const discount = await insertDiscount({ active: true });
 
-    const result = await toggleDiscountActive('d1');
+    const result = await toggleDiscountActive(discount.id);
 
-    expect(result).toEqual({ id: 'd1', active: false });
-    expect(prisma.discount.update).toHaveBeenCalledWith({
-      where: { id: 'd1' },
-      data: { active: false },
-    });
+    expect(result.active).toBe(false);
+    expect((await toggleDiscountActive(discount.id)).active).toBe(true);
   });
 
   it('throws when discount is missing', async () => {
-    prisma.discount.findFirst.mockResolvedValue(null);
-    prisma.discount.findUnique.mockResolvedValue(null);
-
     await expect(toggleDiscountActive('missing')).rejects.toMatchObject({
       code: 'DISCOUNT_NOT_FOUND',
     });
@@ -519,53 +471,42 @@ describe('applyStackingRules', () => {
 
 describe('resolvePromotions', () => {
   it('combines automatic and coupon discounts', async () => {
-    prisma.discount.findMany
-      .mockResolvedValueOnce([
-        makeDiscount({
-          id: 'auto_1',
-          code: 'AUTO10',
-          automatic: true,
-          type: 'percent',
-          value: 10,
-          stackable: true,
-        }),
-      ])
-      .mockResolvedValueOnce([
-        makeDiscount({
-          id: 'code_1',
-          code: 'EXTRA5',
-          type: 'fixed',
-          value: 50,
-          stackable: true,
-        }),
-      ]);
+    await insertDiscount({
+      code: 'AUTO10',
+      automatic: true,
+      type: 'percent',
+      value: 10,
+      stackable: true,
+    });
+    await insertDiscount({
+      code: 'EXTRA5',
+      type: 'fixed',
+      value: 50,
+      stackable: true,
+    });
+    await insertDiscount({ code: 'UNUSED', type: 'fixed', value: 70 });
 
     const cart = {
       currency: 'USD',
       lines: [{ priceCentsSnapshot: 1000, quantity: 2 }],
     };
 
-    const result = await resolvePromotions({
-      cart,
-      couponCode: 'EXTRA5',
-    });
+    const result = await resolvePromotions({ cart, couponCode: 'extra5' });
 
     expect(result.discountCents).toBe(250);
-    expect(result.applied.length).toBeGreaterThanOrEqual(1);
+    expect(result.applied.map((a) => a.code).sort()).toEqual([
+      'AUTO10',
+      'EXTRA5',
+    ]);
   });
 
   it('applies automatic free shipping', async () => {
-    prisma.discount.findMany
-      .mockResolvedValueOnce([
-        makeDiscount({
-          id: 'ship_1',
-          code: 'FREESHIP',
-          automatic: true,
-          type: 'free_shipping',
-          value: 0,
-        }),
-      ])
-      .mockResolvedValueOnce([]);
+    await insertDiscount({
+      code: 'FREESHIP',
+      automatic: true,
+      type: 'free_shipping',
+      value: 0,
+    });
 
     const result = await resolvePromotions({
       cart: {
@@ -582,28 +523,20 @@ describe('discount engine edge cases', () => {
   const cartOf = (lines, currency = 'USD') => ({ currency, lines });
   const one = [{ priceCentsSnapshot: 1000, quantity: 1 }];
 
-  beforeEach(() => {
-    prisma.discount.findMany.mockReset();
-  });
-
   /** Resolve with these automatic discounts (no codes). */
   async function resolveAutomatic(discounts, params = {}) {
-    prisma.discount.findMany.mockResolvedValueOnce(discounts);
+    for (const discount of discounts) await insertDiscount(discount);
     return resolvePromotions({ cart: cartOf(one), ...params });
   }
 
   it('skips discounts whose constraints fail', async () => {
     const result = await resolveAutomatic(
       [
-        makeDiscount({ id: 'q', automatic: true, minQuantity: 5 }),
-        makeDiscount({ id: 's', automatic: true, minSubtotalCents: 5000 }),
-        makeDiscount({ id: 'c', automatic: true, currency: 'EUR' }),
-        makeDiscount({
-          id: 'g',
-          automatic: true,
-          customerGroupId: 'vip',
-        }),
-        makeDiscount({ id: 'off', automatic: true, active: false }),
+        { code: 'Q', automatic: true, minQuantity: 5 },
+        { code: 'S', automatic: true, minSubtotalCents: 5000 },
+        { code: 'C', automatic: true, currency: 'EUR' },
+        { code: 'G', automatic: true, customerGroupId: 'vip' },
+        { code: 'OFF', automatic: true, active: false },
       ],
       { customerGroupId: 'wholesale' }
     );
@@ -617,21 +550,19 @@ describe('discount engine edge cases', () => {
   });
 
   it('applies a group discount to its group and to shoppers without one', async () => {
-    const vip = makeDiscount({
-      id: 'g',
+    await insertDiscount({
+      code: 'G',
       automatic: true,
       customerGroupId: 'vip',
     });
     expect(
-      (await resolveAutomatic([vip], { customerGroupId: 'vip' })).discountCents
+      (await resolveAutomatic([], { customerGroupId: 'vip' })).discountCents
     ).toBe(100);
-    expect((await resolveAutomatic([vip])).discountCents).toBe(100);
+    expect((await resolveAutomatic([])).discountCents).toBe(100);
   });
 
-  it('counts a discount listed twice once and skips null entries', async () => {
-    prisma.discount.findMany
-      .mockResolvedValueOnce([makeDiscount({ id: 'd', automatic: true }), null])
-      .mockResolvedValueOnce([makeDiscount({ id: 'd' })]);
+  it('counts an automatic discount also entered as a coupon once', async () => {
+    await insertDiscount({ code: 'SAVE10', automatic: true });
 
     const result = await resolvePromotions({
       cart: cartOf(one),
@@ -640,38 +571,27 @@ describe('discount engine edge cases', () => {
 
     expect(result.applied).toHaveLength(1);
     expect(result.primaryCode).toBe('SAVE10');
-    expectCalledWith(
-      prisma.discount.findMany,
-      match.objectContaining({
-        where: { code: { in: ['SAVE10'] }, active: true },
-      })
-    );
   });
 
   it('skips discounts worth nothing and works without a cart', async () => {
     const result = await resolveAutomatic([
-      makeDiscount({ id: 'zero', automatic: true, value: 0 }),
+      { code: 'ZERO', automatic: true, value: 0 },
     ]);
     expect(result.applied).toEqual([]);
 
-    prisma.discount.findMany.mockResolvedValueOnce([]);
     expect(await resolvePromotions({ cart: null })).toMatchObject({
       discountCents: 0,
     });
   });
 
-  it('defaults the priority and has no primary code for codeless discounts', async () => {
+  it('orders stackable automatic discounts by priority', async () => {
     const result = await resolveAutomatic([
-      makeDiscount({
-        id: 'auto',
-        code: null,
-        automatic: true,
-        priority: undefined,
-      }),
+      { code: 'LOW', automatic: true, stackable: true, priority: 1 },
+      { code: 'HIGH', automatic: true, stackable: true, priority: 5 },
     ]);
 
-    expect(result.applied[0].priority).toBe(0);
-    expect(result.primaryCode).toBe(null);
+    expect(result.applied.map((a) => a.code)).toEqual(['HIGH', 'LOW']);
+    expect(result.primaryCode).toBe('HIGH');
   });
 
   it('BOGO uses default rules, ignores bad JSON and needs a full set', () => {
@@ -731,40 +651,37 @@ describe('discount engine edge cases', () => {
   });
 
   it('persistOrderDiscounts records each discount and counts its use', async () => {
-    const tx = {
-      orderDiscount: { create: fn() },
-      discount: { update: fn() },
-    };
+    const order = await insertOrder();
+    const d1 = await insertDiscount({ code: 'SAVE10', usedCount: 2 });
+    const d2 = await insertDiscount({ code: 'FIXED', type: 'fixed' });
 
-    await persistOrderDiscounts(
-      'order-1',
-      [
-        {
-          discountId: 'd1',
-          code: 'SAVE10',
-          type: 'percent',
-          value: 10,
-          discountCents: 100,
-        },
-        { discountId: 'd2', type: 'fixed', value: 50, discountCents: 50 },
-      ],
-      tx
+    await db.transaction((tx) =>
+      persistOrderDiscounts(
+        order.id,
+        [
+          {
+            discountId: d1.id,
+            code: 'SAVE10',
+            type: 'percent',
+            value: 10,
+            discountCents: 100,
+          },
+          { discountId: d2.id, type: 'fixed', value: 50, discountCents: 50 },
+        ],
+        tx
+      )
     );
 
-    expect(tx.orderDiscount.create.mock.calls[1].arguments[0]).toEqual({
-      data: {
-        orderId: 'order-1',
-        discountId: 'd2',
-        code: null,
-        type: 'fixed',
-        value: 50,
-        discountCents: 50,
-      },
+    const rows = await db.query.orderDiscount.findMany({
+      where: { orderId: order.id },
+      columns: { discountId: true, code: true, discountCents: true },
     });
-    expectCalledWith(tx.discount.update, {
-      where: { id: 'd1' },
-      data: { usedCount: { increment: 1 } },
-    });
+    expect(rows.sort((a, b) => b.discountCents - a.discountCents)).toEqual([
+      { discountId: d1.id, code: 'SAVE10', discountCents: 100 },
+      { discountId: d2.id, code: null, discountCents: 50 },
+    ]);
+    expect((await getDiscount(d1.id))?.usedCount).toBe(3);
+    expect((await getDiscount(d2.id))?.usedCount).toBe(1);
   });
 
   it('parseDiscountFormData requires a code, type and positive value', () => {

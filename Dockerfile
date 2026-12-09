@@ -6,8 +6,6 @@ ENV DATABASE_PATH="$LITEFS_DIR/$DATABASE_FILENAME"
 ENV DATABASE_URL="file:$DATABASE_PATH"
 ENV QUEUE_DATABASE_FILENAME="queue.db"
 ENV QUEUE_DATABASE_PATH="$LITEFS_DIR/$QUEUE_DATABASE_FILENAME"
-# For WAL support: https://github.com/prisma/prisma-engines/issues/4675#issuecomment-1914383246
-ENV PRISMA_SCHEMA_DISABLE_ADVISORY_LOCK="1"
 
 # Development environment
 FROM base AS development-dependencies-env
@@ -34,7 +32,6 @@ ARG BERMOODA_EXTENSION_INSTALL_SCRIPTS=""
 COPY . /app/
 COPY --from=development-dependencies-env /app/node_modules /app/node_modules
 WORKDIR /app
-RUN npm run prisma:generate
 RUN npm run build
 
 # Build production image
@@ -52,17 +49,17 @@ RUN mkdir -p /data
 # Copy application files
 COPY ./package.json package-lock.json /app/
 COPY --from=production-dependencies-env /app/node_modules /app/node_modules
-COPY --from=build-env /app/prisma /app/prisma
-COPY --from=build-env /app/prisma.config.js /app/prisma.config.js
+# Migrations and the seed: `npm run db:migrate`, `npm run seed`.
+COPY --from=build-env /app/db /app/db
 COPY --from=build-env /app/build /app/build
 COPY --from=build-env /app/public /app/public
 # server.js runs app/ from source (scripts/node-loader/), including the
-# generated Prisma client and the installed themes and plugins with their
-# nested node_modules. bermooda.config.js is read at startup, and
+# installed themes and plugins with their nested node_modules. bermooda.config.js is read at startup, and
 # tsconfig.json names the JSX runtime (remix/component) for remix/node-tsx.
 COPY --from=build-env /app/app /app/app
 COPY --from=build-env /app/server.js /app/bermooda.config.js /app/tsconfig.json /app/
 COPY --from=build-env /app/scripts/node-loader /app/scripts/node-loader
+COPY --from=build-env /app/scripts/db-migrate.mjs /app/scripts/db-migrate.mjs
 WORKDIR /app
 
 EXPOSE 3000

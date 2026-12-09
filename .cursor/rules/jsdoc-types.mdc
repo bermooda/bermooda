@@ -61,10 +61,10 @@ export async function getCachedResult(key, refresh) { /* ... */ }
 export function MyComponent({ title, onSelect }) { /* ... */ }
 ```
 
-**Prisma / external types**
+**Database rows / external types**
 
 ```js
-/** @typedef {import('#/generated/prisma/client').Order} Order */
+/** @typedef {typeof import('#/libs/db/schema/index.server.js').Order.$inferSelect} Order */
 ```
 
 ## Typing hygiene

@@ -1,5 +1,5 @@
 import { betterAuth } from 'better-auth';
-import { prismaAdapter } from 'better-auth/adapters/prisma';
+import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { redirect } from 'remix/response/redirect';
 import { createContextKey } from 'remix/router';
 
@@ -16,8 +16,14 @@ import {
   getTrustedOrigins,
   pickAuthUserContextFields,
 } from '#/libs/auth/shared/index.server.js';
-import prisma from '#/libs/prisma.server.js';
-import { getBetterAuthProvider } from '#/libs/prisma/provider/index.server.js';
+import db from '#/libs/db/index.server.js';
+import { getBetterAuthProvider } from '#/libs/db/provider/index.server.js';
+import {
+  Customer,
+  CustomerAccount,
+  CustomerSession,
+  CustomerVerification,
+} from '#/libs/db/schema/index.server.js';
 import { checkRateLimit } from '#/libs/rate-limit.server.js';
 import { queuePasswordResetEmail } from '#/emails/job.server.js';
 
@@ -48,6 +54,14 @@ export async function notifyCustomerRegistered(user) {
 
 const CUSTOMER_AUTH_BASE_URL = config.baseUrl + config.auth.customerBasePath;
 
+/** The tables of the customer Better Auth models, by model name. */
+export const customerAuthSchema = {
+  Customer,
+  CustomerSession,
+  CustomerAccount,
+  CustomerVerification,
+};
+
 /**
  * Customer Better Auth instance
  * Handles authentication for storefront customers via the Customer* model set.
@@ -63,8 +77,9 @@ const CUSTOMER_AUTH_BASE_URL = config.baseUrl + config.auth.customerBasePath;
 export const customerAuth = betterAuth({
   appName: PLATFORM_NAME,
 
-  database: prismaAdapter(prisma, {
+  database: drizzleAdapter(db, {
     provider: getBetterAuthProvider(),
+    schema: customerAuthSchema,
   }),
 
   secret: process.env.BETTER_AUTH_SECRET,

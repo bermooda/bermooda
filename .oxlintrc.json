@@ -3,7 +3,6 @@
   "ignorePatterns": [
     ".siblings/**",
     "build/**",
-    "app/generated/prisma/**",
     "**/*.ts",
     "**/*.tsx",
     "**/*.mts",
@@ -105,13 +104,12 @@
               },
               {
                 "group": [
-                  "#/libs/prisma",
-                  "#/libs/prisma.server",
-                  "#/libs/prisma.server.js",
-                  "#/libs/prisma/**",
-                  "#prisma/**"
+                  "#/libs/db",
+                  "#/libs/db/**",
+                  "drizzle-orm",
+                  "drizzle-orm/**"
                 ],
-                "message": "Plugins should not import Prisma directly. Prefer domain APIs from `#/core/*`, `ctx.plugin` for PluginData, or namespaced settings helpers — not raw `ctx.db`."
+                "message": "Plugins should not query the database directly. Prefer domain APIs from `#/core/*`, `ctx.plugin` for PluginData, or namespaced settings helpers — not raw `ctx.db`."
               },
               {
                 "group": [

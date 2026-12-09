@@ -1,12 +1,15 @@
 // app/core/reporting/export-metrics.server.js
 // Scheduled export health metrics for reporting.
 
-import prisma from '#/libs/prisma.server.js';
+import { and, count, eq } from 'drizzle-orm';
+
+import db from '#/libs/db/index.server.js';
+import { ExportRun, ScheduledExport } from '#/libs/db/schema/index.server.js';
 import {
   DEFAULT_REPORT_LIMIT,
   MAX_REPORT_LIMIT,
+  inRange,
   parseDateRange,
-  buildCreatedAtFilter,
 } from '#/core/reporting/shared.server.js';
 
 /**
@@ -32,21 +35,25 @@ import {
  */
 export async function getExportMetrics(params = {}) {
   const range = parseDateRange(params);
-  const dateFilter = buildCreatedAtFilter(range);
   const limit = Math.min(
     Math.max(Number(params.limit) || DEFAULT_REPORT_LIMIT, 1),
     MAX_REPORT_LIMIT
   );
 
   const [grouped, recentRuns, total, failed] = await Promise.all([
-    prisma.scheduledExport.groupBy({
-      by: ['exportType', 'schedule'],
-      _count: { _all: true },
-    }),
-    prisma.exportRun.findMany({
-      take: limit,
+    db
+      .select({
+        exportType: ScheduledExport.exportType,
+        schedule: ScheduledExport.schedule,
+        count: count(),
+      })
+      .from(ScheduledExport)
+      .groupBy(ScheduledExport.exportType, ScheduledExport.schedule)
+      .orderBy(ScheduledExport.exportType, ScheduledExport.schedule),
+    db.query.exportRun.findMany({
+      limit,
       orderBy: { createdAt: 'desc' },
-      select: {
+      columns: {
         id: true,
         scheduledExportId: true,
         exportType: true,
@@ -58,10 +65,11 @@ export async function getExportMetrics(params = {}) {
         fileContent: true,
       },
     }),
-    prisma.exportRun.count({ where: { createdAt: dateFilter } }),
-    prisma.exportRun.count({
-      where: { createdAt: dateFilter, status: 'failed' },
-    }),
+    db.$count(ExportRun, inRange(ExportRun.createdAt, range)),
+    db.$count(
+      ExportRun,
+      and(inRange(ExportRun.createdAt, range), eq(ExportRun.status, 'failed'))
+    ),
   ]);
 
   return {
@@ -69,11 +77,7 @@ export async function getExportMetrics(params = {}) {
       start: range.start.toISOString(),
       end: range.end.toISOString(),
     },
-    schedules: grouped.map((row) => ({
-      exportType: row.exportType,
-      schedule: row.schedule,
-      count: row._count._all,
-    })),
+    schedules: grouped,
     recentRuns: recentRuns.map((run) => ({
       id: run.id,
       scheduledExportId: run.scheduledExportId,

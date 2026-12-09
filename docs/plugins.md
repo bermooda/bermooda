@@ -129,7 +129,7 @@ Discovery merges `package.json` identity with this runtime export before registr
 Inside a plugin package (`app/plugins/<slug>/`):
 
 - Import **sibling plugin modules** with **relative** paths (for example `./provider/index.server`, `../data/index.server`, `./package.json`).
-- Import **core app modules** with the `#/…` alias (for example `#/core/plugins/index.server`, `#/utils/logger.server`, `#/libs/prisma.server`).
+- Import **core app modules** with the `#/…` alias (for example `#/core/plugins/index.server`, `#/utils/logger.server`).
 - Outside plugins, the core app and routes continue to load plugins via `#/plugins/<slug>/…`.
 
 Oxlint enforces the sibling-import rule with `no-restricted-imports` on `app/plugins/**`.
@@ -177,7 +177,7 @@ const hooks = defineHooks({
 
 **Throws:** `Error` if any handler is not a function.
 
-Hook handlers receive the event payload as their only argument. They do not receive `ctx` — if a handler needs access to Prisma or other services it must import them directly (see [sample plugin](#sample-plugin-walkthrough) for a concrete example).
+Hook handlers receive the event payload as their only argument. They do not receive `ctx` — if a handler needs access to core services it must import them directly (see [sample plugin](#sample-plugin-walkthrough) for a concrete example).
 
 ---
 
@@ -432,7 +432,7 @@ Resolves a storefront route descriptor for a plugin folder slug using the splat 
 
 ```js
 {
-  db,          // Prisma client — deprecated escape hatch; prefer domain APIs
+  db,          // Drizzle database — deprecated escape hatch; prefer domain APIs
   settings,    // get/set (global) + getPluginSetting/setPluginSetting (namespaced)
   plugin,      // namespaced PluginData store — prefer this for KV state
   logger,      // Pino logger scoped to this plugin
@@ -446,16 +446,16 @@ Resolves a storefront route descriptor for a plugin folder slug using the splat 
 
 - Prefer `ctx.plugin` (`PluginData`) for plugin-owned state.
 - Prefer `ctx.settings.getPluginSetting` / `setPluginSetting` or package-driven helpers in `#/core/plugins/settings.server` (`loadPluginSettings`, `getPluginSettingValue`, `getPluginSettingSecret`) over unnamespaced `ctx.settings.get/set`.
-- Prefer domain APIs in `app/core/*` over raw Prisma.
-- Avoid `ctx.db` except as a last resort (see below). Oxlint also blocks direct `#/libs/prisma*` imports inside `app/plugins/**`.
+- Prefer domain APIs in `app/core/*` over raw database queries.
+- Avoid `ctx.db` except as a last resort (see below). Oxlint also blocks direct `#/libs/db` and `drizzle-orm` imports inside `app/plugins/**`.
 
 ### `ctx.db`
 
-The Prisma client instance. This is a **deprecated escape hatch** — prefer domain APIs in `app/core/*` and namespaced `ctx.plugin` storage. Raw Prisma access bypasses domain invariants (stock, totals, fulfillment status, etc.) and can leave the shop inconsistent.
+The app's Drizzle database (`db` from `#/libs/db/index.server.js`; [database.md](database.md)). This is a **deprecated escape hatch** — prefer domain APIs in `app/core/*` and namespaced `ctx.plugin` storage. Raw database access bypasses domain invariants (stock, totals, fulfillment status, etc.) and can leave the shop inconsistent.
 
-Use `ctx.db` only when no domain API covers the read/write you need (for example ad-hoc reporting queries). Do not mutate orders, inventory, or payments through Prisma directly.
+Use `ctx.db` only when no domain API covers the read/write you need (for example ad-hoc reporting queries). Do not mutate orders, inventory, or payments through `ctx.db` directly. Read with relational queries (`ctx.db.query.order.findMany({ where, with })`).
 
-In v1, plugins cannot define their own Prisma models. All plugin-specific persistence must go through `ctx.plugin` (see [Plugin Data Storage](#plugin-data-storage)).
+In v1, plugins cannot define their own tables. All plugin-specific persistence must go through `ctx.plugin` (see [Plugin Data Storage](#plugin-data-storage)).
 
 ---
 
@@ -695,7 +695,7 @@ await ctx.plugin.set('events', updated);
 await ctx.plugin.delete('config');
 ```
 
-In v1, `PluginData` is the only storage mechanism plugins have. Plugins cannot define custom Prisma models. If you need relational storage or more complex queries, you must serialize your data structures into the `value` column.
+In v1, `PluginData` is the only storage mechanism plugins have. Plugins cannot define custom tables. If you need relational storage or more complex queries, you must serialize your data structures into the `value` column.
 
 ---
 
@@ -725,7 +725,7 @@ Paths may use `:param` segments and a trailing `*` splat (captured as `params.sp
 Example routes file (`admin/routes/index.server.js`):
 
 ```js
-import prisma from '#/libs/prisma.server';
+import { readPluginData } from '#/core/plugins/data/index.server';
 
 import { MyAdminPage } from '../my-admin-page';
 
@@ -734,8 +734,7 @@ export const routes = [
     path: '',
     Component: MyAdminPage,
     async loader() {
-      const data = await prisma.pluginData.findUnique({/* ... */});
-      return { items: data ? JSON.parse(data.value) : [] };
+      return { items: await readPluginData('my-plugin', 'items', []) };
     },
     async action({ request }) {
       const formData = await request.formData();
@@ -958,7 +957,7 @@ import { defineHooks, definePlugin } from '#/core/plugins/index.server';
 export const pluginManifest = definePlugin({
   hooks: defineHooks({
     'order.created': async (payload) => {
-      // Handle the event. Import Prisma or helpers directly — no ctx.
+      // Handle the event. Import core helpers directly — no ctx.
     },
   }),
 });

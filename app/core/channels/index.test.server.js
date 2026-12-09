@@ -4,41 +4,32 @@ import { beforeEach, describe, it } from 'node:test';
 
 import { expect } from 'remix/assert';
 
-import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+import {
+  ChannelPriceOverride,
+  ChannelProduct,
+  SalesChannel,
+} from '#/libs/db/schema/index.server.js';
 
-await mockModule('#/libs/prisma.server.js', {
-  default: {
-    salesChannel: {
-      findUnique: fn(),
-      findFirst: fn(),
-      findMany: fn(),
-      create: fn(),
-      update: fn(),
-      updateMany: fn(),
-      count: fn(),
-    },
-    channelProduct: { findUnique: fn(), upsert: fn() },
-    product: { findUnique: fn(), findMany: fn() },
-    channelPriceOverride: {
-      findUnique: fn(),
-      upsert: fn(),
-      findMany: fn(),
-    },
-  },
-});
+import { db, resetDatabase } from '#/test/helpers/db.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+import {
+  insertProduct,
+  insertRow,
+  insertVariant,
+} from '#/test/helpers/rows.js';
 
 await mockModule('#/core/settings/index.server.js', {
   getEnabledCurrencies: fn().mockResolvedValue(['USD', 'EUR']),
   getEnabledLocales: fn().mockResolvedValue(['en', 'de']),
 });
 
-const { default: prisma } = await import('#/libs/prisma.server.js');
 const {
   __resetChannelCache,
   applyChannelPricesToProducts,
   buildChannelPublishedWhere,
   createChannel,
   getChannel,
+  getDefaultChannel,
   isProductPublishedOnChannel,
   listChannels,
   normalizeChannelHandle,
@@ -48,13 +39,22 @@ const {
   resolveChannelFromRequest,
   serializeChannel,
   setChannelPriceOverride,
+  setChannelProductPublished,
+  updateChannel,
   validateChannelHandle,
 } = await import('#/core/channels/index.server.js');
 
-beforeEach(() => {
+beforeEach(async () => {
+  await resetDatabase();
   clearAllMocks();
   __resetChannelCache();
 });
+
+/** @param {Partial<typeof SalesChannel.$inferInsert>} [values] */
+function insertChannel(values = {}) {
+  const handle = values.handle ?? crypto.randomUUID().slice(0, 8);
+  return insertRow(SalesChannel, { name: handle, handle, ...values });
+}
 
 describe('channels', () => {
   it('parseChannelListParams clamps page and limit', () => {
@@ -122,22 +122,27 @@ describe('channels', () => {
     });
   });
 
-  it('resolveChannelFromRequest matches domain', async () => {
-    const channel = { id: 'ch1', handle: 'eu', active: true };
-    prisma.salesChannel.findFirst.mockResolvedValueOnce(channel);
+  it('resolveChannelFromRequest matches an active domain, else the default', async () => {
+    const eu = await insertChannel({ handle: 'eu', domain: 'eu.example.com' });
+    await insertChannel({
+      handle: 'old',
+      domain: 'old.example.com',
+      active: false,
+    });
 
-    const result = await resolveChannelFromRequest(
+    const byDomain = await resolveChannelFromRequest(
       new Request('https://eu.example.com/products')
     );
-    expect(result).toEqual(channel);
-    expect(prisma.salesChannel.findFirst).toHaveBeenCalledWith({
-      where: { domain: 'eu.example.com', active: true },
-    });
+    const fallback = await resolveChannelFromRequest(
+      new Request('https://old.example.com/')
+    );
+
+    expect(byDomain.id).toBe(eu.id);
+    expect(fallback).toMatchObject({ handle: 'default', isDefault: true });
   });
 
-  it('resolveChannelFromRequest queries once per request', async () => {
-    const channel = { id: 'ch2', handle: 'de', active: true };
-    prisma.salesChannel.findFirst.mockResolvedValueOnce(channel);
+  it('resolveChannelFromRequest answers once per request', async () => {
+    await insertChannel({ handle: 'de', domain: 'de.example.com' });
     const request = new Request('https://de.example.com/');
 
     const [first, second] = await Promise.all([
@@ -145,39 +150,43 @@ describe('channels', () => {
       resolveChannelFromRequest(request),
     ]);
 
-    expect(first).toBe(channel);
-    expect(second).toBe(channel);
-    expect(prisma.salesChannel.findFirst).toHaveBeenCalledTimes(1);
+    expect(first).toBe(second);
+    expect(first.handle).toBe('de');
+  });
+
+  it('getDefaultChannel seeds the default channel once', async () => {
+    const first = await getDefaultChannel();
+    __resetChannelCache();
+    const second = await getDefaultChannel();
+
+    expect(second.id).toBe(first.id);
+    expect(await db.$count(SalesChannel)).toBe(1);
   });
 
   it('getChannel throws when missing', async () => {
-    prisma.salesChannel.findUnique.mockResolvedValue(null);
     await expect(getChannel('missing')).rejects.toMatchObject({
       code: 'CHANNEL_NOT_FOUND',
     });
   });
 
-  it('listChannels returns paginated payload', async () => {
-    prisma.salesChannel.findMany.mockResolvedValue([{ id: 'ch1' }]);
-    prisma.salesChannel.count.mockResolvedValue(1);
-
-    await expect(listChannels({ page: 2, limit: 10 })).resolves.toEqual({
-      channels: [{ id: 'ch1' }],
-      total: 1,
-      page: 2,
-      limit: 10,
-    });
-  });
-
-  it('createChannel clears other defaults when creating default channel', async () => {
-    prisma.salesChannel.updateMany.mockResolvedValue({ count: 1 });
-    prisma.salesChannel.create.mockResolvedValue({
-      id: 'ch2',
-      handle: 'eu',
+  it('listChannels returns paginated payload, default first', async () => {
+    await insertChannel({ name: 'A', handle: 'a' });
+    const main = await insertChannel({
+      name: 'Z',
+      handle: 'z',
       isDefault: true,
     });
 
-    await createChannel({
+    const result = await listChannels({ page: 1, limit: 1 });
+
+    expect(result).toMatchObject({ total: 2, page: 1, limit: 1 });
+    expect(result.channels.map((c) => c.id)).toEqual([main.id]);
+  });
+
+  it('createChannel clears other defaults when creating default channel', async () => {
+    const old = await insertChannel({ handle: 'old', isDefault: true });
+
+    const channel = await createChannel({
       name: 'EU Store',
       handle: 'eu',
       currency: 'EUR',
@@ -185,29 +194,55 @@ describe('channels', () => {
       isDefault: true,
     });
 
-    expect(prisma.salesChannel.updateMany).toHaveBeenCalledWith({
-      where: { isDefault: true },
-      data: { isDefault: false },
-    });
+    expect(channel).toMatchObject({ handle: 'eu', isDefault: true });
+    expect((await getChannel(old.id)).isDefault).toBe(false);
   });
 
-  it('isProductPublishedOnChannel respects override', async () => {
-    prisma.channelProduct.findUnique.mockResolvedValue({
-      published: false,
-    });
+  it('createChannel and updateChannel report handle conflicts', async () => {
+    await insertChannel({ handle: 'eu' });
+    const other = await insertChannel({ handle: 'us' });
 
-    const published = await isProductPublishedOnChannel('p1', 'ch1');
-    expect(published).toBe(false);
+    await expect(
+      createChannel({
+        name: 'EU',
+        handle: 'eu',
+        currency: 'EUR',
+        locale: 'de',
+      })
+    ).rejects.toMatchObject({ code: 'CHANNEL_CONFLICT' });
+    await expect(
+      updateChannel(other.id, { handle: 'eu' })
+    ).rejects.toMatchObject({ code: 'CHANNEL_CONFLICT' });
   });
 
-  it('isProductPublishedOnChannel falls back to product publishedAt', async () => {
-    prisma.channelProduct.findUnique.mockResolvedValue(null);
-    prisma.product.findUnique.mockResolvedValue({
-      publishedAt: new Date(),
+  it('updateChannel moves the default flag', async () => {
+    const first = await insertChannel({ isDefault: true });
+    const second = await insertChannel();
+
+    const updated = await updateChannel(second.id, {
+      isDefault: true,
+      name: 'Main',
     });
 
-    const published = await isProductPublishedOnChannel('p1', 'ch1');
-    expect(published).toBe(true);
+    expect(updated).toMatchObject({ isDefault: true, name: 'Main' });
+    expect((await getChannel(first.id)).isDefault).toBe(false);
+  });
+
+  it('isProductPublishedOnChannel respects override, else product publishedAt', async () => {
+    const channel = await insertChannel();
+    const published = await insertProduct({ publishedAt: new Date() });
+    const hidden = await insertProduct({ publishedAt: new Date() });
+    const draft = await insertProduct();
+    await setChannelProductPublished(channel.id, hidden.id, false);
+    await setChannelProductPublished(channel.id, draft.id, true);
+
+    expect(await isProductPublishedOnChannel(published.id, channel.id)).toBe(
+      true
+    );
+    expect(await isProductPublishedOnChannel(hidden.id, channel.id)).toBe(
+      false
+    );
+    expect(await isProductPublishedOnChannel(draft.id, channel.id)).toBe(true);
   });
 
   it('buildChannelPublishedWhere returns empty object without channelId', () => {
@@ -215,44 +250,72 @@ describe('channels', () => {
     expect(buildChannelPublishedWhere('')).toEqual({});
   });
 
-  it('buildChannelPublishedWhere includes override and fallback branches', () => {
-    expect(buildChannelPublishedWhere('ch1')).toEqual({
-      OR: [
-        { channelProducts: { some: { channelId: 'ch1', published: true } } },
-        {
-          AND: [
-            { NOT: { channelProducts: { some: { channelId: 'ch1' } } } },
-            { publishedAt: { not: null } },
-          ],
-        },
-      ],
+  it('buildChannelPublishedWhere selects the products visible on the channel', async () => {
+    const channel = await insertChannel();
+    const other = await insertChannel();
+    const published = await insertProduct({ publishedAt: new Date() });
+    const hidden = await insertProduct({ publishedAt: new Date() });
+    const draftOn = await insertProduct();
+    await insertProduct();
+    const hiddenElsewhere = await insertProduct({ publishedAt: new Date() });
+    await insertRow(ChannelProduct, {
+      channelId: channel.id,
+      productId: hidden.id,
+      published: false,
     });
+    await insertRow(ChannelProduct, {
+      channelId: channel.id,
+      productId: draftOn.id,
+      published: true,
+    });
+    await insertRow(ChannelProduct, {
+      channelId: other.id,
+      productId: hiddenElsewhere.id,
+      published: false,
+    });
+
+    const rows = await db.query.product.findMany({
+      where: buildChannelPublishedWhere(channel.id),
+      columns: { id: true },
+    });
+
+    expect(rows.map((row) => row.id).sort()).toEqual(
+      [published.id, draftOn.id, hiddenElsewhere.id].sort()
+    );
   });
 
   it('applyChannelPricesToProducts replaces variant prices', async () => {
-    prisma.channelPriceOverride.findMany.mockResolvedValue([
-      { variantId: 'v1', priceCents: 1999 },
-    ]);
+    const channel = await insertChannel();
+    const variant = await insertVariant();
+    await insertRow(ChannelPriceOverride, {
+      channelId: channel.id,
+      variantId: variant.id,
+      currency: 'USD',
+      priceCents: 1999,
+    });
 
     const products = [
       {
-        id: 'p1',
+        id: variant.productId,
         variants: [
-          {
-            id: 'v1',
-            prices: [{ currency: 'USD', priceCents: 2500 }],
-          },
+          { id: variant.id, prices: [{ currency: 'USD', priceCents: 2500 }] },
         ],
       },
     ];
 
-    const result = await applyChannelPricesToProducts(products, 'ch1', 'USD');
+    const result = await applyChannelPricesToProducts(
+      products,
+      channel.id,
+      'USD'
+    );
     expect(result[0].variants[0].prices[0].priceCents).toBe(1999);
+    expect(
+      (await applyChannelPricesToProducts(products, channel.id, 'EUR'))[0]
+        .variants[0].prices[0].priceCents
+    ).toBe(2500);
   });
 
-  it('setChannelPriceOverride validates channel exists', async () => {
-    prisma.salesChannel.findUnique.mockResolvedValue(null);
-
+  it('setChannelPriceOverride validates channel exists, then upserts', async () => {
     await expect(
       setChannelPriceOverride({
         channelId: 'missing',
@@ -261,6 +324,22 @@ describe('channels', () => {
         priceCents: 1000,
       })
     ).rejects.toMatchObject({ code: 'CHANNEL_NOT_FOUND' });
+
+    const channel = await insertChannel();
+    const variant = await insertVariant();
+    const input = {
+      channelId: channel.id,
+      variantId: variant.id,
+      currency: 'USD',
+    };
+    await setChannelPriceOverride({ ...input, priceCents: 1000 });
+    const updated = await setChannelPriceOverride({
+      ...input,
+      priceCents: 900,
+    });
+
+    expect(updated.priceCents).toBe(900);
+    expect(await db.$count(ChannelPriceOverride)).toBe(1);
   });
 
   it('parseSetChannelPriceOverrideInput rejects invalid price', async () => {
