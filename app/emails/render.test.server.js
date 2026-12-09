@@ -4,31 +4,48 @@
 // clients are unforgiving, so a template change shows up as a reviewable diff
 // of what is sent, whichever renderer produced it.
 
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-
-import { renderEmail } from '#/emails/render.server.js';
-import AbandonedCartEmail from '#/emails/shop/abandoned-cart.jsx';
-import BackInStockEmail from '#/emails/shop/back-in-stock.jsx';
-import CustomerWelcomeEmail from '#/emails/shop/customer-welcome.jsx';
-import OrderConfirmationEmail from '#/emails/shop/order-confirmation.jsx';
-import OrderDeliveredEmail from '#/emails/shop/order-delivered.jsx';
-import OrderRefundedEmail from '#/emails/shop/order-refunded.jsx';
-import OrderShippedEmail from '#/emails/shop/order-shipped.jsx';
-import PasswordResetAdminEmail from '#/emails/shop/password-reset-admin.jsx';
-import PasswordResetCustomerEmail from '#/emails/shop/password-reset-customer.jsx';
-import ReturnReceivedEmail from '#/emails/shop/return-received.jsx';
-import StaffInviteEmail from '#/emails/shop/staff-invite.jsx';
-import ResetPasswordTemplate from '#/emails/templates/reset-password.server.jsx';
-import TwoFactorOtpTemplate from '#/emails/templates/two-factor-otp.server.jsx';
-import VerifyEmailTemplate from '#/emails/templates/verify-email.server.jsx';
-import WelcomeEmail from '#/emails/templates/welcome.server.jsx';
+import { after, before, describe, it, mock } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import { htmlTree } from '#/test/helpers/html-tree.js';
+import { mockModule } from '#/test/helpers/mock.js';
 
-vi.mock('#/libs/config/index.js', () => ({
+await mockModule('#/libs/config/index.js', {
   default: { baseUrl: 'https://shop.example' },
   PLATFORM_NAME: 'bermooda',
-}));
+});
+
+const { renderEmail } = await import('#/emails/render.server.js');
+const { default: AbandonedCartEmail } =
+  await import('#/emails/shop/abandoned-cart.jsx');
+const { default: BackInStockEmail } =
+  await import('#/emails/shop/back-in-stock.jsx');
+const { default: CustomerWelcomeEmail } =
+  await import('#/emails/shop/customer-welcome.jsx');
+const { default: OrderConfirmationEmail } =
+  await import('#/emails/shop/order-confirmation.jsx');
+const { default: OrderDeliveredEmail } =
+  await import('#/emails/shop/order-delivered.jsx');
+const { default: OrderRefundedEmail } =
+  await import('#/emails/shop/order-refunded.jsx');
+const { default: OrderShippedEmail } =
+  await import('#/emails/shop/order-shipped.jsx');
+const { default: PasswordResetAdminEmail } =
+  await import('#/emails/shop/password-reset-admin.jsx');
+const { default: PasswordResetCustomerEmail } =
+  await import('#/emails/shop/password-reset-customer.jsx');
+const { default: ReturnReceivedEmail } =
+  await import('#/emails/shop/return-received.jsx');
+const { default: StaffInviteEmail } =
+  await import('#/emails/shop/staff-invite.jsx');
+const { default: ResetPasswordTemplate } =
+  await import('#/emails/templates/reset-password.server.jsx');
+const { default: TwoFactorOtpTemplate } =
+  await import('#/emails/templates/two-factor-otp.server.jsx');
+const { default: VerifyEmailTemplate } =
+  await import('#/emails/templates/verify-email.server.jsx');
+const { default: WelcomeEmail } =
+  await import('#/emails/templates/welcome.server.jsx');
 
 const lines = [
   { title: 'Linen shirt', quantity: 2, priceCents: 4500, totalCents: 9000 },
@@ -156,19 +173,26 @@ const FIXTURES = [
 ];
 
 describe('email templates', () => {
-  beforeAll(() => {
+  before(() => {
     // The footer prints the current year.
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2026-06-15T12:00:00Z'));
+    mock.timers.enable({
+      apis: ['Date'],
+      now: new Date('2026-06-15T12:00:00Z'),
+    });
   });
-  afterAll(() => {
-    vi.useRealTimers();
+  after(() => {
+    mock.timers.reset();
   });
 
-  it.each(FIXTURES)('renders %s', async (name, Template, props) => {
-    const html = await renderEmail(Template, props);
-    await expect(htmlTree(html)).toMatchFileSnapshot(
-      `./__snapshots__/${name}.txt`
-    );
-  });
+  for (const [name, Template, props] of FIXTURES) {
+    it(`renders ${name}`, async (t) => {
+      const html = await renderEmail(Template, props);
+      // Update with `npm run test:node -- --test-update-snapshots`.
+      t.assert.fileSnapshot(
+        htmlTree(html),
+        fileURLToPath(new URL(`./__snapshots__/${name}.txt`, import.meta.url)),
+        { serializers: [(tree) => tree] }
+      );
+    });
+  }
 });
