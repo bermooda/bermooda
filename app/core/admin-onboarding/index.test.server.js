@@ -16,6 +16,7 @@ await mockModule(
   (() => {
     const tx = {
       user: { create: fn() },
+      account: { create: fn() },
       setting: { create: fn() },
     };
 
@@ -243,14 +244,17 @@ describe('createFirstAdmin', () => {
         name: 'Alice Admin',
         emailVerified: true,
         role: 'admin',
-        accounts: {
-          create: match.objectContaining({
-            accountId: 'alice@example.com',
-            providerId: 'credential',
-            password: 'hashed_password',
-          }),
-        },
       }),
+    });
+
+    // better-auth >= 1.7 signs in only when accountId is the user's id.
+    expectCalledWith(prisma._tx.account.create, {
+      data: {
+        userId: 'user_1',
+        accountId: 'user_1',
+        providerId: 'credential',
+        password: 'hashed_password',
+      },
     });
 
     expectCalledWith(prisma._tx.setting.create, {
@@ -267,7 +271,6 @@ describe('createFirstAdmin', () => {
 
     const call = prisma._tx.user.create.mock.calls[0].arguments[0];
     expect(call.data.email).toBe('alice@example.com');
-    expect(call.data.accounts.create.accountId).toBe('alice@example.com');
   });
 
   it('hashes the password with bcrypt cost 12', async () => {

@@ -191,13 +191,17 @@ export async function createFirstAdmin({
         name: name.trim(),
         emailVerified: true,
         role: 'admin',
-        accounts: {
-          create: {
-            accountId: normalizedEmail,
-            providerId: 'credential',
-            password: passwordHash,
-          },
-        },
+      },
+    });
+
+    // better-auth (>= 1.7) only signs in with a credential account whose
+    // `accountId` is the user's id.
+    await tx.account.create({
+      data: {
+        userId: user.id,
+        accountId: user.id,
+        providerId: 'credential',
+        password: passwordHash,
       },
     });
 

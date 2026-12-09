@@ -184,7 +184,9 @@ async function main() {
   });
 
   // Keep credential password in sync on re-seed / CLI re-bootstrap.
-  // Handle orphaned Account rows (unique on providerId+accountId) from prior DBs.
+  // Handle orphaned Account rows (unique on providerId+accountId) from prior
+  // DBs, which used the email as accountId. better-auth (>= 1.7) signs in only
+  // when a credential account's accountId is the user's id.
   const credential = await prisma.account.findFirst({
     where: {
       OR: [
@@ -198,7 +200,7 @@ async function main() {
       where: { id: credential.id },
       data: {
         userId: admin.id,
-        accountId: adminEmail,
+        accountId: admin.id,
         password: passwordHash,
       },
     });
@@ -206,7 +208,7 @@ async function main() {
     await prisma.account.create({
       data: {
         userId: admin.id,
-        accountId: adminEmail,
+        accountId: admin.id,
         providerId: 'credential',
         password: passwordHash,
       },

@@ -74,16 +74,17 @@ export async function seedCustomers(prisma) {
       },
     });
     if (credential) {
+      // better-auth (>= 1.7) signs in only when accountId is the customer's id.
       await prisma.customerAccount.update({
         where: { id: credential.id },
-        data: { password: passwordHash },
+        data: { accountId: customer.id, password: passwordHash },
       });
     } else {
       await prisma.customerAccount.create({
         data: {
           id: `seed-cust-acct-${String(index).padStart(2, '0')}`,
           customerId: customer.id,
-          accountId: email,
+          accountId: customer.id,
           providerId: 'credential',
           password: passwordHash,
         },

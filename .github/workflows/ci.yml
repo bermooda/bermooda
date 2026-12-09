@@ -21,6 +21,18 @@ jobs:
       - run: npm run lint
       - run: npm run check:i18n
 
+  audit:
+    name: Audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # Reads package-lock.json; no install needed. Fails on high or critical
+      # advisories in production dependencies.
+      - run: npm audit --omit=dev --audit-level=high
+
   build:
     name: Build
     runs-on: ubuntu-latest
