@@ -33,8 +33,13 @@ export function parseSqliteDate(value) {
 
 const datetime = customType({
   dataType: () => 'DATETIME',
-  /** @param {Date} value */
-  toDriver: (value) => value.toISOString().replace('Z', '+00:00'),
+  // Like Prisma, takes an ISO string or epoch milliseconds as well as a Date
+  // (request bodies pass dates as strings), and stores the normalized form.
+  /** @param {Date | string | number} value */
+  toDriver: (value) =>
+    (value instanceof Date ? value : new Date(value))
+      .toISOString()
+      .replace('Z', '+00:00'),
   fromDriver: (value) =>
     parseSqliteDate(/** @type {string | number} */ (value)),
   fromJson: (value) => parseSqliteDate(/** @type {string | number} */ (value)),

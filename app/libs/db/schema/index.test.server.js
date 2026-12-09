@@ -50,6 +50,22 @@ describe('schema columns', () => {
     expect(found?.variants[0].inventoryTracked).toBe(false);
     expect(found?.variants[0].createdAt instanceof Date).toBe(true);
   });
+
+  it('takes ISO strings for dates, as Prisma did', async () => {
+    const [product] = await db
+      .insert(Product)
+      .values({ publishedAt: /** @type {any} */ ('2026-03-04T05:06:07.089Z') })
+      .returning();
+    expect(product.publishedAt?.toISOString()).toBe('2026-03-04T05:06:07.089Z');
+
+    const found = await db.query.product.findFirst({
+      where: {
+        id: product.id,
+        publishedAt: { gte: new Date('2026-03-04T05:06:07.000Z') },
+      },
+    });
+    expect(found?.id).toBe(product.id);
+  });
 });
 
 describe('parseSqliteDate', () => {
