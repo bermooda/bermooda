@@ -1,114 +1,141 @@
 // app/core/inventory/locations/index.server.js
 // Location helpers and inventory-level sync for W7 multi-location inventory.
 
-import prisma from '#/libs/prisma.server.js';
+import { eq, sql } from 'drizzle-orm';
+
+import { oneRow } from '#/libs/db/errors/index.server.js';
+import db from '#/libs/db/index.server.js';
+import {
+  InventoryLevel,
+  Location,
+  ProductVariant,
+} from '#/libs/db/schema/index.server.js';
+
+/**
+ * Default location first (Prisma's `orderBy: { location: { isDefault:
+ * 'desc' } }`), keeping the order of the rest.
+ *
+ * @template {{ location: { isDefault: boolean } }} T
+ * @param {T[]} levels
+ * @returns {T[]}
+ */
+function defaultLocationFirst(levels) {
+  return levels.sort(
+    (a, b) => Number(b.location.isDefault) - Number(a.location.isDefault)
+  );
+}
 
 const DEFAULT_LOCATION_CODE = 'default';
 
 /**
  * Ensure a default warehouse location exists.
- * @param {import('@prisma/client').Prisma.TransactionClient} [client]
+ * @param {import('#/libs/db/index.server.js').DatabaseOrTransaction} [client]
  */
-export async function ensureDefaultLocation(client = prisma) {
-  const existing = await client.location.findFirst({
+export async function ensureDefaultLocation(client = db) {
+  const existing = await client.query.location.findFirst({
     where: { isDefault: true },
   });
   if (existing) return existing;
 
-  return client.location.create({
-    data: {
+  const [location] = await client
+    .insert(Location)
+    .values({
       name: 'Default Warehouse',
       code: DEFAULT_LOCATION_CODE,
       isDefault: true,
       active: true,
-    },
-  });
+    })
+    .returning();
+  return location;
 }
 
 /**
  * Backfill InventoryLevel rows from legacy inventoryCount for a variant.
  * @param {string} variantId
- * @param {import('@prisma/client').Prisma.TransactionClient} [client]
+ * @param {import('#/libs/db/index.server.js').DatabaseOrTransaction} [client]
  */
-export async function ensureVariantInventoryLevel(variantId, client = prisma) {
+export async function ensureVariantInventoryLevel(variantId, client = db) {
   const location = await ensureDefaultLocation(client);
-  const existing = await client.inventoryLevel.findUnique({
-    where: {
-      variantId_locationId: { variantId, locationId: location.id },
-    },
+  const existing = await client.query.inventoryLevel.findFirst({
+    where: { variantId, locationId: location.id },
   });
   if (existing) return existing;
 
-  const variant = await client.productVariant.findUnique({
+  const variant = await client.query.productVariant.findFirst({
     where: { id: variantId },
-    select: { inventoryCount: true },
+    columns: { inventoryCount: true },
   });
   if (!variant) return null;
 
-  return client.inventoryLevel.create({
-    data: {
+  const [level] = await client
+    .insert(InventoryLevel)
+    .values({
       variantId,
       locationId: location.id,
       quantity: variant.inventoryCount,
-    },
-  });
+    })
+    .returning();
+  return level;
 }
 
 /**
  * Sum location quantities and sync ProductVariant.inventoryCount.
  * @param {string} variantId
- * @param {import('@prisma/client').Prisma.TransactionClient} client
+ * @param {import('#/libs/db/index.server.js').DatabaseOrTransaction} client
  */
 export async function syncVariantInventoryCount(variantId, client) {
-  const levels = await client.inventoryLevel.findMany({
+  const levels = await client.query.inventoryLevel.findMany({
     where: { variantId },
-    select: { quantity: true },
+    columns: { quantity: true },
   });
   const total = levels.reduce((sum, row) => sum + row.quantity, 0);
-  await client.productVariant.update({
-    where: { id: variantId },
-    data: { inventoryCount: total },
-  });
+  oneRow(
+    await client
+      .update(ProductVariant)
+      .set({ inventoryCount: total })
+      .where(eq(ProductVariant.id, variantId))
+      .returning({ id: ProductVariant.id })
+  );
   return total;
 }
 
 /**
  * Total available quantity across active locations.
  * @param {string} variantId
- * @param {import('@prisma/client').Prisma.TransactionClient} [client]
+ * @param {import('#/libs/db/index.server.js').DatabaseOrTransaction} [client]
  */
-export async function getTotalAvailableQuantity(variantId, client = prisma) {
-  const levels = await client.inventoryLevel.findMany({
+export async function getTotalAvailableQuantity(variantId, client = db) {
+  const levels = await client.query.inventoryLevel.findMany({
     where: {
       variantId,
       location: { active: true },
     },
-    select: { quantity: true },
+    columns: { quantity: true },
   });
 
   if (levels.length > 0) {
     return levels.reduce((sum, row) => sum + row.quantity, 0);
   }
 
-  const variant = await client.productVariant.findUnique({
+  const variant = await client.query.productVariant.findFirst({
     where: { id: variantId },
-    select: { inventoryCount: true },
+    columns: { inventoryCount: true },
   });
   return variant?.inventoryCount ?? 0;
 }
 
 /**
  * Decrement stock from location levels (default location first).
- * @param {import('@prisma/client').Prisma.TransactionClient} client
+ * @param {import('#/libs/db/index.server.js').DatabaseOrTransaction} client
  * @param {string} variantId
  * @param {number} quantity
  */
 export async function decrementLocationLevels(client, variantId, quantity) {
   await ensureVariantInventoryLevel(variantId, client);
 
-  const levels = await client.inventoryLevel.findMany({
+  const levels = await client.query.inventoryLevel.findMany({
     where: { variantId, quantity: { gt: 0 } },
-    include: { location: true },
+    with: { location: true },
     orderBy: { quantity: 'desc' },
   });
 
@@ -126,10 +153,10 @@ export async function decrementLocationLevels(client, variantId, quantity) {
     const take = Math.min(level.quantity, remaining);
     if (take <= 0) continue;
 
-    await client.inventoryLevel.update({
-      where: { id: level.id },
-      data: { quantity: { decrement: take } },
-    });
+    await client
+      .update(InventoryLevel)
+      .set({ quantity: sql`${InventoryLevel.quantity} - ${take}` })
+      .where(eq(InventoryLevel.id, level.id));
     remaining -= take;
   }
 
@@ -147,24 +174,29 @@ export async function decrementLocationLevels(client, variantId, quantity) {
  * List all locations with inventory summary.
  */
 export async function listLocations() {
-  return prisma.location.findMany({
-    orderBy: [{ isDefault: 'desc' }, { name: 'asc' }],
-    include: {
-      _count: { select: { inventoryLevels: true } },
+  const locations = await db.query.location.findMany({
+    orderBy: { isDefault: 'desc', name: 'asc' },
+    extras: {
+      inventoryLevelCount: (location) =>
+        db.$count(InventoryLevel, eq(InventoryLevel.locationId, location.id)),
     },
   });
+  return locations.map(({ inventoryLevelCount, ...location }) => ({
+    ...location,
+    _count: { inventoryLevels: Number(inventoryLevelCount) },
+  }));
 }
 
 /**
  * List locations with nested inventory levels for the admin API.
  */
 export async function listLocationsWithInventory() {
-  return prisma.location.findMany({
+  return db.query.location.findMany({
     orderBy: { name: 'asc' },
-    include: {
+    with: {
       inventoryLevels: {
-        include: {
-          variant: { select: { id: true, sku: true, productId: true } },
+        with: {
+          variant: { columns: { id: true, sku: true, productId: true } },
         },
       },
     },
@@ -177,14 +209,16 @@ export async function listLocationsWithInventory() {
  * @param {{ name: string, code: string, allowsPickup?: boolean }} data
  */
 export async function createLocation({ name, code, allowsPickup = false }) {
-  return prisma.location.create({
-    data: {
+  const [location] = await db
+    .insert(Location)
+    .values({
       name,
       code,
       active: true,
       allowsPickup,
-    },
-  });
+    })
+    .returning();
+  return location;
 }
 
 /**
@@ -193,10 +227,10 @@ export async function createLocation({ name, code, allowsPickup = false }) {
  * @param {{ take?: number }} [options]
  */
 export async function listRecentVariantsForInventory({ take = 50 } = {}) {
-  return prisma.productVariant.findMany({
-    take,
+  return db.query.productVariant.findMany({
+    limit: take,
     orderBy: { updatedAt: 'desc' },
-    include: {
+    with: {
       product: true,
       prices: true,
     },
@@ -207,7 +241,7 @@ export async function listRecentVariantsForInventory({ take = 50 } = {}) {
  * List inventory levels for many variants in one query.
  *
  * @param {string[]} variantIds
- * @returns {Promise<Record<string, import('@prisma/client').InventoryLevel[]>>}
+ * @returns {Promise<Record<string, Array<typeof InventoryLevel.$inferSelect & { location: typeof Location.$inferSelect }>>>}
  */
 export async function listInventoryLevelsForVariants(variantIds) {
   if (variantIds.length === 0) return {};
@@ -216,11 +250,12 @@ export async function listInventoryLevelsForVariants(variantIds) {
     await ensureVariantInventoryLevel(variantId);
   }
 
-  const levels = await prisma.inventoryLevel.findMany({
-    where: { variantId: { in: variantIds } },
-    include: { location: true },
-    orderBy: { location: { isDefault: 'desc' } },
-  });
+  const levels = defaultLocationFirst(
+    await db.query.inventoryLevel.findMany({
+      where: { variantId: { in: variantIds } },
+      with: { location: true },
+    })
+  );
 
   const levelsByVariant = {};
   for (const level of levels) {
@@ -241,14 +276,15 @@ export async function setInventoryLevelQuantity(
   locationId,
   quantity
 ) {
-  return prisma.$transaction(async (tx) => {
-    const level = await tx.inventoryLevel.upsert({
-      where: {
-        variantId_locationId: { variantId, locationId },
-      },
-      create: { variantId, locationId, quantity },
-      update: { quantity },
-    });
+  return db.transaction(async (tx) => {
+    const [level] = await tx
+      .insert(InventoryLevel)
+      .values({ variantId, locationId, quantity })
+      .onConflictDoUpdate({
+        target: [InventoryLevel.variantId, InventoryLevel.locationId],
+        set: { quantity },
+      })
+      .returning();
     await syncVariantInventoryCount(variantId, tx);
     return level;
   });
@@ -270,16 +306,17 @@ export async function setDefaultLocationQuantity(variantId, quantity) {
  */
 export async function listVariantInventoryLevels(variantId) {
   await ensureVariantInventoryLevel(variantId);
-  return prisma.inventoryLevel.findMany({
-    where: { variantId },
-    include: { location: true },
-    orderBy: { location: { isDefault: 'desc' } },
-  });
+  return defaultLocationFirst(
+    await db.query.inventoryLevel.findMany({
+      where: { variantId },
+      with: { location: true },
+    })
+  );
 }
 
 /**
  * Increment stock at the default location.
- * @param {import('@prisma/client').Prisma.TransactionClient} client
+ * @param {import('#/libs/db/index.server.js').DatabaseOrTransaction} client
  * @param {string} variantId
  * @param {number} quantity
  * @returns {Promise<{ previousTotal: number, newTotal: number }>}
@@ -290,19 +327,13 @@ export async function incrementLocationLevels(client, variantId, quantity) {
 
   const previousTotal = await getTotalAvailableQuantity(variantId, client);
 
-  await client.inventoryLevel.upsert({
-    where: {
-      variantId_locationId: { variantId, locationId: location.id },
-    },
-    create: {
-      variantId,
-      locationId: location.id,
-      quantity,
-    },
-    update: {
-      quantity: { increment: quantity },
-    },
-  });
+  await client
+    .insert(InventoryLevel)
+    .values({ variantId, locationId: location.id, quantity })
+    .onConflictDoUpdate({
+      target: [InventoryLevel.variantId, InventoryLevel.locationId],
+      set: { quantity: sql`${InventoryLevel.quantity} + ${quantity}` },
+    });
 
   const newTotal = await syncVariantInventoryCount(variantId, client);
   return { previousTotal, newTotal };

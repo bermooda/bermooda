@@ -4,7 +4,7 @@
 /**
  * Filter inventory items to variants that exist and have inventory tracking enabled.
  *
- * @param {import('@prisma/client').Prisma.TransactionClient} client
+ * @param {import('#/libs/db/index.server.js').DatabaseOrTransaction} client
  * @param {Array<{ variantId: string, quantity: number }>} items
  * @returns {Promise<Array<{ variantId: string, quantity: number }>>}
  */
@@ -12,9 +12,9 @@ export async function filterTrackedInventoryItems(client, items) {
   if (items.length === 0) return [];
 
   const variantIds = [...new Set(items.map((item) => item.variantId))];
-  const variants = await client.productVariant.findMany({
+  const variants = await client.query.productVariant.findMany({
     where: { id: { in: variantIds } },
-    select: { id: true, inventoryTracked: true },
+    columns: { id: true, inventoryTracked: true },
   });
 
   const trackedIds = new Set(

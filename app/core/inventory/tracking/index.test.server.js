@@ -1,42 +1,31 @@
-// app/core/inventory/tracking.test.server.js
+// app/core/inventory/tracking/index.test.server.js
 
-import { describe, it } from 'node:test';
+import { beforeEach, describe, it } from 'node:test';
 
 import { expect } from 'remix/assert';
 
-import { fn, mockModule } from '#/test/helpers/mock.js';
+import { filterTrackedInventoryItems } from '#/core/inventory/tracking/index.server.js';
 
-await mockModule('#/libs/prisma.server.js', {
-  default: {
-    productVariant: {
-      findMany: fn(),
-    },
-  },
-});
+import { db, resetDatabase } from '#/test/helpers/db.js';
+import { insertVariant } from '#/test/helpers/rows.js';
 
-const { default: prisma } = await import('#/libs/prisma.server.js');
-const { filterTrackedInventoryItems } =
-  await import('#/core/inventory/tracking/index.server.js');
+beforeEach(resetDatabase);
 
 describe('filterTrackedInventoryItems', () => {
-  it('returns only tracked variants', async () => {
-    prisma.productVariant.findMany.mockResolvedValue([
-      { id: 'v-tracked', inventoryTracked: true },
-      { id: 'v-untracked', inventoryTracked: false },
-    ]);
+  it('returns only items of existing, tracked variants', async () => {
+    const tracked = await insertVariant({ inventoryTracked: true });
+    const untracked = await insertVariant({ inventoryTracked: false });
 
-    const result = await filterTrackedInventoryItems(prisma, [
-      { variantId: 'v-tracked', quantity: 2 },
-      { variantId: 'v-untracked', quantity: 1 },
+    const result = await filterTrackedInventoryItems(db, [
+      { variantId: tracked.id, quantity: 2 },
+      { variantId: untracked.id, quantity: 1 },
       { variantId: 'v-missing', quantity: 3 },
     ]);
 
-    expect(result).toEqual([{ variantId: 'v-tracked', quantity: 2 }]);
+    expect(result).toEqual([{ variantId: tracked.id, quantity: 2 }]);
   });
 
   it('returns an empty array when no items are provided', async () => {
-    const result = await filterTrackedInventoryItems(prisma, []);
-    expect(result).toEqual([]);
-    expect(prisma.productVariant.findMany).not.toHaveBeenCalled();
+    expect(await filterTrackedInventoryItems(db, [])).toEqual([]);
   });
 });

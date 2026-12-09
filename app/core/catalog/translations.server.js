@@ -1,6 +1,7 @@
 // Translation field helpers shared by catalog, content, and search.
 
-import prisma from '#/libs/prisma.server.js';
+import db from '#/libs/db/index.server.js';
+import { Translation } from '#/libs/db/schema/index.server.js';
 
 export function toTranslationMap(rows) {
   return Object.fromEntries(rows.map((r) => [r.field, r.value]));
@@ -17,17 +18,22 @@ export async function setTranslation(
   field,
   value
 ) {
-  await prisma.translation.upsert({
-    where: {
-      entityType_entityId_locale_field: { entityType, entityId, locale, field },
-    },
-    create: { entityType, entityId, locale, field, value },
-    update: { value },
-  });
+  await db
+    .insert(Translation)
+    .values({ entityType, entityId, locale, field, value })
+    .onConflictDoUpdate({
+      target: [
+        Translation.entityType,
+        Translation.entityId,
+        Translation.locale,
+        Translation.field,
+      ],
+      set: { value },
+    });
 }
 
 export async function getTranslations(entityType, entityId, locale) {
-  const rows = await prisma.translation.findMany({
+  const rows = await db.query.translation.findMany({
     where: { entityType, entityId, locale },
   });
   return toTranslationMap(rows);
@@ -51,13 +57,13 @@ export async function loadProductSlugMap(productIds, locale = 'en') {
   const uniqueIds = [...new Set(productIds.filter(Boolean))];
   if (uniqueIds.length === 0) return new Map();
 
-  const rows = await prisma.slug.findMany({
+  const rows = await db.query.slug.findMany({
     where: {
       entityType: 'product',
       entityId: { in: uniqueIds },
       locale,
     },
-    select: { entityId: true, slug: true },
+    columns: { entityId: true, slug: true },
   });
 
   return new Map(rows.map((row) => [row.entityId, row.slug]));
@@ -67,14 +73,14 @@ export async function loadProductTitleMap(productIds, locale = 'en') {
   const uniqueIds = [...new Set(productIds.filter(Boolean))];
   if (uniqueIds.length === 0) return new Map();
 
-  const rows = await prisma.translation.findMany({
+  const rows = await db.query.translation.findMany({
     where: {
       entityType: 'product',
       entityId: { in: uniqueIds },
       locale,
       field: 'title',
     },
-    select: { entityId: true, value: true },
+    columns: { entityId: true, value: true },
   });
 
   return new Map(rows.map((row) => [row.entityId, row.value]));
@@ -91,14 +97,14 @@ export async function loadCategoryTitleMap(categoryIds, locale = 'en') {
   const uniqueIds = [...new Set(categoryIds.filter(Boolean))];
   if (uniqueIds.length === 0) return new Map();
 
-  const rows = await prisma.translation.findMany({
+  const rows = await db.query.translation.findMany({
     where: {
       entityType: 'category',
       entityId: { in: uniqueIds },
       locale,
       field: 'title',
     },
-    select: { entityId: true, value: true },
+    columns: { entityId: true, value: true },
   });
 
   return new Map(rows.map((row) => [row.entityId, row.value]));
@@ -115,14 +121,14 @@ export async function loadPageTitleMap(pageIds, locale = 'en') {
   const uniqueIds = [...new Set(pageIds.filter(Boolean))];
   if (uniqueIds.length === 0) return new Map();
 
-  const rows = await prisma.translation.findMany({
+  const rows = await db.query.translation.findMany({
     where: {
       entityType: 'page',
       entityId: { in: uniqueIds },
       locale,
       field: 'title',
     },
-    select: { entityId: true, value: true },
+    columns: { entityId: true, value: true },
   });
 
   return new Map(rows.map((row) => [row.entityId, row.value]));
