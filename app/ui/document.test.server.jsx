@@ -1,5 +1,7 @@
+import { describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
 import { renderToString } from 'remix/component/server';
-import { describe, expect, it } from 'vitest';
 
 import { AppContext, createAppContextValue } from '#/ui/app-context.jsx';
 import { Document } from '#/ui/document.jsx';

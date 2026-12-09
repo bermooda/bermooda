@@ -1,6 +1,10 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
 
 import { getCookie, readCookie } from '#/utils/cookies/index.js';
+
+import { importFresh, stubEnv, unstubAllEnvs } from '#/test/helpers/mock.js';
 
 describe('getCookie', () => {
   it('matches the exact cookie name', () => {
@@ -36,14 +40,12 @@ describe('readCookie', () => {
 
 describe('serializeCookie', () => {
   afterEach(() => {
-    vi.unstubAllEnvs();
-    vi.resetModules();
+    unstubAllEnvs();
   });
 
   async function load(nodeEnv) {
-    vi.stubEnv('NODE_ENV', nodeEnv);
-    vi.resetModules();
-    return import('#/utils/cookies/index.server.js');
+    stubEnv('NODE_ENV', nodeEnv);
+    return importFresh('#/utils/cookies/index.server.js');
   }
 
   it('adds Secure outside development', async () => {

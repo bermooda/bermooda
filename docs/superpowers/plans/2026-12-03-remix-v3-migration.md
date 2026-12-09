@@ -569,7 +569,7 @@ Phase 6 findings:
 
 **Other repositories.** `theme-default` and `plugin-resend` have no tests (plugin-resend's compatibility test is `app/core/plugins/plugin-resend.test.server.js` here). `bermooda/cli` (Vitest, 23 files in `test/`) and `bermooda/mcp` (Vitest, 2 files) test Node CLIs, not Remix code, so this phase does not move them.
 
-Progress: 7.1 merged (#275). 7.2 on branch `claude/hopeful-galileo-btsgs1`.
+Progress: 7.1 merged (#275). 7.2 merged (#276). 7.3 on branch `claude/hopeful-galileo-btsgs1`.
 
 - **7.1 (spike).** Gates: lint, 177 files / 1952 tests (Vitest 173 / 1944, `node:test` 4 / 8), build; CI ran both parts.
 - **7.2 (`unit` project, happy-dom).** A codemod (not committed) does the mechanical part: the `vitest` import, `vi.mock` to `mockModule` with the imports after it made dynamic, `vi.fn`, `vi.hoisted`, the renamed matchers, `mock.calls[i][j]`. Hand work is what it flags.
@@ -578,6 +578,12 @@ Progress: 7.1 merged (#275). 7.2 on branch `claude/hopeful-galileo-btsgs1`.
   - **`htmlTree` without happy-dom.** A small tokenizer (void and raw-text elements, comments, doctype, character references) builds the tree. The 20 email snapshot files are byte-identical; happy-dom decoded character references inside comments, so the tokenizer does too. Only our renderers' well-formed markup is parsed; a browser's error recovery is not.
   - **File snapshots:** `toMatchFileSnapshot` becomes `t.assert.fileSnapshot(value, path, { serializers: [identity] })` (Node 24), which writes raw text and fails on a missing or different file; `--test-update-snapshots` updates. **Fake `Date`:** `vi.useFakeTimers({ toFake: ['Date'] })` + `setSystemTime` becomes `mock.timers.enable({ apis: ['Date'], now })` of `node:test`.
   - **Gates:** lint, 177 files / 1952 tests (Vitest 153 / 1766, `node:test` 24 / 186), build.
+- **7.3 (scripts, `app/ui`, `app/emails`, `app/utils`, `app/assets`, `app/router`).** 25 files.
+  - **Asymmetric matchers get a helper after all.** `expect.objectContaining`, `expect.any` and the like sit inside `toHaveBeenCalledWith` arguments and `toEqual` values all over the suite (about 300 places). Rewriting each into explicit checks would change what many tests check ("some call matched" becomes "the first call matched"). `#/test/helpers/expect.js` provides `match.any/anything/objectContaining/arrayContaining/stringMatching/stringContaining`, usable at any depth, with `expectCalledWith`, `expectNotCalledWith`, `expectNthCalledWith`, `expectLastCalledWith`, `expectEqual` and `expectMatchObject`. These compare like Vitest's `toEqual` (`undefined` properties ignored, no prototype check), and `matching(…)` is a predicate for `toThrow()`. Plain assertions stay on `remix/assert`; a codemod pass rewrites only the assertions with such matchers.
+  - **`vi.resetModules()` has no ESM equivalent.** `importFresh(specifier)` imports the module again with a query (`?fresh=n`): the module is evaluated again, its imports are not. That is enough where the module itself reads `process.env` at its top level (`#/utils/cookies`) or registers jobs on import (`#/emails/job.server.js`).
+  - **ESM exports cannot be spied on** (`vi.spyOn(namespace, 'export')`): the namespace is frozen. The router test mocks `#/ui/page.server.jsx` with a `fn()` that calls the real `renderErrorPage` until a test overrides it.
+  - **`stubEnv`/`unstubAllEnvs` and `stubGlobal`/`unstubAllGlobals`** in `#/test/helpers/mock.js` replace Vitest's. `expect(value, message)` (Vitest's message argument) stays: `remix/assert` ignores the second argument.
+  - **Gates:** lint, 177 files / 1952 tests (Vitest 128 / 1612, `node:test` 49 / 340), build.
 
 ---
 

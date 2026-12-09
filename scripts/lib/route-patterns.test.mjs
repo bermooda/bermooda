@@ -1,5 +1,7 @@
+import { describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
 import { del, get, post, route } from 'remix/routes';
-import { describe, expect, it } from 'vitest';
 
 import { flattenRouteMap, flattenRoutePatterns } from './route-patterns.mjs';
 

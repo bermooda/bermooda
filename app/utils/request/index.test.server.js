@@ -1,4 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
 
 import {
   getClientIp,
@@ -7,6 +9,8 @@ import {
   parseTrustedProxies,
   setSocketAddress,
 } from '#/utils/request/index.server.js';
+
+import { stubEnv, unstubAllEnvs } from '#/test/helpers/mock.js';
 
 /**
  * @param {Record<string, string>} headers
@@ -17,11 +21,11 @@ function req(headers, url = 'http://shop.example/') {
 }
 
 afterEach(() => {
-  vi.unstubAllEnvs();
+  unstubAllEnvs();
 });
 
 describe('parseTrustedProxies', () => {
-  it.each([
+  for (const [raw, expected] of [
     [undefined, 1],
     ['', 1],
     ['0', 0],
@@ -29,12 +33,14 @@ describe('parseTrustedProxies', () => {
     ['-1', 1],
     ['1.5', 1],
     ['true', 1],
-  ])('parses %j as %i', (raw, expected) => {
-    expect(parseTrustedProxies(raw)).toBe(expected);
-  });
+  ]) {
+    it(`parses ${JSON.stringify(raw)} as ${expected}`, () => {
+      expect(parseTrustedProxies(raw)).toBe(expected);
+    });
+  }
 
   it('reads TRUST_PROXY by default', () => {
-    vi.stubEnv('TRUST_PROXY', '3');
+    stubEnv('TRUST_PROXY', '3');
     expect(parseTrustedProxies()).toBe(3);
   });
 });

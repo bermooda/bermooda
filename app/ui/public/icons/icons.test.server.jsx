@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { describe, it } from 'node:test';
 
+import { expect } from 'remix/assert';
 import { clientEntry } from 'remix/component';
 import { renderToString } from 'remix/component/server';
-import { describe, expect, it } from 'vitest';
 
 import * as outline24 from '#/ui/public/icons/outline-24.js';
 import * as solid20 from '#/ui/public/icons/solid-20.js';

@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
 
 import { getThemeFromRequest } from '#/utils/theme.server.js';
 
@@ -10,7 +12,7 @@ function req(cookie) {
 }
 
 describe('getThemeFromRequest', () => {
-  it.each([
+  for (const [cookie, expected] of [
     [undefined, null],
     ['theme=dark', 'dark'],
     ['a=1; theme=light; b=2', 'light'],
@@ -18,7 +20,9 @@ describe('getThemeFromRequest', () => {
     ['theme=blue', null],
     ['admin_theme=dark', null],
     ['theme=%E0%A4%A', null],
-  ])('reads %j as %j', (cookie, expected) => {
-    expect(getThemeFromRequest(req(cookie))).toBe(expected);
-  });
+  ]) {
+    it(`reads ${JSON.stringify(cookie)} as ${JSON.stringify(expected)}`, () => {
+      expect(getThemeFromRequest(req(cookie))).toBe(expected);
+    });
+  }
 });

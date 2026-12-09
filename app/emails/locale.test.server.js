@@ -1,26 +1,30 @@
 // app/emails/locale.test.server.js
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/core/settings/index.server.js', () => ({
-  get: vi.fn(),
+import { expect } from 'remix/assert';
+
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+await mockModule('#/core/settings/index.server.js', {
+  get: fn(),
   SETTING_KEYS: { DEFAULT_LOCALE: 'defaultLocale' },
-}));
+});
 
-vi.mock('#/libs/prisma.server.js', () => ({
+await mockModule('#/libs/prisma.server.js', {
   default: {
     customer: {
-      findUnique: vi.fn(),
+      findUnique: fn(),
     },
   },
-}));
+});
 
-import prisma from '#/libs/prisma.server.js';
-import { get as settingsGet } from '#/core/settings/index.server.js';
-import { resolveAuthEmailLocale } from '#/emails/locale.server.js';
+const { default: prisma } = await import('#/libs/prisma.server.js');
+const { get: settingsGet } = await import('#/core/settings/index.server.js');
+const { resolveAuthEmailLocale } = await import('#/emails/locale.server.js');
 
 describe('resolveAuthEmailLocale', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
     settingsGet.mockResolvedValue('en');
     prisma.customer.findUnique.mockResolvedValue(null);
   });

@@ -1,4 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
 
 import {
   clearCache,
@@ -6,6 +8,8 @@ import {
   invalidateCacheKey,
   invalidateCachePrefix,
 } from '#/utils/cache/index.server.js';
+
+import { fn } from '#/test/helpers/mock.js';
 
 beforeEach(() => {
   clearCache();
@@ -22,14 +26,14 @@ function deferred() {
 
 describe('getCachedResult', () => {
   it('calls the callback on first invocation and caches the result', async () => {
-    const cb = vi.fn().mockResolvedValue('hello');
+    const cb = fn().mockResolvedValue('hello');
     const result = await getCachedResult('test:basic', cb);
     expect(result).toBe('hello');
     expect(cb).toHaveBeenCalledTimes(1);
   });
 
   it('does not call the callback on subsequent invocations', async () => {
-    const cb = vi.fn().mockResolvedValue('hello');
+    const cb = fn().mockResolvedValue('hello');
     await getCachedResult('test:hit', cb);
     const result = await getCachedResult('test:hit', cb);
     expect(result).toBe('hello');
@@ -37,7 +41,7 @@ describe('getCachedResult', () => {
   });
 
   it('caches null without re-invoking the callback', async () => {
-    const cb = vi.fn().mockResolvedValue(null);
+    const cb = fn().mockResolvedValue(null);
     await getCachedResult('test:null', cb);
     const result = await getCachedResult('test:null', cb);
     expect(result).toBeNull();
@@ -45,7 +49,7 @@ describe('getCachedResult', () => {
   });
 
   it('caches 0 without re-invoking the callback', async () => {
-    const cb = vi.fn().mockResolvedValue(0);
+    const cb = fn().mockResolvedValue(0);
     await getCachedResult('test:zero', cb);
     const result = await getCachedResult('test:zero', cb);
     expect(result).toBe(0);
@@ -53,7 +57,7 @@ describe('getCachedResult', () => {
   });
 
   it('caches false without re-invoking the callback', async () => {
-    const cb = vi.fn().mockResolvedValue(false);
+    const cb = fn().mockResolvedValue(false);
     await getCachedResult('test:false', cb);
     const result = await getCachedResult('test:false', cb);
     expect(result).toBe(false);
@@ -61,7 +65,7 @@ describe('getCachedResult', () => {
   });
 
   it('caches empty string without re-invoking the callback', async () => {
-    const cb = vi.fn().mockResolvedValue('');
+    const cb = fn().mockResolvedValue('');
     await getCachedResult('test:emptystr', cb);
     const result = await getCachedResult('test:emptystr', cb);
     expect(result).toBe('');
@@ -69,7 +73,7 @@ describe('getCachedResult', () => {
   });
 
   it('re-invokes the callback after the cache entry is evicted', async () => {
-    const cb = vi.fn().mockResolvedValue('fresh');
+    const cb = fn().mockResolvedValue('fresh');
 
     await getCachedResult('test:evict', cb);
     expect(cb).toHaveBeenCalledTimes(1);
@@ -83,7 +87,7 @@ describe('getCachedResult', () => {
 
   it('shares one refresh between concurrent misses', async () => {
     const { promise, resolve } = deferred();
-    const cb = vi.fn(() => promise);
+    const cb = fn(() => promise);
 
     const results = Promise.all([
       getCachedResult('test:herd', cb),
@@ -97,8 +101,7 @@ describe('getCachedResult', () => {
   });
 
   it('does not cache a failed refresh', async () => {
-    const cb = vi
-      .fn()
+    const cb = fn()
       .mockRejectedValueOnce(new Error('db down'))
       .mockResolvedValueOnce('recovered');
 
@@ -115,7 +118,7 @@ describe('getCachedResult', () => {
     stale.resolve('old');
     expect(await first).toBe('old');
 
-    const cb = vi.fn().mockResolvedValue('new');
+    const cb = fn().mockResolvedValue('new');
     expect(await getCachedResult('setting:x', cb)).toBe('new');
     expect(cb).toHaveBeenCalledTimes(1);
   });
@@ -128,7 +131,7 @@ describe('getCachedResult', () => {
     stale.resolve('old catalog');
     await first;
 
-    const cb = vi.fn().mockResolvedValue('new catalog');
+    const cb = fn().mockResolvedValue('new catalog');
     expect(await getCachedResult('i18n:de', cb)).toBe('new catalog');
     expect(cb).toHaveBeenCalledTimes(1);
   });

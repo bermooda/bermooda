@@ -1,6 +1,7 @@
 import path from 'node:path';
+import { describe, it } from 'node:test';
 
-import { describe, expect, it } from 'vitest';
+import { expect } from 'remix/assert';
 
 import { resolveLocalSqlitePath } from './local-db.mjs';
 
