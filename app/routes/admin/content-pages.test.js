@@ -44,19 +44,27 @@ const mocks = {
 await mockModule('#/utils/logger.server.js', {
   default: { error: fn(), warn: fn(), info: fn(), debug: fn() },
 });
-await mockModule('#/core/channels/index.server.js', {
-  loadChannelAdminIndexData: mocks.loadChannelAdminIndexData,
-  parseChannelAdminAction: mocks.parseChannelAdminAction,
-  updateChannel: mocks.updateChannel,
-  setChannelPriceOverride: mocks.setChannelPriceOverride,
-  parseCreateChannelInput: mocks.parseCreateChannelInput,
-  createChannel: mocks.createChannel,
-  getChannel: mocks.getChannel,
-  parseUpdateChannelInput: mocks.parseUpdateChannelInput,
-});
-await mockModule('#/libs/alerting/index.server.js', {
-  sendErrorAlert: mocks.sendErrorAlert,
-});
+await mockModule(
+  '#/core/channels/index.server.js',
+  {
+    loadChannelAdminIndexData: mocks.loadChannelAdminIndexData,
+    parseChannelAdminAction: mocks.parseChannelAdminAction,
+    updateChannel: mocks.updateChannel,
+    setChannelPriceOverride: mocks.setChannelPriceOverride,
+    parseCreateChannelInput: mocks.parseCreateChannelInput,
+    createChannel: mocks.createChannel,
+    getChannel: mocks.getChannel,
+    parseUpdateChannelInput: mocks.parseUpdateChannelInput,
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/libs/alerting/index.server.js',
+  {
+    sendErrorAlert: mocks.sendErrorAlert,
+  },
+  { actual: true }
+);
 await mockModule(
   '#/libs/auth/admin/index.server.js',
   await (async (importOriginal) => {
@@ -73,40 +81,56 @@ await mockModule(
     };
   })(() => import('#/libs/auth/admin/index.server.js'))
 );
-await mockModule('#/core/i18n/index.server.js', {
-  getAdminRequestLocale: fn(async () => 'en'),
-  loadMessages: fn(async () => {
-    const { readFile } = await import('node:fs/promises');
-    const url = new URL('../../core/i18n/messages/en.json', import.meta.url);
-    return JSON.parse(await readFile(url, 'utf8'));
-  }),
-});
-await mockModule('#/core/catalog/admin/index.server.js', {
-  loadCategoryAdminTreeData: mocks.loadCategoryAdminTreeData,
-  deleteCategoryRecursive: mocks.deleteCategoryRecursive,
-  setCategorySiblingOrder: mocks.setCategorySiblingOrder,
-  loadCategoryAdminSelectOptions: mocks.loadCategoryAdminSelectOptions,
-  createCategoryFromAdminInput: mocks.createCategoryFromAdminInput,
-  loadCategoryAdminEditData: mocks.loadCategoryAdminEditData,
-  saveCategoryAdminForm: mocks.saveCategoryAdminForm,
-});
-await mockModule('#/core/collections/index.server.js', {
-  listCollections: mocks.listCollections,
-  getCollection: mocks.getCollection,
-  createCollection: mocks.createCollection,
-  updateCollection: mocks.updateCollection,
-  deleteCollection: mocks.deleteCollection,
-  loadCollectionAdminEditorOptions: mocks.loadCollectionAdminEditorOptions,
-});
-await mockModule('#/core/content/index.server.js', {
-  listPagesAdmin: mocks.listPagesAdmin,
-  loadPageEditorData: mocks.loadPageEditorData,
-  createPage: mocks.createPage,
-  updatePage: mocks.updatePage,
-  deletePage: mocks.deletePage,
-  loadMenuEditorData: mocks.loadMenuEditorData,
-  upsertMenu: mocks.upsertMenu,
-});
+await mockModule(
+  '#/core/i18n/index.server.js',
+  {
+    getAdminRequestLocale: fn(async () => 'en'),
+    loadMessages: fn(async () => {
+      const { readFile } = await import('node:fs/promises');
+      const url = new URL('../../core/i18n/messages/en.json', import.meta.url);
+      return JSON.parse(await readFile(url, 'utf8'));
+    }),
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/catalog/admin/index.server.js',
+  {
+    loadCategoryAdminTreeData: mocks.loadCategoryAdminTreeData,
+    deleteCategoryRecursive: mocks.deleteCategoryRecursive,
+    setCategorySiblingOrder: mocks.setCategorySiblingOrder,
+    loadCategoryAdminSelectOptions: mocks.loadCategoryAdminSelectOptions,
+    createCategoryFromAdminInput: mocks.createCategoryFromAdminInput,
+    loadCategoryAdminEditData: mocks.loadCategoryAdminEditData,
+    saveCategoryAdminForm: mocks.saveCategoryAdminForm,
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/collections/index.server.js',
+  {
+    listCollections: mocks.listCollections,
+    getCollection: mocks.getCollection,
+    createCollection: mocks.createCollection,
+    updateCollection: mocks.updateCollection,
+    deleteCollection: mocks.deleteCollection,
+    loadCollectionAdminEditorOptions: mocks.loadCollectionAdminEditorOptions,
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/content/index.server.js',
+  {
+    listPagesAdmin: mocks.listPagesAdmin,
+    loadPageEditorData: mocks.loadPageEditorData,
+    createPage: mocks.createPage,
+    updatePage: mocks.updatePage,
+    deletePage: mocks.deletePage,
+    loadMenuEditorData: mocks.loadMenuEditorData,
+    upsertMenu: mocks.upsertMenu,
+  },
+  { actual: true }
+);
 
 const { fetchApp } = await import('#/test/helpers/router.js');
 const { reorderCategoryTree } =

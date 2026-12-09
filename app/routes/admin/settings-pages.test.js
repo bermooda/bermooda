@@ -41,38 +41,62 @@ const mocks = {
   sendErrorAlert: fn(),
 };
 
-await mockModule('#/core/settings/index.server.js', {
-  getAdminSettingsSnapshot: mocks.getAdminSettingsSnapshot,
-  saveGeneralSettings: mocks.saveGeneralSettings,
-  saveSeoSettings: mocks.saveSeoSettings,
-  saveCurrencySettings: mocks.saveCurrencySettings,
-  saveLocaleSettings: mocks.saveLocaleSettings,
-  saveTaxSettings: mocks.saveTaxSettings,
-  saveShippingSettings: mocks.saveShippingSettings,
-  saveAddressValidationSettings: mocks.saveAddressValidationSettings,
-  set: mocks.set,
-});
+await mockModule(
+  '#/core/settings/index.server.js',
+  {
+    getAdminSettingsSnapshot: mocks.getAdminSettingsSnapshot,
+    saveGeneralSettings: mocks.saveGeneralSettings,
+    saveSeoSettings: mocks.saveSeoSettings,
+    saveCurrencySettings: mocks.saveCurrencySettings,
+    saveLocaleSettings: mocks.saveLocaleSettings,
+    saveTaxSettings: mocks.saveTaxSettings,
+    saveShippingSettings: mocks.saveShippingSettings,
+    saveAddressValidationSettings: mocks.saveAddressValidationSettings,
+    set: mocks.set,
+  },
+  { actual: true }
+);
 await mockModule('#/utils/logger.server.js', {
   default: { error: fn(), warn: fn(), info: fn(), debug: fn() },
 });
-await mockModule('#/core/storage/index.server.js', {
-  uploadMedia: mocks.uploadMedia,
-});
-await mockModule('#/core/api-keys/index.server.js', {
-  listApiKeys: mocks.listApiKeys,
-  revokeApiKey: mocks.revokeApiKey,
-  createApiKey: mocks.createApiKey,
-});
-await mockModule('#/core/audit/index.server.js', {
-  recordAdminAudit: mocks.recordAdminAudit,
-});
-await mockModule('#/core/loyalty/index.server.js', {
-  getLoyaltyConfig: mocks.getLoyaltyConfig,
-  updateLoyaltySettings: mocks.updateLoyaltySettings,
-});
-await mockModule('#/libs/alerting/index.server.js', {
-  sendErrorAlert: mocks.sendErrorAlert,
-});
+await mockModule(
+  '#/core/storage/index.server.js',
+  {
+    uploadMedia: mocks.uploadMedia,
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/api-keys/index.server.js',
+  {
+    listApiKeys: mocks.listApiKeys,
+    revokeApiKey: mocks.revokeApiKey,
+    createApiKey: mocks.createApiKey,
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/audit/index.server.js',
+  {
+    recordAdminAudit: mocks.recordAdminAudit,
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/loyalty/index.server.js',
+  {
+    getLoyaltyConfig: mocks.getLoyaltyConfig,
+    updateLoyaltySettings: mocks.updateLoyaltySettings,
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/libs/alerting/index.server.js',
+  {
+    sendErrorAlert: mocks.sendErrorAlert,
+  },
+  { actual: true }
+);
 await mockModule(
   '#/libs/auth/admin/index.server.js',
   await (async (importOriginal) => {
@@ -89,26 +113,38 @@ await mockModule(
     };
   })(() => import('#/libs/auth/admin/index.server.js'))
 );
-await mockModule('#/core/i18n/index.server.js', {
-  getAdminRequestLocale: fn(async () => 'en'),
-  loadMessages: fn(async () => {
-    const { readFile } = await import('node:fs/promises');
-    const url = new URL('../../core/i18n/messages/en.json', import.meta.url);
-    return JSON.parse(await readFile(url, 'utf8'));
-  }),
-});
-await mockModule('#/core/rbac/index.server.js', {
-  listAdminUsers: mocks.listAdminUsers,
-  requirePermission: mocks.requirePermission,
-  updateAdminUserRole: mocks.updateAdminUserRole,
-  createAdminStaffUser: mocks.createAdminStaffUser,
-});
-await mockModule('#/core/webhooks/index.server.js', {
-  listSubscriptions: mocks.listSubscriptions,
-  deleteSubscription: mocks.deleteSubscription,
-  updateSubscription: mocks.updateSubscription,
-  createSubscription: mocks.createSubscription,
-});
+await mockModule(
+  '#/core/i18n/index.server.js',
+  {
+    getAdminRequestLocale: fn(async () => 'en'),
+    loadMessages: fn(async () => {
+      const { readFile } = await import('node:fs/promises');
+      const url = new URL('../../core/i18n/messages/en.json', import.meta.url);
+      return JSON.parse(await readFile(url, 'utf8'));
+    }),
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/rbac/index.server.js',
+  {
+    listAdminUsers: mocks.listAdminUsers,
+    requirePermission: mocks.requirePermission,
+    updateAdminUserRole: mocks.updateAdminUserRole,
+    createAdminStaffUser: mocks.createAdminStaffUser,
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/webhooks/index.server.js',
+  {
+    listSubscriptions: mocks.listSubscriptions,
+    deleteSubscription: mocks.deleteSubscription,
+    updateSubscription: mocks.updateSubscription,
+    createSubscription: mocks.createSubscription,
+  },
+  { actual: true }
+);
 
 const { fetchApp } = await import('#/test/helpers/router.js');
 

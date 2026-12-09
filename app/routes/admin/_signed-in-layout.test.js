@@ -15,9 +15,13 @@ const emailReady = { value: true };
 await mockModule('#/core/auth/email-ready.server.js', {
   isAdminEmailReady: () => emailReady.value,
 });
-await mockModule('#/libs/rate-limit.server.js', {
-  rateLimitMiddleware: () => (_context, next) => next(),
-});
+await mockModule(
+  '#/libs/rate-limit.server.js',
+  {
+    rateLimitMiddleware: () => (_context, next) => next(),
+  },
+  { actual: true }
+);
 await mockModule(
   '#/libs/auth/admin/index.server.js',
   await (async (importOriginal) => {
@@ -39,14 +43,18 @@ await mockModule(
     };
   })(() => import('#/libs/auth/admin/index.server.js'))
 );
-await mockModule('#/core/i18n/index.server.js', {
-  getAdminRequestLocale: fn(async () => 'en'),
-  loadMessages: fn(async () => {
-    const { readFile } = await import('node:fs/promises');
-    const url = new URL('../../core/i18n/messages/en.json', import.meta.url);
-    return JSON.parse(await readFile(url, 'utf8'));
-  }),
-});
+await mockModule(
+  '#/core/i18n/index.server.js',
+  {
+    getAdminRequestLocale: fn(async () => 'en'),
+    loadMessages: fn(async () => {
+      const { readFile } = await import('node:fs/promises');
+      const url = new URL('../../core/i18n/messages/en.json', import.meta.url);
+      return JSON.parse(await readFile(url, 'utf8'));
+    }),
+  },
+  { actual: true }
+);
 
 const { fetchApp } = await import('#/test/helpers/router.js');
 

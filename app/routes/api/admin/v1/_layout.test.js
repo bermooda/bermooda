@@ -6,27 +6,43 @@ import { expectCalledWith, match } from '#/test/helpers/expect.js';
 import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
 
 // Tags each response with the rate-limit policies it passed.
-await mockModule('#/libs/rate-limit.server.js', {
-  rateLimitMiddleware: (policy) => async (_context, next) => {
-    const response = await next();
-    response.headers.append('X-Test-Rate-Limit', policy);
-    return response;
+await mockModule(
+  '#/libs/rate-limit.server.js',
+  {
+    rateLimitMiddleware: (policy) => async (_context, next) => {
+      const response = await next();
+      response.headers.append('X-Test-Rate-Limit', policy);
+      return response;
+    },
   },
-});
+  { actual: true }
+);
 
-await mockModule('#/core/api-keys/index.server.js', {
-  validateApiKey: fn(),
-});
+await mockModule(
+  '#/core/api-keys/index.server.js',
+  {
+    validateApiKey: fn(),
+  },
+  { actual: true }
+);
 
-await mockModule('#/core/audit/index.server.js', {
-  recordApiKeyAudit: fn(),
-});
+await mockModule(
+  '#/core/audit/index.server.js',
+  {
+    recordApiKeyAudit: fn(),
+  },
+  { actual: true }
+);
 
-await mockModule('#/core/subscriptions/index.server.js', {
-  createSubscriptionPlan: fn(),
-  parseCreatePlanInput: fn((body) => body),
-  updateSubscriptionPlan: fn(),
-});
+await mockModule(
+  '#/core/subscriptions/index.server.js',
+  {
+    createSubscriptionPlan: fn(),
+    parseCreatePlanInput: fn((body) => body),
+    updateSubscriptionPlan: fn(),
+  },
+  { actual: true }
+);
 
 const { validateApiKey } = await import('#/core/api-keys/index.server.js');
 const { recordApiKeyAudit } = await import('#/core/audit/index.server.js');

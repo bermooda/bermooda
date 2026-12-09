@@ -1,21 +1,25 @@
 // app/core/auth/email-ready.test.server.js
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-const getActiveProviderId = vi.fn();
+import { expect } from 'remix/assert';
 
-vi.mock('#/libs/config/index.js', () => ({
+import { fn, mockModule } from '#/test/helpers/mock.js';
+
+const getActiveProviderId = fn();
+
+await mockModule('#/libs/config/index.js', {
   default: {
     email: { fromNoReply: 'shop <noreply@example.com>' },
   },
-}));
+});
 
-vi.mock('#/libs/email/index.server.js', () => ({
+await mockModule('#/libs/email/index.server.js', {
   getActiveProviderId: (...args) => getActiveProviderId(...args),
-}));
+});
 
-import config from '#/libs/config/index.js';
-import { isAdminEmailReady } from '#/core/auth/email-ready.server.js';
+const { default: config } = await import('#/libs/config/index.js');
+const { isAdminEmailReady } = await import('#/core/auth/email-ready.server.js');
 
 describe('isAdminEmailReady', () => {
   beforeEach(() => {

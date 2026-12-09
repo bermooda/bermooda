@@ -1,16 +1,21 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
+
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
 
 // Mock the logger to avoid pino transport setup in tests.
-vi.mock('#/utils/logger.server.js', () => ({
+await mockModule('#/utils/logger.server.js', {
   default: {
-    error: vi.fn(),
-    warn: vi.fn(),
+    error: fn(),
+    warn: fn(),
   },
-}));
+});
 
-vi.mock('#/core/events/job.server.js', () => ({
-  queueEmit: vi.fn(),
-}));
+await mockModule('#/core/events/job.server.js', {
+  queueEmit: fn(),
+});
 
 // Import after mock is registered.
 const {
@@ -38,23 +43,23 @@ describe('event bus', () => {
   });
 
   afterEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
   });
 
   describe('on + dispatchHandlers', () => {
     it('calls a registered handler with the payload', async () => {
-      const handler = vi.fn();
+      const handler = fn();
       on('order.created', handler);
 
       dispatchHandlers('order.created', { orderId: 1 });
       await flushEmit();
 
-      expect(handler).toHaveBeenCalledOnce();
+      expect(handler).toHaveBeenCalledTimes(1);
       expect(handler).toHaveBeenCalledWith({ orderId: 1 });
     });
 
     it('does not call handlers registered for a different event', async () => {
-      const handler = vi.fn();
+      const handler = fn();
       on('order.created', handler);
 
       dispatchHandlers('customer.registered', { customerId: 42 });
@@ -114,7 +119,7 @@ describe('event bus', () => {
 
   describe('error isolation — post-hooks', () => {
     it('dispatchHandlers runs registered handlers and isolates failures', async () => {
-      const ok = vi.fn();
+      const ok = fn();
       on('order.created', () => {
         throw new Error('boom');
       });
@@ -127,7 +132,7 @@ describe('event bus', () => {
     });
 
     it('catches a throwing handler and still calls other handlers', async () => {
-      const afterHandler = vi.fn();
+      const afterHandler = fn();
 
       on('order.created', () => {
         throw new Error('handler boom');
@@ -138,7 +143,7 @@ describe('event bus', () => {
         dispatchHandlers('order.created', { orderId: 99 })
       ).not.toThrow();
       await flushEmit();
-      expect(afterHandler).toHaveBeenCalledOnce();
+      expect(afterHandler).toHaveBeenCalledTimes(1);
     });
 
     it('logs the error when a handler throws', async () => {
@@ -151,13 +156,14 @@ describe('event bus', () => {
       dispatchHandlers('payment.refunded', {});
       await flushEmit();
 
-      expect(logger.error).toHaveBeenCalledOnce();
-      expect(logger.error).toHaveBeenCalledWith(
-        expect.objectContaining({
+      expect(logger.error).toHaveBeenCalledTimes(1);
+      expectCalledWith(
+        logger.error,
+        match.objectContaining({
           event: 'payment.refunded',
-          err: expect.any(Error),
+          err: match.any(Error),
         }),
-        expect.any(String)
+        match.any(String)
       );
     });
   });
@@ -235,7 +241,7 @@ describe('event bus', () => {
     });
 
     it('propagates HookAbortError from deny() but still runs later handlers', async () => {
-      const afterHandler = vi.fn();
+      const afterHandler = fn();
       on('before.shipment.ship', () => {
         deny('Order is on fraud hold', { code: 'HOLD_CHECK' });
       });
@@ -244,7 +250,7 @@ describe('event bus', () => {
       await expect(
         emitBefore('shipment.ship', { orderId: 'order_1' })
       ).rejects.toBeInstanceOf(HookAbortError);
-      expect(afterHandler).toHaveBeenCalledOnce();
+      expect(afterHandler).toHaveBeenCalledTimes(1);
     });
 
     it('queues hook.blocked via queueEmit when a handler vetoes', async () => {
@@ -308,8 +314,9 @@ describe('event bus', () => {
         emitBefore('shipment.create', { orderId: 'order_1' })
       ).rejects.toBeInstanceOf(HookAbortError);
 
-      expect(logger.warn).toHaveBeenCalledWith(
-        expect.objectContaining({
+      expectCalledWith(
+        logger.warn,
+        match.objectContaining({
           event: 'before.shipment.create',
           code: 'HOLD_CHECK',
           pluginId: 'hold-check',
@@ -320,7 +327,7 @@ describe('event bus', () => {
     });
 
     it('propagates a plain Error and still runs later handlers (fail-closed)', async () => {
-      const afterHandler = vi.fn();
+      const afterHandler = fn();
       on('before.refund.create', () => {
         throw new Error('filter crash');
       });
@@ -329,7 +336,7 @@ describe('event bus', () => {
       await expect(
         emitBefore('refund.create', { orderId: 'order_1' })
       ).rejects.toThrow('filter crash');
-      expect(afterHandler).toHaveBeenCalledOnce();
+      expect(afterHandler).toHaveBeenCalledTimes(1);
     });
 
     it('logs an error when a non-veto handler throws', async () => {
@@ -343,8 +350,9 @@ describe('event bus', () => {
         emitBefore('order.cancel', { orderId: 'order_1' })
       ).rejects.toThrow('broken filter');
 
-      expect(logger.error).toHaveBeenCalledWith(
-        expect.objectContaining({ event: 'before.order.cancel' }),
+      expectCalledWith(
+        logger.error,
+        match.objectContaining({ event: 'before.order.cancel' }),
         'before-hook handler error — aborting action'
       );
     });
@@ -369,7 +377,7 @@ describe('event bus', () => {
     });
 
     it('continues dispatch after an error in a checkout.* event', async () => {
-      const afterHandler = vi.fn();
+      const afterHandler = fn();
 
       on('checkout.started', () => {
         throw new Error('checkout started failure');
@@ -378,11 +386,11 @@ describe('event bus', () => {
 
       expect(() => dispatchHandlers('checkout.started', {})).not.toThrow();
       await flushEmit();
-      expect(afterHandler).toHaveBeenCalledOnce();
+      expect(afterHandler).toHaveBeenCalledTimes(1);
     });
 
     it('dispatches successfully when no checkout.* handler throws', async () => {
-      const handler = vi.fn();
+      const handler = fn();
       on('checkout.completed', handler);
 
       dispatchHandlers('checkout.completed', { total: 100 });

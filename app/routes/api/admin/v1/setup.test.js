@@ -5,13 +5,17 @@ import { expect } from 'remix/assert';
 import { fn, mockModule } from '#/test/helpers/mock.js';
 
 // Tags each response with the rate-limit policies it passed.
-await mockModule('#/libs/rate-limit.server.js', {
-  rateLimitMiddleware: (policy) => async (_context, next) => {
-    const response = await next();
-    response.headers.append('X-Test-Rate-Limit', policy);
-    return response;
+await mockModule(
+  '#/libs/rate-limit.server.js',
+  {
+    rateLimitMiddleware: (policy) => async (_context, next) => {
+      const response = await next();
+      response.headers.append('X-Test-Rate-Limit', policy);
+      return response;
+    },
   },
-});
+  { actual: true }
+);
 
 await mockModule('#/core/setup/index.server.js', {
   getSetupStatus: fn(),

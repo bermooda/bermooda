@@ -1,8 +1,9 @@
 import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { afterEach, beforeEach, describe, it } from 'node:test';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { expect } from 'remix/assert';
 
 import {
   EXTENSION_INSTALL_SCRIPTS_ENV,

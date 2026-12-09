@@ -1,44 +1,47 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-const { prismaMock } = vi.hoisted(() => ({
-  prismaMock: {
-    company: {
-      findMany: vi.fn(),
-      findUnique: vi.fn(),
-      create: vi.fn(),
-      count: vi.fn(),
-    },
-    companyMember: {
-      create: vi.fn(),
-      findUnique: vi.fn(),
-    },
-    customer: {
-      findUnique: vi.fn(),
-      findMany: vi.fn(),
-    },
-    productVariant: {
-      findUnique: vi.fn(),
-      findMany: vi.fn(),
-    },
-    quote: {
-      findMany: vi.fn(),
-      findUnique: vi.fn(),
-      create: vi.fn(),
-      update: vi.fn(),
-      count: vi.fn(),
-    },
-    quoteLine: {
-      create: vi.fn(),
-    },
-    $transaction: vi.fn(),
+import { expect } from 'remix/assert';
+
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+const prismaMock = {
+  company: {
+    findMany: fn(),
+    findUnique: fn(),
+    create: fn(),
+    count: fn(),
   },
-}));
+  companyMember: {
+    create: fn(),
+    findUnique: fn(),
+  },
+  customer: {
+    findUnique: fn(),
+    findMany: fn(),
+  },
+  productVariant: {
+    findUnique: fn(),
+    findMany: fn(),
+  },
+  quote: {
+    findMany: fn(),
+    findUnique: fn(),
+    create: fn(),
+    update: fn(),
+    count: fn(),
+  },
+  quoteLine: {
+    create: fn(),
+  },
+  $transaction: fn(),
+};
 
-vi.mock('#/libs/prisma.server.js', () => ({
+await mockModule('#/libs/prisma.server.js', {
   default: prismaMock,
-}));
+});
 
-import {
+const {
   addCompanyMember,
   buildCompanyWhere,
   buildQuoteWhere,
@@ -57,11 +60,11 @@ import {
   sendQuote,
   serializeCompany,
   serializeQuote,
-} from '#/core/b2b/index.server.js';
+} = await import('#/core/b2b/index.server.js');
 
 describe('b2b core', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
   });
 
   it('parseCreateCompanyInput requires name', () => {
@@ -122,8 +125,8 @@ describe('b2b core', () => {
     });
 
     expect(company.name).toBe('Acme');
-    expect(prismaMock.company.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ name: 'Acme', netTermsDays: 30 }),
+    expectCalledWith(prismaMock.company.create, {
+      data: match.objectContaining({ name: 'Acme', netTermsDays: 30 }),
     });
   });
 
@@ -217,8 +220,8 @@ describe('b2b core', () => {
       })
     );
 
-    expect(prismaMock.quoteLine.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
+    expectCalledWith(prismaMock.quoteLine.create, {
+      data: match.objectContaining({
         variantId: 'var_1',
         quantity: 2,
         priceCents: 1000,
@@ -289,10 +292,10 @@ describe('b2b core', () => {
     const quote = await sendQuote('quo_1');
 
     expect(quote.status).toBe('sent');
-    expect(prismaMock.quote.update).toHaveBeenCalledWith({
+    expectCalledWith(prismaMock.quote.update, {
       where: { id: 'quo_1' },
       data: { status: 'sent' },
-      include: expect.any(Object),
+      include: match.any(Object),
     });
   });
 

@@ -29,9 +29,13 @@ const mocks = {
   deleteWishlistItem: fn(),
 };
 
-await mockModule('#/core/settings/index.server.js', {
-  get: fn(async () => 'EUR'),
-});
+await mockModule(
+  '#/core/settings/index.server.js',
+  {
+    get: fn(async () => 'EUR'),
+  },
+  { actual: true }
+);
 await mockModule(
   '#/libs/auth/admin/index.server.js',
   await (async (importOriginal) => {
@@ -48,48 +52,80 @@ await mockModule(
     };
   })(() => import('#/libs/auth/admin/index.server.js'))
 );
-await mockModule('#/core/i18n/index.server.js', {
-  getAdminRequestLocale: fn(async () => 'en'),
-  loadMessages: fn(async () => {
-    const { readFile } = await import('node:fs/promises');
-    const url = new URL('../../core/i18n/messages/en.json', import.meta.url);
-    return JSON.parse(await readFile(url, 'utf8'));
-  }),
-});
-await mockModule('#/core/reporting/index.server.js', {
-  loadAdminDashboardData: mocks.dashboard,
-  getDashboardReport: mocks.report,
-});
-await mockModule('#/core/admin/slots/index.server.js', {
-  getAdminSlotBlockComponents: mocks.slotBlocks,
-});
-await mockModule('#/core/audit/index.server.js', {
-  listAuditLogs: mocks.listAuditLogs,
-  recordAdminAudit: mocks.recordAdminAudit,
-});
-await mockModule('#/core/exports/index.server.js', {
-  listScheduledExports: mocks.listScheduledExports,
-  deleteScheduledExport: mocks.deleteScheduledExport,
-  createScheduledExport: mocks.createScheduledExport,
-  resolveExportDownload: mocks.resolveExportDownload,
-});
+await mockModule(
+  '#/core/i18n/index.server.js',
+  {
+    getAdminRequestLocale: fn(async () => 'en'),
+    loadMessages: fn(async () => {
+      const { readFile } = await import('node:fs/promises');
+      const url = new URL('../../core/i18n/messages/en.json', import.meta.url);
+      return JSON.parse(await readFile(url, 'utf8'));
+    }),
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/reporting/index.server.js',
+  {
+    loadAdminDashboardData: mocks.dashboard,
+    getDashboardReport: mocks.report,
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/admin/slots/index.server.js',
+  {
+    getAdminSlotBlockComponents: mocks.slotBlocks,
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/audit/index.server.js',
+  {
+    listAuditLogs: mocks.listAuditLogs,
+    recordAdminAudit: mocks.recordAdminAudit,
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/exports/index.server.js',
+  {
+    listScheduledExports: mocks.listScheduledExports,
+    deleteScheduledExport: mocks.deleteScheduledExport,
+    createScheduledExport: mocks.createScheduledExport,
+    resolveExportDownload: mocks.resolveExportDownload,
+  },
+  { actual: true }
+);
 await mockModule('#/core/exports/job.server.js', {
   queueScheduledExport: mocks.queueScheduledExport,
 });
-await mockModule('#/core/reviews/index.server.js', {
-  listReviews: mocks.listReviews,
-  countPendingReviews: fn(async () => 3),
-  moderateReview: mocks.moderateReview,
-  deleteReview: mocks.deleteReview,
-});
-await mockModule('#/core/back-in-stock/index.server.js', {
-  loadBackInStockAdminIndexData: mocks.backInStock,
-  deleteBackInStockSubscription: mocks.deleteSubscription,
-});
-await mockModule('#/core/wishlists/index.server.js', {
-  loadWishlistAdminIndexData: mocks.wishlists,
-  deleteWishlistItem: mocks.deleteWishlistItem,
-});
+await mockModule(
+  '#/core/reviews/index.server.js',
+  {
+    listReviews: mocks.listReviews,
+    countPendingReviews: fn(async () => 3),
+    moderateReview: mocks.moderateReview,
+    deleteReview: mocks.deleteReview,
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/back-in-stock/index.server.js',
+  {
+    loadBackInStockAdminIndexData: mocks.backInStock,
+    deleteBackInStockSubscription: mocks.deleteSubscription,
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/wishlists/index.server.js',
+  {
+    loadWishlistAdminIndexData: mocks.wishlists,
+    deleteWishlistItem: mocks.deleteWishlistItem,
+  },
+  { actual: true }
+);
 
 const { jsx } = await import('remix/component/jsx-runtime');
 const { fetchApp } = await import('#/test/helpers/router.js');

@@ -1,36 +1,39 @@
 // app/core/back-in-stock/index.test.server.js
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/libs/prisma.server.js', () => ({
+import { expect } from 'remix/assert';
+
+import { expectCalledWith, match, matching } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+await mockModule('#/libs/prisma.server.js', {
   default: {
     backInStockSubscription: {
-      upsert: vi.fn(),
-      findMany: vi.fn(),
-      findUnique: vi.fn(),
-      count: vi.fn(),
-      update: vi.fn(),
-      delete: vi.fn(),
+      upsert: fn(),
+      findMany: fn(),
+      findUnique: fn(),
+      count: fn(),
+      update: fn(),
+      delete: fn(),
     },
-    productVariant: { findUnique: vi.fn() },
+    productVariant: { findUnique: fn() },
   },
-}));
+});
+await mockModule('#/utils/logger.server.js', {
+  default: { info: fn(), error: fn() },
+});
+await mockModule('#/emails/index.server.jsx', {
+  sendBackInStockEmail: fn(),
+});
+await mockModule('#/core/catalog/translations.server.js', {
+  loadProductTitleMap: fn(),
+});
 
-vi.mock('#/emails/index.server.jsx', () => ({
-  sendBackInStockEmail: vi.fn(),
-}));
-
-vi.mock('#/utils/logger.server.js', () => ({
-  default: { info: vi.fn(), error: vi.fn() },
-}));
-
-vi.mock('#/core/catalog/translations.server.js', () => ({
-  loadProductTitleMap: vi.fn(),
-}));
-
-import prisma from '#/libs/prisma.server.js';
-import { containsFilter } from '#/libs/prisma/filters/index.server.js';
-import {
+const { default: prisma } = await import('#/libs/prisma.server.js');
+const { containsFilter } =
+  await import('#/libs/prisma/filters/index.server.js');
+const {
   buildSubscriptionWhere,
   deleteBackInStockSubscription,
   getBackInStockSubscription,
@@ -43,12 +46,13 @@ import {
   serializeBackInStockSubscription,
   subscribeBackInStock,
   SUBSCRIPTION_STATUSES,
-} from '#/core/back-in-stock/index.server.js';
-import { loadProductTitleMap } from '#/core/catalog/translations.server.js';
-import { sendBackInStockEmail } from '#/emails/index.server.jsx';
+} = await import('#/core/back-in-stock/index.server.js');
+const { loadProductTitleMap } =
+  await import('#/core/catalog/translations.server.js');
+const { sendBackInStockEmail } = await import('#/emails/index.server.jsx');
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  clearAllMocks();
   loadProductTitleMap.mockResolvedValue(new Map());
 });
 
@@ -122,7 +126,7 @@ describe('parseSubscribeInput', () => {
   it('rejects malformed email', () => {
     expect(() =>
       parseSubscribeInput({ variantId: 'v1', email: 'not-an-email' })
-    ).toThrow(expect.objectContaining({ code: 'EMAIL_INVALID' }));
+    ).toThrow(matching(match.objectContaining({ code: 'EMAIL_INVALID' })));
   });
 });
 
@@ -187,8 +191,9 @@ describe('subscribeBackInStock', () => {
       email: ' Shop@Example.com ',
     });
 
-    expect(prisma.backInStockSubscription.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
+    expectCalledWith(
+      prisma.backInStockSubscription.upsert,
+      match.objectContaining({
         where: {
           variantId_email: { variantId: 'v1', email: 'shop@example.com' },
         },
@@ -294,9 +299,9 @@ describe('notifyBackInStockSubscribers', () => {
     const result = await notifyBackInStockSubscribers('v1');
 
     expect(result.notified).toBe(1);
-    expect(sendBackInStockEmail).toHaveBeenCalledWith({
+    expectCalledWith(sendBackInStockEmail, {
       to: 'buyer@example.com',
-      variant: expect.objectContaining({ id: 'v1' }),
+      variant: match.objectContaining({ id: 'v1' }),
     });
   });
 });

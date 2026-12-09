@@ -30,12 +30,16 @@ const mocks = {
   loggerError: fn(),
 };
 
-await mockModule('#/core/documents/index.server.js', {
-  loadOrderForInvoice: mocks.loadOrderForInvoice,
-  generateInvoicePdf: mocks.generateInvoicePdf,
-  loadShipmentForPackingSlip: mocks.loadShipmentForPackingSlip,
-  generatePackingSlipPdf: mocks.generatePackingSlipPdf,
-});
+await mockModule(
+  '#/core/documents/index.server.js',
+  {
+    loadOrderForInvoice: mocks.loadOrderForInvoice,
+    generateInvoicePdf: mocks.generateInvoicePdf,
+    loadShipmentForPackingSlip: mocks.loadShipmentForPackingSlip,
+    generatePackingSlipPdf: mocks.generatePackingSlipPdf,
+  },
+  { actual: true }
+);
 await mockModule('#/utils/logger.server.js', {
   default: {
     error: mocks.loggerError,
@@ -44,9 +48,13 @@ await mockModule('#/utils/logger.server.js', {
     debug: fn(),
   },
 });
-await mockModule('#/libs/alerting/index.server.js', {
-  sendErrorAlert: fn(),
-});
+await mockModule(
+  '#/libs/alerting/index.server.js',
+  {
+    sendErrorAlert: fn(),
+  },
+  { actual: true }
+);
 await mockModule(
   '#/libs/auth/admin/index.server.js',
   await (async (importOriginal) => {
@@ -63,36 +71,60 @@ await mockModule(
     };
   })(() => import('#/libs/auth/admin/index.server.js'))
 );
-await mockModule('#/core/i18n/index.server.js', {
-  getAdminRequestLocale: fn(async () => 'en'),
-  loadMessages: fn(async () => {
-    const { readFile } = await import('node:fs/promises');
-    const url = new URL('../../core/i18n/messages/en.json', import.meta.url);
-    return JSON.parse(await readFile(url, 'utf8'));
-  }),
-});
-await mockModule('#/core/admin/slots/index.server.js', {
-  getAdminSlotBlockComponents: mocks.slotBlocks,
-});
-await mockModule('#/core/orders/fulfillment.server.js', {
-  addShipment: mocks.addShipment,
-  markShipped: mocks.markShipped,
-  markDelivered: mocks.markDelivered,
-});
-await mockModule('#/core/orders/refunds.server.js', {
-  createRefund: mocks.createRefund,
-});
-await mockModule('#/core/orders/index.server.js', {
-  loadOrdersAdminIndexData: mocks.loadOrdersAdminIndexData,
-  loadOrderAdminDetailData: mocks.loadOrderAdminDetailData,
-  transitionOrderStatus: mocks.transitionOrderStatus,
-  updateOrderNotes: mocks.updateOrderNotes,
-});
-await mockModule('#/core/returns/index.server.js', {
-  listReturns: mocks.listReturns,
-  approveReturn: mocks.approveReturn,
-  completeReturn: mocks.completeReturn,
-});
+await mockModule(
+  '#/core/i18n/index.server.js',
+  {
+    getAdminRequestLocale: fn(async () => 'en'),
+    loadMessages: fn(async () => {
+      const { readFile } = await import('node:fs/promises');
+      const url = new URL('../../core/i18n/messages/en.json', import.meta.url);
+      return JSON.parse(await readFile(url, 'utf8'));
+    }),
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/admin/slots/index.server.js',
+  {
+    getAdminSlotBlockComponents: mocks.slotBlocks,
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/orders/fulfillment.server.js',
+  {
+    addShipment: mocks.addShipment,
+    markShipped: mocks.markShipped,
+    markDelivered: mocks.markDelivered,
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/orders/refunds.server.js',
+  {
+    createRefund: mocks.createRefund,
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/orders/index.server.js',
+  {
+    loadOrdersAdminIndexData: mocks.loadOrdersAdminIndexData,
+    loadOrderAdminDetailData: mocks.loadOrderAdminDetailData,
+    transitionOrderStatus: mocks.transitionOrderStatus,
+    updateOrderNotes: mocks.updateOrderNotes,
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/returns/index.server.js',
+  {
+    listReturns: mocks.listReturns,
+    approveReturn: mocks.approveReturn,
+    completeReturn: mocks.completeReturn,
+  },
+  { actual: true }
+);
 
 const { fetchApp } = await import('#/test/helpers/router.js');
 

@@ -1,39 +1,46 @@
 // app/core/admin-onboarding/index.test.server.js
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
+
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
 
 // ---------------------------------------------------------------------------
 // Mock prisma — hoisted before any module under test imports it
 // ---------------------------------------------------------------------------
 
-vi.mock('#/libs/prisma.server.js', () => {
-  const tx = {
-    user: { create: vi.fn() },
-    setting: { create: vi.fn() },
-  };
+await mockModule(
+  '#/libs/prisma.server.js',
+  (() => {
+    const tx = {
+      user: { create: fn() },
+      setting: { create: fn() },
+    };
 
-  const prisma = {
-    user: { count: vi.fn() },
-    setting: { findUnique: vi.fn() },
-    $transaction: vi.fn((fn) => fn(tx)),
-    _tx: tx,
-  };
+    const prisma = {
+      user: { count: fn() },
+      setting: { findUnique: fn() },
+      $transaction: fn((fn) => fn(tx)),
+      _tx: tx,
+    };
 
-  return { default: prisma };
-});
+    return { default: prisma };
+  })()
+);
 
 // ---------------------------------------------------------------------------
 // Mock bcryptjs so tests don't pay the real cost of hashing
 // ---------------------------------------------------------------------------
 
-vi.mock('bcryptjs', () => ({
-  default: { hash: vi.fn(async () => 'hashed_password') },
-}));
+await mockModule('bcryptjs', {
+  default: { hash: fn(async () => 'hashed_password') },
+});
 
-import bcrypt from 'bcryptjs';
-
-import prisma from '#/libs/prisma.server.js';
-import {
+const { default: bcrypt } = await import('bcryptjs');
+const { default: prisma } = await import('#/libs/prisma.server.js');
+const {
   isOnboardingAvailable,
   validateOnboardingInput,
   createFirstAdmin,
@@ -41,8 +48,8 @@ import {
   parseOnboardingFormData,
   onboardingFormFieldsForReplay,
   mapOnboardingActionError,
-} from '#/core/admin-onboarding/index.server.js';
-import { SETTING_KEYS } from '#/core/settings/keys.js';
+} = await import('#/core/admin-onboarding/index.server.js');
+const { SETTING_KEYS } = await import('#/core/settings/keys.js');
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -69,7 +76,7 @@ function makeUser(overrides = {}) {
 }
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  clearAllMocks();
   prisma.$transaction.mockImplementation((fn) => fn(prisma._tx));
   prisma._tx.user.create.mockResolvedValue(makeUser());
   prisma._tx.setting.create.mockResolvedValue({});
@@ -228,16 +235,16 @@ describe('createFirstAdmin', () => {
     const result = await createFirstAdmin(VALID_INPUT);
 
     expect(result).toEqual(user);
-    expect(prisma.$transaction).toHaveBeenCalledOnce();
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
 
-    expect(prisma._tx.user.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
+    expectCalledWith(prisma._tx.user.create, {
+      data: match.objectContaining({
         email: 'alice@example.com',
         name: 'Alice Admin',
         emailVerified: true,
         role: 'admin',
         accounts: {
-          create: expect.objectContaining({
+          create: match.objectContaining({
             accountId: 'alice@example.com',
             providerId: 'credential',
             password: 'hashed_password',
@@ -246,8 +253,8 @@ describe('createFirstAdmin', () => {
       }),
     });
 
-    expect(prisma._tx.setting.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
+    expectCalledWith(prisma._tx.setting.create, {
+      data: match.objectContaining({
         key: SETTING_KEYS.ADMIN_SETUP_COMPLETE,
       }),
     });
@@ -258,7 +265,7 @@ describe('createFirstAdmin', () => {
 
     await createFirstAdmin({ ...VALID_INPUT, email: 'ALICE@EXAMPLE.COM' });
 
-    const call = prisma._tx.user.create.mock.calls[0][0];
+    const call = prisma._tx.user.create.mock.calls[0].arguments[0];
     expect(call.data.email).toBe('alice@example.com');
     expect(call.data.accounts.create.accountId).toBe('alice@example.com');
   });
@@ -315,9 +322,9 @@ describe('createFirstAdmin', () => {
     // First call: available → succeeds
     setAvailable();
     await createFirstAdmin(VALID_INPUT);
-    expect(prisma.setting.findUnique).toHaveBeenCalledOnce();
+    expect(prisma.setting.findUnique).toHaveBeenCalledTimes(1);
 
-    vi.clearAllMocks();
+    clearAllMocks();
     prisma.$transaction.mockImplementation((fn) => fn(prisma._tx));
     prisma._tx.user.create.mockResolvedValue(makeUser());
     prisma._tx.setting.create.mockResolvedValue({});
@@ -330,7 +337,7 @@ describe('createFirstAdmin', () => {
     await expect(createFirstAdmin(VALID_INPUT)).rejects.toMatchObject({
       code: 'ONBOARDING_UNAVAILABLE',
     });
-    expect(prisma.setting.findUnique).toHaveBeenCalledOnce();
+    expect(prisma.setting.findUnique).toHaveBeenCalledTimes(1);
   });
 });
 

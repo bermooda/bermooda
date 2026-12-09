@@ -4,9 +4,13 @@ import { expect } from 'remix/assert';
 
 import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
 
-await mockModule('#/libs/api/public/index.server.js', {
-  parseJsonBody: fn(),
-});
+await mockModule(
+  '#/libs/api/public/index.server.js',
+  {
+    parseJsonBody: fn(),
+  },
+  { actual: true }
+);
 await mockModule('#/core/channels/index.server.js', {
   resolveChannelFromRequest: fn(),
 });

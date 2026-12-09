@@ -1,30 +1,35 @@
 // app/core/collections/index.test.server.js
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/libs/prisma.server.js', () => ({
+import { expect } from 'remix/assert';
+
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+await mockModule('#/libs/prisma.server.js', {
   default: {
     translation: {
-      findMany: vi.fn(),
+      findMany: fn(),
     },
     collection: {
-      findMany: vi.fn(),
-      count: vi.fn(),
+      findMany: fn(),
+      count: fn(),
     },
   },
-}));
+});
 
-import prisma from '#/libs/prisma.server.js';
-import { containsFilter } from '#/libs/prisma/filters/index.server.js';
-import {
+const { default: prisma } = await import('#/libs/prisma.server.js');
+const { containsFilter } =
+  await import('#/libs/prisma/filters/index.server.js');
+const {
   buildCollectionSearchWhere,
   parseCreateCollectionInput,
   parseUpdateCollectionInput,
-} from '#/core/collections/index.server.js';
+} = await import('#/core/collections/index.server.js');
 
 describe('collections helpers', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
   });
 
   describe('parseCreateCollectionInput', () => {

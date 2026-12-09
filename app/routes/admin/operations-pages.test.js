@@ -29,14 +29,18 @@ const mocks = {
   loggerError: fn(),
 };
 
-await mockModule('#/core/b2b/index.server.js', {
-  loadQuoteAdminIndexData: mocks.loadQuoteAdminIndexData,
-  sendQuote: mocks.sendQuote,
-  getQuote: mocks.getQuote,
-  createQuote: mocks.createQuote,
-  listCompanies: mocks.listCompanies,
-  listVariantsForQuoteForm: mocks.listVariantsForQuoteForm,
-});
+await mockModule(
+  '#/core/b2b/index.server.js',
+  {
+    loadQuoteAdminIndexData: mocks.loadQuoteAdminIndexData,
+    sendQuote: mocks.sendQuote,
+    getQuote: mocks.getQuote,
+    createQuote: mocks.createQuote,
+    listCompanies: mocks.listCompanies,
+    listVariantsForQuoteForm: mocks.listVariantsForQuoteForm,
+  },
+  { actual: true }
+);
 await mockModule('#/utils/logger.server.js', {
   default: {
     error: mocks.loggerError,
@@ -45,9 +49,13 @@ await mockModule('#/utils/logger.server.js', {
     debug: fn(),
   },
 });
-await mockModule('#/libs/alerting/index.server.js', {
-  sendErrorAlert: fn(),
-});
+await mockModule(
+  '#/libs/alerting/index.server.js',
+  {
+    sendErrorAlert: fn(),
+  },
+  { actual: true }
+);
 await mockModule(
   '#/libs/auth/admin/index.server.js',
   await (async (importOriginal) => {
@@ -64,28 +72,40 @@ await mockModule(
     };
   })(() => import('#/libs/auth/admin/index.server.js'))
 );
-await mockModule('#/core/i18n/index.server.js', {
-  getAdminRequestLocale: fn(async () => 'en'),
-  loadMessages: fn(async () => {
-    const { readFile } = await import('node:fs/promises');
-    const url = new URL('../../core/i18n/messages/en.json', import.meta.url);
-    return JSON.parse(await readFile(url, 'utf8'));
-  }),
-});
-await mockModule('#/core/inventory/index.server.js', {
-  ensureDefaultLocation: mocks.ensureDefaultLocation,
-  listRecentVariantsForInventory: mocks.listRecentVariantsForInventory,
-  listLocations: mocks.listLocations,
-  listInventoryLevelsForVariants: mocks.listInventoryLevelsForVariants,
-  setInventoryLevelQuantity: mocks.setInventoryLevelQuantity,
-  createLocation: mocks.createLocation,
-});
-await mockModule('#/core/subscriptions/index.server.js', {
-  loadSubscriptionPlanAdminData: mocks.loadSubscriptionPlanAdminData,
-  getSubscriptionPlan: mocks.getSubscriptionPlan,
-  createSubscriptionPlan: mocks.createSubscriptionPlan,
-  updateSubscriptionPlan: mocks.updateSubscriptionPlan,
-});
+await mockModule(
+  '#/core/i18n/index.server.js',
+  {
+    getAdminRequestLocale: fn(async () => 'en'),
+    loadMessages: fn(async () => {
+      const { readFile } = await import('node:fs/promises');
+      const url = new URL('../../core/i18n/messages/en.json', import.meta.url);
+      return JSON.parse(await readFile(url, 'utf8'));
+    }),
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/inventory/index.server.js',
+  {
+    ensureDefaultLocation: mocks.ensureDefaultLocation,
+    listRecentVariantsForInventory: mocks.listRecentVariantsForInventory,
+    listLocations: mocks.listLocations,
+    listInventoryLevelsForVariants: mocks.listInventoryLevelsForVariants,
+    setInventoryLevelQuantity: mocks.setInventoryLevelQuantity,
+    createLocation: mocks.createLocation,
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/subscriptions/index.server.js',
+  {
+    loadSubscriptionPlanAdminData: mocks.loadSubscriptionPlanAdminData,
+    getSubscriptionPlan: mocks.getSubscriptionPlan,
+    createSubscriptionPlan: mocks.createSubscriptionPlan,
+    updateSubscriptionPlan: mocks.updateSubscriptionPlan,
+  },
+  { actual: true }
+);
 
 const { fetchApp } = await import('#/test/helpers/router.js');
 

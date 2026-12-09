@@ -1,17 +1,20 @@
 // app/core/admin/slots/index.test.server.js
 
-import { jsx } from 'remix/component/jsx-runtime';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/core/plugins/index.server.js', () => ({
-  getPluginBlocksForSlot: vi.fn(),
-}));
+import { expect } from 'remix/assert';
 
-import {
-  ADMIN_SLOT_NAMES,
-  getAdminSlotBlockComponents,
-} from '#/core/admin/slots/index.server.js';
-import { getPluginBlocksForSlot } from '#/core/plugins/index.server.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+await mockModule('#/core/plugins/index.server.js', {
+  getPluginBlocksForSlot: fn(),
+});
+
+const { jsx } = await import('remix/component/jsx-runtime');
+const { ADMIN_SLOT_NAMES, getAdminSlotBlockComponents } =
+  await import('#/core/admin/slots/index.server.js');
+const { getPluginBlocksForSlot } =
+  await import('#/core/plugins/index.server.js');
 
 /** A plugin block (`remix/component`). */
 function Widget(handle) {
@@ -31,7 +34,7 @@ describe('ADMIN_SLOT_NAMES', () => {
 
 describe('getAdminSlotBlockComponents', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
   });
 
   it('returns the components of the blocks that render with the slot props', async () => {

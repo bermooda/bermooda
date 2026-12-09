@@ -1,28 +1,27 @@
 // Tests for admin API key middleware behavior.
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/core/api-keys/index.server.js', () => ({
-  validateApiKey: vi.fn(),
-  apiKeyCanAccessAdminApi: vi.fn((scopes) =>
+import { expect } from 'remix/assert';
+
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+await mockModule('#/core/api-keys/index.server.js', {
+  validateApiKey: fn(),
+  apiKeyCanAccessAdminApi: fn((scopes) =>
     (scopes ?? []).some((s) => s === 'admin' || s.includes(':'))
   ),
-  apiKeySatisfiesScope: vi.fn((scopes, required) => {
+  apiKeySatisfiesScope: fn((scopes, required) => {
     if ((scopes ?? []).includes(required)) return true;
     if (required === 'storefront') return false;
     return (scopes ?? []).includes('admin');
   }),
-}));
+});
 
-import {
-  apiKeyCanAccessAdminApi,
-  validateApiKey,
-} from '#/core/api-keys/index.server.js';
-import {
-  adminApiKeyContext,
-  adminApiKeyMiddleware,
-  requireAdminApiScope,
-} from '#/core/api-keys/middleware.server.js';
+const { apiKeyCanAccessAdminApi, validateApiKey } =
+  await import('#/core/api-keys/index.server.js');
+const { adminApiKeyContext, adminApiKeyMiddleware, requireAdminApiScope } =
+  await import('#/core/api-keys/middleware.server.js');
 
 /**
  * Runs a middleware the way the router does.
@@ -38,16 +37,16 @@ async function run(middleware, headers = {}, apiKey) {
       headers,
     }),
     get: (key) => values.get(key),
-    set: vi.fn((key, value) => values.set(key, value)),
+    set: fn((key, value) => values.set(key, value)),
   };
-  const next = vi.fn(async () => new Response('handler'));
+  const next = fn(async () => new Response('handler'));
   const response = await middleware(context, next);
   return { response, context, next };
 }
 
 describe('adminApiKeyMiddleware', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
     apiKeyCanAccessAdminApi.mockImplementation((scopes) =>
       (scopes ?? []).some((s) => s === 'admin' || String(s).includes(':'))
     );
@@ -82,7 +81,7 @@ describe('adminApiKeyMiddleware', () => {
     expect(validateApiKey).toHaveBeenCalledWith('berm_testkey', []);
     expect(apiKeyCanAccessAdminApi).toHaveBeenCalledWith(['admin']);
     expect(context.set).toHaveBeenCalledWith(adminApiKeyContext, apiKey);
-    expect(next).toHaveBeenCalledOnce();
+    expect(next).toHaveBeenCalledTimes(1);
   });
 
   it('answers 403 when the key cannot access the Admin API', async () => {
@@ -109,7 +108,7 @@ describe('requireAdminApiScope', () => {
     );
 
     await expect(response.text()).resolves.toBe('handler');
-    expect(next).toHaveBeenCalledOnce();
+    expect(next).toHaveBeenCalledTimes(1);
   });
 
   it('answers 403 when the key lacks the scope', async () => {

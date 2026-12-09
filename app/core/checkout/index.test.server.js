@@ -1,79 +1,75 @@
 // app/core/checkout/index.test.server.js
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
+
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
 
 // ---------------------------------------------------------------------------
 // Mocks — must be hoisted before imports
 // ---------------------------------------------------------------------------
 
-vi.mock('#/libs/prisma.server.js', () => ({
+await mockModule('#/libs/prisma.server.js', {
   default: {
     cart: {
-      findUnique: vi.fn(),
+      findUnique: fn(),
     },
     checkoutSession: {
-      create: vi.fn(),
-      findUnique: vi.fn(),
-      update: vi.fn(),
+      create: fn(),
+      findUnique: fn(),
+      update: fn(),
     },
   },
-}));
+});
+await mockModule('#/core/pricing/index.server.js', {
+  applyPriceListToCartLines: fn(),
+  resolveCustomerGroupIds: fn(),
+});
+await mockModule('#/core/discounts/index.server.js', {
+  resolvePromotions: fn(),
+});
+await mockModule('#/core/shipping/index.server.js', {
+  getAllQuotes: fn(),
+  resolveShippingOption: fn(),
+});
+await mockModule('#/core/tax/index.server.js', {
+  computeActiveTax: fn(),
+});
+await mockModule('#/core/gift-cards/index.server.js', {
+  resolveGiftCardRedemption: fn(),
+});
+await mockModule('#/core/events/job.server.js', {
+  queueEmit: fn(),
+});
+await mockModule('#/core/cart/index.server.js', {
+  lockCart: fn(),
+});
+await mockModule('#/core/events/index.server.js', {
+  emitBefore: fn(),
+});
 
-vi.mock('#/core/cart/index.server.js', () => ({
-  lockCart: vi.fn(),
-}));
-
-vi.mock('#/core/pricing/index.server.js', () => ({
-  applyPriceListToCartLines: vi.fn(),
-  resolveCustomerGroupIds: vi.fn(),
-}));
-
-vi.mock('#/core/discounts/index.server.js', () => ({
-  resolvePromotions: vi.fn(),
-}));
-
-vi.mock('#/core/shipping/index.server.js', () => ({
-  getAllQuotes: vi.fn(),
-  resolveShippingOption: vi.fn(),
-}));
-
-vi.mock('#/core/tax/index.server.js', () => ({
-  computeActiveTax: vi.fn(),
-}));
-
-vi.mock('#/core/gift-cards/index.server.js', () => ({
-  resolveGiftCardRedemption: vi.fn(),
-}));
-
-vi.mock('#/core/events/index.server.js', () => ({
-  emitBefore: vi.fn(),
-}));
-
-vi.mock('#/core/events/job.server.js', () => ({
-  queueEmit: vi.fn(),
-}));
+const { default: prisma } = await import('#/libs/prisma.server.js');
+const { lockCart } = await import('#/core/cart/index.server.js');
+const {
+  createCheckoutSession,
+  createCheckoutSessionFromCartToken,
+  updateCheckoutSession,
+} = await import('#/core/checkout/pipeline.server.js');
+const { computeTotals } = await import('#/core/checkout/totals.server.js');
+const { resolvePromotions } = await import('#/core/discounts/index.server.js');
+const { emitBefore } = await import('#/core/events/index.server.js');
+const { queueEmit } = await import('#/core/events/job.server.js');
+const { applyPriceListToCartLines, resolveCustomerGroupIds } =
+  await import('#/core/pricing/index.server.js');
+const { resolveShippingOption } =
+  await import('#/core/shipping/index.server.js');
+const { computeActiveTax } = await import('#/core/tax/index.server.js');
 
 // ---------------------------------------------------------------------------
 // Imports (after mocks)
 // ---------------------------------------------------------------------------
-
-import prisma from '#/libs/prisma.server.js';
-import { lockCart } from '#/core/cart/index.server.js';
-import {
-  createCheckoutSession,
-  createCheckoutSessionFromCartToken,
-  updateCheckoutSession,
-} from '#/core/checkout/pipeline.server.js';
-import { computeTotals } from '#/core/checkout/totals.server.js';
-import { resolvePromotions } from '#/core/discounts/index.server.js';
-import { emitBefore } from '#/core/events/index.server.js';
-import { queueEmit } from '#/core/events/job.server.js';
-import {
-  applyPriceListToCartLines,
-  resolveCustomerGroupIds,
-} from '#/core/pricing/index.server.js';
-import { resolveShippingOption } from '#/core/shipping/index.server.js';
-import { computeActiveTax } from '#/core/tax/index.server.js';
 
 import { makeCart } from '#/test/factories/cart.js';
 
@@ -103,7 +99,7 @@ function makeSession(overrides = {}) {
 }
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  clearAllMocks();
   emitBefore.mockResolvedValue(undefined);
   // Safe defaults
   resolveShippingOption.mockResolvedValue({ option: null, quotes: [] });
@@ -187,8 +183,9 @@ describe('computeTotals — with coupon code', () => {
 
     const result = await computeTotals({ cart, couponCode: 'SAVE10' });
 
-    expect(resolvePromotions).toHaveBeenCalledWith(
-      expect.objectContaining({ couponCode: 'SAVE10' })
+    expectCalledWith(
+      resolvePromotions,
+      match.objectContaining({ couponCode: 'SAVE10' })
     );
     expect(result.discountCents).toBe(250);
     expect(result.totalCents).toBe(2500 - 250);
@@ -341,8 +338,8 @@ describe('createCheckoutSession', () => {
 
     await createCheckoutSession('cart_1', { email: 'test@example.com' });
 
-    expect(prisma.checkoutSession.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
+    expectCalledWith(prisma.checkoutSession.create, {
+      data: match.objectContaining({
         cartId: 'cart_1',
         step: 'checkout',
         email: 'test@example.com',
@@ -382,8 +379,8 @@ describe('createCheckoutSession', () => {
 
     await createCheckoutSession('cart_1');
 
-    expect(prisma.checkoutSession.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ salesChannelId: 'ch_1' }),
+    expectCalledWith(prisma.checkoutSession.create, {
+      data: match.objectContaining({ salesChannelId: 'ch_1' }),
     });
   });
 
@@ -395,8 +392,8 @@ describe('createCheckoutSession', () => {
 
     await createCheckoutSession('cart_1', { salesChannelId: 'ch_override' });
 
-    expect(prisma.checkoutSession.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ salesChannelId: 'ch_override' }),
+    expectCalledWith(prisma.checkoutSession.create, {
+      data: match.objectContaining({ salesChannelId: 'ch_override' }),
     });
   });
 });
@@ -423,8 +420,8 @@ describe('createCheckoutSessionFromCartToken', () => {
     });
 
     expect(lockCart).toHaveBeenCalledWith('cart_1');
-    expect(prisma.checkoutSession.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
+    expectCalledWith(prisma.checkoutSession.create, {
+      data: match.objectContaining({
         cartId: 'cart_1',
         email: 'buyer@example.com',
       }),
@@ -460,10 +457,11 @@ describe('updateCheckoutSession', () => {
       stepData: { shippingAddressJson: '{"country":"AU"}' },
     });
 
-    expect(prisma.checkoutSession.update).toHaveBeenCalledWith(
-      expect.objectContaining({
+    expectCalledWith(
+      prisma.checkoutSession.update,
+      match.objectContaining({
         where: { id: 'sess_1' },
-        data: expect.objectContaining({
+        data: match.objectContaining({
           shippingAddressJson: '{"country":"AU"}',
           step: 'checkout',
         }),

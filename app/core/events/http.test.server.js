@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
 
 import { jsonFromHookAbort } from '#/core/events/http.server.js';
 import { HookAbortError } from '#/core/events/index.server.js';

@@ -1,4 +1,3 @@
-// app/core/extensions/discovery.test.server.js
 import {
   mkdirSync,
   mkdtempSync,
@@ -8,15 +7,19 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+// app/core/extensions/discovery.test.server.js
+import { afterEach, beforeEach, describe, it } from 'node:test';
 import { pathToFileURL } from 'node:url';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { expect } from 'remix/assert';
 
 import {
   APP_DIR,
   listExtensions,
   readJsonCatalogs,
 } from '#/core/extensions/discovery.server.js';
+
+import { expectEqual } from '#/test/helpers/expect.js';
 
 /** @type {string} */
 let appDir;
@@ -152,7 +155,8 @@ describe('readJsonCatalogs', () => {
       'i18n/notes.txt': 'not a catalog',
     });
 
-    expect(readJsonCatalogs(join(appDir, 'i18n'))).toEqual({
+    // A null-prototype object: compared without the prototype.
+    expectEqual(readJsonCatalogs(join(appDir, 'i18n')), {
       de: { hello: 'Hallo' },
       en: { hello: 'Hello' },
     });
@@ -161,10 +165,10 @@ describe('readJsonCatalogs', () => {
   it('accepts a file URL and returns {} for a missing directory', () => {
     write({ 'i18n/en.json': { a: 1 } });
 
-    expect(readJsonCatalogs(pathToFileURL(join(appDir, 'i18n/')))).toEqual({
+    expectEqual(readJsonCatalogs(pathToFileURL(join(appDir, 'i18n/'))), {
       en: { a: 1 },
     });
-    expect(readJsonCatalogs(join(appDir, 'missing'))).toEqual({});
+    expectEqual(readJsonCatalogs(join(appDir, 'missing')), {});
   });
 
   it('finds nothing for prototype keys', () => {

@@ -10,6 +10,8 @@ import { dirname, join } from 'node:path';
 import { afterEach, mock } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { parseSync } from 'oxc-parser';
+
 /** @type {Set<MockFn>} */
 const created = new Set();
 
@@ -138,33 +140,49 @@ afterEach(() => {
  * `mock.module`, `--experimental-test-module-mocks`). Import the modules under
  * test afterwards, with `await import(…)`: static imports run first.
  *
- * ESM checks imported names when it links, so the mock keeps the module's
- * real exports and overrides the given ones. Pass `{ actual: false }` when
- * `exports` is the whole module or the real one must not load.
+ * A module of the app is replaced the way `vi.mock` with a factory did: it is
+ * never evaluated, and its exports that `exports` leaves out are `undefined`
+ * (ESM checks imported names when it links, so they are read from its source).
+ * `{ actual: true }` keeps the real ones instead, like a factory that spreads
+ * `importOriginal()`: the real module, and the modules it imports, load here,
+ * so mock those first. A package or builtin keeps its real exports: it cannot
+ * import a mock of the app.
  *
  * @param {string} specifier - `#/…` or a package name
  * @param {Record<string, unknown>} exports - named exports, `default` included
  * @param {{ actual?: boolean }} [options]
  */
-export async function mockModule(specifier, exports, { actual = true } = {}) {
-  if (!isBuiltin(specifier) && isCommonJs(import.meta.resolve(specifier))) {
+export async function mockModule(specifier, exports, { actual = false } = {}) {
+  if (isBuiltin(specifier)) {
+    const real = await import(specifier);
+    // A builtin's default export is the module object, which Node cannot
+    // reuse in a mock: give it a copy with the overrides.
+    const merged = { ...real, ...exports };
+    if (!('default' in exports))
+      merged.default = { ...real.default, ...exports };
+    mock.module(specifier, { exports: merged });
+    return;
+  }
+  const url = import.meta.resolve(specifier);
+  if (isCommonJs(url)) {
     // Node mocks a CommonJS module as one `module.exports` object: `import`
-    // sees it as `default` and its keys as the named exports.
+    // sees it as `default` and its keys as the named exports. `require` reads
+    // the real one: `import` would cache it, and the mock would then miss.
     const { default: defaultExport, ...named } = exports;
-    const real = actual ? require(specifier) : {};
     mock.module(specifier, {
-      exports: { ...real, ...named, .../** @type {object} */ (defaultExport) },
+      exports: {
+        ...require(specifier),
+        ...named,
+        .../** @type {object} */ (defaultExport),
+      },
     });
     return;
   }
-  const real = actual ? await import(specifier) : {};
-  const merged = { ...real, ...exports };
-  // A builtin's default export is the module object, which Node cannot reuse
-  // in a mock: give it a copy with the overrides.
-  if (actual && isBuiltin(specifier) && !('default' in exports)) {
-    merged.default = { ...real.default, ...exports };
-  }
-  mock.module(specifier, { exports: merged });
+  /** @type {Record<string, unknown>} */
+  let real = {};
+  if (actual || isPackage(url)) real = await import(specifier);
+  else for (const name of exportNames(url)) real[name] = undefined;
+  mock.module(specifier, { exports: { ...real, ...exports } });
 }
 
 let freshImports = 0;
@@ -201,6 +219,47 @@ function isCommonJs(url) {
     }
   }
   return true;
+}
+
+/** @param {string} url */
+function isPackage(url) {
+  return !url.startsWith('file:') || url.includes('/node_modules/');
+}
+
+/**
+ * The export names of an ES module, read from its source (and the sources it
+ * re-exports with `export *`), without evaluating it.
+ *
+ * @param {string} url
+ * @param {Set<string>} [seen]
+ * @returns {Set<string>}
+ */
+function exportNames(url, seen = new Set()) {
+  /** @type {Set<string>} */
+  const names = new Set();
+  if (seen.has(url)) return names;
+  seen.add(url);
+  const path = fileURLToPath(url);
+  const { module } = parseSync(path, readFileSync(path, 'utf8'), {
+    sourceType: 'module',
+  });
+  for (const { entries } of module.staticExports) {
+    for (const { importName, exportName, moduleRequest } of entries) {
+      if (exportName.kind === 'Name' && exportName.name) {
+        names.add(exportName.name);
+      } else if (exportName.kind === 'Default') {
+        names.add('default');
+      } else if (importName.kind === 'AllButDefault' && moduleRequest) {
+        const from = moduleRequest.value.startsWith('.')
+          ? new URL(moduleRequest.value, url).href
+          : import.meta.resolve(moduleRequest.value);
+        for (const name of exportNames(from, seen)) {
+          if (name !== 'default') names.add(name);
+        }
+      }
+    }
+  }
+  return names;
 }
 
 /** @type {Map<string, string | undefined>} values before the first stub */

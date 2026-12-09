@@ -1,66 +1,65 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/libs/prisma.server.js', () => ({
+import { expect } from 'remix/assert';
+
+import { expectEqual, match } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+await mockModule('#/libs/prisma.server.js', {
   default: {
     product: {
-      count: vi.fn(),
-      findMany: vi.fn(),
-      findUniqueOrThrow: vi.fn(),
+      count: fn(),
+      findMany: fn(),
+      findUniqueOrThrow: fn(),
     },
     category: {
-      findMany: vi.fn(),
-      findFirst: vi.fn(),
-      findUnique: vi.fn(),
-      create: vi.fn(),
-      update: vi.fn(),
-      delete: vi.fn(),
+      findMany: fn(),
+      findFirst: fn(),
+      findUnique: fn(),
+      create: fn(),
+      update: fn(),
+      delete: fn(),
     },
     translation: {
-      findMany: vi.fn(),
-      deleteMany: vi.fn(),
+      findMany: fn(),
+      deleteMany: fn(),
     },
     slug: {
-      findMany: vi.fn(),
-      deleteMany: vi.fn(),
+      findMany: fn(),
+      deleteMany: fn(),
     },
-    $transaction: vi.fn((ops) => Promise.all(ops)),
+    $transaction: fn((ops) => Promise.all(ops)),
   },
-}));
+});
+await mockModule('#/core/catalog/translations.server.js', {
+  loadCategoryTitleMap: fn(),
+  loadProductTitleMap: fn(),
+  setTranslation: fn(),
+});
+await mockModule('#/core/settings/index.server.js', {
+  get: fn(),
+});
+await mockModule('#/core/catalog/index.server.js', {
+  setSlug: fn(),
+});
 
-vi.mock('#/core/catalog/translations.server.js', () => ({
-  loadCategoryTitleMap: vi.fn(),
-  loadProductTitleMap: vi.fn(),
-  setTranslation: vi.fn(),
-}));
-
-vi.mock('#/core/catalog/index.server.js', () => ({
-  setSlug: vi.fn(),
-}));
-
-vi.mock('#/core/settings/index.server.js', () => ({
-  get: vi.fn(),
-}));
-
-import prisma from '#/libs/prisma.server.js';
-import {
+const { default: prisma } = await import('#/libs/prisma.server.js');
+const {
   createCategoryFromAdminInput,
   loadCategoryAdminTreeData,
   loadProductsAdminIndexData,
   parseCategoryCreateInput,
   reorderCategory,
   setCategorySiblingOrder,
-} from '#/core/catalog/admin/index.server.js';
-import { setSlug } from '#/core/catalog/index.server.js';
-import {
-  loadCategoryTitleMap,
-  loadProductTitleMap,
-  setTranslation,
-} from '#/core/catalog/translations.server.js';
-import { get } from '#/core/settings/index.server.js';
+} = await import('#/core/catalog/admin/index.server.js');
+const { setSlug } = await import('#/core/catalog/index.server.js');
+const { loadCategoryTitleMap, loadProductTitleMap, setTranslation } =
+  await import('#/core/catalog/translations.server.js');
+const { get } = await import('#/core/settings/index.server.js');
 
 describe('catalog admin helpers', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
     get.mockResolvedValue(['en']);
     loadCategoryTitleMap.mockResolvedValue(new Map());
     loadProductTitleMap.mockResolvedValue(new Map());
@@ -88,8 +87,8 @@ describe('catalog admin helpers', () => {
 
     const result = await loadProductsAdminIndexData({ page: 1, limit: 20 });
 
-    expect(result.rows).toEqual([
-      expect.objectContaining({
+    expectEqual(result.rows, [
+      match.objectContaining({
         id: 'prod_1',
         title: 'Shirt',
         slug: 'shirt',

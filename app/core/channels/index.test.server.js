@@ -1,35 +1,39 @@
 // app/core/channels/index.test.server.js
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/libs/prisma.server.js', () => ({
+import { expect } from 'remix/assert';
+
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+await mockModule('#/libs/prisma.server.js', {
   default: {
     salesChannel: {
-      findUnique: vi.fn(),
-      findFirst: vi.fn(),
-      findMany: vi.fn(),
-      create: vi.fn(),
-      update: vi.fn(),
-      updateMany: vi.fn(),
-      count: vi.fn(),
+      findUnique: fn(),
+      findFirst: fn(),
+      findMany: fn(),
+      create: fn(),
+      update: fn(),
+      updateMany: fn(),
+      count: fn(),
     },
-    channelProduct: { findUnique: vi.fn(), upsert: vi.fn() },
-    product: { findUnique: vi.fn(), findMany: vi.fn() },
+    channelProduct: { findUnique: fn(), upsert: fn() },
+    product: { findUnique: fn(), findMany: fn() },
     channelPriceOverride: {
-      findUnique: vi.fn(),
-      upsert: vi.fn(),
-      findMany: vi.fn(),
+      findUnique: fn(),
+      upsert: fn(),
+      findMany: fn(),
     },
   },
-}));
+});
 
-vi.mock('#/core/settings/index.server.js', () => ({
-  getEnabledCurrencies: vi.fn().mockResolvedValue(['USD', 'EUR']),
-  getEnabledLocales: vi.fn().mockResolvedValue(['en', 'de']),
-}));
+await mockModule('#/core/settings/index.server.js', {
+  getEnabledCurrencies: fn().mockResolvedValue(['USD', 'EUR']),
+  getEnabledLocales: fn().mockResolvedValue(['en', 'de']),
+});
 
-import prisma from '#/libs/prisma.server.js';
-import {
+const { default: prisma } = await import('#/libs/prisma.server.js');
+const {
   __resetChannelCache,
   applyChannelPricesToProducts,
   buildChannelPublishedWhere,
@@ -45,10 +49,10 @@ import {
   serializeChannel,
   setChannelPriceOverride,
   validateChannelHandle,
-} from '#/core/channels/index.server.js';
+} = await import('#/core/channels/index.server.js');
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  clearAllMocks();
   __resetChannelCache();
 });
 

@@ -1,55 +1,60 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/core/address-validation/index.server.js', () => ({
-  normalizeAddressForSession: vi.fn(),
-  parseAddressInput: vi.fn(),
-}));
-vi.mock('#/core/checkout/index.server.js', () => ({
-  buildComputeTotalsParams: vi.fn(() => ({})),
-  getCheckoutSession: vi.fn(),
-  parseCheckoutSessionFields: vi.fn(() => ({ shippingAddress: null })),
-  normaliseCheckoutSessionForDisplay: vi.fn((session) => session),
-  updateCheckoutSession: vi.fn(),
-}));
-vi.mock('#/core/checkout/totals.server.js', () => ({
-  computeTotals: vi.fn().mockResolvedValue({ totalCents: 0 }),
-}));
-vi.mock('#/core/currency/index.server.js', () => ({
-  getRequestCurrency: vi.fn().mockResolvedValue('USD'),
-}));
-vi.mock('#/core/i18n/index.server.js', () => ({
-  getRequestLocale: vi.fn().mockResolvedValue('en'),
-}));
-vi.mock('#/core/loyalty/index.server.js', () => ({
-  getCustomerLoyaltySummary: vi.fn(),
-}));
-vi.mock('#/core/orders/place.server.js', () => ({
-  attachPaymentIntent: vi.fn(),
-  placeOrder: vi.fn(),
-}));
-vi.mock('#/core/payments/index.server.js', () => ({
-  createPaymentIntent: vi.fn(),
-  createPaymentSession: vi.fn(),
-  getProvider: vi.fn(),
-  listProvidersWithDetails: vi.fn(() => []),
-}));
-vi.mock('#/core/shipping/index.server.js', () => ({
-  getAllQuotes: vi.fn(),
-  resolveShippingOption: vi.fn(),
-}));
-vi.mock('#/core/store-credit/index.server.js', () => ({
-  getCustomerStoreCreditSummary: vi.fn(),
-}));
-vi.mock('#/core/themes/index.server.js', () => ({
-  getSlotBlocksMap: vi.fn().mockResolvedValue({}),
-}));
+import { expect } from 'remix/assert';
 
-import { loadCheckoutDisplayData } from '#/core/checkout/storefront.server.js';
-import { getRequestCurrency } from '#/core/currency/index.server.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+await mockModule('#/core/address-validation/index.server.js', {
+  normalizeAddressForSession: fn(),
+  parseAddressInput: fn(),
+});
+await mockModule('#/core/currency/index.server.js', {
+  getRequestCurrency: fn().mockResolvedValue('USD'),
+});
+await mockModule('#/core/loyalty/index.server.js', {
+  getCustomerLoyaltySummary: fn(),
+});
+await mockModule('#/core/payments/index.server.js', {
+  createPaymentIntent: fn(),
+  createPaymentSession: fn(),
+  getProvider: fn(),
+  listProvidersWithDetails: fn(() => []),
+});
+await mockModule('#/core/shipping/index.server.js', {
+  getAllQuotes: fn(),
+  resolveShippingOption: fn(),
+});
+await mockModule('#/core/store-credit/index.server.js', {
+  getCustomerStoreCreditSummary: fn(),
+});
+await mockModule('#/core/checkout/totals.server.js', {
+  computeTotals: fn().mockResolvedValue({ totalCents: 0 }),
+});
+await mockModule('#/core/orders/place.server.js', {
+  attachPaymentIntent: fn(),
+  placeOrder: fn(),
+});
+await mockModule('#/core/themes/index.server.js', {
+  getSlotBlocksMap: fn().mockResolvedValue({}),
+});
+await mockModule('#/core/i18n/index.server.js', {
+  getRequestLocale: fn().mockResolvedValue('en'),
+});
+await mockModule('#/core/checkout/index.server.js', {
+  buildComputeTotalsParams: fn(() => ({})),
+  getCheckoutSession: fn(),
+  parseCheckoutSessionFields: fn(() => ({ shippingAddress: null })),
+  normaliseCheckoutSessionForDisplay: fn((session) => session),
+  updateCheckoutSession: fn(),
+});
+
+const { loadCheckoutDisplayData } =
+  await import('#/core/checkout/storefront.server.js');
+const { getRequestCurrency } = await import('#/core/currency/index.server.js');
 
 describe('loadCheckoutDisplayData', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
   });
 
   const request = new Request('http://localhost/checkout');
