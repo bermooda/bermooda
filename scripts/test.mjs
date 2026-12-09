@@ -1,19 +1,22 @@
 #!/usr/bin/env node
 // scripts/test.mjs
-// Phase 7 (temporary): runs the test files that already moved from Vitest to
-// `node:test`, the ones that import it. `vitest.config.js` excludes the same
-// files. Once every file has moved, `npm run test` calls `node --test` itself
-// and this script goes.
+// Runs the tests on Node's test runner (`node --test`): every `*.test.*` file
+// of the app and the scripts, each in its own process, with `.jsx` compiled by
+// `remix/node-tsx` and the `#/…` imports of installed themes and plugins
+// resolved as for `npm start`.
 //
-// Usage: node scripts/test.mjs [--coverage] [node --test flags…]
+// Usage: node scripts/test.mjs [--coverage] [path…] [node --test flags…]
+//   (a flag that takes a value is written `--flag=value`)
+//   path        only the test files under these files or directories
+//   --coverage  coverage of `app/core`, with the 80 % thresholds
 
 import { spawnSync } from 'node:child_process';
-import { globSync, readFileSync } from 'node:fs';
+import { globSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
-/** Where tests live (the Vitest `include` globs of both projects). */
+/** Where tests live. */
 const TEST_GLOBS = [
   'app/**/*.test.js',
   'app/**/*.test.jsx',
@@ -22,23 +25,49 @@ const TEST_GLOBS = [
   'scripts/**/*.test.mjs',
 ];
 
-const NODE_TEST_IMPORT = /^import\s[^;]*\sfrom\s+'node:test';/m;
+/**
+ * Coverage counts `app/core` without its tests. Node checks include globs
+ * before it skips the modules that `mock.module` replaces, so a mocked
+ * module's coverage would land on the real file: everything else is excluded
+ * instead.
+ */
+const COVERAGE_FLAGS = [
+  '--experimental-test-coverage',
+  '--test-coverage-exclude=app/**/*.test*',
+  '--test-coverage-exclude=app/!(core)/**',
+  '--test-coverage-exclude=app/*.*',
+  '--test-coverage-exclude=scripts/**',
+  '--test-coverage-exclude=prisma/**',
+  '--test-coverage-exclude=*.*',
+  '--test-coverage-lines=80',
+  '--test-coverage-branches=80',
+  '--test-coverage-functions=80',
+];
 
 /**
- * Test files that run on `node:test`, relative to the repository root.
+ * The test files, relative to the repository root. Installed themes and
+ * plugins (`app/themes/<slug>/`, `app/plugins/<slug>/`) test themselves.
  *
+ * @param {string[]} [paths] - only files under these
  * @param {string} [cwd]
  * @returns {string[]}
  */
-export function nodeTestFiles(cwd = ROOT) {
+export function testFiles(paths = [], cwd = ROOT) {
+  const prefixes = paths.map((path) => path.replace(/^\.\//, ''));
   return globSync(TEST_GLOBS, {
     cwd,
     exclude: (path) =>
       path.includes('node_modules') ||
       /^app\/(themes|plugins)\/[^/]+\//.test(path),
   })
-    .filter((file) =>
-      NODE_TEST_IMPORT.test(readFileSync(`${cwd}/${file}`, 'utf8'))
+    .filter(
+      (file) =>
+        prefixes.length === 0 ||
+        prefixes.some(
+          (prefix) =>
+            file === prefix ||
+            file.startsWith(prefix.endsWith('/') ? prefix : `${prefix}/`)
+        )
     )
     .sort();
 }
@@ -46,21 +75,16 @@ export function nodeTestFiles(cwd = ROOT) {
 function main() {
   const args = process.argv.slice(2);
   const coverage = args.includes('--coverage');
-  const passThrough = args.filter((arg) => arg !== '--coverage');
-  const files = nodeTestFiles();
+  const paths = args.filter((arg) => !arg.startsWith('-'));
+  const flags = args.filter(
+    (arg) => arg.startsWith('-') && arg !== '--coverage'
+  );
+  const files = testFiles(paths);
   if (files.length === 0) {
-    console.log('test-node: no test files on node:test yet');
-    return 0;
+    console.error(`test: no test files under ${paths.join(', ')}`);
+    return 1;
   }
-  console.log(`test-node: ${files.length} test files on node:test`);
 
-  const coverageFlags = coverage
-    ? [
-        '--experimental-test-coverage',
-        '--test-coverage-include=app/core/**',
-        '--test-coverage-exclude=app/**/*.test*',
-      ]
-    : [];
   const result = spawnSync(
     process.execPath,
     [
@@ -72,8 +96,8 @@ function main() {
       '--disable-warning=ExperimentalWarning',
       '--test',
       '--test-global-setup=app/test/global-setup.js',
-      ...coverageFlags,
-      ...passThrough,
+      ...(coverage ? COVERAGE_FLAGS : []),
+      ...flags,
       ...files,
     ],
     { cwd: ROOT, stdio: 'inherit' }
