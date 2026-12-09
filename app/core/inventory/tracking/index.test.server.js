@@ -1,21 +1,22 @@
 // app/core/inventory/tracking.test.server.js
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, it } from 'node:test';
 
-vi.mock('#/libs/prisma.server.js', () => ({
+import { expect } from 'remix/assert';
+
+import { fn, mockModule } from '#/test/helpers/mock.js';
+
+await mockModule('#/libs/prisma.server.js', {
   default: {
     productVariant: {
-      findMany: vi.fn(),
+      findMany: fn(),
     },
   },
-}));
-
-import prisma from '#/libs/prisma.server.js';
-import { filterTrackedInventoryItems } from '#/core/inventory/tracking/index.server.js';
-
-beforeEach(() => {
-  vi.clearAllMocks();
 });
+
+const { default: prisma } = await import('#/libs/prisma.server.js');
+const { filterTrackedInventoryItems } =
+  await import('#/core/inventory/tracking/index.server.js');
 
 describe('filterTrackedInventoryItems', () => {
   it('returns only tracked variants', async () => {

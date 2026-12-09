@@ -1,5 +1,7 @@
+import { describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
 import { renderToString } from 'remix/component/server';
-import { describe, expect, it } from 'vitest';
 
 import { ErrorAlert, SuccessAlert } from '#/ui/admin/public/alert.jsx';
 

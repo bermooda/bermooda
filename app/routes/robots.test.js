@@ -1,12 +1,13 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, it } from 'node:test';
 
-vi.mock('#/core/seo/index.server.js', () => ({
-  buildRobotsTxt: vi.fn(async () => 'User-agent: *\nAllow: /\n'),
-}));
+import { expect } from 'remix/assert';
 
-import { buildRobotsTxt } from '#/core/seo/index.server.js';
+import { fn, mockModule } from '#/test/helpers/mock.js';
 
-import { fetchApp } from '#/test/helpers/router.js';
+const buildRobotsTxt = fn(async () => 'User-agent: *\nAllow: /\n');
+await mockModule('#/core/seo/index.server.js', { buildRobotsTxt });
+
+const { fetchApp } = await import('#/test/helpers/router.js');
 
 describe('GET /robots.txt', () => {
   it('serves the robots rules as cacheable text', async () => {
@@ -18,6 +19,7 @@ describe('GET /robots.txt', () => {
     );
     expect(response.headers.get('Cache-Control')).toBe('public, max-age=300');
     expect(await response.text()).toBe('User-agent: *\nAllow: /\n');
-    expect(buildRobotsTxt).toHaveBeenCalledWith(expect.any(Request));
+    expect(buildRobotsTxt).toHaveBeenCalledTimes(1);
+    expect(buildRobotsTxt.mock.calls[0].arguments[0]).toBeInstanceOf(Request);
   });
 });
