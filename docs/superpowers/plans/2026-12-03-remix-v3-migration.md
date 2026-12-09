@@ -638,7 +638,7 @@ Phases 0–7 are merged. What is left are the open boxes of Phases 4 and 5 and t
 - **C3 (`refactor`):** the last hand-written action bars and "New …" links use `EditorActions` and `NewLink`. Same markup, so `visual:admin` must stay at 0 px. Ticks the two Phase 5 cleanup boxes.
 - **C4 (`test`):** tests for the modules above until `npm run test:coverage` passes. Coverage goes into CI only if the requester agrees (a separate commit or PR).
 
-Progress: C1 merged (#285). C2 merged (#286). C3 merged (#287). C4 on branch `claude/brave-albattani-lzpjai`.
+Progress: C1 merged (#285). C2 merged (#286). C3 merged (#287). C4 merged (#288). The close-out is done, except the Stripe test-mode check (blocked on test keys) and the drawer-stacking sign-off.
 
 - **C2 (admin rate limit).** `RATE_LIMITS.admin` (300 a minute per IP and path, the `api-admin` budget) is checked by `adminAuthMiddleware`. `/admin` and `/admin/security` posts, forgot and reset password, and `/admin/auth/*` keep `rateLimitMiddleware('auth')`. `customerAuthMiddleware` keeps `auth`: no route uses it, and the account group has its own middleware. The `429` is still JSON on an HTML page; at 300 a minute that should not happen in normal use.
   - **Gates:** lint, 177 files / 1953 tests (+1), build, `contract:verify` 124/124 on a fresh database, and `visual:admin` with 268/272 at 0 px. The other 4 are the default channel's detail page, which has a different id per server (the 6.1 finding); compared by hand, also 0 px. Playwright, signed in: 30 loads of `/admin/settings` in a row all answer `200` (on `master` the 21st answers `429`). 22 bad sign-ins on `/admin` answer `429` after the 20th request of the minute.
@@ -648,7 +648,7 @@ Progress: C1 merged (#285). C2 merged (#286). C3 merged (#287). C4 on branch `cl
 - **C4 (coverage).** New test files for `content/menus` (12 tests) and `storefront/account-auth` (8), plus edge-case suites for `returns`, `discounts`, `wishlists`, `collections/rules`, `back-in-stock` and `subscriptions`. They test the branches the existing tests skipped (validation errors, not-found answers, fallbacks in serializers and filters) and the admin loaders no test called. No production code changed.
   - **Numbers:** `npm run test:coverage` exits 0: lines 82.06 %, branches 80.83 % (3,597/4,450), functions 80.40 % (1,169/1,454), up from 80.57 %, 75.16 % and 78.38 %. Running functions for the first time also adds their branches to the total, so the branch count grew by 255. The margin is small (about 37 branches and 5 functions): new untested `app/core` code can drop it below 80 % again.
   - **Gates:** lint, 179 files / 2031 tests (+2 files, +78 tests, none lost), build. Test-only, so no server gates.
-  - **CI:** still runs `npm run test`, not coverage, until the requester decides.
+  - **CI:** decided to keep it out. CI runs `npm run test`; `npm run test:coverage` and its thresholds stay a local check (`docs/testing.md`).
 
 **Replacing better-auth and Prisma with Remix packages (evaluated, not planned).** Based on `remix` 3.3.0's own docs (`src/auth`, `src/auth-middleware`, `src/session`, `src/data-table*`, guides 08 and 10, which say the auth guide is unfinished):
 
