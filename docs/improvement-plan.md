@@ -1,0 +1,111 @@
+# Improvement plan
+
+A standing list of improvement areas across bermooda (security, reliability,
+performance, accessibility, testing, automation, scalability, maintainability,
+documentation), worked through one area per pass. It complements, and does not
+replace:
+
+- [code-quality-review.md](code-quality-review.md): per-module code quality
+  passes over `app/core`, `app/libs`, `app/routes` and `app/ui`;
+- [audits/](audits/): deep audits of single modules.
+
+## How to run a pass
+
+1. Read this file and take the **first ⬜ area** in the table (lowest `#`).
+   Skip an area only if it is blocked; write down why in its notes and in the
+   log.
+2. Check the evidence again on a fresh `origin/master`: it may be out of date.
+   If the area is already solved, mark it ✅ with a note and take the next one.
+3. Make the smallest change that solves the area completely, in one PR, with
+   the usual gates (`npm run lint`, `npm run test`, `npm run build`, and the
+   server gates in [AGENTS.md](../AGENTS.md) when the change reaches the
+   server: `contract:verify`, a Playwright check of the affected pages).
+   Shop-facing changes get a note in
+   [upgrading/remix-v3.md](upgrading/remix-v3.md).
+4. In the same PR, update this file: the area's status and notes (what changed,
+   which gates ran), a line in the [progress log](#progress-log), and any new
+   areas the pass found (append them to the table with the next free `#`;
+   reorder only when a new area is clearly more urgent than the open ones).
+5. If an area is too big for one PR, split it into numbered sub-areas
+   (`4a`, `4b`, …) in the table and finish one per pass.
+
+Status: ⬜ open · 🟨 in progress (named branch or PR) · ✅ done · ⛔ blocked
+(reason in the notes).
+
+## Areas
+
+Ordered by priority: risk to shops first (security, data loss, broken
+deploys), then guardrails that stop regressions, then everything else.
+
+| #   | Area                                      | Category                  | Why (evidence, 2026-12-09)                                                                                                                                                                                                                                                                                   | Status | Notes                                                                                                                                                                                                   |
+| --- | ----------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Cross-origin request protection (CSRF)    | Security                  | No CSRF defence beyond better-auth's own endpoints and `SameSite=Lax` cookies. Admin, cart, checkout and account forms are server form posts; Remix 3.3 ships `remix/middleware/cop`, which the router did not use.                                                                                          | ✅     | 2026-12-09. `crossOriginProtection()` in `app/router.js` (`cop`, `baseUrl` trusted, `POST /webhooks/{provider}` bypassed, rejections logged). Docs: `auth.md`, `plugins.md`, upgrade note. See the log. |
+| 2   | Vulnerable dependencies and an audit gate | Security · Automation     | `npm audit --omit=dev`: 16 vulnerabilities (2 critical: `cross-spawn`; 10 high, e.g. `deepmerge-ts`, `effect`, better-auth adapters), all with non-breaking fixes. CI has no audit step, and there is no Dependabot or Renovate config.                                                                      | ⬜     | `npm audit fix`, then a CI step (`npm audit --omit=dev --audit-level=high`) and an update bot config, grouped for `remix`, `prisma`, `better-auth`.                                                     |
+| 3   | Request body size limits                  | Security · Reliability    | Every form and upload handler calls `request.formData()` (or `json()`) with no size cap, including unauthenticated storefront posts (`/cart`, `/checkout`, `/account/*`) and `POST /api/admin/v1/media`. Node buffers the whole body.                                                                        | ⬜     | One limit in the router (`Content-Length` and streamed bytes), a larger one for uploads; `remix/form-data-parser` has `maxFileSize`/`maxFiles`. `413` responses, tests.                                 |
+| 4   | Security response headers and CSP         | Security                  | No `Content-Security-Policy`, `X-Frame-Options`/`frame-ancestors` (admin can be framed: clickjacking), `X-Content-Type-Options`, `Referrer-Policy` or HSTS on any response. `remix/middleware/csp` (nonces) is available.                                                                                    | ⬜     | Start with the static headers for every response and `frame-ancestors 'none'` for `/admin`; CSP for islands, Stripe.js and theme assets as a second step (report-only first).                           |
+| 5   | Docker image build and boot in CI         | Automation · Reliability  | The image was broken on `master` twice over (`npm ci` without `--legacy-peer-deps`, `tsconfig.json` not copied) and nothing noticed, because CI never builds it. Fixed in the 2026-12-09 cleanup.                                                                                                            | ⬜     | CI job: `docker build`, run the image with placeholder env, migrate, expect `GET /admin` `200` and an island script `200`. Consider a `HEALTHCHECK` and a documented migrate step at start.             |
+| 6   | Boot without optional provider keys       | Reliability               | `app/core/payments/stripe.server.js` calls `new Stripe(process.env.STRIPE_SECRET_KEY)` at import, so a shop without Stripe keys crashes at startup (`Neither apiKey nor config.authenticator provided`). Seen running the production image.                                                                  | ⬜     | Create the client lazily, register the provider only when configured, and check the other providers (PayPal, Klarna, SES, Telegram) the same way. Test that the server boots with an empty env.         |
+| 7   | CI test matrix and coverage gate          | Testing · Automation      | CI runs `npm run test` only against Postgres; SQLite, the default database, has no CI job. `npm run test:coverage` passes (82 % lines, 80.8 % branches, 80.4 % functions) but is not in CI, and the branch margin is ~37 branches.                                                                           | ⬜     | Needs the maintainers' go-ahead for the coverage gate (migration close-out C4). Add a SQLite job; run coverage in one job.                                                                              |
+| 8   | Automated accessibility checks            | Accessibility · Testing   | Keyboard and focus checks were done by hand per migration PR; nothing checks accessibility automatically. `visual:admin` covers 272 admin states but not a11y.                                                                                                                                               | ⬜     | axe-core through Playwright over the `visual:admin` pages and the default theme's storefront pages; fix the serious findings, then gate on no new violations.                                           |
+| 9   | Type checking in CI                       | Maintainability           | `tsconfig.json` sets `checkJs`, and the code is JSDoc-typed ([jsdoc-type-review.md](jsdoc-type-review.md)), but `typescript` is not installed and nothing runs `tsc`.                                                                                                                                        | ⬜     | Measure the error count first; gate on `app/core` and `app/libs` with a baseline if the full tree is too noisy.                                                                                         |
+| 10  | Health endpoint and deploy checks         | Security · Operations     | `GET /health` compares `X-Health-Token` with `!==` (not constant time) and answers a missing token with `302 /404`. The image has no `HEALTHCHECK`, and nothing in the image applies migrations.                                                                                                             | ⬜     | `timingSafeEqual` (as `#/core/setup` does), a plain `404`, and documented deploy steps (migrate, health check).                                                                                         |
+| 11  | npm install-script allowlist              | Automation                | npm 11 reports five packages whose install scripts are not covered by `allowScripts` (`better-sqlite3`, `prisma`, `@prisma/engines`, `esbuild`, `@parcel/watcher`). If npm starts enforcing it, installs silently lose the SQLite binding and Prisma engines.                                                | ⬜     | Add the allowlist to `package.json` and check `npm ci` in a clean container.                                                                                                                            |
+| 12  | Multi-instance readiness                  | Scalability               | Rate-limit buckets (`#/utils/rate-limit`, `TTLCache`), module-level caches (`TTLCache` and `Map`s in about 20 modules of `app/core`, `app/libs` and `app/utils`), and the SQLite queue (`@sturmfrei/litequu`) assume one process. Two instances double every rate limit and do not share cache invalidation. | ⬜     | Document the single-instance assumption first; then a pluggable store (database or Redis) for rate limits and cache invalidation.                                                                       |
+| 13  | Storefront delivery performance           | Performance               | Pages are compressed per request (Brotli q4) with no HTML caching or `ETag`; check `/_assets` cache headers, image variants (`srcset` from the WebP variants `#/core/storage` creates) and the size of the client entry.                                                                                     | ⬜     | Measure first (Lighthouse on the default theme's home, product, cart), then fix the largest items.                                                                                                      |
+| 14  | Database queries on hot paths             | Performance · Scalability | About 1,600 Prisma calls in 78 modules (migration close-out). No review of N+1 queries or indexes for catalog listing, search, cart and order lists, under SQLite and Postgres.                                                                                                                              | ⬜     | Query-count tests for the storefront catalog and admin lists; add indexes with a migration.                                                                                                             |
+| 15  | Observability                             | Operations                | Logs are structured (pino) but carry no request id, and there are no metrics (latency, error rate, queue depth). Errors go to Telegram alerts.                                                                                                                                                               | ⬜     | Request id middleware (log context + response header); a minimal metrics endpoint or OpenTelemetry hook.                                                                                                |
+| 16  | Browser end-to-end smoke in CI            | Testing                   | Route tests go through the router (`fetchApp`), but no browser flow runs in CI: sign-in with 2FA, add to cart, checkout (Stripe test mode is still blocked on a test key).                                                                                                                                   | ⬜     | Playwright against a seeded SQLite shop in CI; checkout with a fake payment provider.                                                                                                                   |
+| 17  | Documentation index and archive           | Documentation             | `docs/` has 24 files at its root, mixing living guides (`auth`, `themes`, `plugins`, `api`, `testing`) with finished plans (`phase-1-plan`, `before-hooks-plan`, …); `.cursor/plans/` describes the Vitest/React setup. No index says which is current.                                                      | ⬜     | `docs/README.md` index; move finished plans to `docs/archive/` with a status line; fix links.                                                                                                           |
+| 18  | OpenAPI drift check                       | Documentation · Testing   | `docs/openapi.yaml` documents the REST APIs, but no test compares it with the route map (`app/routes.js`), so new endpoints can go undocumented.                                                                                                                                                             | ⬜     | A test that lists `/api/v1` and `/api/admin/v1` routes from the route map and checks each against the spec.                                                                                             |
+| 19  | Sibling repositories after the migration  | Maintainability           | `bermooda/cli` and `bermooda/mcp` still test with Vitest; `theme-default`, `plugin-resend`, `cli` and `mcp` enable oxlint's `react` plugin; `cli/DESIGN.md` describes React Router dev. The CLI's React Router support for older shops is intended.                                                          | ⬜     | Decide per repo (Vitest is fine for a separate package); at least drop the `react` lint plugin where no JSX targets React and update `cli/DESIGN.md`.                                                   |
+| 20  | Auth hardening review                     | Security                  | Not reviewed since the move to server-side sign-in (Phase 5.1): session lifetime and rotation, 2FA enforcement for staff roles, password policy, lockout messages, invite and reset token lifetimes.                                                                                                         | ⬜     | Review against better-auth's options and OWASP ASVS level 1; record findings, fix in follow-up rows.                                                                                                    |
+| 21  | Per-module quality passes                 | Maintainability           | [code-quality-review.md](code-quality-review.md) still has open (⬜) areas.                                                                                                                                                                                                                                  | ⬜     | Work through them with that file's rules; mark this row ✅ when it has none left.                                                                                                                       |
+
+## Progress log
+
+Newest first. One entry per pass: date, area, PR, what changed, gates.
+
+### 2026-12-09: Remix v3 clean-up and area 1 (cross-origin protection)
+
+**Clean-up after the Remix v3 migration** (not an area; found while starting
+this plan):
+
+- **Docker image fixed.** `docker build` failed at `npm ci`: since React left
+  the lockfile (Phase 6), `npm ci` without `--legacy-peer-deps` wants
+  `react` for `@prisma/studio-core`'s required peer. CI passed the flag, the
+  Dockerfile did not. A root `.npmrc` now sets `legacy-peer-deps=true` (as
+  theme-default does), the Dockerfile copies it, and CI, the publish workflow
+  and the Cursor install script drop the flag. The image then crashed at
+  startup (`Cannot find package 'react'`): `tsconfig.json`, which names the
+  JSX runtime for `remix/node-tsx`, was not in the image. The Dockerfile copies
+  it, and `package.json` `files` lists it, so the npm package has it too (no
+  Remix release was published yet; 0.13.0 predates the migration). Checked by
+  building the image and running it: `GET /admin` `200`, stylesheet and island
+  script `200`.
+- **Stale references:** README (Vitest), `.vscode/tasks.json`
+  (`react-router dev`), comments in `#/core/plugins/html.server.js`,
+  `#/core/i18n/translate.js` and the plugin-resend compatibility test, the
+  migration plan's C4 progress line (merged in #288), `package.json` `files`
+  (`app/test-setup.js` no longer exists), and the unused CI stub
+  `.github/_workflows/ci.yml` (GitHub never ran it).
+- Found while doing this: areas 5, 6, 10 and 11.
+
+**Area 1, cross-origin request protection.** `crossOriginProtection()` in
+`app/router.js` runs Remix's `cop` middleware for every request, after the
+error middleware: unsafe browser requests (POST, PUT, PATCH, DELETE) whose
+`Sec-Fetch-Site` is `cross-site` or `same-site`, or (without it) whose `Origin`
+host differs from the request's, get `403` before any route runs, and a warning
+is logged. Requests without either header (API clients, webhooks, `curl`) pass;
+`baseUrl` (better-auth's trusted origins) is trusted; `POST /webhooks/{provider}`
+is bypassed. Payment returns (Stripe, PayPal) are GET redirects, so checkout is
+not affected.
+
+- Gates: `npm run lint`; `npm run test` 2037/2037 (+6 in
+  `app/router.test.server.js`; 2 of them fail without the middleware);
+  `npm run build`; `contract:verify` 124/124 on a freshly seeded database
+  (theme-default's installed `engine` patched to `>=0.13.0`, as the migration
+  plan's gate notes describe).
+- Playwright, Chromium, dev server: admin sign-in (`302`), a signed-in save on
+  `/admin/loyalty` (`200`) and add-to-cart (`302`) work; a page on another
+  origin that submits forms to `/admin/settings` and `/cart` with the admin's
+  cookies gets `403 Forbidden: cross-origin request`.
