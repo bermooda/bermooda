@@ -569,7 +569,7 @@ Phase 6 findings:
 
 **Other repositories.** `theme-default` and `plugin-resend` have no tests (plugin-resend's compatibility test is `app/core/plugins/plugin-resend.test.server.js` here). `bermooda/cli` (Vitest, 23 files in `test/`) and `bermooda/mcp` (Vitest, 2 files) test Node CLIs, not Remix code, so this phase does not move them.
 
-Progress: 7.1 merged (#275). 7.2 merged (#276). 7.3 merged (#277). 7.4 merged (#278). 7.5 merged (#279). 7.5½ (runner fix) on branch `claude/hopeful-galileo-btsgs1`.
+Progress: 7.1 merged (#275). 7.2 merged (#276). 7.3 merged (#277). 7.4 merged (#278). 7.5 merged (#279). 7.5½ (runner fix) merged (#280). 7.6 on branch `claude/hopeful-galileo-btsgs1`.
 
 - **7.1 (spike).** Gates: lint, 177 files / 1952 tests (Vitest 173 / 1944, `node:test` 4 / 8), build; CI ran both parts.
 - **7.2 (`unit` project, happy-dom).** A codemod (not committed) does the mechanical part: the `vitest` import, `vi.mock` to `mockModule` with the imports after it made dynamic, `vi.fn`, `vi.hoisted`, the renamed matchers, `mock.calls[i][j]`. Hand work is what it flags.
@@ -597,6 +597,11 @@ Progress: 7.1 merged (#275). 7.2 merged (#276). 7.3 merged (#277). 7.4 merged (#
   - **Gates:** lint, 177 files / 1952 tests (Vitest 79 / 1172, `node:test` 98 / 780), build.
 - **7.5½ (runner fix, found while moving `app/core`).** With more files on `node:test`, a run of four `app/core` files reported 105, 79 or 86 tests, no failures: tests went missing without a trace. Without `--test-force-exit` every run reports 105. (CI's counts for 7.1–7.5 match Vitest's exactly, so no merged gate lost tests, but any could have.) The flag had been added because router test files never exited. The cause: `NODE_ENV` is unset under `node --test` (Vitest sets `test`), so the app ran in development mode, where the asset server watches files and the logger pretty-prints in a worker thread. `app/test/global-setup.js` now defaults `NODE_ENV` to `test`, and every file exits on its own; `--test-force-exit` is gone.
   - **Gates:** lint, 177 files / 1952 tests (Vitest 79 / 1172, `node:test` 98 / 780), build.
+- **7.6 (`app/core`, `address-validation` … `extensions`).** 32 files.
+  - **`mockModule` no longer evaluates a module of the app.** Loading the real module to keep its other exports ran it against whatever was mocked by then. `bootstrap`'s test mocks the logger without `child()`, and the real `#/core/payments/manual` calls `logger.child()` at its top level, so it crashed while being mocked. Vitest never ran a module whose `vi.mock` factory didn't call `importOriginal`. `mockModule` now does the same: an app module's export names are read from its source with `oxc-parser` (a new devDependency, at the version `remix` already installs), and the names `exports` leaves out are `undefined`. `{ actual: true }` loads and keeps the real exports, for the factories that spread `importOriginal()`: a pass (not committed) adds it to those route mocks from 7.5, and `app/router.test.server.js` spies on the real `renderErrorPage`. Packages and builtins keep their real exports: they can't import a mock of the app. Mock order (7.5) still matters, but only for `{ actual: true }`.
+  - **`vi.resetModules()` + `vi.doMock()` (`bootstrap`)** became `importFresh()` for the bootstrap module, with a module mock whose getter counts how often `#/core/events/job.server.js` is imported (Node reads a mocked module's exports at each import). The tests that re-imported bootstrap now use `beforeEach`'s fresh instance.
+  - **Null-prototype objects** (`readJsonCatalogs`): `remix/assert` compares prototypes, so they use `expectEqual`.
+  - **Gates:** lint, 177 files / 1952 tests (Vitest 47 / 676, `node:test` 130 / 1276), build.
 
 ---
 
