@@ -3,7 +3,7 @@
 
 import config from '#/libs/config/index.js';
 import { getRequestOrigin } from '#/utils/request/index.server.js';
-import prisma from '#/libs/prisma.server.js';
+import db from '#/libs/db/index.server.js';
 import { listProducts } from '#/core/catalog/index.server.js';
 import { listCollections } from '#/core/collections/index.server.js';
 import { listPublishedPages } from '#/core/content/index.server.js';
@@ -65,7 +65,7 @@ export async function buildAlternateLinks({
   request,
   path,
 }) {
-  const slugRows = await prisma.slug.findMany({
+  const slugRows = await db.query.slug.findMany({
     where: { entityType, entityId },
   });
   if (!slugRows.length) return [];
@@ -379,13 +379,13 @@ export async function buildSitemapXml({ request }) {
         locale: defaultLocale,
         limit: 10000,
       }),
-      prisma.slug.findMany({
+      db.query.slug.findMany({
         where: {
           entityType: 'category',
           locale: defaultLocale,
           canonical: true,
         },
-        select: { slug: true },
+        columns: { slug: true },
       }),
     ]);
 

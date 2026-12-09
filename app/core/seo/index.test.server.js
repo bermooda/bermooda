@@ -4,16 +4,14 @@ import { beforeEach, describe, it } from 'node:test';
 
 import { expect } from 'remix/assert';
 
+import { Slug } from '#/libs/db/schema/index.server.js';
+
+import { resetDatabase } from '#/test/helpers/db.js';
 import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+import { insertRow } from '#/test/helpers/rows.js';
 
 await mockModule('#/libs/config/index.js', {
   default: { baseUrl: 'https://shop.example' },
-});
-
-await mockModule('#/libs/prisma.server.js', {
-  default: {
-    slug: { findMany: fn() },
-  },
 });
 
 await mockModule('#/core/settings/index.server.js', {
@@ -33,7 +31,6 @@ await mockModule('#/core/content/index.server.js', {
   listPublishedPages: fn(),
 });
 
-const { default: prisma } = await import('#/libs/prisma.server.js');
 const { listProducts } = await import('#/core/catalog/index.server.js');
 const { listCollections } = await import('#/core/collections/index.server.js');
 const { listPublishedPages } = await import('#/core/content/index.server.js');
@@ -277,10 +274,18 @@ describe('buildSiteMeta', () => {
 describe('buildAlternateLinks', () => {
   it('returns hreflang links for each locale slug row', async () => {
     const { buildAlternateLinks } = await import('#/core/seo/index.server.js');
-    prisma.slug.findMany.mockResolvedValue([
-      { locale: 'en' },
-      { locale: 'de' },
-    ]);
+    await resetDatabase();
+    for (const [locale, slug] of [
+      ['en', 'about'],
+      ['de', 'ueber-uns'],
+    ]) {
+      await insertRow(Slug, {
+        entityType: 'page',
+        entityId: 'page_1',
+        locale,
+        slug,
+      });
+    }
 
     const links = await buildAlternateLinks({
       entityType: 'page',
@@ -327,13 +332,28 @@ describe('buildSitemapXml', () => {
         },
       ],
     });
-    prisma.slug.findMany.mockResolvedValue([{ slug: 'drinkware' }]);
+    await resetDatabase();
+    await insertRow(Slug, {
+      entityType: 'category',
+      entityId: 'cat_1',
+      locale: 'en',
+      slug: 'drinkware',
+      canonical: true,
+    });
+    await insertRow(Slug, {
+      entityType: 'category',
+      entityId: 'cat_1',
+      locale: 'de',
+      slug: 'trinkgefaesse',
+      canonical: true,
+    });
 
     const result = await buildSitemapXml({ request });
 
     expect(result.allowIndexing).toBe(true);
     expect(result.xml).toContain('https://shop.example/products/mug');
     expect(result.xml).toContain('https://shop.example/categories/drinkware');
+    expect(result.xml).not.toContain('trinkgefaesse');
     expect(result.xml).toContain('https://shop.example/collections/summer');
     expect(result.xml).toContain('https://shop.example/about');
   });
