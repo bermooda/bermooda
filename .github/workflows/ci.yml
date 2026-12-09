@@ -17,7 +17,6 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run prisma:generate
       - run: npm run lint
       - run: npm run check:i18n
 
@@ -43,7 +42,6 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run prisma:generate
       - run: npm run build
       # Rebuild with a fixture theme that has its own locked nested deps, and
       # check the server loads it from source with those deps and the asset
@@ -55,6 +53,22 @@ jobs:
           node scripts/check-extension-smoke-build.mjs
     env:
       DATABASE_URL: file:./sqlite.db
+
+  test-sqlite:
+    name: Test (SQLite)
+    runs-on: ubuntu-latest
+    env:
+      QUEUE_DATABASE_PATH: ./db/queue-test.db
+      BETTER_AUTH_SECRET: ci-test-secret
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # The tests migrate a template database and copy it per test file.
+      - run: npm run test
 
   test-postgres:
     name: Test (Postgres)
@@ -76,7 +90,7 @@ jobs:
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/bermooda_test
       DATABASE_PROVIDER: postgresql
-      QUEUE_DATABASE_PATH: ./prisma/queue-test.db
+      QUEUE_DATABASE_PATH: ./db/queue-test.db
       BETTER_AUTH_SECRET: ci-test-secret
     steps:
       - uses: actions/checkout@v7
@@ -85,7 +99,5 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: node scripts/sync-prisma-provider.js
-      - run: npm run prisma:generate
-      - run: npx prisma db push
+      # The tests migrate a template database and copy it per test file.
       - run: npm run test

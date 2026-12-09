@@ -13,7 +13,7 @@ import path from 'node:path';
  */
 export function resolveLocalSqlitePath(
   root,
-  databaseUrl = process.env.DATABASE_URL ?? 'file:./prisma/dev.db'
+  databaseUrl = process.env.DATABASE_URL ?? 'file:./db/dev.db'
 ) {
   if (!databaseUrl.startsWith('file:')) {
     throw new Error(
