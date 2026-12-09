@@ -1,5 +1,5 @@
 CREATE TABLE `AbandonedCartSend` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`cartId` text NOT NULL,
 	`sequenceId` text NOT NULL,
 	`email` text NOT NULL,
@@ -8,7 +8,7 @@ CREATE TABLE `AbandonedCartSend` (
 );
 --> statement-breakpoint
 CREATE TABLE `AbandonedCartSequence` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`name` text NOT NULL,
 	`stepNumber` integer NOT NULL,
 	`delayMinutes` integer NOT NULL,
@@ -19,7 +19,7 @@ CREATE TABLE `AbandonedCartSequence` (
 );
 --> statement-breakpoint
 CREATE TABLE `Account` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`accountId` text NOT NULL,
 	`providerId` text NOT NULL,
 	`userId` text NOT NULL,
@@ -36,7 +36,7 @@ CREATE TABLE `Account` (
 );
 --> statement-breakpoint
 CREATE TABLE `Address` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`customerId` text NOT NULL,
 	`firstName` text NOT NULL,
 	`lastName` text NOT NULL,
@@ -55,7 +55,7 @@ CREATE TABLE `Address` (
 );
 --> statement-breakpoint
 CREATE TABLE `ApiKey` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`label` text NOT NULL,
 	`keyHash` text NOT NULL,
 	`scopes` text DEFAULT '[]' NOT NULL,
@@ -66,7 +66,7 @@ CREATE TABLE `ApiKey` (
 );
 --> statement-breakpoint
 CREATE TABLE `AuditLog` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`actorType` text NOT NULL,
 	`actorId` text,
 	`actorEmail` text,
@@ -79,7 +79,7 @@ CREATE TABLE `AuditLog` (
 );
 --> statement-breakpoint
 CREATE TABLE `BackInStockSubscription` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`variantId` text NOT NULL,
 	`customerId` text,
 	`email` text NOT NULL,
@@ -90,7 +90,7 @@ CREATE TABLE `BackInStockSubscription` (
 );
 --> statement-breakpoint
 CREATE TABLE `BundleItem` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`bundleProductId` text NOT NULL,
 	`componentVariantId` text NOT NULL,
 	`quantity` integer DEFAULT 1 NOT NULL,
@@ -100,7 +100,7 @@ CREATE TABLE `BundleItem` (
 );
 --> statement-breakpoint
 CREATE TABLE `CampaignDelivery` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`campaignId` text NOT NULL,
 	`customerId` text NOT NULL,
 	`email` text NOT NULL,
@@ -112,7 +112,7 @@ CREATE TABLE `CampaignDelivery` (
 );
 --> statement-breakpoint
 CREATE TABLE `Cart` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`customerId` text,
 	`salesChannelId` text,
 	`token` text NOT NULL,
@@ -126,7 +126,7 @@ CREATE TABLE `Cart` (
 );
 --> statement-breakpoint
 CREATE TABLE `CartLine` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`cartId` text NOT NULL,
 	`variantId` text,
 	`quantity` integer NOT NULL,
@@ -139,7 +139,7 @@ CREATE TABLE `CartLine` (
 );
 --> statement-breakpoint
 CREATE TABLE `Category` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`parentId` text,
 	`position` integer DEFAULT 0 NOT NULL,
 	`createdAt` DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
@@ -148,7 +148,7 @@ CREATE TABLE `Category` (
 );
 --> statement-breakpoint
 CREATE TABLE `ChannelPriceOverride` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`channelId` text NOT NULL,
 	`variantId` text NOT NULL,
 	`currency` text NOT NULL,
@@ -160,7 +160,7 @@ CREATE TABLE `ChannelPriceOverride` (
 );
 --> statement-breakpoint
 CREATE TABLE `ChannelProduct` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`channelId` text NOT NULL,
 	`productId` text NOT NULL,
 	`published` BOOLEAN DEFAULT true NOT NULL,
@@ -170,7 +170,7 @@ CREATE TABLE `ChannelProduct` (
 );
 --> statement-breakpoint
 CREATE TABLE `CheckoutSession` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`cartId` text NOT NULL,
 	`customerId` text,
 	`salesChannelId` text,
@@ -196,7 +196,7 @@ CREATE TABLE `CheckoutSession` (
 );
 --> statement-breakpoint
 CREATE TABLE `Collection` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`handle` text NOT NULL,
 	`collectionType` text DEFAULT 'manual' NOT NULL,
 	`rulesJson` text,
@@ -207,7 +207,7 @@ CREATE TABLE `Collection` (
 );
 --> statement-breakpoint
 CREATE TABLE `CollectionProduct` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`collectionId` text NOT NULL,
 	`productId` text NOT NULL,
 	`position` integer DEFAULT 0 NOT NULL,
@@ -217,7 +217,7 @@ CREATE TABLE `CollectionProduct` (
 );
 --> statement-breakpoint
 CREATE TABLE `Company` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`name` text NOT NULL,
 	`taxId` text,
 	`netTermsDays` integer DEFAULT 30 NOT NULL,
@@ -227,7 +227,7 @@ CREATE TABLE `Company` (
 );
 --> statement-breakpoint
 CREATE TABLE `CompanyMember` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`companyId` text NOT NULL,
 	`customerId` text NOT NULL,
 	`role` text DEFAULT 'buyer' NOT NULL,
@@ -237,7 +237,7 @@ CREATE TABLE `CompanyMember` (
 );
 --> statement-breakpoint
 CREATE TABLE `Customer` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`email` text NOT NULL,
 	`emailVerified` BOOLEAN DEFAULT false NOT NULL,
 	`name` text,
@@ -252,7 +252,7 @@ CREATE TABLE `Customer` (
 );
 --> statement-breakpoint
 CREATE TABLE `CustomerAccount` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`accountId` text NOT NULL,
 	`providerId` text NOT NULL,
 	`customerId` text NOT NULL,
@@ -269,7 +269,7 @@ CREATE TABLE `CustomerAccount` (
 );
 --> statement-breakpoint
 CREATE TABLE `CustomerGroup` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`name` text NOT NULL,
 	`handle` text NOT NULL,
 	`createdAt` DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
@@ -277,7 +277,7 @@ CREATE TABLE `CustomerGroup` (
 );
 --> statement-breakpoint
 CREATE TABLE `CustomerGroupMember` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`customerGroupId` text NOT NULL,
 	`customerId` text NOT NULL,
 	`createdAt` DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
@@ -286,7 +286,7 @@ CREATE TABLE `CustomerGroupMember` (
 );
 --> statement-breakpoint
 CREATE TABLE `CustomerSession` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`token` text NOT NULL,
 	`customerId` text NOT NULL,
 	`expiresAt` DATETIME NOT NULL,
@@ -298,7 +298,7 @@ CREATE TABLE `CustomerSession` (
 );
 --> statement-breakpoint
 CREATE TABLE `CustomerTwoFactor` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`customerId` text NOT NULL,
 	`secret` text NOT NULL,
 	`backupCodes` text NOT NULL,
@@ -308,7 +308,7 @@ CREATE TABLE `CustomerTwoFactor` (
 );
 --> statement-breakpoint
 CREATE TABLE `CustomerVerification` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`identifier` text NOT NULL,
 	`value` text NOT NULL,
 	`expiresAt` DATETIME NOT NULL,
@@ -317,7 +317,7 @@ CREATE TABLE `CustomerVerification` (
 );
 --> statement-breakpoint
 CREATE TABLE `DigitalAsset` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`productId` text NOT NULL,
 	`fileName` text NOT NULL,
 	`filePath` text NOT NULL,
@@ -329,7 +329,7 @@ CREATE TABLE `DigitalAsset` (
 );
 --> statement-breakpoint
 CREATE TABLE `Discount` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`code` text NOT NULL,
 	`title` text,
 	`type` text NOT NULL,
@@ -353,7 +353,7 @@ CREATE TABLE `Discount` (
 );
 --> statement-breakpoint
 CREATE TABLE `ExportRun` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`scheduledExportId` text,
 	`exportType` text NOT NULL,
 	`status` text DEFAULT 'pending' NOT NULL,
@@ -366,7 +366,7 @@ CREATE TABLE `ExportRun` (
 );
 --> statement-breakpoint
 CREATE TABLE `GiftCard` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`code` text NOT NULL,
 	`initialBalanceCents` integer NOT NULL,
 	`balanceCents` integer NOT NULL,
@@ -380,7 +380,7 @@ CREATE TABLE `GiftCard` (
 );
 --> statement-breakpoint
 CREATE TABLE `GiftCardRedemption` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`giftCardId` text NOT NULL,
 	`orderId` text,
 	`amountCents` integer NOT NULL,
@@ -390,7 +390,7 @@ CREATE TABLE `GiftCardRedemption` (
 );
 --> statement-breakpoint
 CREATE TABLE `InventoryLevel` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`variantId` text NOT NULL,
 	`locationId` text NOT NULL,
 	`quantity` integer DEFAULT 0 NOT NULL,
@@ -401,7 +401,7 @@ CREATE TABLE `InventoryLevel` (
 );
 --> statement-breakpoint
 CREATE TABLE `Location` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`name` text NOT NULL,
 	`code` text NOT NULL,
 	`isDefault` BOOLEAN DEFAULT false NOT NULL,
@@ -413,7 +413,7 @@ CREATE TABLE `Location` (
 );
 --> statement-breakpoint
 CREATE TABLE `LoyaltyTransaction` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`customerId` text NOT NULL,
 	`points` integer NOT NULL,
 	`balanceAfter` integer NOT NULL,
@@ -425,7 +425,7 @@ CREATE TABLE `LoyaltyTransaction` (
 );
 --> statement-breakpoint
 CREATE TABLE `MarketingCampaign` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`segmentId` text NOT NULL,
 	`name` text NOT NULL,
 	`subject` text NOT NULL,
@@ -439,7 +439,7 @@ CREATE TABLE `MarketingCampaign` (
 );
 --> statement-breakpoint
 CREATE TABLE `MarketingSegment` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`name` text NOT NULL,
 	`rulesJson` text NOT NULL,
 	`createdAt` DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
@@ -447,7 +447,7 @@ CREATE TABLE `MarketingSegment` (
 );
 --> statement-breakpoint
 CREATE TABLE `Media` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`storageKey` text NOT NULL,
 	`url` text NOT NULL,
 	`mimeType` text NOT NULL,
@@ -460,7 +460,7 @@ CREATE TABLE `Media` (
 );
 --> statement-breakpoint
 CREATE TABLE `Menu` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`handle` text NOT NULL,
 	`title` text NOT NULL,
 	`createdAt` DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
@@ -468,7 +468,7 @@ CREATE TABLE `Menu` (
 );
 --> statement-breakpoint
 CREATE TABLE `MenuItem` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`menuId` text NOT NULL,
 	`parentId` text,
 	`label` text NOT NULL,
@@ -486,7 +486,7 @@ CREATE TABLE `MenuItem` (
 );
 --> statement-breakpoint
 CREATE TABLE `Order` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`orderNumber` text NOT NULL,
 	`customerId` text,
 	`salesChannelId` text,
@@ -518,7 +518,7 @@ CREATE TABLE `Order` (
 );
 --> statement-breakpoint
 CREATE TABLE `OrderDiscount` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`orderId` text NOT NULL,
 	`discountId` text NOT NULL,
 	`code` text,
@@ -531,7 +531,7 @@ CREATE TABLE `OrderDiscount` (
 );
 --> statement-breakpoint
 CREATE TABLE `OrderLine` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`orderId` text NOT NULL,
 	`variantId` text,
 	`title` text NOT NULL,
@@ -547,7 +547,7 @@ CREATE TABLE `OrderLine` (
 );
 --> statement-breakpoint
 CREATE TABLE `Page` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`type` text DEFAULT 'page' NOT NULL,
 	`status` text DEFAULT 'draft' NOT NULL,
 	`publishedAt` DATETIME,
@@ -557,7 +557,7 @@ CREATE TABLE `Page` (
 );
 --> statement-breakpoint
 CREATE TABLE `PluginData` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`pluginId` text NOT NULL,
 	`key` text NOT NULL,
 	`value` text NOT NULL,
@@ -566,7 +566,7 @@ CREATE TABLE `PluginData` (
 );
 --> statement-breakpoint
 CREATE TABLE `PosOrder` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`posSessionId` text NOT NULL,
 	`orderId` text,
 	`status` text DEFAULT 'draft' NOT NULL,
@@ -579,7 +579,7 @@ CREATE TABLE `PosOrder` (
 );
 --> statement-breakpoint
 CREATE TABLE `PosSession` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`staffId` text NOT NULL,
 	`locationId` text,
 	`status` text DEFAULT 'open' NOT NULL,
@@ -592,7 +592,7 @@ CREATE TABLE `PosSession` (
 );
 --> statement-breakpoint
 CREATE TABLE `PriceList` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`name` text NOT NULL,
 	`customerGroupId` text,
 	`currency` text NOT NULL,
@@ -606,7 +606,7 @@ CREATE TABLE `PriceList` (
 );
 --> statement-breakpoint
 CREATE TABLE `PriceListEntry` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`priceListId` text NOT NULL,
 	`variantId` text NOT NULL,
 	`priceCents` integer NOT NULL,
@@ -618,7 +618,7 @@ CREATE TABLE `PriceListEntry` (
 );
 --> statement-breakpoint
 CREATE TABLE `Product` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`productType` text DEFAULT 'physical' NOT NULL,
 	`publishedAt` DATETIME,
 	`position` integer DEFAULT 0 NOT NULL,
@@ -627,7 +627,7 @@ CREATE TABLE `Product` (
 );
 --> statement-breakpoint
 CREATE TABLE `ProductAttribute` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`productId` text NOT NULL,
 	`name` text NOT NULL,
 	`position` integer DEFAULT 0 NOT NULL,
@@ -637,7 +637,7 @@ CREATE TABLE `ProductAttribute` (
 );
 --> statement-breakpoint
 CREATE TABLE `ProductAttributeValue` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`attributeId` text NOT NULL,
 	`value` text NOT NULL,
 	`position` integer DEFAULT 0 NOT NULL,
@@ -647,7 +647,7 @@ CREATE TABLE `ProductAttributeValue` (
 );
 --> statement-breakpoint
 CREATE TABLE `ProductCategory` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`productId` text NOT NULL,
 	`categoryId` text NOT NULL,
 	`position` integer DEFAULT 0 NOT NULL,
@@ -657,7 +657,7 @@ CREATE TABLE `ProductCategory` (
 );
 --> statement-breakpoint
 CREATE TABLE `ProductMedia` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`productId` text NOT NULL,
 	`mediaId` text NOT NULL,
 	`position` integer DEFAULT 0 NOT NULL,
@@ -667,7 +667,7 @@ CREATE TABLE `ProductMedia` (
 );
 --> statement-breakpoint
 CREATE TABLE `ProductOption` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`productId` text NOT NULL,
 	`name` text NOT NULL,
 	`position` integer DEFAULT 0 NOT NULL,
@@ -677,7 +677,7 @@ CREATE TABLE `ProductOption` (
 );
 --> statement-breakpoint
 CREATE TABLE `ProductOptionValue` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`optionId` text NOT NULL,
 	`value` text NOT NULL,
 	`position` integer DEFAULT 0 NOT NULL,
@@ -687,7 +687,7 @@ CREATE TABLE `ProductOptionValue` (
 );
 --> statement-breakpoint
 CREATE TABLE `ProductRelation` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`productId` text NOT NULL,
 	`relatedId` text NOT NULL,
 	`relationType` text NOT NULL,
@@ -698,13 +698,13 @@ CREATE TABLE `ProductRelation` (
 );
 --> statement-breakpoint
 CREATE TABLE `ProductTag` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`name` text NOT NULL,
 	`createdAt` DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE `ProductTagAssignment` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`productId` text NOT NULL,
 	`tagId` text NOT NULL,
 	`createdAt` DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
@@ -713,7 +713,7 @@ CREATE TABLE `ProductTagAssignment` (
 );
 --> statement-breakpoint
 CREATE TABLE `ProductVariant` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`productId` text NOT NULL,
 	`sku` text,
 	`inventoryCount` integer DEFAULT 0 NOT NULL,
@@ -727,7 +727,7 @@ CREATE TABLE `ProductVariant` (
 );
 --> statement-breakpoint
 CREATE TABLE `Quote` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`quoteNumber` text NOT NULL,
 	`companyId` text NOT NULL,
 	`customerId` text,
@@ -746,7 +746,7 @@ CREATE TABLE `Quote` (
 );
 --> statement-breakpoint
 CREATE TABLE `QuoteLine` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`quoteId` text NOT NULL,
 	`variantId` text NOT NULL,
 	`quantity` integer NOT NULL,
@@ -758,7 +758,7 @@ CREATE TABLE `QuoteLine` (
 );
 --> statement-breakpoint
 CREATE TABLE `Referral` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`referralCodeId` text NOT NULL,
 	`referredCustomerId` text NOT NULL,
 	`firstOrderId` text,
@@ -769,7 +769,7 @@ CREATE TABLE `Referral` (
 );
 --> statement-breakpoint
 CREATE TABLE `ReferralCode` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`customerId` text NOT NULL,
 	`code` text NOT NULL,
 	`createdAt` DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
@@ -777,7 +777,7 @@ CREATE TABLE `ReferralCode` (
 );
 --> statement-breakpoint
 CREATE TABLE `Refund` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`orderId` text NOT NULL,
 	`amountCents` integer NOT NULL,
 	`reason` text,
@@ -789,7 +789,7 @@ CREATE TABLE `Refund` (
 );
 --> statement-breakpoint
 CREATE TABLE `Return` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`orderId` text NOT NULL,
 	`customerId` text,
 	`status` text DEFAULT 'requested' NOT NULL,
@@ -804,7 +804,7 @@ CREATE TABLE `Return` (
 );
 --> statement-breakpoint
 CREATE TABLE `ReturnLine` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`returnId` text NOT NULL,
 	`orderLineId` text NOT NULL,
 	`quantity` integer NOT NULL,
@@ -815,7 +815,7 @@ CREATE TABLE `ReturnLine` (
 );
 --> statement-breakpoint
 CREATE TABLE `Review` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`productId` text NOT NULL,
 	`customerId` text NOT NULL,
 	`rating` integer NOT NULL,
@@ -830,14 +830,14 @@ CREATE TABLE `Review` (
 );
 --> statement-breakpoint
 CREATE TABLE `RolePermission` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`role` text NOT NULL,
 	`resource` text NOT NULL,
 	`action` text NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE `SalesChannel` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`name` text NOT NULL,
 	`handle` text NOT NULL,
 	`domain` text,
@@ -850,7 +850,7 @@ CREATE TABLE `SalesChannel` (
 );
 --> statement-breakpoint
 CREATE TABLE `ScheduledExport` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`label` text NOT NULL,
 	`exportType` text NOT NULL,
 	`filtersJson` text,
@@ -863,7 +863,7 @@ CREATE TABLE `ScheduledExport` (
 );
 --> statement-breakpoint
 CREATE TABLE `Session` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`token` text NOT NULL,
 	`userId` text NOT NULL,
 	`expiresAt` DATETIME NOT NULL,
@@ -875,7 +875,7 @@ CREATE TABLE `Session` (
 );
 --> statement-breakpoint
 CREATE TABLE `Setting` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`key` text NOT NULL,
 	`value` text NOT NULL,
 	`createdAt` DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
@@ -883,7 +883,7 @@ CREATE TABLE `Setting` (
 );
 --> statement-breakpoint
 CREATE TABLE `Shipment` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`orderId` text NOT NULL,
 	`status` text DEFAULT 'pending' NOT NULL,
 	`carrier` text,
@@ -897,7 +897,7 @@ CREATE TABLE `Shipment` (
 );
 --> statement-breakpoint
 CREATE TABLE `ShipmentLine` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`shipmentId` text NOT NULL,
 	`orderLineId` text NOT NULL,
 	`quantity` integer NOT NULL,
@@ -907,7 +907,7 @@ CREATE TABLE `ShipmentLine` (
 );
 --> statement-breakpoint
 CREATE TABLE `Slug` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`entityType` text NOT NULL,
 	`entityId` text NOT NULL,
 	`locale` text NOT NULL,
@@ -918,7 +918,7 @@ CREATE TABLE `Slug` (
 );
 --> statement-breakpoint
 CREATE TABLE `StoreCreditLedger` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`customerId` text NOT NULL,
 	`amountCents` integer NOT NULL,
 	`balanceAfterCents` integer NOT NULL,
@@ -930,7 +930,7 @@ CREATE TABLE `StoreCreditLedger` (
 );
 --> statement-breakpoint
 CREATE TABLE `Subscription` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`customerId` text NOT NULL,
 	`planId` text NOT NULL,
 	`status` text DEFAULT 'active' NOT NULL,
@@ -943,7 +943,7 @@ CREATE TABLE `Subscription` (
 );
 --> statement-breakpoint
 CREATE TABLE `SubscriptionPlan` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`name` text NOT NULL,
 	`variantId` text,
 	`interval` text NOT NULL,
@@ -955,7 +955,7 @@ CREATE TABLE `SubscriptionPlan` (
 );
 --> statement-breakpoint
 CREATE TABLE `TaxClass` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`name` text NOT NULL,
 	`code` text NOT NULL,
 	`rate` real DEFAULT 0 NOT NULL,
@@ -964,7 +964,7 @@ CREATE TABLE `TaxClass` (
 );
 --> statement-breakpoint
 CREATE TABLE `Translation` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`entityType` text NOT NULL,
 	`entityId` text NOT NULL,
 	`locale` text NOT NULL,
@@ -975,7 +975,7 @@ CREATE TABLE `Translation` (
 );
 --> statement-breakpoint
 CREATE TABLE `TwoFactor` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`userId` text NOT NULL,
 	`secret` text NOT NULL,
 	`backupCodes` text NOT NULL,
@@ -988,7 +988,7 @@ CREATE TABLE `TwoFactor` (
 );
 --> statement-breakpoint
 CREATE TABLE `User` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`email` text NOT NULL,
 	`emailVerified` BOOLEAN DEFAULT false NOT NULL,
 	`name` text,
@@ -1000,7 +1000,7 @@ CREATE TABLE `User` (
 );
 --> statement-breakpoint
 CREATE TABLE `VariantOptionValue` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`variantId` text NOT NULL,
 	`optionValueId` text NOT NULL,
 	`createdAt` DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
@@ -1009,7 +1009,7 @@ CREATE TABLE `VariantOptionValue` (
 );
 --> statement-breakpoint
 CREATE TABLE `VariantPrice` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`variantId` text NOT NULL,
 	`currency` text NOT NULL,
 	`priceCents` integer NOT NULL,
@@ -1020,7 +1020,7 @@ CREATE TABLE `VariantPrice` (
 );
 --> statement-breakpoint
 CREATE TABLE `Verification` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`identifier` text NOT NULL,
 	`value` text NOT NULL,
 	`expiresAt` DATETIME NOT NULL,
@@ -1029,7 +1029,7 @@ CREATE TABLE `Verification` (
 );
 --> statement-breakpoint
 CREATE TABLE `WebhookDelivery` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`subscriptionId` text NOT NULL,
 	`event` text NOT NULL,
 	`payload` text NOT NULL,
@@ -1045,7 +1045,7 @@ CREATE TABLE `WebhookDelivery` (
 );
 --> statement-breakpoint
 CREATE TABLE `WebhookEvent` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`provider` text NOT NULL,
 	`eventId` text NOT NULL,
 	`type` text NOT NULL,
@@ -1056,7 +1056,7 @@ CREATE TABLE `WebhookEvent` (
 );
 --> statement-breakpoint
 CREATE TABLE `WebhookSubscription` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`label` text,
 	`url` text NOT NULL,
 	`events` text NOT NULL,
@@ -1067,7 +1067,7 @@ CREATE TABLE `WebhookSubscription` (
 );
 --> statement-breakpoint
 CREATE TABLE `Wishlist` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`customerId` text NOT NULL,
 	`name` text DEFAULT 'Default' NOT NULL,
 	`isDefault` BOOLEAN DEFAULT true NOT NULL,
@@ -1077,7 +1077,7 @@ CREATE TABLE `Wishlist` (
 );
 --> statement-breakpoint
 CREATE TABLE `WishlistItem` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`wishlistId` text NOT NULL,
 	`variantId` text NOT NULL,
 	`createdAt` DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
