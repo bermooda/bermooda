@@ -14,24 +14,44 @@ import {
 const components = new Map();
 const rendered = fn();
 
-await mockModule('#/libs/auth/customer/index.server.js', {
-  getCustomerSession: fn(),
-});
+await mockModule(
+  '#/libs/auth/customer/index.server.js',
+  {
+    getCustomerSession: fn(),
+  },
+  { actual: true }
+);
 await mockModule('#/core/themes/storefront-components/index.js', {
   getStorefrontComponent: fn((name) => components.get(name)),
 });
-await mockModule('#/core/themes/index.server.js', {
-  preloadStorefrontTheme: fn(),
-});
-await mockModule('#/core/storefront/page-context.server.js', {
-  loadStorefrontPageContext: fn(),
-});
-await mockModule('#/core/storefront/layout.server.js', {
-  loadStorefrontLayout: fn(),
-});
-await mockModule('#/core/storefront/account.server.js', {
-  loadAccountDashboard: fn(),
-});
+await mockModule(
+  '#/core/themes/index.server.js',
+  {
+    preloadStorefrontTheme: fn(),
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/storefront/page-context.server.js',
+  {
+    loadStorefrontPageContext: fn(),
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/storefront/layout.server.js',
+  {
+    loadStorefrontLayout: fn(),
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/storefront/account.server.js',
+  {
+    loadAccountDashboard: fn(),
+  },
+  { actual: true }
+);
 
 const { jsx } = await import('remix/component/jsx-runtime');
 const { customerAuth, getCustomerSession } =

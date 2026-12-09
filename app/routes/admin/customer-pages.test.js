@@ -40,64 +40,104 @@ const mocks = {
   createDiscount: fn(),
 };
 
-await mockModule('#/core/settings/index.server.js', {
-  get: fn(async () => 'USD'),
-  getEnabledCurrencies: fn(async () => ['USD', 'JPY']),
-});
-await mockModule('#/core/customers/index.server.js', {
-  listCustomers: mocks.listCustomers,
-  countCustomersWithOrders: mocks.countCustomersWithOrders,
-  createCustomer: mocks.createCustomer,
-  getCustomerAdminDetail: mocks.getCustomerAdminDetail,
-  getCustomer: mocks.getCustomer,
-  updateCustomer: mocks.updateCustomer,
-});
-await mockModule('#/core/gdpr/index.server.js', {
-  getCustomerConsentSummary: fn(async () => ({
-    consent: { analytics: true, marketing: false },
-    erasedAt: null,
-  })),
-  exportCustomerData: mocks.exportCustomerData,
-  updateCustomerConsent: mocks.updateCustomerConsent,
-});
-await mockModule('#/core/b2b/index.server.js', {
-  loadCompanyAdminIndexData: mocks.loadCompanyAdminIndexData,
-  getCompany: mocks.getCompany,
-  createCompany: mocks.createCompany,
-});
-await mockModule('#/core/discounts/index.server.js', {
-  listDiscounts: mocks.listDiscounts,
-  getDiscount: mocks.getDiscount,
-  deleteDiscount: mocks.deleteDiscount,
-  toggleDiscountActive: mocks.toggleDiscountActive,
-  updateDiscount: mocks.updateDiscount,
-  createDiscount: mocks.createDiscount,
-});
+await mockModule(
+  '#/core/settings/index.server.js',
+  {
+    get: fn(async () => 'USD'),
+    getEnabledCurrencies: fn(async () => ['USD', 'JPY']),
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/customers/index.server.js',
+  {
+    listCustomers: mocks.listCustomers,
+    countCustomersWithOrders: mocks.countCustomersWithOrders,
+    createCustomer: mocks.createCustomer,
+    getCustomerAdminDetail: mocks.getCustomerAdminDetail,
+    getCustomer: mocks.getCustomer,
+    updateCustomer: mocks.updateCustomer,
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/gdpr/index.server.js',
+  {
+    getCustomerConsentSummary: fn(async () => ({
+      consent: { analytics: true, marketing: false },
+      erasedAt: null,
+    })),
+    exportCustomerData: mocks.exportCustomerData,
+    updateCustomerConsent: mocks.updateCustomerConsent,
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/b2b/index.server.js',
+  {
+    loadCompanyAdminIndexData: mocks.loadCompanyAdminIndexData,
+    getCompany: mocks.getCompany,
+    createCompany: mocks.createCompany,
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/discounts/index.server.js',
+  {
+    listDiscounts: mocks.listDiscounts,
+    getDiscount: mocks.getDiscount,
+    deleteDiscount: mocks.deleteDiscount,
+    toggleDiscountActive: mocks.toggleDiscountActive,
+    updateDiscount: mocks.updateDiscount,
+    createDiscount: mocks.createDiscount,
+  },
+  { actual: true }
+);
 await mockModule('#/utils/logger.server.js', {
   default: { error: fn(), warn: fn(), info: fn(), debug: fn() },
 });
-await mockModule('#/core/audit/index.server.js', {
-  recordAdminAudit: mocks.recordAdminAudit,
-});
-await mockModule('#/core/store-credit/index.server.js', {
-  getCustomerStoreCreditSummary: fn(async () => ({ balance: 1500 })),
-  listLedgerEntries: fn(async () => ({ entries: [], total: 0 })),
-});
-await mockModule('#/core/pricing/index.server.js', {
-  listCustomerGroups: mocks.listCustomerGroups,
-  createCustomerGroup: mocks.createCustomerGroup,
-  getCustomerGroup: mocks.getCustomerGroup,
-  addCustomerToGroup: mocks.addCustomerToGroup,
-  listPriceLists: mocks.listPriceLists,
-  createPriceList: mocks.createPriceList,
-});
-await mockModule('#/core/gift-cards/index.server.js', {
-  issueGiftCard: mocks.issueGiftCard,
-  listGiftCards: mocks.listGiftCards,
-});
-await mockModule('#/libs/alerting/index.server.js', {
-  sendErrorAlert: fn(),
-});
+await mockModule(
+  '#/core/audit/index.server.js',
+  {
+    recordAdminAudit: mocks.recordAdminAudit,
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/store-credit/index.server.js',
+  {
+    getCustomerStoreCreditSummary: fn(async () => ({ balance: 1500 })),
+    listLedgerEntries: fn(async () => ({ entries: [], total: 0 })),
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/pricing/index.server.js',
+  {
+    listCustomerGroups: mocks.listCustomerGroups,
+    createCustomerGroup: mocks.createCustomerGroup,
+    getCustomerGroup: mocks.getCustomerGroup,
+    addCustomerToGroup: mocks.addCustomerToGroup,
+    listPriceLists: mocks.listPriceLists,
+    createPriceList: mocks.createPriceList,
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/gift-cards/index.server.js',
+  {
+    issueGiftCard: mocks.issueGiftCard,
+    listGiftCards: mocks.listGiftCards,
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/libs/alerting/index.server.js',
+  {
+    sendErrorAlert: fn(),
+  },
+  { actual: true }
+);
 await mockModule(
   '#/libs/auth/admin/index.server.js',
   await (async (importOriginal) => {
@@ -114,17 +154,25 @@ await mockModule(
     };
   })(() => import('#/libs/auth/admin/index.server.js'))
 );
-await mockModule('#/core/i18n/index.server.js', {
-  getAdminRequestLocale: fn(async () => 'en'),
-  loadMessages: fn(async () => {
-    const { readFile } = await import('node:fs/promises');
-    const url = new URL('../../core/i18n/messages/en.json', import.meta.url);
-    return JSON.parse(await readFile(url, 'utf8'));
-  }),
-});
-await mockModule('#/core/admin/slots/index.server.js', {
-  getAdminSlotBlockComponents: mocks.slotBlocks,
-});
+await mockModule(
+  '#/core/i18n/index.server.js',
+  {
+    getAdminRequestLocale: fn(async () => 'en'),
+    loadMessages: fn(async () => {
+      const { readFile } = await import('node:fs/promises');
+      const url = new URL('../../core/i18n/messages/en.json', import.meta.url);
+      return JSON.parse(await readFile(url, 'utf8'));
+    }),
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/admin/slots/index.server.js',
+  {
+    getAdminSlotBlockComponents: mocks.slotBlocks,
+  },
+  { actual: true }
+);
 
 const { fetchApp } = await import('#/test/helpers/router.js');
 

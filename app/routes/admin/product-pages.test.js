@@ -28,15 +28,23 @@ const mocks = {
   loggerError: fn(),
 };
 
-await mockModule('#/core/catalog/attributes.server.js', {
-  listProductAttributes: mocks.listProductAttributes,
-  createProductAttribute: mocks.createProductAttribute,
-  deleteProductAttribute: mocks.deleteProductAttribute,
-});
-await mockModule('#/core/catalog/relations.server.js', {
-  listProductRelations: mocks.listProductRelations,
-  setProductRelations: mocks.setProductRelations,
-});
+await mockModule(
+  '#/core/catalog/attributes.server.js',
+  {
+    listProductAttributes: mocks.listProductAttributes,
+    createProductAttribute: mocks.createProductAttribute,
+    deleteProductAttribute: mocks.deleteProductAttribute,
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/catalog/relations.server.js',
+  {
+    listProductRelations: mocks.listProductRelations,
+    setProductRelations: mocks.setProductRelations,
+  },
+  { actual: true }
+);
 await mockModule('#/utils/logger.server.js', {
   default: {
     error: mocks.loggerError,
@@ -45,9 +53,13 @@ await mockModule('#/utils/logger.server.js', {
     debug: fn(),
   },
 });
-await mockModule('#/libs/alerting/index.server.js', {
-  sendErrorAlert: fn(),
-});
+await mockModule(
+  '#/libs/alerting/index.server.js',
+  {
+    sendErrorAlert: fn(),
+  },
+  { actual: true }
+);
 await mockModule(
   '#/libs/auth/admin/index.server.js',
   await (async (importOriginal) => {
@@ -64,33 +76,53 @@ await mockModule(
     };
   })(() => import('#/libs/auth/admin/index.server.js'))
 );
-await mockModule('#/core/i18n/index.server.js', {
-  getAdminRequestLocale: fn(async () => 'en'),
-  loadMessages: fn(async () => {
-    const { readFile } = await import('node:fs/promises');
-    const url = new URL('../../core/i18n/messages/en.json', import.meta.url);
-    return JSON.parse(await readFile(url, 'utf8'));
-  }),
-});
-await mockModule('#/core/catalog/index.server.js', {
-  deleteProduct: mocks.deleteProduct,
-  detachMedia: mocks.detachMedia,
-  uploadProductMedia: mocks.uploadProductMedia,
-  getProduct: mocks.getProduct,
-});
-await mockModule('#/core/catalog/admin/index.server.js', {
-  loadProductsAdminIndexData: mocks.loadProductsAdminIndexData,
-  loadAdminProductEditorData: mocks.loadAdminProductEditorData,
-});
-await mockModule('#/core/catalog/admin-product-form.server.js', {
-  loadAdminProductEditorContext: mocks.loadAdminProductEditorContext,
-  persistAdminProduct: mocks.persistAdminProduct,
-  createBlankProduct: mocks.createBlankProduct,
-  validatePrimarySlug: mocks.validatePrimarySlug,
-});
-await mockModule('#/core/admin/slots/index.server.js', {
-  getAdminSlotBlockComponents: mocks.getAdminSlotBlockComponents,
-});
+await mockModule(
+  '#/core/i18n/index.server.js',
+  {
+    getAdminRequestLocale: fn(async () => 'en'),
+    loadMessages: fn(async () => {
+      const { readFile } = await import('node:fs/promises');
+      const url = new URL('../../core/i18n/messages/en.json', import.meta.url);
+      return JSON.parse(await readFile(url, 'utf8'));
+    }),
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/catalog/index.server.js',
+  {
+    deleteProduct: mocks.deleteProduct,
+    detachMedia: mocks.detachMedia,
+    uploadProductMedia: mocks.uploadProductMedia,
+    getProduct: mocks.getProduct,
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/catalog/admin/index.server.js',
+  {
+    loadProductsAdminIndexData: mocks.loadProductsAdminIndexData,
+    loadAdminProductEditorData: mocks.loadAdminProductEditorData,
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/catalog/admin-product-form.server.js',
+  {
+    loadAdminProductEditorContext: mocks.loadAdminProductEditorContext,
+    persistAdminProduct: mocks.persistAdminProduct,
+    createBlankProduct: mocks.createBlankProduct,
+    validatePrimarySlug: mocks.validatePrimarySlug,
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/admin/slots/index.server.js',
+  {
+    getAdminSlotBlockComponents: mocks.getAdminSlotBlockComponents,
+  },
+  { actual: true }
+);
 
 const { fetchApp } = await import('#/test/helpers/router.js');
 

@@ -13,26 +13,42 @@ const api = {
   resetPassword: fn(),
 };
 
-await mockModule('#/core/admin-onboarding/index.server.js', {
-  resolveAdminEntryMode: fn(),
-  createFirstAdmin: fn(),
-});
-await mockModule('#/libs/rate-limit.server.js', {
-  rateLimitMiddleware: () => (_context, next) => next(),
-});
-await mockModule('#/libs/auth/admin/index.server.js', {
-  adminAuth: { api },
-});
-await mockModule('#/core/i18n/index.server.js', {
-  getAdminRequestLocale: fn(async () => 'en'),
-  // The core English catalog, without the theme and plugin overlays (which
-  // read settings from the database).
-  loadMessages: fn(async () => {
-    const { readFile } = await import('node:fs/promises');
-    const url = new URL('../../core/i18n/messages/en.json', import.meta.url);
-    return JSON.parse(await readFile(url, 'utf8'));
-  }),
-});
+await mockModule(
+  '#/core/admin-onboarding/index.server.js',
+  {
+    resolveAdminEntryMode: fn(),
+    createFirstAdmin: fn(),
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/libs/rate-limit.server.js',
+  {
+    rateLimitMiddleware: () => (_context, next) => next(),
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/libs/auth/admin/index.server.js',
+  {
+    adminAuth: { api },
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/i18n/index.server.js',
+  {
+    getAdminRequestLocale: fn(async () => 'en'),
+    // The core English catalog, without the theme and plugin overlays (which
+    // read settings from the database).
+    loadMessages: fn(async () => {
+      const { readFile } = await import('node:fs/promises');
+      const url = new URL('../../core/i18n/messages/en.json', import.meta.url);
+      return JSON.parse(await readFile(url, 'utf8'));
+    }),
+  },
+  { actual: true }
+);
 
 const { createFirstAdmin, resolveAdminEntryMode } =
   await import('#/core/admin-onboarding/index.server.js');

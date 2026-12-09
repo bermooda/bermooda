@@ -24,7 +24,7 @@ await mockModule('#/libs/alerting/index.server.js', { sendErrorAlert });
 // The real error page, which one test makes fail (ESM exports cannot be spied on).
 const page = await import('#/ui/page.server.jsx');
 const renderErrorPage = fn(page.renderErrorPage);
-await mockModule('#/ui/page.server.jsx', { renderErrorPage });
+await mockModule('#/ui/page.server.jsx', { renderErrorPage }, { actual: true });
 
 const { BROTLI_QUALITY, createAppRouter } = await import('#/router.js');
 

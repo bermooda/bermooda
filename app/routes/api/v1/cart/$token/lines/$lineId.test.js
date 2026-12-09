@@ -4,11 +4,15 @@ import { expect } from 'remix/assert';
 
 import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
 
-await mockModule('#/core/cart/index.server.js', {
-  getCart: fn(),
-  removeLine: fn(),
-  updateQuantity: fn(),
-});
+await mockModule(
+  '#/core/cart/index.server.js',
+  {
+    getCart: fn(),
+    removeLine: fn(),
+    updateQuantity: fn(),
+  },
+  { actual: true }
+);
 
 const { getCart, removeLine, updateQuantity } =
   await import('#/core/cart/index.server.js');

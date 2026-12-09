@@ -11,19 +11,35 @@ const rendered = fn();
 await mockModule('#/core/themes/storefront-components/index.js', {
   getStorefrontComponent: fn((name) => components.get(name)),
 });
-await mockModule('#/core/plugins/routes/index.js', {
-  resolvePluginStorefrontRoute: fn(),
-});
-await mockModule('#/core/plugins/index.server.js', {
-  getRegisteredPluginBySlug: fn(),
-  isPluginEnabled: fn(),
-});
-await mockModule('#/core/themes/index.server.js', {
-  preloadStorefrontTheme: fn(),
-});
-await mockModule('#/core/storefront/layout.server.js', {
-  loadStorefrontLayout: fn(),
-});
+await mockModule(
+  '#/core/plugins/routes/index.js',
+  {
+    resolvePluginStorefrontRoute: fn(),
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/plugins/index.server.js',
+  {
+    getRegisteredPluginBySlug: fn(),
+    isPluginEnabled: fn(),
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/themes/index.server.js',
+  {
+    preloadStorefrontTheme: fn(),
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/storefront/layout.server.js',
+  {
+    loadStorefrontLayout: fn(),
+  },
+  { actual: true }
+);
 
 const { jsx } = await import('remix/component/jsx-runtime');
 const { getRegisteredPluginBySlug, isPluginEnabled } =

@@ -11,15 +11,27 @@ const rendered = fn();
 await mockModule('#/core/themes/storefront-components/index.js', {
   getStorefrontComponent: fn((name) => components.get(name)),
 });
-await mockModule('#/core/themes/index.server.js', {
-  preloadStorefrontTheme: fn(),
-});
-await mockModule('#/core/storefront/page-context.server.js', {
-  loadStorefrontPageContext: fn(),
-});
-await mockModule('#/core/storefront/layout.server.js', {
-  loadStorefrontLayout: fn(),
-});
+await mockModule(
+  '#/core/themes/index.server.js',
+  {
+    preloadStorefrontTheme: fn(),
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/storefront/page-context.server.js',
+  {
+    loadStorefrontPageContext: fn(),
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/storefront/layout.server.js',
+  {
+    loadStorefrontLayout: fn(),
+  },
+  { actual: true }
+);
 await mockModule('#/core/storefront/home.server.js', {
   loadHomePage: fn(),
 });
@@ -27,10 +39,14 @@ await mockModule('#/core/storefront/cart.server.js', {
   loadCartPage: fn(),
   cartPageAction: fn(),
 });
-await mockModule('#/core/storefront/checkout.server.js', {
-  loadCheckoutPage: fn(),
-  loadThankYouPage: fn(),
-});
+await mockModule(
+  '#/core/storefront/checkout.server.js',
+  {
+    loadCheckoutPage: fn(),
+    loadThankYouPage: fn(),
+  },
+  { actual: true }
+);
 await mockModule('#/core/storefront/content.server.js', {
   loadContentPage: fn(),
 });

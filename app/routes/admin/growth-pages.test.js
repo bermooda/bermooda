@@ -34,12 +34,20 @@ await mockModule('#/utils/logger.server.js', {
     debug: fn(),
   },
 });
-await mockModule('#/core/pricing/index.server.js', {
-  listCustomerGroups: mocks.listCustomerGroups,
-});
-await mockModule('#/libs/alerting/index.server.js', {
-  sendErrorAlert: fn(),
-});
+await mockModule(
+  '#/core/pricing/index.server.js',
+  {
+    listCustomerGroups: mocks.listCustomerGroups,
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/libs/alerting/index.server.js',
+  {
+    sendErrorAlert: fn(),
+  },
+  { actual: true }
+);
 await mockModule(
   '#/libs/auth/admin/index.server.js',
   await (async (importOriginal) => {
@@ -56,35 +64,55 @@ await mockModule(
     };
   })(() => import('#/libs/auth/admin/index.server.js'))
 );
-await mockModule('#/core/i18n/index.server.js', {
-  getAdminRequestLocale: fn(async () => 'en'),
-  loadMessages: fn(async () => {
-    const { readFile } = await import('node:fs/promises');
-    const url = new URL('../../core/i18n/messages/en.json', import.meta.url);
-    return JSON.parse(await readFile(url, 'utf8'));
-  }),
-});
-await mockModule('#/core/marketing/index.server.js', {
-  listSegments: mocks.listSegments,
-  listCampaigns: mocks.listCampaigns,
-  listAbandonedCartSequences: mocks.listAbandonedCartSequences,
-  sendCampaign: mocks.sendCampaign,
-  createSegment: mocks.createSegment,
-  createCampaign: mocks.createCampaign,
-  createAbandonedCartSequence: mocks.createAbandonedCartSequence,
-});
-await mockModule('#/core/marketing/job.server.js', {
-  queueAbandonedCartSequence: mocks.queueAbandonedCartSequence,
-});
-await mockModule('#/core/imports/index.server.js', {
-  runImport: mocks.runImport,
-});
-await mockModule('#/core/pos/index.server.js', {
-  loadPosAdminIndexData: mocks.loadPosAdminIndexData,
-  openPosSession: mocks.openPosSession,
-  closePosSession: mocks.closePosSession,
-  createPosDraftOrder: mocks.createPosDraftOrder,
-});
+await mockModule(
+  '#/core/i18n/index.server.js',
+  {
+    getAdminRequestLocale: fn(async () => 'en'),
+    loadMessages: fn(async () => {
+      const { readFile } = await import('node:fs/promises');
+      const url = new URL('../../core/i18n/messages/en.json', import.meta.url);
+      return JSON.parse(await readFile(url, 'utf8'));
+    }),
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/marketing/index.server.js',
+  {
+    listSegments: mocks.listSegments,
+    listCampaigns: mocks.listCampaigns,
+    listAbandonedCartSequences: mocks.listAbandonedCartSequences,
+    sendCampaign: mocks.sendCampaign,
+    createSegment: mocks.createSegment,
+    createCampaign: mocks.createCampaign,
+    createAbandonedCartSequence: mocks.createAbandonedCartSequence,
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/marketing/job.server.js',
+  {
+    queueAbandonedCartSequence: mocks.queueAbandonedCartSequence,
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/imports/index.server.js',
+  {
+    runImport: mocks.runImport,
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/pos/index.server.js',
+  {
+    loadPosAdminIndexData: mocks.loadPosAdminIndexData,
+    openPosSession: mocks.openPosSession,
+    closePosSession: mocks.closePosSession,
+    createPosDraftOrder: mocks.createPosDraftOrder,
+  },
+  { actual: true }
+);
 
 const { fetchApp } = await import('#/test/helpers/router.js');
 

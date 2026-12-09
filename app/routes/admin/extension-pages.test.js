@@ -40,15 +40,23 @@ await mockModule(
     };
   })(() => import('#/core/settings/index.server.js'))
 );
-await mockModule('#/core/plugins/routes/index.js', {
-  resolvePluginAdminRoute: mocks.resolvePluginAdminRoute,
-});
+await mockModule(
+  '#/core/plugins/routes/index.js',
+  {
+    resolvePluginAdminRoute: mocks.resolvePluginAdminRoute,
+  },
+  { actual: true }
+);
 await mockModule('#/utils/logger.server.js', {
   default: { error: fn(), warn: fn(), info: fn(), debug: fn() },
 });
-await mockModule('#/libs/alerting/index.server.js', {
-  sendErrorAlert: mocks.sendErrorAlert,
-});
+await mockModule(
+  '#/libs/alerting/index.server.js',
+  {
+    sendErrorAlert: mocks.sendErrorAlert,
+  },
+  { actual: true }
+);
 await mockModule(
   '#/libs/auth/admin/index.server.js',
   await (async (importOriginal) => {
@@ -65,32 +73,44 @@ await mockModule(
     };
   })(() => import('#/libs/auth/admin/index.server.js'))
 );
-await mockModule('#/core/plugins/index.server.js', {
-  listRegisteredPlugins: mocks.listRegisteredPlugins,
-  setPluginEnabledState: mocks.setPluginEnabledState,
-  setPluginOrder: mocks.setPluginOrder,
-  getRegisteredPluginBySlug: mocks.getRegisteredPluginBySlug,
-  loadPluginSettings: mocks.loadPluginSettings,
-  savePluginSettings: mocks.savePluginSettings,
-  resolvePluginAdminRoute: mocks.resolvePluginAdminRoute,
-});
-await mockModule('#/core/themes/index.server.js', {
-  listRegisteredThemes: mocks.listRegisteredThemes,
-  listSkippedThemes: mocks.listSkippedThemes,
-  resolveActiveTheme: mocks.resolveActiveTheme,
-  loadThemeSettings: mocks.loadThemeSettings,
-  getRegisteredTheme: mocks.getRegisteredTheme,
-  saveThemeSettings: mocks.saveThemeSettings,
-  setActiveTheme: mocks.setActiveTheme,
-});
-await mockModule('#/core/i18n/index.server.js', {
-  getAdminRequestLocale: fn(async () => 'en'),
-  loadMessages: fn(async () => {
-    const { readFile } = await import('node:fs/promises');
-    const url = new URL('../../core/i18n/messages/en.json', import.meta.url);
-    return JSON.parse(await readFile(url, 'utf8'));
-  }),
-});
+await mockModule(
+  '#/core/plugins/index.server.js',
+  {
+    listRegisteredPlugins: mocks.listRegisteredPlugins,
+    setPluginEnabledState: mocks.setPluginEnabledState,
+    setPluginOrder: mocks.setPluginOrder,
+    getRegisteredPluginBySlug: mocks.getRegisteredPluginBySlug,
+    loadPluginSettings: mocks.loadPluginSettings,
+    savePluginSettings: mocks.savePluginSettings,
+    resolvePluginAdminRoute: mocks.resolvePluginAdminRoute,
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/themes/index.server.js',
+  {
+    listRegisteredThemes: mocks.listRegisteredThemes,
+    listSkippedThemes: mocks.listSkippedThemes,
+    resolveActiveTheme: mocks.resolveActiveTheme,
+    loadThemeSettings: mocks.loadThemeSettings,
+    getRegisteredTheme: mocks.getRegisteredTheme,
+    saveThemeSettings: mocks.saveThemeSettings,
+    setActiveTheme: mocks.setActiveTheme,
+  },
+  { actual: true }
+);
+await mockModule(
+  '#/core/i18n/index.server.js',
+  {
+    getAdminRequestLocale: fn(async () => 'en'),
+    loadMessages: fn(async () => {
+      const { readFile } = await import('node:fs/promises');
+      const url = new URL('../../core/i18n/messages/en.json', import.meta.url);
+      return JSON.parse(await readFile(url, 'utf8'));
+    }),
+  },
+  { actual: true }
+);
 
 const { jsx } = await import('remix/component/jsx-runtime');
 const { fetchApp } = await import('#/test/helpers/router.js');
