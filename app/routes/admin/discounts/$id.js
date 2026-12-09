@@ -4,6 +4,7 @@ import { redirect } from 'remix/response/redirect';
 import { createController } from 'remix/router';
 
 import { handleAdminActionError } from '#/libs/api/admin-ui/index.server.js';
+import { DB_UNIQUE_VIOLATION } from '#/libs/db/errors/index.server.js';
 import {
   deleteDiscount,
   getDiscount,
@@ -64,7 +65,9 @@ async function action(context) {
       source: 'admin.discounts.edit',
       shape: 'error',
       knownCodes: {
-        P2002: { error: 'A discount with that code already exists.' },
+        [DB_UNIQUE_VIOLATION]: {
+          error: 'A discount with that code already exists.',
+        },
       },
       userMessage: 'Could not save discount.',
     });

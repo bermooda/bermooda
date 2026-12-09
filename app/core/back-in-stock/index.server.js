@@ -1,16 +1,20 @@
 // app/core/back-in-stock/index.server.js
 // Back-in-stock subscriptions and notifications.
 
+import { eq } from 'drizzle-orm';
+
 import { isValidEmail, normalizeEmail } from '#/utils/email.js';
 import logger from '#/utils/logger.server.js';
-import prisma from '#/libs/prisma.server.js';
-import { containsFilter } from '#/libs/prisma/filters/index.server.js';
+import { countWhere } from '#/libs/db/count/index.server.js';
+import { containsFilter } from '#/libs/db/filters/index.server.js';
+import db from '#/libs/db/index.server.js';
 import {
   buildPaginationMeta,
-  buildPrismaPagination,
+  buildPagination,
   parseListPagination,
   readQueryParam,
-} from '#/libs/prisma/pagination/index.server.js';
+} from '#/libs/db/pagination/index.server.js';
+import { BackInStockSubscription } from '#/libs/db/schema/index.server.js';
 import { loadProductTitleMap } from '#/core/catalog/translations.server.js';
 import { sendBackInStockEmail } from '#/emails/index.server.jsx';
 
@@ -21,12 +25,10 @@ export const MAX_SUBSCRIPTION_LIST_RESULTS = 100;
 
 const SUBSCRIPTION_STATUS_SET = new Set(SUBSCRIPTION_STATUSES);
 
-const SUBSCRIPTION_LIST_INCLUDE = {
-  variant: {
-    select: { id: true, sku: true, productId: true },
-  },
-  customer: { select: { id: true, name: true, email: true } },
-};
+const SUBSCRIPTION_LIST_WITH = /** @type {const} */ ({
+  variant: { columns: { id: true, sku: true, productId: true } },
+  customer: { columns: { id: true, name: true, email: true } },
+});
 
 // ---------------------------------------------------------------------------
 // Input parsing
@@ -65,7 +67,7 @@ export function parseSubscriptionListParams(source = {}) {
 }
 
 /**
- * Build a Prisma where clause for subscription list filters.
+ * Build a relational-query where clause for subscription list filters.
  *
  * @param {{ variantId?: string, customerId?: string, status?: string, q?: string }} filters
  */
@@ -81,9 +83,9 @@ export function buildSubscriptionWhere({
   if (customerId) where.customerId = customerId;
 
   if (status === 'pending') {
-    where.notifiedAt = null;
+    where.notifiedAt = { isNull: true };
   } else if (status === 'notified') {
-    where.notifiedAt = { not: null };
+    where.notifiedAt = { isNotNull: true };
   }
 
   const query = q?.trim();
@@ -212,11 +214,11 @@ function throwSubscriptionNotFound(subscriptionId) {
 
 async function requireSubscriptionRecord(
   subscriptionId,
-  include = SUBSCRIPTION_LIST_INCLUDE
+  include = SUBSCRIPTION_LIST_WITH
 ) {
-  const subscription = await prisma.backInStockSubscription.findUnique({
+  const subscription = await db.query.backInStockSubscription.findFirst({
     where: { id: subscriptionId },
-    include,
+    with: include,
   });
   if (!subscription) throwSubscriptionNotFound(subscriptionId);
   return subscription;
@@ -252,9 +254,9 @@ async function serializeSubscriptionsWithProductTitles(
 export async function subscribeBackInStock(input) {
   const { variantId, email, customerId } = parseSubscribeInput(input);
 
-  const variant = await prisma.productVariant.findUnique({
+  const variant = await db.query.productVariant.findFirst({
     where: { id: variantId },
-    select: { id: true },
+    columns: { id: true },
   });
   if (!variant) {
     throw Object.assign(new Error('Variant not found.'), {
@@ -262,26 +264,23 @@ export async function subscribeBackInStock(input) {
     });
   }
 
-  return prisma.backInStockSubscription.upsert({
-    where: {
-      variantId_email: { variantId, email },
-    },
-    create: {
-      variantId,
-      email,
-      customerId,
-      notifiedAt: null,
-    },
-    update: {
-      customerId,
-      notifiedAt: null,
-    },
-  });
+  const [subscription] = await db
+    .insert(BackInStockSubscription)
+    .values({ variantId, email, customerId, notifiedAt: null })
+    .onConflictDoUpdate({
+      target: [
+        BackInStockSubscription.variantId,
+        BackInStockSubscription.email,
+      ],
+      set: { customerId, notifiedAt: null },
+    })
+    .returning();
+  return subscription;
 }
 
 async function listPendingSubscriptionsForVariant(variantId) {
-  return prisma.backInStockSubscription.findMany({
-    where: { variantId, notifiedAt: null },
+  return db.query.backInStockSubscription.findMany({
+    where: { variantId, notifiedAt: { isNull: true } },
     orderBy: { createdAt: 'asc' },
   });
 }
@@ -310,7 +309,7 @@ export async function listBackInStockSubscriptions(options = {}) {
       ? options
       : parseSubscriptionListParams(options);
 
-  const { page, limit, skip, take } = buildPrismaPagination({
+  const { page, limit, offset } = buildPagination({
     page: params.page,
     limit: params.limit,
     defaultLimit: DEFAULT_SUBSCRIPTION_LIST_LIMIT,
@@ -319,14 +318,14 @@ export async function listBackInStockSubscriptions(options = {}) {
   const where = buildSubscriptionWhere(params);
 
   const [items, total] = await Promise.all([
-    prisma.backInStockSubscription.findMany({
+    db.query.backInStockSubscription.findMany({
       where,
-      include: SUBSCRIPTION_LIST_INCLUDE,
+      with: SUBSCRIPTION_LIST_WITH,
       orderBy: { createdAt: 'desc' },
-      skip,
-      take,
+      offset,
+      limit,
     }),
-    prisma.backInStockSubscription.count({ where }),
+    countWhere('backInStockSubscription', where),
   ]);
 
   const subscriptions = await serializeSubscriptionsWithProductTitles(
@@ -354,9 +353,9 @@ export async function getBackInStockSubscription(
 
 export async function deleteBackInStockSubscription(subscriptionId) {
   await requireSubscriptionRecord(subscriptionId, undefined);
-  await prisma.backInStockSubscription.delete({
-    where: { id: subscriptionId },
-  });
+  await db
+    .delete(BackInStockSubscription)
+    .where(eq(BackInStockSubscription.id, subscriptionId));
   return { deleted: true };
 }
 
@@ -387,9 +386,9 @@ export async function notifyBackInStockSubscribers(variantId) {
   const subscriptions = await listPendingSubscriptionsForVariant(variantId);
   if (!subscriptions.length) return { notified: 0 };
 
-  const variant = await prisma.productVariant.findUnique({
+  const variant = await db.query.productVariant.findFirst({
     where: { id: variantId },
-    include: { product: true },
+    with: { product: true },
   });
   if (!variant) return { notified: 0 };
 
@@ -400,10 +399,10 @@ export async function notifyBackInStockSubscribers(variantId) {
         to: sub.email,
         variant,
       });
-      await prisma.backInStockSubscription.update({
-        where: { id: sub.id },
-        data: { notifiedAt: new Date() },
-      });
+      await db
+        .update(BackInStockSubscription)
+        .set({ notifiedAt: new Date() })
+        .where(eq(BackInStockSubscription.id, sub.id));
       notified += 1;
     } catch (err) {
       logger.error(

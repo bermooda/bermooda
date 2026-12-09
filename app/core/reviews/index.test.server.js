@@ -4,33 +4,30 @@ import { beforeEach, describe, it } from 'node:test';
 
 import { expect } from 'remix/assert';
 
-import { expectCalledWith, match } from '#/test/helpers/expect.js';
-import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+import {
+  OrderLine,
+  Review,
+  Translation,
+} from '#/libs/db/schema/index.server.js';
 
-await mockModule('#/libs/prisma.server.js', {
-  default: {
-    review: {
-      findMany: fn(),
-      findUnique: fn(),
-      count: fn(),
-      create: fn(),
-      update: fn(),
-      delete: fn(),
-      aggregate: fn(),
-      groupBy: fn(),
-    },
-    order: { findFirst: fn() },
-    translation: { findMany: fn() },
-  },
-});
+import { db, resetDatabase } from '#/test/helpers/db.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+import {
+  insertCustomer,
+  insertOrder,
+  insertProduct,
+  insertRow,
+  insertVariant,
+} from '#/test/helpers/rows.js';
 
 await mockModule('#/utils/logger.server.js', {
   default: { info: fn(), error: fn() },
 });
 
-const { default: prisma } = await import('#/libs/prisma.server.js');
 const {
+  attachReviewSummaries,
   buildReviewWhere,
+  countPendingReviews,
   createReview,
   deleteReview,
   formatReviewSummary,
@@ -48,9 +45,47 @@ const {
   serializeReview,
 } = await import('#/core/reviews/index.server.js');
 
-beforeEach(() => {
+beforeEach(async () => {
+  await resetDatabase();
   clearAllMocks();
 });
+
+/**
+ * A review of a product by a customer.
+ *
+ * @param {Partial<typeof Review.$inferInsert>} [values]
+ */
+async function insertReview(values = {}) {
+  const productId = values.productId ?? (await insertProduct()).id;
+  const customerId = values.customerId ?? (await insertCustomer()).id;
+  return insertRow(Review, {
+    rating: 5,
+    body: 'Great',
+    ...values,
+    productId,
+    customerId,
+  });
+}
+
+/**
+ * An order with a line for a variant of the product.
+ *
+ * @param {string} customerId
+ * @param {string} productId
+ * @param {string} status
+ */
+async function insertPurchase(customerId, productId, status) {
+  const variant = await insertVariant({ productId });
+  const order = await insertOrder({ customerId, status });
+  await insertRow(OrderLine, {
+    orderId: order.id,
+    variantId: variant.id,
+    title: 'Item',
+    quantity: 1,
+    priceCents: 100,
+    totalCents: 100,
+  });
+}
 
 describe('parseReviewListParams', () => {
   it('parses pagination and filters', () => {
@@ -180,68 +215,114 @@ describe('serializeReview', () => {
 });
 
 describe('hasVerifiedPurchase', () => {
-  it('returns true when paid order contains product', async () => {
-    prisma.order.findFirst.mockResolvedValue({ id: 'order_1' });
-    expect(await hasVerifiedPurchase('cust_1', 'prod_1')).toBe(true);
+  it('returns true when a paid order contains the product', async () => {
+    const customer = await insertCustomer();
+    const product = await insertProduct();
+    await insertPurchase(customer.id, product.id, 'paid');
+
+    expect(await hasVerifiedPurchase(customer.id, product.id)).toBe(true);
   });
 
   it('returns false when no qualifying order', async () => {
-    prisma.order.findFirst.mockResolvedValue(null);
-    expect(await hasVerifiedPurchase('cust_1', 'prod_1')).toBe(false);
+    const customer = await insertCustomer();
+    const product = await insertProduct();
+    await insertPurchase(customer.id, product.id, 'cancelled');
+    await insertPurchase(customer.id, (await insertProduct()).id, 'paid');
+
+    expect(await hasVerifiedPurchase(customer.id, product.id)).toBe(false);
   });
 });
 
-describe('getReviewSummary', () => {
+describe('review summaries', () => {
   it('returns average and count from approved reviews', async () => {
-    prisma.review.aggregate.mockResolvedValue({
-      _avg: { rating: 4.5 },
-      _count: { id: 2 },
+    const product = await insertProduct();
+    await insertReview({
+      productId: product.id,
+      rating: 5,
+      status: 'approved',
     });
+    await insertReview({
+      productId: product.id,
+      rating: 4,
+      status: 'approved',
+    });
+    await insertReview({ productId: product.id, rating: 1 });
 
-    const summary = await getReviewSummary('prod_1');
-    expect(summary).toEqual({ averageRating: 4.5, count: 2 });
+    expect(await getReviewSummary(product.id)).toEqual({
+      averageRating: 4.5,
+      count: 2,
+    });
+    expect(await getReviewSummary('none')).toEqual({
+      averageRating: 0,
+      count: 0,
+    });
+  });
+
+  it('attaches summaries to products', async () => {
+    const [rated, unrated] = [await insertProduct(), await insertProduct()];
+    await insertReview({ productId: rated.id, rating: 3, status: 'approved' });
+
+    const products = await attachReviewSummaries([
+      { id: rated.id },
+      { id: unrated.id },
+    ]);
+
+    expect(products.map((product) => product.reviewSummary)).toEqual([
+      { averageRating: 3, count: 1 },
+      { averageRating: 0, count: 0 },
+    ]);
   });
 });
 
 describe('listReviews', () => {
   it('returns paginated serialized reviews with product titles', async () => {
-    prisma.review.findMany.mockResolvedValue([
-      {
-        id: 'rev_1',
-        productId: 'prod_1',
-        customerId: 'cust_1',
-        rating: 5,
-        title: null,
-        body: 'Great',
-        status: 'pending',
-        verifiedPurchase: false,
-        createdAt: new Date('2026-01-01T00:00:00.000Z'),
-        updatedAt: new Date('2026-01-01T00:00:00.000Z'),
-        product: { id: 'prod_1' },
-        customer: { id: 'cust_1', name: 'Ada', email: 'ada@example.com' },
-      },
-    ]);
-    prisma.review.count.mockResolvedValue(1);
-    prisma.translation.findMany.mockResolvedValue([
-      { entityId: 'prod_1', value: 'Blue Tee' },
-    ]);
+    const customer = await insertCustomer({ name: 'Ada' });
+    const review = await insertReview({ customerId: customer.id });
+    await insertReview({ status: 'approved' });
+    await insertRow(Translation, {
+      entityType: 'product',
+      entityId: review.productId,
+      locale: 'en',
+      field: 'title',
+      value: 'Blue Tee',
+    });
 
     const result = await listReviews({ status: 'pending', page: 1, limit: 20 });
 
-    expect(result.reviews[0].productTitle).toBe('Blue Tee');
     expect(result.total).toBe(1);
+    expect(result.reviews[0]).toMatchObject({
+      id: review.id,
+      productTitle: 'Blue Tee',
+      customerName: 'Ada',
+    });
     expect(REVIEW_STATUSES).toContain('pending');
+    expect(await countPendingReviews()).toBe(1);
+  });
+
+  it('lists public reviews without customer emails', async () => {
+    const review = await insertReview({ status: 'approved' });
+
+    const result = await listReviews({
+      productId: review.productId,
+      status: 'approved',
+      page: 1,
+      limit: 10,
+      public: true,
+    });
+
+    expect(result.reviews).toHaveLength(1);
+    expect(JSON.stringify(result.reviews)).not.toContain('@example.com');
   });
 });
 
 describe('createReview', () => {
   it('rejects duplicate reviews', async () => {
-    prisma.review.findUnique.mockResolvedValue({ id: 'existing' });
+    const existing = await insertReview();
 
     await expect(
       createReview({
-        productId: 'prod_1',
-        customerId: 'cust_1',
+        productId: existing.productId,
+        customerId: existing.customerId,
         rating: 5,
         body: 'Great',
       })
@@ -249,84 +330,45 @@ describe('createReview', () => {
   });
 
   it('creates pending review with verified flag', async () => {
-    prisma.review.findUnique.mockResolvedValue(null);
-    prisma.order.findFirst.mockResolvedValue({ id: 'order_1' });
-    prisma.review.create.mockResolvedValue({
-      id: 'rev_1',
-      productId: 'prod_1',
-      customerId: 'cust_1',
+    const customer = await insertCustomer();
+    const product = await insertProduct();
+    await insertPurchase(customer.id, product.id, 'fulfilled');
+
+    const review = await createReview({
+      productId: product.id,
+      customerId: customer.id,
       rating: 5,
-      title: null,
       body: 'Love it',
+    });
+
+    expect(review).toMatchObject({
       status: 'pending',
       verifiedPurchase: true,
-      createdAt: new Date('2026-01-01T00:00:00.000Z'),
-      updatedAt: new Date('2026-01-01T00:00:00.000Z'),
-      product: { id: 'prod_1' },
-      customer: { id: 'cust_1', name: null, email: 'cust@example.com' },
-    });
-    prisma.translation.findMany.mockResolvedValue([]);
-
-    await createReview({
-      productId: 'prod_1',
-      customerId: 'cust_1',
       rating: 5,
-      body: 'Love it',
     });
-
-    expectCalledWith(
-      prisma.review.create,
-      match.objectContaining({
-        data: match.objectContaining({
-          status: 'pending',
-          verifiedPurchase: true,
-          rating: 5,
-        }),
-      })
-    );
+    expect(await db.$count(Review)).toBe(1);
   });
 });
 
-describe('getReview', () => {
-  it('throws when review is missing', async () => {
-    prisma.review.findUnique.mockResolvedValue(null);
-    await expect(getReview('missing')).rejects.toMatchObject({
-      code: 'NOT_FOUND',
-    });
+describe('getReview / moderateReview / deleteReview', () => {
+  it('throw when the review is missing', async () => {
+    for (const run of [
+      () => getReview('missing'),
+      () => moderateReview('missing', { status: 'approved' }),
+      () => deleteReview('missing'),
+    ]) {
+      await expect(run()).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    }
   });
-});
 
-describe('moderateReview', () => {
-  it('updates review status', async () => {
-    const review = {
-      id: 'rev_1',
-      productId: 'prod_1',
-      customerId: 'cust_1',
-      rating: 5,
-      title: null,
-      body: 'Nice',
-      status: 'pending',
-      verifiedPurchase: false,
-      createdAt: new Date('2026-01-01T00:00:00.000Z'),
-      updatedAt: new Date('2026-01-01T00:00:00.000Z'),
-      product: { id: 'prod_1' },
-      customer: { id: 'cust_1', name: 'Ada', email: 'ada@example.com' },
-    };
-    prisma.review.findUnique.mockResolvedValue(review);
-    prisma.review.update.mockResolvedValue({ ...review, status: 'approved' });
-    prisma.translation.findMany.mockResolvedValue([]);
+  it('moderates and deletes a review', async () => {
+    const review = await insertReview();
 
-    const updated = await moderateReview('rev_1', { status: 'approved' });
+    const updated = await moderateReview(review.id, { status: 'approved' });
     expect(updated.status).toBe('approved');
-    expect(prisma.review.update).toHaveBeenCalled();
-  });
-});
+    expect((await getReview(review.id)).status).toBe('approved');
 
-describe('deleteReview', () => {
-  it('throws when review is missing', async () => {
-    prisma.review.findUnique.mockResolvedValue(null);
-    await expect(deleteReview('missing')).rejects.toMatchObject({
-      code: 'NOT_FOUND',
-    });
+    await deleteReview(review.id);
+    expect(await db.$count(Review)).toBe(0);
   });
 });

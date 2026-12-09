@@ -1,8 +1,16 @@
 // app/core/channels/index.server.js
 // Multi-store sales channels: domain resolution, catalog visibility, pricing.
 
+import { and, eq, ne } from 'drizzle-orm';
+
 import logger from '#/utils/logger.server.js';
-import prisma from '#/libs/prisma.server.js';
+import { oneRow, isUniqueViolation } from '#/libs/db/errors/index.server.js';
+import db from '#/libs/db/index.server.js';
+import {
+  ChannelPriceOverride,
+  ChannelProduct,
+  SalesChannel,
+} from '#/libs/db/schema/index.server.js';
 import {
   getEnabledCurrencies,
   getEnabledLocales,
@@ -292,13 +300,13 @@ export function serializeChannel(channel) {
 
 export async function getDefaultChannel() {
   if (_defaultChannelId) {
-    const cached = await prisma.salesChannel.findUnique({
+    const cached = await db.query.salesChannel.findFirst({
       where: { id: _defaultChannelId },
     });
     if (cached?.active) return cached;
   }
 
-  const channel = await prisma.salesChannel.findFirst({
+  const channel = await db.query.salesChannel.findFirst({
     where: { isDefault: true, active: true },
   });
   if (channel) {
@@ -310,7 +318,7 @@ export async function getDefaultChannel() {
 }
 
 export async function seedDefaultChannel() {
-  const existing = await prisma.salesChannel.findFirst({
+  const existing = await db.query.salesChannel.findFirst({
     where: { handle: 'default' },
   });
   if (existing) {
@@ -318,16 +326,17 @@ export async function seedDefaultChannel() {
     return existing;
   }
 
-  const channel = await prisma.salesChannel.create({
-    data: {
+  const [channel] = await db
+    .insert(SalesChannel)
+    .values({
       name: 'Default Store',
       handle: 'default',
       isDefault: true,
       currency: 'USD',
       locale: 'en',
       active: true,
-    },
-  });
+    })
+    .returning();
   _defaultChannelId = channel.id;
   logger.info({ channelId: channel.id }, 'Default sales channel seeded');
   return channel;
@@ -357,7 +366,7 @@ async function findChannelForRequest(request) {
   const host = new URL(request.url).host.toLowerCase();
   if (!host) return getDefaultChannel();
 
-  const byDomain = await prisma.salesChannel.findFirst({
+  const byDomain = await db.query.salesChannel.findFirst({
     where: { domain: host, active: true },
   });
   if (byDomain) return byDomain;
@@ -373,18 +382,18 @@ export async function listChannels(params = {}) {
   const { page, limit } = parseChannelListParams(params);
   const skip = (page - 1) * limit;
   const [channels, total] = await Promise.all([
-    prisma.salesChannel.findMany({
-      orderBy: [{ isDefault: 'desc' }, { name: 'asc' }],
-      skip,
-      take: limit,
+    db.query.salesChannel.findMany({
+      orderBy: { isDefault: 'desc', name: 'asc' },
+      offset: skip,
+      limit,
     }),
-    prisma.salesChannel.count(),
+    db.$count(SalesChannel),
   ]);
   return { channels, total, page, limit };
 }
 
 export async function getChannel(id) {
-  const channel = await prisma.salesChannel.findUnique({ where: { id } });
+  const channel = await db.query.salesChannel.findFirst({ where: { id } });
   if (!channel) {
     throw Object.assign(new Error('Channel not found.'), {
       code: 'CHANNEL_NOT_FOUND',
@@ -397,15 +406,16 @@ export async function createChannel(input) {
   const data = await parseCreateChannelInput(input);
 
   if (data.isDefault) {
-    await prisma.salesChannel.updateMany({
-      where: { isDefault: true },
-      data: { isDefault: false },
-    });
+    await db
+      .update(SalesChannel)
+      .set({ isDefault: false })
+      .where(eq(SalesChannel.isDefault, true));
   }
 
   try {
-    const channel = await prisma.salesChannel.create({
-      data: {
+    const [channel] = await db
+      .insert(SalesChannel)
+      .values({
         name: data.name,
         handle: data.handle,
         domain: data.domain,
@@ -413,13 +423,13 @@ export async function createChannel(input) {
         currency: data.currency,
         locale: data.locale,
         active: data.active,
-      },
-    });
+      })
+      .returning();
 
     if (channel.isDefault) _defaultChannelId = channel.id;
     return channel;
   } catch (err) {
-    if (err.code === 'P2002') {
+    if (isUniqueViolation(err)) {
       throw Object.assign(new Error('Handle or domain already in use.'), {
         code: 'CHANNEL_CONFLICT',
       });
@@ -433,30 +443,38 @@ export async function updateChannel(id, input) {
   const data = await parseUpdateChannelInput(input);
 
   if (data.isDefault) {
-    await prisma.salesChannel.updateMany({
-      where: { isDefault: true, NOT: { id } },
-      data: { isDefault: false },
-    });
+    await db
+      .update(SalesChannel)
+      .set({ isDefault: false })
+      .where(and(eq(SalesChannel.isDefault, true), ne(SalesChannel.id, id)));
   }
 
   try {
-    const channel = await prisma.salesChannel.update({
-      where: { id },
-      data: {
-        ...(data.name !== undefined ? { name: data.name } : {}),
-        ...(data.handle !== undefined ? { handle: data.handle } : {}),
-        ...(data.domain !== undefined ? { domain: data.domain } : {}),
-        ...(data.isDefault !== undefined ? { isDefault: data.isDefault } : {}),
-        ...(data.currency !== undefined ? { currency: data.currency } : {}),
-        ...(data.locale !== undefined ? { locale: data.locale } : {}),
-        ...(data.active !== undefined ? { active: data.active } : {}),
-      },
-    });
+    const changes = {
+      ...(data.name !== undefined ? { name: data.name } : {}),
+      ...(data.handle !== undefined ? { handle: data.handle } : {}),
+      ...(data.domain !== undefined ? { domain: data.domain } : {}),
+      ...(data.isDefault !== undefined ? { isDefault: data.isDefault } : {}),
+      ...(data.currency !== undefined ? { currency: data.currency } : {}),
+      ...(data.locale !== undefined ? { locale: data.locale } : {}),
+      ...(data.active !== undefined ? { active: data.active } : {}),
+    };
+    const channel =
+      Object.keys(changes).length > 0
+        ? oneRow(
+            await db
+              .update(SalesChannel)
+              .set(changes)
+              .where(eq(SalesChannel.id, id))
+              .returning(),
+            'Channel not found'
+          )
+        : await getChannel(id);
 
     if (channel.isDefault) _defaultChannelId = channel.id;
     return channel;
   } catch (err) {
-    if (err.code === 'P2002') {
+    if (isUniqueViolation(err)) {
       throw Object.assign(new Error('Handle or domain already in use.'), {
         code: 'CHANNEL_CONFLICT',
       });
@@ -485,10 +503,10 @@ export async function loadChannelAdminIndexData(params = {}) {
 export async function listProductsForChannelPriceOverrides({
   limit = CHANNEL_PRICE_OVERRIDE_PRODUCT_LIMIT,
 } = {}) {
-  return prisma.product.findMany({
-    take: limit,
+  return db.query.product.findMany({
+    limit,
     orderBy: { createdAt: 'desc' },
-    include: { variants: { include: { prices: true } } },
+    with: { variants: { with: { prices: true } } },
   });
 }
 
@@ -502,36 +520,35 @@ export async function setChannelProductPublished(
   published
 ) {
   await getChannel(channelId);
-  return prisma.channelProduct.upsert({
-    where: {
-      channelId_productId: { channelId, productId },
-    },
-    create: { channelId, productId, published },
-    update: { published },
-  });
+  const [row] = await db
+    .insert(ChannelProduct)
+    .values({ channelId, productId, published })
+    .onConflictDoUpdate({
+      target: [ChannelProduct.channelId, ChannelProduct.productId],
+      set: { published },
+    })
+    .returning();
+  return row;
 }
 
 export async function isProductPublishedOnChannel(productId, channelId) {
-  const override = await prisma.channelProduct.findUnique({
-    where: {
-      channelId_productId: { channelId, productId },
-    },
+  const override = await db.query.channelProduct.findFirst({
+    where: { channelId, productId },
   });
   if (override) return override.published;
 
-  const product = await prisma.product.findUnique({
+  const product = await db.query.product.findFirst({
     where: { id: productId },
-    select: { publishedAt: true },
+    columns: { publishedAt: true },
   });
   return product?.publishedAt != null;
 }
 
 export async function getChannelPriceOverride(channelId, variantId, currency) {
-  return prisma.channelPriceOverride.findUnique({
-    where: {
-      channelId_variantId_currency: { channelId, variantId, currency },
-    },
+  const override = await db.query.channelPriceOverride.findFirst({
+    where: { channelId, variantId, currency },
   });
+  return override ?? null;
 }
 
 export async function setChannelPriceOverride(input) {
@@ -540,17 +557,23 @@ export async function setChannelPriceOverride(input) {
 
   await getChannel(channelId);
 
-  return prisma.channelPriceOverride.upsert({
-    where: {
-      channelId_variantId_currency: { channelId, variantId, currency },
-    },
-    create: { channelId, variantId, currency, priceCents },
-    update: { priceCents },
-  });
+  const [row] = await db
+    .insert(ChannelPriceOverride)
+    .values({ channelId, variantId, currency, priceCents })
+    .onConflictDoUpdate({
+      target: [
+        ChannelPriceOverride.channelId,
+        ChannelPriceOverride.variantId,
+        ChannelPriceOverride.currency,
+      ],
+      set: { priceCents },
+    })
+    .returning();
+  return row;
 }
 
 /**
- * Prisma `where` fragment: products visible on a sales channel.
+ * Relational-query `where` fragment: products visible on a sales channel.
  * Honors ChannelProduct overrides; falls back to product.publishedAt.
  *
  * @param {string} channelId
@@ -559,11 +582,11 @@ export function buildChannelPublishedWhere(channelId) {
   if (!channelId) return {};
   return {
     OR: [
-      { channelProducts: { some: { channelId, published: true } } },
+      { channelProducts: { channelId, published: true } },
       {
         AND: [
-          { NOT: { channelProducts: { some: { channelId } } } },
-          { publishedAt: { not: null } },
+          { NOT: { channelProducts: { channelId } } },
+          { publishedAt: { isNotNull: true } },
         ],
       },
     ],
@@ -589,7 +612,7 @@ export async function applyChannelPricesToProducts(
   );
   if (!variantIds.length) return products;
 
-  const overrides = await prisma.channelPriceOverride.findMany({
+  const overrides = await db.query.channelPriceOverride.findMany({
     where: { channelId, variantId: { in: variantIds }, currency },
   });
   if (!overrides.length) return products;

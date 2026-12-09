@@ -5,6 +5,9 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import { expect } from 'remix/assert';
 
+import { PluginData } from '#/libs/db/schema/index.server.js';
+
+import { db, resetDatabase } from '#/test/helpers/db.js';
 import {
   expectCalledWith,
   expectEqual,
@@ -12,6 +15,7 @@ import {
   match,
 } from '#/test/helpers/expect.js';
 import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+import { insertRow } from '#/test/helpers/rows.js';
 
 const registerPaymentProvider = fn();
 const unregisterPaymentProvider = fn();
@@ -30,18 +34,6 @@ const getActiveEmailProviderId = fn();
 
 const settingsGet = fn().mockResolvedValue(null);
 const settingsSet = fn().mockResolvedValue(undefined);
-
-// Mock prisma — no real database.
-const mockPluginData = {
-  findUnique: fn(),
-  upsert: fn(),
-  delete: fn(),
-};
-
-const mockSetting = {
-  upsert: fn(),
-  findUnique: fn(),
-};
 
 // ---------------------------------------------------------------------------
 // Mocks — must be declared before any imports that use the mocked modules.
@@ -72,12 +64,6 @@ await mockModule('#/libs/email/index.server.js', {
   unregisterProvider: unregisterEmailProvider,
   setActiveProvider: setActiveEmailProvider,
   getActiveProviderId: getActiveEmailProviderId,
-});
-await mockModule('#/libs/prisma.server.js', {
-  default: {
-    pluginData: mockPluginData,
-    setting: mockSetting,
-  },
 });
 await mockModule('#/core/settings/index.server.js', {
   get: settingsGet,
@@ -304,7 +290,8 @@ describe('Plugin ctx — plugin.get / plugin.set / plugin.delete', () => {
   const pluginId = 'my-test-plugin';
   let ctx;
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    await resetDatabase();
     ctx = _buildCtx(pluginId);
     clearAllMocks();
   });
@@ -314,83 +301,65 @@ describe('Plugin ctx — plugin.get / plugin.set / plugin.delete', () => {
   });
 
   describe('plugin.get', () => {
-    it('calls prisma.pluginData.findUnique with pluginId + key', async () => {
-      mockPluginData.findUnique.mockResolvedValueOnce({
-        pluginId,
-        key: 'theme',
-        value: 'dark',
-      });
+    it('reads the value stored under pluginId + key', async () => {
+      await insertRow(PluginData, { pluginId, key: 'theme', value: '"dark"' });
 
-      const result = await ctx.plugin.get('theme');
+      await expect(ctx.plugin.get('theme')).resolves.toBe('dark');
+    });
 
-      expect(mockPluginData.findUnique).toHaveBeenCalledWith({
-        where: { pluginId_key: { pluginId, key: 'theme' } },
-      });
-      expect(result).toBe('dark');
+    it('returns a value that is not JSON as stored', async () => {
+      await insertRow(PluginData, { pluginId, key: 'theme', value: 'dark' });
+
+      await expect(ctx.plugin.get('theme')).resolves.toBe('dark');
     });
 
     it('returns null when the key does not exist', async () => {
-      mockPluginData.findUnique.mockResolvedValueOnce(null);
-
-      const result = await ctx.plugin.get('missing-key');
-
-      expect(result).toBeNull();
+      await expect(ctx.plugin.get('missing-key')).resolves.toBeNull();
     });
 
-    it('is namespaced — different pluginId produces different query', async () => {
-      const ctx2 = _buildCtx('other-plugin');
-      mockPluginData.findUnique.mockResolvedValue(null);
+    it('is namespaced — another plugin does not see the value', async () => {
+      await ctx.plugin.set('key', 1);
 
-      await ctx.plugin.get('key');
-      await ctx2.plugin.get('key');
-
-      expect(mockPluginData.findUnique).toHaveBeenNthCalledWith(1, {
-        where: { pluginId_key: { pluginId: 'my-test-plugin', key: 'key' } },
-      });
-      expect(mockPluginData.findUnique).toHaveBeenNthCalledWith(2, {
-        where: { pluginId_key: { pluginId: 'other-plugin', key: 'key' } },
-      });
-    });
-  });
-
-  describe('plugin.set', () => {
-    it('calls prisma.pluginData.upsert with pluginId + key + stringified value', async () => {
-      mockPluginData.upsert.mockResolvedValueOnce({});
-
-      await ctx.plugin.set('count', 42);
-
-      expect(mockPluginData.upsert).toHaveBeenCalledWith({
-        where: { pluginId_key: { pluginId, key: 'count' } },
-        create: { pluginId, key: 'count', value: '42' },
-        update: { value: '42' },
-      });
-    });
-
-    it('stringifies object values', async () => {
-      mockPluginData.upsert.mockResolvedValueOnce({});
-      const obj = { foo: 'bar' };
-
-      await ctx.plugin.set('config', obj);
-
-      expectCalledWith(
-        mockPluginData.upsert,
-        match.objectContaining({
-          create: match.objectContaining({ value: JSON.stringify(obj) }),
-        })
+      await expect(_buildCtx('other-plugin').plugin.get('key')).resolves.toBe(
+        null
       );
     });
   });
 
+  describe('plugin.set', () => {
+    it('stores stringified values and replaces them', async () => {
+      await ctx.plugin.set('count', 42);
+      await ctx.plugin.set('config', { foo: 'bar' });
+      await ctx.plugin.set('count', 43);
+
+      const rows = await db.query.pluginData.findMany({
+        where: { pluginId },
+        orderBy: { key: 'asc' },
+      });
+      expect(rows.map(({ key, value }) => ({ key, value }))).toEqual([
+        { key: 'config', value: '{"foo":"bar"}' },
+        { key: 'count', value: '43' },
+      ]);
+    });
+  });
+
   describe('plugin.delete', () => {
-    it('calls prisma.pluginData.delete with pluginId + key', async () => {
-      mockPluginData.delete.mockResolvedValueOnce({});
+    it('deletes only the key of this plugin', async () => {
+      await ctx.plugin.set('theme', 'dark');
+      await _buildCtx('other-plugin').plugin.set('theme', 'light');
 
       await ctx.plugin.delete('theme');
+      await ctx.plugin.delete('missing');
 
-      expect(mockPluginData.delete).toHaveBeenCalledWith({
-        where: { pluginId_key: { pluginId, key: 'theme' } },
-      });
+      await expect(ctx.plugin.get('theme')).resolves.toBeNull();
+      await expect(_buildCtx('other-plugin').plugin.get('theme')).resolves.toBe(
+        'light'
+      );
     });
+  });
+
+  it('exposes the Drizzle database as ctx.db', () => {
+    expect(ctx.db).toBe(db);
   });
 });
 

@@ -4,8 +4,11 @@
 
 import { createHmac } from 'crypto';
 
+import { eq } from 'drizzle-orm';
+
 import logger from '#/utils/logger.server.js';
-import prisma from '#/libs/prisma.server.js';
+import db from '#/libs/db/index.server.js';
+import { WebhookDelivery } from '#/libs/db/schema/index.server.js';
 import { defineQueueJob } from '#/libs/queue.server.js';
 
 const MAX_ATTEMPTS = 5;
@@ -22,13 +25,24 @@ function sign(secret, payload) {
   return 'sha256=' + createHmac('sha256', secret).update(payload).digest('hex');
 }
 
+/**
+ * @param {string} deliveryId
+ * @param {Partial<typeof WebhookDelivery.$inferInsert>} values
+ */
+function updateDelivery(deliveryId, values) {
+  return db
+    .update(WebhookDelivery)
+    .set(values)
+    .where(eq(WebhookDelivery.id, deliveryId));
+}
+
 const webhookDeliveryJob = defineQueueJob('webhook_delivery', {
   process: async (taskData) => {
     const { deliveryId } = taskData;
 
-    const delivery = await prisma.webhookDelivery.findUnique({
+    const delivery = await db.query.webhookDelivery.findFirst({
       where: { id: deliveryId },
-      include: { subscription: true },
+      with: { subscription: true },
     });
 
     if (!delivery) {
@@ -41,9 +55,9 @@ const webhookDeliveryJob = defineQueueJob('webhook_delivery', {
     const { subscription, payload } = delivery;
     const attempt = delivery.attempts + 1;
 
-    await prisma.webhookDelivery.update({
-      where: { id: deliveryId },
-      data: { attempts: attempt, lastAttemptAt: new Date() },
+    await updateDelivery(deliveryId, {
+      attempts: attempt,
+      lastAttemptAt: new Date(),
     });
 
     const signature = sign(subscription.secret, payload);
@@ -79,9 +93,11 @@ const webhookDeliveryJob = defineQueueJob('webhook_delivery', {
     }
 
     if (success) {
-      await prisma.webhookDelivery.update({
-        where: { id: deliveryId },
-        data: { status: 'success', responseStatus, responseBody, error: null },
+      await updateDelivery(deliveryId, {
+        status: 'success',
+        responseStatus,
+        responseBody,
+        error: null,
       });
       logger.info(
         { deliveryId, url: subscription.url, attempt },
@@ -94,15 +110,12 @@ const webhookDeliveryJob = defineQueueJob('webhook_delivery', {
       const delayMs = RETRY_DELAYS_MS[attempt - 1] ?? RETRY_DELAYS_MS.at(-1);
       const nextRetryAt = new Date(Date.now() + delayMs);
 
-      await prisma.webhookDelivery.update({
-        where: { id: deliveryId },
-        data: {
-          status: 'pending',
-          responseStatus,
-          responseBody,
-          error,
-          nextRetryAt,
-        },
+      await updateDelivery(deliveryId, {
+        status: 'pending',
+        responseStatus,
+        responseBody,
+        error,
+        nextRetryAt,
       });
 
       setTimeout(() => {
@@ -111,9 +124,11 @@ const webhookDeliveryJob = defineQueueJob('webhook_delivery', {
 
       logger.info({ deliveryId, attempt, delayMs }, 'Webhook retry scheduled');
     } else {
-      await prisma.webhookDelivery.update({
-        where: { id: deliveryId },
-        data: { status: 'failed', responseStatus, responseBody, error },
+      await updateDelivery(deliveryId, {
+        status: 'failed',
+        responseStatus,
+        responseBody,
+        error,
       });
       logger.warn(
         { deliveryId, url: subscription.url },

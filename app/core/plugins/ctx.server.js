@@ -1,8 +1,11 @@
 // app/core/plugins/ctx.server.js
 // Plugin context factory for hooks and lifecycle callbacks.
 
+import { and, eq } from 'drizzle-orm';
+
 import logger from '#/utils/logger.server.js';
-import prisma from '#/libs/prisma.server.js';
+import db from '#/libs/db/index.server.js';
+import { PluginData } from '#/libs/db/schema/index.server.js';
 import queue from '#/libs/queue.server.js';
 import { queueEmit } from '#/core/events/job.server.js';
 import { DEFAULT_LOCALE } from '#/core/i18n/locales.js';
@@ -64,8 +67,8 @@ export function buildCtx(pluginId, options = {}) {
 
   const plugin = {
     get: async (key) => {
-      const row = await prisma.pluginData.findUnique({
-        where: { pluginId_key: { pluginId, key } },
+      const row = await db.query.pluginData.findFirst({
+        where: { pluginId, key },
       });
       if (!row) return null;
       try {
@@ -76,16 +79,18 @@ export function buildCtx(pluginId, options = {}) {
     },
     set: async (key, value) => {
       const serialized = JSON.stringify(value);
-      await prisma.pluginData.upsert({
-        where: { pluginId_key: { pluginId, key } },
-        create: { pluginId, key, value: serialized },
-        update: { value: serialized },
-      });
+      await db
+        .insert(PluginData)
+        .values({ pluginId, key, value: serialized })
+        .onConflictDoUpdate({
+          target: [PluginData.pluginId, PluginData.key],
+          set: { value: serialized },
+        });
     },
     delete: async (key) => {
-      await prisma.pluginData.delete({
-        where: { pluginId_key: { pluginId, key } },
-      });
+      await db
+        .delete(PluginData)
+        .where(and(eq(PluginData.pluginId, pluginId), eq(PluginData.key, key)));
     },
   };
 
@@ -117,9 +122,11 @@ export function buildCtx(pluginId, options = {}) {
 
   return {
     /**
-     * @deprecated Prefer domain APIs from `#/core/*`; raw Prisma bypasses invariants.
+     * The Drizzle database (`#/libs/db/index.server.js`).
+     *
+     * @deprecated Prefer domain APIs from `#/core/*`; raw queries bypass invariants.
      */
-    db: prisma,
+    db,
     settings,
     plugin,
     logger: pluginLogger,

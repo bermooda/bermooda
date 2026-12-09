@@ -78,7 +78,7 @@ Ship `@bermooda/mcp` as a **thin tool facade** over Admin API:
 - **Resources** (optional): `bermooda://settings`, `bermooda://catalog/summary` for read-heavy context
 - **Safety:** destructive tools require explicit confirm args; prefer dry-run flags on bulk ops
 
-MCP implementation detail: reuse typed HTTP client against `/api/admin/v1`; no Prisma in the MCP process.
+MCP implementation detail: reuse typed HTTP client against `/api/admin/v1`; no database access in the MCP process.
 
 ### Layer 3 — CLI stays lifecycle-focused
 
@@ -127,7 +127,7 @@ Bootstrap key path, categories CRUD, theme/plugin API hooks, OpenAPI + docs. Unb
 **Status (implemented in-repo):**
 
 - `GET/POST /api/admin/v1/setup*` — first admin + first API key (`SETUP_TOKEN`)
-- CLI/`prisma/seed.js` prints a bootstrap `berm_` key when none exist; writes `.bermooda/bootstrap-api-key` (+ optional `.env`); sets `adminSetupComplete`
+- CLI/`db/seed.js` prints a bootstrap `berm_` key when none exist; writes `.bermooda/bootstrap-api-key` (+ optional `.env`); sets `adminSetupComplete`
 - `POST /api/admin/v1/api-keys` + `DELETE /api/admin/v1/api-keys/:id`
 - Categories admin CRUD; themes/plugins list+activate; inventory location create
 - `docs/api.md` + `docs/openapi.yaml` expanded for agent contract
@@ -160,7 +160,7 @@ Granular API key scopes, audit log of agent mutations, media upload tools, webho
 
 ## What not to do
 
-- Do not make MCP call Prisma or `app/core` directly from a sidecar that shares the DB — keep HTTP boundary for auth, versioning, and multi-remote shops
+- Do not make MCP query the database or call `app/core` directly from a sidecar that shares the DB — keep HTTP boundary for auth, versioning, and multi-remote shops
 - Do not replace the Admin API with MCP-only access — humans, Zapier, and scripts still need REST
 - Do not expand CLI into the primary Cursor integration — use it to get MCP online
 - Do not wait for perfect RBAC before MVP; start with existing `admin` scope + rate limits, tighten in Phase D

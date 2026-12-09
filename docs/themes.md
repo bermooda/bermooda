@@ -292,7 +292,7 @@ export const QuantityStepper = clientEntry(
 );
 ```
 
-The server renders an island like any component and the browser hydrates it from `/_assets/…`. Its props travel as JSON, so pass plain data (strings, numbers, arrays, plain objects), not functions, `Date`s or Prisma records, and translate labels on the server. Islands import only `remix/*`, other `public/` modules, and the packages in `bermooda.browserPackages`.
+The server renders an island like any component and the browser hydrates it from `/_assets/…`. Its props travel as JSON, so pass plain data (strings, numbers, arrays, plain objects), not functions, `Date`s or database rows, and translate labels on the server. Islands import only `remix/*`, other `public/` modules, and the packages in `bermooda.browserPackages`.
 
 **Config.** Add a `tsconfig.json` with `"jsxImportSource": "remix/component"` and `"allowJs": true` (the shop's build reads it), set `"bermooda": { "contract": 2 }`, and list `remix` in `peerDependencies`.
 
@@ -625,16 +625,16 @@ If the admin UI shows a warning that "the active theme ID is set to X but no mat
 
 ### Via the database seed
 
-For local development or CI environments, set the active theme directly in `prisma/seed.js`:
+For local development or CI environments, set the active theme directly in `db/seed.js`:
 
 ```js
-await upsertSetting('activeTheme', '@bermooda/theme-aurora');
+await upsertSetting(db, 'activeTheme', '@bermooda/theme-aurora');
 ```
 
 Then re-run the seed:
 
 ```
-npx prisma db seed
+npm run seed
 ```
 
 The TTL / preload caches will expire within their windows, or restart the dev server to pick up the change immediately.

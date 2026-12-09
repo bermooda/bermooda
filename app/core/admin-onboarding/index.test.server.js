@@ -4,32 +4,11 @@ import { beforeEach, describe, it } from 'node:test';
 
 import { expect } from 'remix/assert';
 
-import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import { Setting, User } from '#/libs/db/schema/index.server.js';
+
+import { db, resetDatabase } from '#/test/helpers/db.js';
 import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
-
-// ---------------------------------------------------------------------------
-// Mock prisma — hoisted before any module under test imports it
-// ---------------------------------------------------------------------------
-
-await mockModule(
-  '#/libs/prisma.server.js',
-  (() => {
-    const tx = {
-      user: { create: fn() },
-      account: { create: fn() },
-      setting: { create: fn() },
-    };
-
-    const prisma = {
-      user: { count: fn() },
-      setting: { findUnique: fn() },
-      $transaction: fn((fn) => fn(tx)),
-      _tx: tx,
-    };
-
-    return { default: prisma };
-  })()
-);
+import { insertRow } from '#/test/helpers/rows.js';
 
 // ---------------------------------------------------------------------------
 // Mock bcryptjs so tests don't pay the real cost of hashing
@@ -40,7 +19,6 @@ await mockModule('bcryptjs', {
 });
 
 const { default: bcrypt } = await import('bcryptjs');
-const { default: prisma } = await import('#/libs/prisma.server.js');
 const {
   isOnboardingAvailable,
   validateOnboardingInput,
@@ -63,24 +41,21 @@ const VALID_INPUT = {
   confirmPassword: 'supersecret12',
 };
 
-function makeUser(overrides = {}) {
-  return {
-    id: 'user_1',
-    email: 'alice@example.com',
-    name: 'Alice Admin',
-    emailVerified: true,
-    role: 'admin',
-    createdAt: new Date('2024-01-01'),
-    updatedAt: new Date('2024-01-01'),
-    ...overrides,
-  };
+function markSetupComplete() {
+  return insertRow(Setting, {
+    key: SETTING_KEYS.ADMIN_SETUP_COMPLETE,
+    value: 'true',
+  });
 }
 
-beforeEach(() => {
+/** @param {'admin' | 'staff'} role */
+function insertUser(role) {
+  return insertRow(User, { email: `${role}@example.com`, role });
+}
+
+beforeEach(async () => {
+  await resetDatabase();
   clearAllMocks();
-  prisma.$transaction.mockImplementation((fn) => fn(prisma._tx));
-  prisma._tx.user.create.mockResolvedValue(makeUser());
-  prisma._tx.setting.create.mockResolvedValue({});
 });
 
 // ---------------------------------------------------------------------------
@@ -89,38 +64,21 @@ beforeEach(() => {
 
 describe('isOnboardingAvailable', () => {
   it('returns true when no setup flag and no admin users exist', async () => {
-    prisma.setting.findUnique.mockResolvedValue(null);
-    prisma.user.count.mockResolvedValue(0);
+    await insertUser('staff');
 
     expect(await isOnboardingAvailable()).toBe(true);
   });
 
   it('returns false when the setup-complete flag is set', async () => {
-    prisma.setting.findUnique.mockResolvedValue({
-      key: SETTING_KEYS.ADMIN_SETUP_COMPLETE,
-      value: 'true',
-    });
+    await markSetupComplete();
 
     expect(await isOnboardingAvailable()).toBe(false);
-    expect(prisma.user.count).not.toHaveBeenCalled();
   });
 
   it('returns false when an admin user already exists', async () => {
-    prisma.setting.findUnique.mockResolvedValue(null);
-    prisma.user.count.mockResolvedValue(1);
+    await insertUser('admin');
 
     expect(await isOnboardingAvailable()).toBe(false);
-  });
-
-  it('checks user count with role filter of admin', async () => {
-    prisma.setting.findUnique.mockResolvedValue(null);
-    prisma.user.count.mockResolvedValue(0);
-
-    await isOnboardingAvailable();
-
-    expect(prisma.user.count).toHaveBeenCalledWith({
-      where: { role: 'admin' },
-    });
   });
 });
 
@@ -223,88 +181,65 @@ describe('validateOnboardingInput', () => {
 // ---------------------------------------------------------------------------
 
 describe('createFirstAdmin', () => {
-  function setAvailable(flag = null, count = 0) {
-    prisma.setting.findUnique.mockResolvedValue(flag);
-    prisma.user.count.mockResolvedValue(count);
-  }
-
   it('creates user and account, marks setup complete, returns user', async () => {
-    setAvailable();
-    const user = makeUser();
-    prisma._tx.user.create.mockResolvedValue(user);
+    const user = await createFirstAdmin(VALID_INPUT);
 
-    const result = await createFirstAdmin(VALID_INPUT);
-
-    expect(result).toEqual(user);
-    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
-
-    expectCalledWith(prisma._tx.user.create, {
-      data: match.objectContaining({
-        email: 'alice@example.com',
-        name: 'Alice Admin',
-        emailVerified: true,
-        role: 'admin',
-      }),
+    expect(user).toMatchObject({
+      email: 'alice@example.com',
+      name: 'Alice Admin',
+      emailVerified: true,
+      role: 'admin',
     });
-
     // better-auth >= 1.7 signs in only when accountId is the user's id.
-    expectCalledWith(prisma._tx.account.create, {
-      data: {
-        userId: 'user_1',
-        accountId: 'user_1',
+    expect(await db.query.account.findMany()).toMatchObject([
+      {
+        userId: user.id,
+        accountId: user.id,
         providerId: 'credential',
         password: 'hashed_password',
       },
-    });
-
-    expectCalledWith(prisma._tx.setting.create, {
-      data: match.objectContaining({
-        key: SETTING_KEYS.ADMIN_SETUP_COMPLETE,
-      }),
-    });
+    ]);
+    expect(
+      await db.query.setting.findFirst({
+        where: { key: SETTING_KEYS.ADMIN_SETUP_COMPLETE },
+      })
+    ).toMatchObject({ value: 'true' });
   });
 
   it('normalizes email to lowercase before saving', async () => {
-    setAvailable();
+    const user = await createFirstAdmin({
+      ...VALID_INPUT,
+      email: 'ALICE@EXAMPLE.COM',
+    });
 
-    await createFirstAdmin({ ...VALID_INPUT, email: 'ALICE@EXAMPLE.COM' });
-
-    const call = prisma._tx.user.create.mock.calls[0].arguments[0];
-    expect(call.data.email).toBe('alice@example.com');
+    expect(user.email).toBe('alice@example.com');
   });
 
   it('hashes the password with bcrypt cost 12', async () => {
-    setAvailable();
-
     await createFirstAdmin(VALID_INPUT);
 
     expect(bcrypt.hash).toHaveBeenCalledWith(VALID_INPUT.password, 12);
   });
 
   it('throws ONBOARDING_UNAVAILABLE when setup flag is already set', async () => {
-    setAvailable({
-      key: SETTING_KEYS.ADMIN_SETUP_COMPLETE,
-      value: 'true',
-    });
+    await markSetupComplete();
 
     await expect(createFirstAdmin(VALID_INPUT)).rejects.toMatchObject({
       code: 'ONBOARDING_UNAVAILABLE',
     });
-    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(await db.$count(User)).toBe(0);
   });
 
   it('throws ONBOARDING_UNAVAILABLE when an admin already exists', async () => {
-    setAvailable(null, 1);
+    await insertUser('admin');
 
     await expect(createFirstAdmin(VALID_INPUT)).rejects.toMatchObject({
       code: 'ONBOARDING_UNAVAILABLE',
     });
-    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(await db.$count(User)).toBe(1);
   });
 
   it('throws VALIDATION_ERROR with field errors when input is invalid', async () => {
-    setAvailable();
-
     const invalidInput = {
       name: '',
       email: 'bad-email',
@@ -318,29 +253,18 @@ describe('createFirstAdmin', () => {
     expect(err.errors).toHaveProperty('name');
     expect(err.errors).toHaveProperty('email');
     expect(err.errors).toHaveProperty('password');
-    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(await db.$count(User)).toBe(0);
   });
 
-  it('re-checks availability on every call', async () => {
-    // First call: available → succeeds
-    setAvailable();
+  it('can only run once', async () => {
     await createFirstAdmin(VALID_INPUT);
-    expect(prisma.setting.findUnique).toHaveBeenCalledTimes(1);
 
-    clearAllMocks();
-    prisma.$transaction.mockImplementation((fn) => fn(prisma._tx));
-    prisma._tx.user.create.mockResolvedValue(makeUser());
-    prisma._tx.setting.create.mockResolvedValue({});
-
-    // Second call: now unavailable → throws
-    setAvailable({
-      key: SETTING_KEYS.ADMIN_SETUP_COMPLETE,
-      value: 'true',
-    });
-    await expect(createFirstAdmin(VALID_INPUT)).rejects.toMatchObject({
+    await expect(
+      createFirstAdmin({ ...VALID_INPUT, email: 'bob@example.com' })
+    ).rejects.toMatchObject({
       code: 'ONBOARDING_UNAVAILABLE',
     });
-    expect(prisma.setting.findUnique).toHaveBeenCalledTimes(1);
+    expect(await db.$count(User)).toBe(1);
   });
 });
 
@@ -350,17 +274,11 @@ describe('createFirstAdmin', () => {
 
 describe('resolveAdminEntryMode', () => {
   it('returns onboarding when setup is available', async () => {
-    prisma.setting.findUnique.mockResolvedValue(null);
-    prisma.user.count.mockResolvedValue(0);
-
     expect(await resolveAdminEntryMode()).toBe('onboarding');
   });
 
   it('returns login when setup is complete', async () => {
-    prisma.setting.findUnique.mockResolvedValue({
-      key: SETTING_KEYS.ADMIN_SETUP_COMPLETE,
-      value: 'true',
-    });
+    await markSetupComplete();
 
     expect(await resolveAdminEntryMode()).toBe('login');
   });

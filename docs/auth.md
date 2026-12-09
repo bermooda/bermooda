@@ -1,7 +1,7 @@
 # Authentication Architecture
 
 bermooda uses a **dual-auth** design: two separate better-auth instances, each
-with its own cookie namespace, base path, and Prisma model set. The two
+with its own cookie namespace, base path, and set of tables. The two
 instances share no session state and no cookies.
 
 ---
@@ -15,13 +15,13 @@ instances share no session state and no cookies.
 | File          | `app/libs/auth/admin/index.server.js`        |
 | Base path     | `/admin/auth`                                |
 | Cookie prefix | `bermooda_admin_`                            |
-| Prisma models | `User`, `Session`, `Account`, `Verification` |
+| Tables        | `User`, `Session`, `Account`, `Verification` |
 | Plugins       | `twoFactor`                                  |
 | Callback URL  | `/admin/dashboard`                           |
 
 Handles staff/admin logins. Maps to the standard better-auth model set
-(`User`, `Session`, `Account`, `Verification`) that already exists in the
-Prisma schema.
+(`User`, `Session`, `Account`, `Verification`), defined in
+`app/libs/db/schema/tables.server.js`.
 
 Admin `twoFactor` uses email OTP (`skipVerificationOnEnable: true`). New users
 default to `twoFactorEnabled: false`. Bootstrap/seed keeps 2FA off until email
@@ -35,13 +35,13 @@ Existing users enable it from **Admin → Security**.
 | File          | `app/libs/auth/customer/index.server.js`                                 |
 | Base path     | `/account/auth`                                                          |
 | Cookie prefix | `bermooda_customer_`                                                     |
-| Prisma models | `Customer`, `CustomerSession`, `CustomerAccount`, `CustomerVerification` |
+| Tables        | `Customer`, `CustomerSession`, `CustomerAccount`, `CustomerVerification` |
 | Plugins       | none (twoFactor deferred)                                                |
 | Callback URL  | `/account`                                                               |
 
 Handles storefront customer logins. Uses better-auth's `modelName` option on
 each table-level config block to redirect all DB operations to the `Customer*`
-Prisma models:
+tables:
 
 ```js
 user: {
@@ -58,12 +58,12 @@ verification: {
 }
 ```
 
-This is the supported approach in better-auth 1.6.x — there is no
-`modelPrefix` shorthand on `prismaAdapter`; model remapping is done per-entity
-via `BetterAuthDBOptions.modelName`.
+better-auth has no `modelPrefix` shorthand on its database adapters; model
+remapping is done per-entity via `BetterAuthDBOptions.modelName`.
 
-> **Note:** Customer auth uses the `Customer*` Prisma models defined in
-> `prisma/schema.prisma`.
+> **Note:** Both instances use better-auth's Drizzle adapter (`drizzleAdapter`)
+> on the app's `db`, each with only its own tables (`adminAuthSchema`,
+> `customerAuthSchema`) from `app/libs/db/schema/`.
 
 ---
 
@@ -191,10 +191,10 @@ created at module load time. Isolation is enforced at every layer:
 
 **Database-level isolation**
 
-- Admin operations target `User`, `Session`, `Account`, and `Verification`
-  Prisma models.
+- Admin operations target the `User`, `Session`, `Account`, and
+  `Verification` tables.
 - Customer operations target `Customer`, `CustomerSession`,
-  `CustomerAccount`, and `CustomerVerification` Prisma models.
+  `CustomerAccount`, and `CustomerVerification` tables.
 - There is no foreign-key or join relationship between the two model sets.
   A customer row can never be confused for a user row at the ORM level.
 

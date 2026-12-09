@@ -4,28 +4,9 @@ import { beforeEach, describe, it } from 'node:test';
 
 import { expect } from 'remix/assert';
 
+import { resetDatabase } from '#/test/helpers/db.js';
 import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
-
-await mockModule('#/libs/prisma.server.js', {
-  default: {
-    subscriptionPlan: {
-      findMany: fn(),
-      findUnique: fn(),
-      count: fn(),
-      create: fn(),
-      update: fn(),
-    },
-    subscription: {
-      findMany: fn(),
-      findUnique: fn(),
-      count: fn(),
-      create: fn(),
-      update: fn(),
-    },
-    productVariant: { findUnique: fn() },
-    customer: { findUnique: fn() },
-  },
-});
+import { insertCustomer, insertVariant } from '#/test/helpers/rows.js';
 
 await mockModule('#/utils/logger.server.js', {
   default: { info: fn(), error: fn() },
@@ -39,7 +20,6 @@ await mockModule('#/core/catalog/translations.server.js', {
   loadProductTitleMap: fn(),
 });
 
-const { default: prisma } = await import('#/libs/prisma.server.js');
 const { loadProductTitleMap } =
   await import('#/core/catalog/translations.server.js');
 const { listRecentVariantsForInventory } =
@@ -68,10 +48,35 @@ const {
   updateSubscriptionPlan,
 } = await import('#/core/subscriptions/index.server.js');
 
-beforeEach(() => {
+beforeEach(async () => {
+  await resetDatabase();
   clearAllMocks();
   loadProductTitleMap.mockResolvedValue(new Map());
 });
+
+/** @param {object} [input] */
+function createPlan(input = {}) {
+  return createSubscriptionPlan({
+    name: 'Monthly',
+    interval: 'month',
+    intervalCount: 1,
+    ...input,
+  });
+}
+
+/** A customer with an active subscription to a new plan. */
+async function insertSubscription() {
+  const customer = await insertCustomer({
+    email: 'a@example.com',
+    name: 'Alex',
+  });
+  const plan = await createPlan();
+  const subscription = await createSubscription({
+    customerId: customer.id,
+    planId: plan.id,
+  });
+  return { customer, plan, subscription };
+}
 
 describe('parsePlanListParams', () => {
   it('parses pagination and activeOnly filter', () => {
@@ -257,226 +262,82 @@ describe('serializeSubscription', () => {
   });
 });
 
-describe('listSubscriptionPlans', () => {
-  it('returns paginated serialized plans', async () => {
-    prisma.subscriptionPlan.findMany.mockResolvedValue([
-      {
-        id: 'plan_1',
-        name: 'Monthly',
-        variantId: null,
-        interval: 'month',
-        intervalCount: 1,
-        active: true,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        variant: null,
-      },
-    ]);
-    prisma.subscriptionPlan.count.mockResolvedValue(1);
+describe('subscription plans', () => {
+  it('lists plans, active only by default', async () => {
+    await createPlan({ name: 'Monthly' });
+    const old = await createPlan({ name: 'Old' });
+    await updateSubscriptionPlan(old.id, { active: false });
 
-    const result = await listSubscriptionPlans({ activeOnly: false });
+    const all = await listSubscriptionPlans({ activeOnly: false });
+    const active = await listSubscriptionPlans(
+      new URLSearchParams('activeOnly=true')
+    );
 
-    expect(result.plans).toHaveLength(1);
-    expect(result.total).toBe(1);
-    expect(result.page).toBe(1);
+    expect(all.total).toBe(2);
+    expect(all.page).toBe(1);
+    expect(active.plans.map((plan) => plan.name)).toEqual(['Monthly']);
   });
-});
 
-describe('getSubscriptionPlan', () => {
-  it('throws NOT_FOUND when plan is missing', async () => {
-    prisma.subscriptionPlan.findUnique.mockResolvedValue(null);
+  it('getSubscriptionPlan throws NOT_FOUND when plan is missing', async () => {
     await expect(getSubscriptionPlan('missing')).rejects.toMatchObject({
       code: 'NOT_FOUND',
+      planId: 'missing',
     });
   });
 
-  it('loads product titles from translations, not Product.title', async () => {
-    prisma.subscriptionPlan.findUnique.mockResolvedValue({
-      id: 'plan_1',
-      name: 'Annual',
-      variantId: 'var_1',
-      interval: 'year',
-      intervalCount: 1,
-      active: true,
-      createdAt: new Date('2026-01-01T00:00:00.000Z'),
-      updatedAt: new Date('2026-01-01T00:00:00.000Z'),
-      variant: {
-        id: 'var_1',
-        sku: 'SKU-1',
-        productId: 'prod_1',
-      },
+  it('loads product titles from translations', async () => {
+    const variant = await insertVariant({ sku: 'SKU-1' });
+    const created = await createPlan({ name: 'Annual', variantId: variant.id });
+    loadProductTitleMap.mockResolvedValue(
+      new Map([[variant.productId, 'Speaker']])
+    );
+
+    const plan = await getSubscriptionPlan(created.id);
+
+    expect(loadProductTitleMap).toHaveBeenCalledWith([variant.productId], 'en');
+    expect(plan.variant).toMatchObject({
+      id: variant.id,
+      sku: 'SKU-1',
+      productTitle: 'Speaker',
     });
-    loadProductTitleMap.mockResolvedValue(new Map([['prod_1', 'Speaker']]));
+  });
 
-    const plan = await getSubscriptionPlan('plan_1');
+  it('creates and updates a serialized plan', async () => {
+    const plan = await createPlan();
+    expect(plan).toMatchObject({ name: 'Monthly', active: true });
 
-    // Some lookup selects the variant without its product.
-    expect(
-      prisma.subscriptionPlan.findUnique.mock.calls.some(
-        ({ arguments: [query] }) => {
-          const select = query?.include?.variant?.select;
-          return Boolean(select) && select.product == null;
-        }
-      )
-    ).toBe(true);
-    expect(loadProductTitleMap).toHaveBeenCalledWith(['prod_1'], 'en');
-    expect(plan.variant.productTitle).toBe('Speaker');
+    const updated = await updateSubscriptionPlan(plan.id, { active: false });
+    expect(updated.active).toBe(false);
   });
 });
 
-describe('createSubscriptionPlan', () => {
-  it('creates a serialized plan', async () => {
-    prisma.productVariant.findUnique.mockResolvedValue({ id: 'var_1' });
-    prisma.subscriptionPlan.create.mockResolvedValue({
-      id: 'plan_1',
-      name: 'Monthly',
-      variantId: 'var_1',
-      interval: 'month',
-      intervalCount: 1,
-      active: true,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      variant: null,
-    });
-
-    const plan = await createSubscriptionPlan({
-      name: 'Monthly',
-      variantId: 'var_1',
-      interval: 'month',
-      intervalCount: 1,
-    });
-
-    expect(plan.id).toBe('plan_1');
-  });
-});
-
-describe('updateSubscriptionPlan', () => {
-  it('updates plan fields', async () => {
-    prisma.subscriptionPlan.findUnique.mockResolvedValue({ id: 'plan_1' });
-    prisma.subscriptionPlan.update.mockResolvedValue({
-      id: 'plan_1',
-      name: 'Monthly',
-      variantId: null,
-      interval: 'month',
-      intervalCount: 1,
-      active: false,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      variant: null,
-    });
-
-    const plan = await updateSubscriptionPlan('plan_1', { active: false });
-    expect(plan.active).toBe(false);
-  });
-});
-
-describe('listSubscriptions', () => {
-  it('returns paginated serialized subscriptions', async () => {
-    prisma.subscription.findMany.mockResolvedValue([
-      {
-        id: 'sub_1',
-        customerId: 'cust_1',
-        planId: 'plan_1',
-        status: 'active',
-        externalSubscriptionId: null,
-        currentPeriodEnd: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        plan: {
-          id: 'plan_1',
-          name: 'Monthly',
-          interval: 'month',
-          intervalCount: 1,
-        },
-        customer: {
-          id: 'cust_1',
-          email: 'a@example.com',
-          name: 'Alex',
-        },
-      },
-    ]);
-    prisma.subscription.count.mockResolvedValue(1);
-
-    const result = await listSubscriptions({ customerId: 'cust_1' });
-
-    expect(result.subscriptions).toHaveLength(1);
-    expect(result.total).toBe(1);
-  });
-});
-
-describe('getSubscription', () => {
-  it('throws NOT_FOUND when subscription is missing', async () => {
-    prisma.subscription.findUnique.mockResolvedValue(null);
-    await expect(getSubscription('missing')).rejects.toMatchObject({
-      code: 'NOT_FOUND',
-    });
-  });
-});
-
-describe('createSubscription', () => {
-  it('creates a subscription after validating plan and customer', async () => {
-    prisma.subscriptionPlan.findUnique.mockResolvedValue({ id: 'plan_1' });
-    prisma.customer.findUnique.mockResolvedValue({ id: 'cust_1' });
-    prisma.subscription.create.mockResolvedValue({
-      id: 'sub_1',
-      customerId: 'cust_1',
-      planId: 'plan_1',
+describe('customer subscriptions', () => {
+  it('creates, lists and cancels a subscription', async () => {
+    const { customer, subscription } = await insertSubscription();
+    expect(subscription).toMatchObject({
       status: 'active',
-      externalSubscriptionId: null,
-      currentPeriodEnd: null,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      plan: {
-        id: 'plan_1',
-        name: 'Monthly',
-        interval: 'month',
-        intervalCount: 1,
-        active: true,
-      },
-      customer: {
-        id: 'cust_1',
-        email: 'a@example.com',
-        name: 'Alex',
-      },
+      customer: { email: 'a@example.com' },
+      plan: { name: 'Monthly' },
     });
 
-    const subscription = await createSubscription({
-      customerId: 'cust_1',
-      planId: 'plan_1',
-    });
+    const list = await listSubscriptions({ customerId: customer.id });
+    expect(list.subscriptions).toHaveLength(1);
+    expect(list.total).toBe(1);
+    const byStatus = await listSubscriptions(
+      new URLSearchParams('status=cancelled')
+    );
+    expect(byStatus.total).toBe(0);
 
-    expect(subscription.id).toBe('sub_1');
+    const cancelled = await cancelSubscription(subscription.id);
+    expect(cancelled.status).toBe('cancelled');
+    expect((await getSubscription(subscription.id)).status).toBe('cancelled');
   });
-});
 
-describe('cancelSubscription', () => {
-  it('marks subscription as cancelled', async () => {
-    prisma.subscription.findUnique.mockResolvedValue({ id: 'sub_1' });
-    prisma.subscription.update.mockResolvedValue({
-      id: 'sub_1',
-      customerId: 'cust_1',
-      planId: 'plan_1',
-      status: 'cancelled',
-      externalSubscriptionId: null,
-      currentPeriodEnd: null,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      plan: {
-        id: 'plan_1',
-        name: 'Monthly',
-        interval: 'month',
-        intervalCount: 1,
-        active: true,
-      },
-      customer: {
-        id: 'cust_1',
-        email: 'a@example.com',
-        name: 'Alex',
-      },
+  it('getSubscription throws NOT_FOUND when subscription is missing', async () => {
+    await expect(getSubscription('nope')).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+      subscriptionId: 'nope',
     });
-
-    const subscription = await cancelSubscription('sub_1');
-    expect(subscription.status).toBe('cancelled');
   });
 });
 
@@ -662,70 +523,33 @@ describe('subscriptions edge cases', () => {
   });
 
   it('loads the admin plans page with recent variants', async () => {
-    prisma.subscriptionPlan.findMany.mockResolvedValue([
-      { id: 'p1', name: 'Box', variant: { id: 'v1', productId: 'prod_1' } },
-      { id: 'p2', name: 'Bare' },
-    ]);
-    prisma.subscriptionPlan.count.mockResolvedValue(2);
+    const variant = await insertVariant();
+    await createPlan({ name: 'Box', variantId: variant.id });
+    const bare = await createPlan({ name: 'Bare' });
+    await updateSubscriptionPlan(bare.id, { active: false });
     listRecentVariantsForInventory.mockResolvedValue([{ id: 'v1' }]);
-    loadProductTitleMap.mockResolvedValue(new Map());
 
     const data = await loadSubscriptionPlanAdminData();
 
     expect(data.total).toBe(2);
     expect(data.limit).toBe(100);
     expect(data.variants).toEqual([{ id: 'v1' }]);
-    expect(data.plans[0].variant.productTitle).toBe(null);
-    expect(
-      prisma.subscriptionPlan.findMany.mock.calls[0].arguments[0].where
-    ).toEqual({});
+    const box = data.plans.find((plan) => plan.name === 'Box');
+    expect(box.variant.productTitle).toBe(null);
     expect(listRecentVariantsForInventory).toHaveBeenCalledWith({ take: 50 });
   });
 
-  it('parses list query params when no paging option is given', async () => {
-    prisma.subscriptionPlan.findMany.mockResolvedValue([]);
-    prisma.subscriptionPlan.count.mockResolvedValue(0);
-    prisma.subscription.findMany.mockResolvedValue([]);
-    prisma.subscription.count.mockResolvedValue(0);
-
-    await listSubscriptionPlans(new URLSearchParams('activeOnly=true'));
-    await listSubscriptions(new URLSearchParams('status=active'));
-
-    expect(
-      prisma.subscriptionPlan.findMany.mock.calls[0].arguments[0].where
-    ).toEqual({
-      active: true,
-    });
-    expect(
-      prisma.subscription.findMany.mock.calls[0].arguments[0].where
-    ).toEqual({
-      status: 'active',
-    });
-  });
-
   it('rejects a plan for an unknown variant and a subscription for an unknown customer', async () => {
-    prisma.productVariant.findUnique.mockResolvedValue(null);
     await expect(
       createSubscriptionPlan({ name: 'Box', variantId: 'missing' })
     ).rejects.toMatchObject({ code: 'VARIANT_NOT_FOUND', status: 404 });
 
-    prisma.subscriptionPlan.findUnique.mockResolvedValue({ id: 'p1' });
-    prisma.customer.findUnique.mockResolvedValue(null);
+    const plan = await createPlan();
     await expect(
-      createSubscription({ customerId: 'missing', planId: 'p1' })
+      createSubscription({ customerId: 'missing', planId: plan.id })
     ).rejects.toMatchObject({ code: 'NOT_FOUND', status: 404 });
-  });
-
-  it('answers 404 for unknown plans and subscriptions', async () => {
-    prisma.subscriptionPlan.findUnique.mockResolvedValue(null);
-    prisma.subscription.findUnique.mockResolvedValue(null);
-    await expect(getSubscriptionPlan('nope')).rejects.toMatchObject({
-      code: 'NOT_FOUND',
-      planId: 'nope',
-    });
-    await expect(getSubscription('nope')).rejects.toMatchObject({
-      code: 'NOT_FOUND',
-      subscriptionId: 'nope',
-    });
+    await expect(
+      createSubscription({ customerId: 'missing', planId: 'missing' })
+    ).rejects.toMatchObject({ code: 'NOT_FOUND', planId: 'missing' });
   });
 });

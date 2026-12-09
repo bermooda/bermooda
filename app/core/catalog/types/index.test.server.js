@@ -1,59 +1,58 @@
-// app/core/catalog/types.test.server.js
+// app/core/catalog/types/index.test.server.js
 
 import { beforeEach, describe, it } from 'node:test';
 
 import { expect } from 'remix/assert';
 
-import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+import { BundleItem } from '#/libs/db/schema/index.server.js';
+import { expandBundleInventoryItems } from '#/core/catalog/types/index.server.js';
 
-await mockModule('#/libs/prisma.server.js', {
-  default: {
-    productVariant: { findUnique: fn() },
-    bundleItem: { findMany: fn() },
-  },
-});
+import { resetDatabase } from '#/test/helpers/db.js';
+import {
+  insertProduct,
+  insertRow,
+  insertVariant,
+} from '#/test/helpers/rows.js';
 
-const { default: prisma } = await import('#/libs/prisma.server.js');
-const { expandBundleInventoryItems } =
-  await import('#/core/catalog/types/index.server.js');
-
-beforeEach(() => {
-  clearAllMocks();
-});
+beforeEach(resetDatabase);
 
 describe('expandBundleInventoryItems', () => {
-  it('passes through non-bundle items', async () => {
-    prisma.productVariant.findUnique.mockResolvedValue({
-      id: 'v1',
-      productId: 'p1',
-      product: { productType: 'physical' },
-    });
+  it('passes through non-bundle items and skips unknown variants', async () => {
+    const variant = await insertVariant();
 
     const items = await expandBundleInventoryItems([
-      { variantId: 'v1', quantity: 2 },
+      { variantId: variant.id, quantity: 2 },
+      { variantId: 'missing', quantity: 1 },
     ]);
 
-    expect(items).toEqual([{ variantId: 'v1', quantity: 2 }]);
+    expect(items).toEqual([{ variantId: variant.id, quantity: 2 }]);
   });
 
-  it('expands bundle into component variants', async () => {
-    prisma.productVariant.findUnique.mockResolvedValue({
-      id: 'bundle-v',
-      productId: 'bundle-p',
-      product: { productType: 'bundle' },
+  it('expands a bundle into its component variants, in order', async () => {
+    const bundle = await insertProduct({ productType: 'bundle' });
+    const bundleVariant = await insertVariant({ productId: bundle.id });
+    const a = await insertVariant();
+    const b = await insertVariant();
+    await insertRow(BundleItem, {
+      bundleProductId: bundle.id,
+      componentVariantId: a.id,
+      quantity: 2,
+      createdAt: new Date('2026-01-01'),
     });
-    prisma.bundleItem.findMany.mockResolvedValue([
-      { componentVariantId: 'comp-a', quantity: 2 },
-      { componentVariantId: 'comp-b', quantity: 1 },
-    ]);
+    await insertRow(BundleItem, {
+      bundleProductId: bundle.id,
+      componentVariantId: b.id,
+      quantity: 1,
+      createdAt: new Date('2026-01-02'),
+    });
 
     const items = await expandBundleInventoryItems([
-      { variantId: 'bundle-v', quantity: 3 },
+      { variantId: bundleVariant.id, quantity: 3 },
     ]);
 
     expect(items).toEqual([
-      { variantId: 'comp-a', quantity: 6 },
-      { variantId: 'comp-b', quantity: 3 },
+      { variantId: a.id, quantity: 6 },
+      { variantId: b.id, quantity: 3 },
     ]);
   });
 });

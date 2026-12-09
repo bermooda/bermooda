@@ -4,8 +4,11 @@
 
 import { createHash, timingSafeEqual } from 'crypto';
 
+import { eq } from 'drizzle-orm';
+
 import logger from '#/utils/logger.server.js';
-import prisma from '#/libs/prisma.server.js';
+import db from '#/libs/db/index.server.js';
+import { User } from '#/libs/db/schema/index.server.js';
 import {
   createFirstAdmin,
   isOnboardingAvailable,
@@ -123,9 +126,9 @@ export async function getSetupStatus() {
   const [onboardingAvailable, adminCount, apiKeyList, setupFlag] =
     await Promise.all([
       isOnboardingAvailable(),
-      prisma.user.count({ where: { role: 'admin' } }),
+      db.$count(User, eq(User.role, 'admin')),
       listApiKeys({ page: 1, limit: 1 }),
-      prisma.setting.findUnique({
+      db.query.setting.findFirst({
         where: { key: SETTING_KEYS.ADMIN_SETUP_COMPLETE },
       }),
     ]);
@@ -136,7 +139,7 @@ export async function getSetupStatus() {
   return {
     onboardingAvailable,
     adminExists: adminCount > 0,
-    adminSetupComplete: setupFlag !== null,
+    adminSetupComplete: Boolean(setupFlag),
     apiKeyCount,
     bootstrapApiKeyAvailable: apiKeyCount === 0,
     setupTokenConfigured,

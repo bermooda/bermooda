@@ -5,26 +5,24 @@ import { beforeEach, describe, it } from 'node:test';
 import { expect } from 'remix/assert';
 
 import {
-  expectEqual,
-  expectMatchObject,
-  match,
-} from '#/test/helpers/expect.js';
+  Category,
+  ChannelProduct,
+  ProductAttribute,
+  ProductAttributeValue,
+  ProductCategory,
+  SalesChannel,
+  Slug,
+  Translation,
+  VariantPrice,
+} from '#/libs/db/schema/index.server.js';
+
+import { resetDatabase } from '#/test/helpers/db.js';
 import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
-
-// ---------------------------------------------------------------------------
-// Mocks — hoisted so factories can reference them.
-// ---------------------------------------------------------------------------
-
-const mockPrisma = {
-  translation: { findMany: fn() },
-  productVariant: { findMany: fn() },
-  variantPrice: { findMany: fn() },
-  product: { findMany: fn(), count: fn() },
-  slug: { findFirst: fn() },
-  channelPriceOverride: { findMany: fn().mockResolvedValue([]) },
-};
-
-await mockModule('#/libs/prisma.server.js', { default: mockPrisma });
+import {
+  insertProduct,
+  insertRow,
+  insertVariant,
+} from '#/test/helpers/rows.js';
 await mockModule('#/utils/logger.server.js', {
   default: { info: fn(), warn: fn(), error: fn(), debug: fn() },
 });
@@ -143,192 +141,219 @@ describe('search registry', () => {
 // ---------------------------------------------------------------------------
 
 describe('dbProvider.search', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await resetDatabase();
     clearAllMocks();
-
-    // Default stub responses so every call has safe fallbacks.
-    mockPrisma.translation.findMany.mockResolvedValue([]);
-    mockPrisma.productVariant.findMany.mockResolvedValue([]);
-    mockPrisma.variantPrice.findMany.mockResolvedValue([]);
-    mockPrisma.product.findMany.mockResolvedValue([]);
-    mockPrisma.product.count.mockResolvedValue(0);
-    mockPrisma.slug.findFirst.mockResolvedValue(null);
   });
 
+  /**
+   * A published product with one variant.
+   *
+   * @param {{
+   *   title?: string,
+   *   sku?: string,
+   *   price?: number,
+   *   stock?: number,
+   *   position?: number,
+   *   createdAt?: Date,
+   *   publishedAt?: Date | null,
+   * }} [options]
+   */
+  async function product({
+    title,
+    sku,
+    price,
+    stock = 1,
+    position = 0,
+    createdAt,
+    publishedAt = new Date(),
+  } = {}) {
+    const row = await insertProduct({ publishedAt, position, createdAt });
+    const variant = await insertVariant({
+      productId: row.id,
+      sku,
+      inventoryTracked: true,
+      inventoryCount: stock,
+    });
+    if (title) {
+      await insertRow(Translation, {
+        entityType: 'product',
+        entityId: row.id,
+        locale: 'en',
+        field: 'title',
+        value: title,
+      });
+    }
+    if (price != null) {
+      await insertRow(VariantPrice, {
+        variantId: variant.id,
+        currency: 'USD',
+        priceCents: price,
+      });
+    }
+    return row;
+  }
+
+  /** @param {{ products: Array<{ id: string }> }} result */
+  const ids = (result) => result.products.map((p) => p.id);
+
   it('returns empty results when no products match', async () => {
+    await product({ title: 'Hat' });
+
     const result = await dbProvider.search({ query: 'xyz' });
     expect(result).toMatchObject({ products: [], total: 0 });
     expect(result.facets).toBeDefined();
   });
 
-  it('passes no id filter when query is empty (all products)', async () => {
-    await dbProvider.search({ query: '' });
+  it('returns every published product without a query', async () => {
+    const a = await product({ position: 0 });
+    const b = await product({ position: 1 });
+    await product({ publishedAt: null });
 
-    const productFindCall =
-      mockPrisma.product.findMany.mock.calls[0].arguments[0];
-    expect(productFindCall.where.id).toBeUndefined();
+    const result = await dbProvider.search({ query: '' });
+
+    expect(ids(result)).toEqual([a.id, b.id]);
+    expect(result.total).toBe(2);
   });
 
-  it('filters by text match ids when query is non-empty', async () => {
-    mockPrisma.translation.findMany.mockResolvedValue([
-      { entityId: 'p1' },
-      { entityId: 'p2' },
-    ]);
+  it('matches translated titles and SKUs', async () => {
+    const shirt = await product({ title: 'Blue Shirt' });
+    const sku = await product({ title: 'Socks', sku: 'SKU123' });
+    await product({ title: 'Hat' });
 
-    await dbProvider.search({ query: 'shirt', locale: 'en' });
-
-    const productFindCall =
-      mockPrisma.product.findMany.mock.calls[0].arguments[0];
-    expectMatchObject(productFindCall.where.id, {
-      in: match.arrayContaining(['p1', 'p2']),
-    });
+    expect(
+      ids(await dbProvider.search({ query: 'shirt', locale: 'en' }))
+    ).toEqual([shirt.id]);
+    expect(ids(await dbProvider.search({ query: 'sku123' }))).toEqual([sku.id]);
   });
 
-  it('filters by sku matches when query matches sku', async () => {
-    mockPrisma.productVariant.findMany.mockResolvedValue([{ productId: 'p3' }]);
+  it('intersects text matches and the price range', async () => {
+    await product({ title: 'Cheap Shirt', price: 500 });
+    const mid = await product({ title: 'Nice Shirt', price: 2000 });
+    await product({ title: 'Nice Hat', price: 2000 });
 
-    await dbProvider.search({ query: 'SKU123' });
-
-    const productFindCall =
-      mockPrisma.product.findMany.mock.calls[0].arguments[0];
-    expectMatchObject(productFindCall.where.id, {
-      in: match.arrayContaining(['p3']),
-    });
-  });
-
-  it('intersects text ids and price ids', async () => {
-    // text match: p1, p2; price match: p2, p3 → intersection: p2
-    mockPrisma.translation.findMany.mockResolvedValue([
-      { entityId: 'p1' },
-      { entityId: 'p2' },
-    ]);
-    mockPrisma.variantPrice.findMany.mockResolvedValue([
-      { variant: { productId: 'p2' } },
-      { variant: { productId: 'p3' } },
-    ]);
-
-    await dbProvider.search({
+    const result = await dbProvider.search({
       query: 'shirt',
+      currency: 'USD',
       filters: { priceMin: 1000, priceMax: 5000 },
     });
 
-    const productFindCall =
-      mockPrisma.product.findMany.mock.calls[0].arguments[0];
-    expect(productFindCall.where.id).toMatchObject({ in: ['p2'] });
+    expect(ids(result)).toEqual([mid.id]);
   });
 
-  it('applies categoryId filter', async () => {
-    await dbProvider.search({
-      query: '',
-      filters: { categoryId: 'cat_1' },
+  it('applies categoryId and productIds filters', async () => {
+    const category = await insertRow(Category, {});
+    const inCategory = await product();
+    const other = await product();
+    await insertRow(ProductCategory, {
+      productId: inCategory.id,
+      categoryId: category.id,
     });
 
-    const productFindCall =
-      mockPrisma.product.findMany.mock.calls[0].arguments[0];
-    expect(productFindCall.where.categories).toMatchObject({
-      some: { categoryId: 'cat_1' },
-    });
+    expect(
+      ids(await dbProvider.search({ filters: { categoryId: category.id } }))
+    ).toEqual([inCategory.id]);
+    expect(
+      ids(await dbProvider.search({ filters: { productIds: [other.id] } }))
+    ).toEqual([other.id]);
+    expect(
+      ids(await dbProvider.search({ filters: { productIds: [] } }))
+    ).toEqual([]);
   });
 
-  it('applies channelId publish filter via AND condition', async () => {
-    await dbProvider.search({
-      query: '',
-      filters: { channelId: 'ch_1' },
+  it('applies the channel publish filter', async () => {
+    const channel = await insertRow(SalesChannel, {
+      name: 'EU',
+      handle: 'eu',
+    });
+    const visible = await product();
+    const hidden = await product();
+    await insertRow(ChannelProduct, {
+      channelId: channel.id,
+      productId: hidden.id,
+      published: false,
     });
 
-    const productFindCall =
-      mockPrisma.product.findMany.mock.calls[0].arguments[0];
-    expectEqual(
-      productFindCall.where.AND,
-      match.arrayContaining([
-        match.objectContaining({
-          OR: match.arrayContaining([
-            match.objectContaining({
-              channelProducts: { some: { channelId: 'ch_1', published: true } },
-            }),
-          ]),
-        }),
-      ])
-    );
-  });
-
-  it('applies inStock filter via AND condition', async () => {
-    await dbProvider.search({
-      query: '',
-      filters: { inStock: true },
+    const result = await dbProvider.search({
+      filters: { channelId: channel.id },
     });
 
-    const productFindCall =
-      mockPrisma.product.findMany.mock.calls[0].arguments[0];
-    expectEqual(
-      productFindCall.where.AND,
-      match.arrayContaining([
-        match.objectContaining({ variants: match.any(Object) }),
-      ])
-    );
+    expect(ids(result)).toEqual([visible.id]);
   });
 
-  it('applies attribute filter via AND conditions', async () => {
-    await dbProvider.search({
-      query: '',
+  it('applies the in-stock filter', async () => {
+    const inStock = await product({ stock: 3 });
+    await product({ stock: 0 });
+
+    const result = await dbProvider.search({ filters: { inStock: true } });
+
+    expect(ids(result)).toEqual([inStock.id]);
+  });
+
+  it('applies attribute filters', async () => {
+    const red = await product();
+    const green = await product();
+    for (const [productId, value] of [
+      [red.id, 'Red'],
+      [green.id, 'Green'],
+    ]) {
+      const attribute = await insertRow(ProductAttribute, {
+        productId,
+        name: 'Color',
+      });
+      await insertRow(ProductAttributeValue, {
+        attributeId: attribute.id,
+        value,
+      });
+    }
+
+    const result = await dbProvider.search({
       filters: { attributes: { Color: ['Red', 'Blue'] } },
     });
 
-    const productFindCall =
-      mockPrisma.product.findMany.mock.calls[0].arguments[0];
-    const and = productFindCall.where.AND;
-    expectEqual(
-      and,
-      match.arrayContaining([
-        match.objectContaining({ attributes: match.any(Object) }),
-      ])
-    );
+    expect(ids(result)).toEqual([red.id]);
+    expect(result.facets.attributes).toEqual([
+      {
+        name: 'Color',
+        values: [{ value: 'Red', count: 1 }],
+      },
+    ]);
   });
 
-  it('paginates correctly (skip/take)', async () => {
-    await dbProvider.search({ query: '', page: 3, limit: 10 });
+  it('paginates and sorts by newest or price', async () => {
+    const old = await product({
+      price: 300,
+      createdAt: new Date('2026-01-01'),
+    });
+    const mid = await product({
+      price: 100,
+      createdAt: new Date('2026-01-02'),
+    });
+    const fresh = await product({
+      price: 200,
+      createdAt: new Date('2026-01-03'),
+    });
 
-    const productFindCall =
-      mockPrisma.product.findMany.mock.calls[0].arguments[0];
-    expect(productFindCall.skip).toBe(20);
-    expect(productFindCall.take).toBe(10);
-  });
+    const page = await dbProvider.search({ sort: 'newest', page: 2, limit: 1 });
+    expect(ids(page)).toEqual([mid.id]);
+    expect(page.total).toBe(3);
 
-  it('uses newest orderBy when sort is newest', async () => {
-    await dbProvider.search({ sort: 'newest' });
-
-    const productFindCall =
-      mockPrisma.product.findMany.mock.calls[0].arguments[0];
-    expect(productFindCall.orderBy).toEqual([{ createdAt: 'desc' }]);
+    const cheapest = await dbProvider.search({
+      sort: 'price_asc',
+      currency: 'USD',
+    });
+    expect(ids(cheapest)).toEqual([mid.id, fresh.id, old.id]);
   });
 
   it('hydrates products with translations when locale provided', async () => {
-    const pageProduct = {
-      id: 'p1',
-      publishedAt: new Date(),
-      variants: [],
-      media: [],
-    };
-    const facetProduct = {
-      id: 'p1',
-      categories: [],
-      variants: [],
-      attributes: [],
-    };
-
-    // First call: paginated results; second call: facet data.
-    mockPrisma.product.findMany
-      .mockResolvedValueOnce([pageProduct])
-      .mockResolvedValueOnce([facetProduct]);
-    mockPrisma.product.count.mockResolvedValue(1);
-
-    mockPrisma.translation.findMany.mockImplementation(({ where }) => {
-      if (where.entityId === 'p1' && where.entityType === 'product') {
-        return Promise.resolve([{ field: 'title', value: 'Test Shirt' }]);
-      }
-      return Promise.resolve([]);
+    const shirt = await product({ title: 'Test Shirt' });
+    await insertRow(Slug, {
+      entityType: 'product',
+      entityId: shirt.id,
+      locale: 'en',
+      slug: 'test-shirt',
+      canonical: true,
     });
-    mockPrisma.slug.findFirst.mockResolvedValue({ slug: 'test-shirt' });
 
     const { products } = await dbProvider.search({ query: '', locale: 'en' });
 
@@ -336,60 +361,21 @@ describe('dbProvider.search', () => {
     expect(products[0].slug).toBe('test-shirt');
   });
 
-  it('builds facets with availability count', async () => {
-    const productWithStock = {
-      id: 'p1',
-      categories: [],
-      variants: [{ inventoryTracked: true, inventoryCount: 5, prices: [] }],
-      attributes: [],
-    };
-    const productOutOfStock = {
-      id: 'p2',
-      categories: [],
-      variants: [{ inventoryTracked: true, inventoryCount: 0, prices: [] }],
-      attributes: [],
-    };
-
-    // findMany is called twice: once for pagination, once for facets.
-    mockPrisma.product.findMany
-      .mockResolvedValueOnce([]) // page results
-      .mockResolvedValueOnce([productWithStock, productOutOfStock]); // facets
-    mockPrisma.product.count.mockResolvedValue(0);
+  it('builds facets for categories, prices and availability', async () => {
+    const category = await insertRow(Category, {});
+    const withStock = await product({ price: 500, stock: 5 });
+    await product({ price: 1500, stock: 0 });
+    await insertRow(ProductCategory, {
+      productId: withStock.id,
+      categoryId: category.id,
+    });
 
     const { facets } = await dbProvider.search({ query: '' });
 
-    expect(facets.availability.inStock).toBe(1);
-    expect(facets.availability.total).toBe(2);
-  });
-
-  it('builds attribute facets from product attributes', async () => {
-    const productWithAttr = {
-      id: 'p1',
-      categories: [],
-      variants: [{ inventoryTracked: false, inventoryCount: 0, prices: [] }],
-      attributes: [
-        { name: 'Color', values: [{ value: 'Red' }, { value: 'Blue' }] },
-      ],
-    };
-
-    mockPrisma.product.findMany
-      .mockResolvedValueOnce([]) // page results
-      .mockResolvedValueOnce([productWithAttr]); // facets
-    mockPrisma.product.count.mockResolvedValue(0);
-
-    const { facets } = await dbProvider.search({ query: '' });
-
-    expectEqual(
-      facets.attributes,
-      match.arrayContaining([
-        match.objectContaining({
-          name: 'Color',
-          values: match.arrayContaining([
-            match.objectContaining({ value: 'Red', count: 1 }),
-            match.objectContaining({ value: 'Blue', count: 1 }),
-          ]),
-        }),
-      ])
-    );
+    expect(facets.availability).toEqual({ inStock: 1, total: 2 });
+    expect(facets.price).toEqual({ min: 500, max: 1500 });
+    expect(facets.categories).toEqual([
+      { id: category.id, name: category.id, count: 1 },
+    ]);
   });
 });

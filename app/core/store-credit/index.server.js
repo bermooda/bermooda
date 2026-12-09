@@ -1,8 +1,11 @@
 // app/core/store-credit/index.server.js
 // Store-credit ledger — reusable by returns (W4) and checkout tenders.
 
+import { eq } from 'drizzle-orm';
+
 import logger from '#/utils/logger.server.js';
-import prisma from '#/libs/prisma.server.js';
+import db from '#/libs/db/index.server.js';
+import { StoreCreditLedger } from '#/libs/db/schema/index.server.js';
 
 // ---------------------------------------------------------------------------
 // Input helpers
@@ -32,15 +35,15 @@ export function parseIssueStoreCreditInput(input = {}) {
 // ---------------------------------------------------------------------------
 
 /**
- * @param {import('@prisma/client').Prisma.TransactionClient | typeof prisma} client
+ * @param {import('#/libs/db/client.server.js').DatabaseOrTransaction} client
  * @param {string} customerId
  * @returns {Promise<number>}
  */
 async function resolveCurrentBalance(client, customerId) {
-  const latest = await client.storeCreditLedger.findFirst({
+  const latest = await client.query.storeCreditLedger.findFirst({
     where: { customerId },
     orderBy: { createdAt: 'desc' },
-    select: { balanceAfterCents: true },
+    columns: { balanceAfterCents: true },
   });
   return latest?.balanceAfterCents ?? 0;
 }
@@ -51,7 +54,7 @@ async function resolveCurrentBalance(client, customerId) {
  * @returns {Promise<number>} balance in cents
  */
 export async function getStoreCreditBalance(customerId) {
-  return resolveCurrentBalance(prisma, customerId);
+  return resolveCurrentBalance(db, customerId);
 }
 
 /**
@@ -70,7 +73,7 @@ export async function getCustomerStoreCreditSummary(customerId) {
 }
 
 /**
- * @param {import('@prisma/client').Prisma.TransactionClient | typeof prisma} client
+ * @param {import('#/libs/db/client.server.js').DatabaseOrTransaction} client
  * @param {string} customerId
  * @param {{ amountCents: number, reason?: string, referenceType?: string, referenceId?: string }} params
  */
@@ -82,16 +85,18 @@ async function appendLedgerEntry(
   const balanceAfterCents =
     (await resolveCurrentBalance(client, customerId)) + amountCents;
 
-  return client.storeCreditLedger.create({
-    data: {
+  const [entry] = await client
+    .insert(StoreCreditLedger)
+    .values({
       customerId,
       amountCents,
       balanceAfterCents,
       reason: reason ?? null,
       referenceType: referenceType ?? null,
       referenceId: referenceId ?? null,
-    },
-  });
+    })
+    .returning();
+  return entry;
 }
 
 /**
@@ -105,17 +110,14 @@ export async function listLedgerEntries(
   customerId,
   { page = 1, limit = 50 } = {}
 ) {
-  const skip = (page - 1) * limit;
-  const where = { customerId };
-
   const [entries, total] = await Promise.all([
-    prisma.storeCreditLedger.findMany({
-      where,
+    db.query.storeCreditLedger.findMany({
+      where: { customerId },
       orderBy: { createdAt: 'desc' },
-      skip,
-      take: limit,
+      offset: (page - 1) * limit,
+      limit,
     }),
-    prisma.storeCreditLedger.count({ where }),
+    db.$count(StoreCreditLedger, eq(StoreCreditLedger.customerId, customerId)),
   ]);
 
   return { entries, total };
@@ -126,7 +128,7 @@ export async function listLedgerEntries(
  *
  * @param {string} customerId
  * @param {{ amountCents: number, reason?: string, referenceType?: string, referenceId?: string }} params
- * @param {import('@prisma/client').Prisma.TransactionClient} [tx]
+ * @param {import('#/libs/db/client.server.js').Transaction} [tx]
  * @returns {Promise<object>} created ledger entry
  */
 export async function issueStoreCredit(
@@ -138,7 +140,7 @@ export async function issueStoreCredit(
     throw new Error('INVALID_CREDIT_AMOUNT');
   }
 
-  const client = tx ?? prisma;
+  const client = tx ?? db;
   const entry = await appendLedgerEntry(client, customerId, {
     amountCents,
     reason,
@@ -159,7 +161,7 @@ export async function issueStoreCredit(
  *
  * @param {string} customerId
  * @param {{ amountCents: number, reason?: string, referenceType?: string, referenceId?: string }} params
- * @param {import('@prisma/client').Prisma.TransactionClient} [tx]
+ * @param {import('#/libs/db/client.server.js').Transaction} [tx]
  * @returns {Promise<object>} created ledger entry
  */
 export async function redeemStoreCredit(
@@ -171,7 +173,7 @@ export async function redeemStoreCredit(
     throw new Error('INVALID_DEBIT_AMOUNT');
   }
 
-  const client = tx ?? prisma;
+  const client = tx ?? db;
   const currentBalance = await resolveCurrentBalance(client, customerId);
 
   if (currentBalance < amountCents) {

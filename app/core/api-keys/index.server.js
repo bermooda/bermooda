@@ -4,9 +4,12 @@
 
 import { createHash, randomBytes } from 'crypto';
 
+import { eq } from 'drizzle-orm';
+
 import logger from '#/utils/logger.server.js';
-import prisma from '#/libs/prisma.server.js';
-import { parseListPagination } from '#/libs/prisma/pagination/index.server.js';
+import db from '#/libs/db/index.server.js';
+import { parseListPagination } from '#/libs/db/pagination/index.server.js';
+import { ApiKey } from '#/libs/db/schema/index.server.js';
 import {
   API_KEY_SCOPES,
   apiKeySatisfiesScope,
@@ -104,7 +107,7 @@ function notFoundError(id) {
 }
 
 async function requireApiKeyRecord(id) {
-  const record = await prisma.apiKey.findUnique({ where: { id } });
+  const record = await db.query.apiKey.findFirst({ where: { id } });
   if (!record) {
     throw notFoundError(id);
   }
@@ -191,14 +194,15 @@ export async function createApiKey(params) {
   const rawKey = generateRawKey();
   const keyHash = hashKey(rawKey);
 
-  const record = await prisma.apiKey.create({
-    data: {
+  const [record] = await db
+    .insert(ApiKey)
+    .values({
       label,
       keyHash,
       scopes: JSON.stringify(scopes),
       expiresAt,
-    },
-  });
+    })
+    .returning();
 
   logger.info({ id: record.id, label, scopes }, 'API key created');
   return { key: rawKey, record: serializeApiKey(record) };
@@ -222,7 +226,7 @@ export async function validateApiKey(rawKey, requiredScopes = []) {
   }
 
   const keyHash = hashKey(rawKey);
-  const record = await prisma.apiKey.findUnique({ where: { keyHash } });
+  const record = await db.query.apiKey.findFirst({ where: { keyHash } });
 
   if (!record) {
     throw Object.assign(new Error('Invalid API key'), {
@@ -250,8 +254,9 @@ export async function validateApiKey(rawKey, requiredScopes = []) {
   }
 
   // Update lastUsedAt without blocking the caller.
-  prisma.apiKey
-    .update({ where: { id: record.id }, data: { lastUsedAt: new Date() } })
+  db.update(ApiKey)
+    .set({ lastUsedAt: new Date() })
+    .where(eq(ApiKey.id, record.id))
     .catch((err) =>
       logger.error({ err, id: record.id }, 'Failed to update lastUsedAt')
     );
@@ -270,12 +275,12 @@ export async function listApiKeys(params = {}) {
   const skip = (page - 1) * limit;
 
   const [records, total] = await Promise.all([
-    prisma.apiKey.findMany({
+    db.query.apiKey.findMany({
       orderBy: { createdAt: 'desc' },
-      skip,
-      take: limit,
+      offset: skip,
+      limit,
     }),
-    prisma.apiKey.count(),
+    db.$count(ApiKey),
   ]);
 
   return {
@@ -303,7 +308,7 @@ export async function getApiKey(id) {
  */
 export async function revokeApiKey(id) {
   await requireApiKeyRecord(id);
-  await prisma.apiKey.delete({ where: { id } });
+  await db.delete(ApiKey).where(eq(ApiKey.id, id));
   logger.info({ id }, 'API key revoked');
   return { revoked: true };
 }

@@ -10,7 +10,7 @@ import {
   jsonResourceOr404,
   parseJsonBody,
 } from '#/libs/api/admin/index.server.js';
-import prisma from '#/libs/prisma.server.js';
+import db from '#/libs/db/index.server.js';
 import { deleteCategoryRecursive } from '#/core/catalog/admin/index.server.js';
 import { getCategory, updateCategory } from '#/core/catalog/index.server.js';
 import { get } from '#/core/settings/index.server.js';
@@ -75,9 +75,9 @@ async function update({ request, params }) {
   });
   if (parsed.error) return parsed.error;
 
-  const existing = await prisma.category.findUnique({
+  const existing = await db.query.category.findFirst({
     where: { id: params.id },
-    select: { id: true },
+    columns: { id: true },
   });
   if (!existing) {
     return Response.json(
@@ -102,9 +102,9 @@ async function update({ request, params }) {
 }
 
 async function destroy({ params }) {
-  const existing = await prisma.category.findUnique({
+  const existing = await db.query.category.findFirst({
     where: { id: params.id },
-    select: { id: true },
+    columns: { id: true },
   });
   if (!existing) {
     return Response.json(

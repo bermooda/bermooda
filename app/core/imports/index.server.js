@@ -1,8 +1,11 @@
 // app/core/imports/index.server.js
 // CSV import for products and customers (mirrors export formats).
 
+import { eq } from 'drizzle-orm';
+
 import { isValidEmail, normalizeEmail } from '#/utils/email.js';
-import prisma from '#/libs/prisma.server.js';
+import db from '#/libs/db/index.server.js';
+import { ProductVariant, VariantPrice } from '#/libs/db/schema/index.server.js';
 import { createProduct, updateProduct } from '#/core/catalog/index.server.js';
 import {
   createCustomer,
@@ -159,17 +162,13 @@ export function parseImportPricesField(raw) {
 async function upsertVariantPrices(variantId, rawPrices) {
   const prices = parseImportPricesField(rawPrices);
   for (const { currency, priceCents } of prices) {
-    await prisma.variantPrice.upsert({
-      where: {
-        variantId_currency: { variantId, currency },
-      },
-      create: {
-        variantId,
-        currency,
-        priceCents,
-      },
-      update: { priceCents },
-    });
+    await db
+      .insert(VariantPrice)
+      .values({ variantId, currency, priceCents })
+      .onConflictDoUpdate({
+        target: [VariantPrice.variantId, VariantPrice.currency],
+        set: { priceCents },
+      });
   }
 }
 
@@ -199,21 +198,21 @@ export async function importProductsCsv(csvText) {
 
       let variant = null;
       if (variantId) {
-        variant = await prisma.productVariant.findUnique({
+        variant = await db.query.productVariant.findFirst({
           where: { id: variantId },
         });
       } else if (productId) {
-        variant = await prisma.productVariant.findFirst({
+        variant = await db.query.productVariant.findFirst({
           where: { productId },
           orderBy: { position: 'asc' },
         });
       }
 
       if (variant) {
-        await prisma.productVariant.update({
-          where: { id: variant.id },
-          data: variantData,
-        });
+        await db
+          .update(ProductVariant)
+          .set(variantData)
+          .where(eq(ProductVariant.id, variant.id));
         await upsertVariantPrices(variant.id, data.prices);
         await updateProduct(variant.productId, {
           title,
@@ -229,12 +228,10 @@ export async function importProductsCsv(csvText) {
         locale: DEFAULT_LOCALE,
       });
 
-      const createdVariant = await prisma.productVariant.create({
-        data: {
-          productId: product.id,
-          ...variantData,
-        },
-      });
+      const [createdVariant] = await db
+        .insert(ProductVariant)
+        .values({ productId: product.id, ...variantData })
+        .returning();
 
       await upsertVariantPrices(createdVariant.id, data.prices);
       results.created += 1;
@@ -277,11 +274,11 @@ export async function importCustomersCsv(csvText) {
     try {
       const customerId = data.id?.trim();
       let existing = customerId
-        ? await prisma.customer.findUnique({ where: { id: customerId } })
+        ? await db.query.customer.findFirst({ where: { id: customerId } })
         : null;
 
       if (!existing) {
-        existing = await prisma.customer.findUnique({ where: { email } });
+        existing = await db.query.customer.findFirst({ where: { email } });
       }
 
       if (existing) {
