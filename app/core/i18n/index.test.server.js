@@ -5,21 +5,16 @@ import { beforeEach, describe, it } from 'node:test';
 
 import { expect } from 'remix/assert';
 
+import { resetDatabase } from '#/test/helpers/db.js';
 import { expectCalledWith, match } from '#/test/helpers/expect.js';
 import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+import { insertCustomer } from '#/test/helpers/rows.js';
 
 await mockModule('#/utils/cache/index.server.js', {
   getCachedResult: fn(async (_k, cb) => cb()),
 });
 await mockModule('#/utils/logger.server.js', {
   default: { error: fn(), warn: fn(), info: fn(), debug: fn() },
-});
-await mockModule('#/libs/prisma.server.js', {
-  default: {
-    customer: {
-      findUnique: fn(),
-    },
-  },
 });
 await mockModule(
   '#/core/settings/index.server.js',
@@ -67,7 +62,6 @@ const { readFileSync } = await import('fs');
 const { default: logger } = await import('#/utils/logger.server.js');
 const { getCustomerSession } =
   await import('#/libs/auth/customer/index.server.js');
-const { default: prisma } = await import('#/libs/prisma.server.js');
 const {
   appendLocaleCookie,
   getAdminRequestLocale,
@@ -101,10 +95,20 @@ function mockLocaleSettings({
   });
 }
 
-beforeEach(() => {
+/**
+ * Sign in a stored customer who prefers this locale.
+ *
+ * @param {string} preferredLocale
+ */
+async function signInCustomer(preferredLocale) {
+  const customer = await insertCustomer({ preferredLocale });
+  getCustomerSession.mockResolvedValue({ user: { id: customer.id } });
+}
+
+beforeEach(async () => {
+  await resetDatabase();
   clearAllMocks();
   getCustomerSession.mockResolvedValue(null);
-  prisma.customer.findUnique.mockResolvedValue(null);
   getRegisteredTheme.mockReturnValue(null);
   getRegisteredPlugin.mockReturnValue(null);
   mockLocaleSettings();
@@ -164,8 +168,7 @@ describe('getRequestLocale', () => {
   });
 
   it('uses customer preferredLocale when logged in and no cookie', async () => {
-    getCustomerSession.mockResolvedValue({ user: { id: 'cust_1' } });
-    prisma.customer.findUnique.mockResolvedValue({ preferredLocale: 'fr' });
+    await signInCustomer('fr');
     const request = makeRequest();
     await expect(getRequestLocale(request)).resolves.toBe('fr');
   });
@@ -182,8 +185,7 @@ describe('getRequestLocale', () => {
   });
 
   it('prefers cookie over customer preferredLocale', async () => {
-    getCustomerSession.mockResolvedValue({ user: { id: 'cust_1' } });
-    prisma.customer.findUnique.mockResolvedValue({ preferredLocale: 'fr' });
+    await signInCustomer('fr');
     const request = makeRequest({ cookie: 'locale=de' });
     await expect(getRequestLocale(request)).resolves.toBe('de');
   });
@@ -203,8 +205,7 @@ describe('getAdminRequestLocale', () => {
   });
 
   it('never looks up the customer session', async () => {
-    getCustomerSession.mockResolvedValue({ user: { id: 'cust_1' } });
-    prisma.customer.findUnique.mockResolvedValue({ preferredLocale: 'fr' });
+    await signInCustomer('fr');
     await expect(getAdminRequestLocale(makeRequest())).resolves.toBe('en');
     expect(getCustomerSession).not.toHaveBeenCalled();
   });

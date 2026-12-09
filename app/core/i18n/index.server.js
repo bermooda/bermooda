@@ -9,7 +9,7 @@ import { getCachedResult } from '#/utils/cache/index.server.js';
 import { serializeCookie } from '#/utils/cookies/index.server.js';
 import logger from '#/utils/logger.server.js';
 import { getCustomerSession } from '#/libs/auth/customer/index.server.js';
-import prisma from '#/libs/prisma.server.js';
+import db from '#/libs/db/index.server.js';
 import { readJsonCatalogs } from '#/core/extensions/discovery.server.js';
 import {
   ADMIN_AVAILABLE_LOCALES,
@@ -294,9 +294,9 @@ async function getCustomerPreferredLocale(request) {
   const session = await getCustomerSession(request);
   if (!session?.user?.id) return null;
 
-  const customer = await prisma.customer.findUnique({
+  const customer = await db.query.customer.findFirst({
     where: { id: session.user.id },
-    select: { preferredLocale: true },
+    columns: { preferredLocale: true },
   });
 
   const locale = customer?.preferredLocale;
