@@ -371,7 +371,7 @@ Cleanup (§1.2):
 - [ ] Fix the mobile-drawer stacking bug (sticky table header painted above the backdrop) by using the native `<dialog>`. Sign off its visual diff. (5.2: the drawer is a native `<dialog>`. 5.3: on `/admin/audit-log`, scrolled, on a phone, `master` paints the sticky table header above the drawer's backdrop and the Remix drawer does not; the before/after screenshot is in the 5.3 PR for sign-off. Close-out: no sign-off is recorded on #261; still open.)
 - [x] Replace `console.error` in `routes/admin/reset-password.jsx` with proper error handling (5.1: `handleError`; an unknown token is a user error, not an alert).
 - [ ] Merge the editor components' repeated form/pending/error patterns into the shared form islands. (5.4a: the six ported editors share `EditorActions` (Cancel + `PendingButton` bar), `BackLink`, `NewLink` and the `ErrorAlert`/`SuccessAlert` islands. 5.4b: the category, collection, page and channel editors too. 5.4c: the alerts render a hidden placeholder without a message, so they are rendered unconditionally.)
-- [ ] Decide the rate limit of signed-in admin pages. `adminAuthMiddleware` applies the `auth` policy (20 requests a minute per IP and path, meant for sign-in) to every Remix admin page; the React layouts did not rate limit. Staff behind one IP, or repeated saves on `/admin/settings`, get a `429` JSON response. Probably a separate, higher `admin` policy (5.4c finding).
+- [x] Decide the rate limit of signed-in admin pages. `adminAuthMiddleware` applies the `auth` policy (20 requests a minute per IP and path, meant for sign-in) to every Remix admin page; the React layouts did not rate limit. Staff behind one IP, or repeated saves on `/admin/settings`, get a `429` JSON response. Probably a separate, higher `admin` policy (5.4c finding). (Close-out C2: a separate `admin` policy, 300 a minute per IP and path, in `adminAuthMiddleware`.)
 
 Phase 5 findings:
 
@@ -637,6 +637,12 @@ Phases 0–7 are merged. What is left are the open boxes of Phases 4 and 5 and t
 - **C2 (`fix`):** the `admin` rate-limit policy, its tests, the upgrade note.
 - **C3 (`refactor`):** the last hand-written action bars and "New …" links use `EditorActions` and `NewLink`. Same markup, so `visual:admin` must stay at 0 px. Ticks the two Phase 5 cleanup boxes.
 - **C4 (`test`):** tests for the modules above until `npm run test:coverage` passes. Coverage goes into CI only if the requester agrees (a separate commit or PR).
+
+Progress: C1 merged (#285). C2 on branch `claude/brave-albattani-lzpjai`.
+
+- **C2 (admin rate limit).** `RATE_LIMITS.admin` (300 a minute per IP and path, the `api-admin` budget) is checked by `adminAuthMiddleware`. `/admin` and `/admin/security` posts, forgot and reset password, and `/admin/auth/*` keep `rateLimitMiddleware('auth')`. `customerAuthMiddleware` keeps `auth`: no route uses it, and the account group has its own middleware. The `429` is still JSON on an HTML page; at 300 a minute that should not happen in normal use.
+  - **Gates:** lint, 177 files / 1953 tests (+1), build, `contract:verify` 124/124 on a fresh database, and `visual:admin` with 268/272 at 0 px. The other 4 are the default channel's detail page, which has a different id per server (the 6.1 finding); compared by hand, also 0 px. Playwright, signed in: 30 loads of `/admin/settings` in a row all answer `200` (on `master` the 21st answers `429`). 22 bad sign-ins on `/admin` answer `429` after the 20th request of the minute.
+  - **Drawer stacking, again for the sign-off:** on `master`, on a phone (390×844), with the orders list scrolled, the open drawer is a modal `<dialog>` (`:modal`, top layer), and nothing paints above its backdrop. On the seeded orders list the table header scrolls away with the page, so this does not show a stuck header under the backdrop. The top layer rules the bug out either way; the sign-off itself is still on the 5.3 pair.
 
 **Replacing better-auth and Prisma with Remix packages (evaluated, not planned).** Based on `remix` 3.3.0's own docs (`src/auth`, `src/auth-middleware`, `src/session`, `src/data-table*`, guides 08 and 10, which say the auth guide is unfinished):
 
