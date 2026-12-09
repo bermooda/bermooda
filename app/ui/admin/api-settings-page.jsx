@@ -8,6 +8,7 @@
 import { API_KEY_SCOPES } from '#/core/api-keys/scopes.js';
 
 import { Breadcrumbs } from '#/ui/admin/breadcrumbs.jsx';
+import { EditorActions } from '#/ui/admin/editor-actions.jsx';
 import { EmptyState } from '#/ui/admin/empty-state.jsx';
 import { formatShortDate } from '#/ui/admin/format.js';
 import { PageHeader } from '#/ui/admin/page-header.jsx';
@@ -23,7 +24,6 @@ import { Toolbar, ToolbarGroup } from '#/ui/admin/toolbar.jsx';
 import { getT } from '#/ui/app-context.jsx';
 import { Field, Input } from '#/ui/public/form.jsx';
 import { BoltIcon, KeyIcon, TrashIcon } from '#/ui/public/icons/outline-24.js';
-import { PendingButton } from '#/ui/public/pending-button.jsx';
 
 /**
  * @typedef {(key: string, params?: Record<string, unknown>) => string} Translate
@@ -427,38 +427,6 @@ function webhooksSection(t, subscriptions) {
 }
 
 /**
- * The bottom bar of the create pages: Cancel (or Back, once created) and
- * the submit button.
- *
- * @param {import('remix/component').Handle<{
- *   form: string,
- *   cancelLabel: string,
- *   submitLabel?: string,
- * }>} handle without `submitLabel`, no submit button
- */
-function CreateActions(handle) {
-  return () => {
-    const { form, cancelLabel, submitLabel } = handle.props;
-    return (
-      <div className="mt-6 mb-6 flex items-center justify-between gap-x-6">
-        <span />
-        <div className="flex items-center gap-x-6">
-          <a
-            href="/admin/api-settings"
-            className="text-text text-sm/6 font-semibold transition-colors hover:opacity-80"
-          >
-            {cancelLabel}
-          </a>
-          {submitLabel ? (
-            <PendingButton form={form}>{submitLabel}</PendingButton>
-          ) : null}
-        </div>
-      </div>
-    );
-  };
-}
-
-/**
  * /admin/api-settings/keys/new: create an API key; once created, the page
  * shows the key (only this once).
  *
@@ -562,12 +530,11 @@ export function AdminApiKeyNewPage(handle) {
           </div>
         </form>
 
-        <CreateActions
+        <EditorActions
+          cancelHref="/admin/api-settings"
           form="api-key-editor-form"
           cancelLabel={
-            createdKey
-              ? t('admin.apiSettings.keysNew.back')
-              : t('common.cancel')
+            createdKey ? t('admin.apiSettings.keysNew.back') : undefined
           }
           submitLabel={
             createdKey ? undefined : t('admin.apiSettings.keysNew.createButton')
@@ -689,9 +656,9 @@ export function AdminWebhookNewPage(handle) {
           </div>
         </form>
 
-        <CreateActions
+        <EditorActions
+          cancelHref="/admin/api-settings"
           form="webhook-editor-form"
-          cancelLabel={t('common.cancel')}
           submitLabel={t('admin.apiSettings.webhooksNew.createButton')}
         />
       </div>

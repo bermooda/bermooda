@@ -11,6 +11,7 @@ import { AVAILABLE_CURRENCIES } from '#/core/settings/defaults.js';
 
 import { Breadcrumbs } from '#/ui/admin/breadcrumbs.jsx';
 import { Card } from '#/ui/admin/card.jsx';
+import { EditorActions } from '#/ui/admin/editor-actions.jsx';
 import { EmptyState } from '#/ui/admin/empty-state.jsx';
 import { formatShortDate } from '#/ui/admin/format.js';
 import { PageHeader } from '#/ui/admin/page-header.jsx';
@@ -31,7 +32,6 @@ import { getT } from '#/ui/app-context.jsx';
 import { cx } from '#/ui/public/cx.js';
 import { controlClassName, Field, Input } from '#/ui/public/form.jsx';
 import { UserPlusIcon, UsersIcon } from '#/ui/public/icons/outline-24.js';
-import { PendingButton } from '#/ui/public/pending-button.jsx';
 
 /**
  * @typedef {(key: string, params?: Record<string, unknown>) => string} Translate
@@ -951,22 +951,14 @@ export function AdminInviteUserPage(handle) {
           </div>
         </form>
 
-        <div className="mt-6 mb-6 flex items-center justify-between gap-x-6">
-          <span />
-          <div className="flex items-center gap-x-6">
-            <a
-              href="/admin/settings"
-              className="text-text text-sm/6 font-semibold transition-colors hover:opacity-80"
-            >
-              {created ? t('admin.settings.usersNew.back') : t('common.cancel')}
-            </a>
-            {!created ? (
-              <PendingButton form="admin-user-editor-form">
-                {t('admin.settings.usersNew.sendButton')}
-              </PendingButton>
-            ) : null}
-          </div>
-        </div>
+        <EditorActions
+          cancelHref="/admin/settings"
+          cancelLabel={created ? t('admin.settings.usersNew.back') : undefined}
+          form="admin-user-editor-form"
+          submitLabel={
+            created ? undefined : t('admin.settings.usersNew.sendButton')
+          }
+        />
       </div>
     );
   };

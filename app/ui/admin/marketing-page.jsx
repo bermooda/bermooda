@@ -8,36 +8,19 @@ import { Breadcrumbs } from '#/ui/admin/breadcrumbs.jsx';
 import { Card, CardHeader } from '#/ui/admin/card.jsx';
 import { EditorActions } from '#/ui/admin/editor-actions.jsx';
 import { PageHeader } from '#/ui/admin/page-header.jsx';
+import { NewLink } from '#/ui/admin/primary-link.jsx';
 import { ErrorAlert } from '#/ui/admin/public/alert.jsx';
 import { FormSection } from '#/ui/admin/public/form-section.jsx';
 import { getT } from '#/ui/app-context.jsx';
 import { Field, Input, Select, Textarea } from '#/ui/public/form.jsx';
-import { PlusIcon } from '#/ui/public/icons/outline-24.js';
 
 const MARKETING_HREF = '/admin/marketing';
 const NEW_SEGMENT_HREF = '/admin/marketing/segments/new';
 const NEW_CAMPAIGN_HREF = '/admin/marketing/campaigns/new';
 const NEW_SEQUENCE_HREF = '/admin/marketing/sequences/new';
 
-const CTA_CLASS =
-  'bg-accent text-accent-fg hover:bg-accent-hover focus-visible:outline-accent inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-semibold shadow-sm transition focus-visible:outline focus-visible:outline-offset-2';
 const SECONDARY_CLASS =
   'border-border bg-surface text-text hover:bg-surface-2 focus-visible:outline-accent inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-semibold shadow-sm transition focus-visible:outline focus-visible:outline-offset-2';
-
-/**
- * @param {import('remix/component').Handle<{ href: string, label: string }>} handle
- */
-function CtaLink(handle) {
-  return () => {
-    const { href, label } = handle.props;
-    return (
-      <a href={href} className={CTA_CLASS}>
-        <PlusIcon className="h-4 w-4" />
-        {label}
-      </a>
-    );
-  };
-}
 
 /**
  * The empty-list line: "{empty} {link}."
@@ -98,7 +81,8 @@ export function AdminMarketingPage(handle) {
             <CardHeader
               title={t('admin.marketing.index.segments')}
               action={
-                <CtaLink
+                <NewLink
+                  variant="card"
                   href={NEW_SEGMENT_HREF}
                   label={t('admin.marketing.index.newSegment')}
                 />
@@ -128,7 +112,8 @@ export function AdminMarketingPage(handle) {
             <CardHeader
               title={t('admin.marketing.index.campaigns')}
               action={
-                <CtaLink
+                <NewLink
+                  variant="card"
                   href={NEW_CAMPAIGN_HREF}
                   label={t('admin.marketing.index.newCampaign')}
                 />
@@ -188,7 +173,8 @@ export function AdminMarketingPage(handle) {
                       {t('admin.marketing.index.runNow')}
                     </button>
                   </form>
-                  <CtaLink
+                  <NewLink
+                    variant="card"
                     href={NEW_SEQUENCE_HREF}
                     label={t('admin.marketing.index.newStep')}
                   />
