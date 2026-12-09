@@ -13,10 +13,10 @@ updates:
         patterns:
           - remix
           - '@remix-run/*'
-      prisma:
+      drizzle:
         patterns:
-          - prisma
-          - '@prisma/*'
+          - drizzle-orm
+          - drizzle-kit
       better-auth:
         patterns:
           - better-auth

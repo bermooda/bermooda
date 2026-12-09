@@ -13,16 +13,6 @@ import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
 
 const mockSettingsGet = fn();
 
-// prisma is imported by settings (transitively) — mock it to prevent
-// real database connections during tests.
-await mockModule('#/libs/prisma.server.js', {
-  default: {
-    setting: {
-      findUnique: fn(),
-      upsert: fn(),
-    },
-  },
-});
 await mockModule('#/core/settings/index.server.js', {
   get: mockSettingsGet,
 });

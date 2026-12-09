@@ -1,7 +1,8 @@
 // Inbound payment-provider webhook processing (POST /webhooks/:provider).
 
 import logger from '#/utils/logger.server.js';
-import prisma from '#/libs/prisma.server.js';
+import db from '#/libs/db/index.server.js';
+import { WebhookEvent } from '#/libs/db/schema/index.server.js';
 import { queueEmit } from '#/core/events/job.server.js';
 import { getProvider } from '#/core/payments/index.server.js';
 
@@ -54,27 +55,20 @@ export async function processPaymentProviderWebhook(providerId, request) {
     });
   }
 
-  const existing = await prisma.webhookEvent.findUnique({
-    where: {
-      provider_eventId: {
-        provider: providerId,
-        eventId: event.id,
-      },
-    },
+  const existing = await db.query.webhookEvent.findFirst({
+    where: { provider: providerId, eventId: event.id },
   });
 
   if (existing) {
     return { received: true, duplicate: true };
   }
 
-  await prisma.webhookEvent.create({
-    data: {
-      provider: providerId,
-      eventId: event.id,
-      type: normalizeWebhookEventType(event),
-      payload: rawBody,
-      processedAt: new Date(),
-    },
+  await db.insert(WebhookEvent).values({
+    provider: providerId,
+    eventId: event.id,
+    type: normalizeWebhookEventType(event),
+    payload: rawBody,
+    processedAt: new Date(),
   });
 
   const result = await provider.handleWebhookEvent(event);

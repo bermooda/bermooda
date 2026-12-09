@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * Adapter-aware bootstrap for @bermooda/cli install.
+ * Database bootstrap for @bermooda/cli install.
  *
  * Invoked from the shop root with env:
  *   SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD, SEED_SHOP_NAME
  *   BERMOODA_MINIMAL_SEED=1  — skip demo catalog (server default)
- *   DATABASE_URL / DATABASE_PROVIDER — selects SQLite or PostgreSQL adapter
+ *   DATABASE_URL / DATABASE_PROVIDER — selects SQLite or PostgreSQL
  *   BERMOODA_URL — optional; printed in MCP config snippet with bootstrap key
  *
  * After seed: creates first admin (if needed), marks setup complete, and prints
@@ -30,23 +30,19 @@ try {
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const shopRoot = join(__dirname, '..');
-const seedPath = join(shopRoot, 'prisma', 'seed.js');
+const seedPath = join(shopRoot, 'db', 'seed.js');
 
 /**
- * Run prisma/seed.js with strip-types (seed imports generated .ts client).
- * Seed itself is adapter-aware and honors SEED_* / BERMOODA_MINIMAL_SEED.
+ * Run db/seed.js. The seed works with SQLite or Postgres and honors SEED_* /
+ * BERMOODA_MINIMAL_SEED.
  */
 function runSeed() {
   return new Promise((resolve, reject) => {
-    const child = spawn(
-      process.execPath,
-      ['--experimental-strip-types', seedPath],
-      {
-        cwd: shopRoot,
-        env: process.env,
-        stdio: 'inherit',
-      }
-    );
+    const child = spawn(process.execPath, [seedPath], {
+      cwd: shopRoot,
+      env: process.env,
+      stdio: 'inherit',
+    });
     child.on('error', reject);
     child.on('close', (code, signal) => {
       if (signal) {
@@ -59,14 +55,15 @@ function runSeed() {
 }
 
 /**
- * Quick preflight: ensure we can resolve adapters before spawning seed.
- * Fails fast with a clear message if deps are missing.
+ * Quick preflight: ensure we can resolve the database drivers before spawning
+ * the seed. Fails fast with a clear message if deps are missing.
  */
 function preflight() {
   const require = createRequire(join(shopRoot, 'package.json'));
   try {
-    require.resolve('@prisma/adapter-better-sqlite3');
-    require.resolve('@prisma/adapter-pg');
+    require.resolve('@libsql/client');
+    require.resolve('pg');
+    require.resolve('drizzle-orm');
     require.resolve('bcryptjs');
   } catch (err) {
     console.error(

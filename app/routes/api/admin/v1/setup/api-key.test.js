@@ -22,8 +22,6 @@ await mockModule('#/libs/error/index.server.js', {
   handleError: fn(),
 });
 
-await mockModule('#/libs/prisma.server.js', { default: {} });
-
 await mockModule(
   '#/core/setup/index.server.js',
   {

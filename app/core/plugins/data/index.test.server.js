@@ -2,50 +2,27 @@ import { beforeEach, describe, it } from 'node:test';
 
 import { expect } from 'remix/assert';
 
-import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+import { PluginData } from '#/libs/db/schema/index.server.js';
+import {
+  readPluginData,
+  writePluginData,
+} from '#/core/plugins/data/index.server.js';
 
-const mockPluginData = {
-  findUnique: fn(),
-  upsert: fn(),
-};
-
-await mockModule('#/libs/prisma.server.js', {
-  default: {
-    pluginData: mockPluginData,
-  },
-});
-
-const { readPluginData, writePluginData } =
-  await import('#/core/plugins/data/index.server.js');
+import { db, resetDatabase } from '#/test/helpers/db.js';
+import { insertRow } from '#/test/helpers/rows.js';
 
 describe('plugin data helpers', () => {
-  beforeEach(() => {
-    clearAllMocks();
-  });
+  beforeEach(resetDatabase);
 
   describe('readPluginData', () => {
     it('returns the fallback when no row exists', async () => {
-      mockPluginData.findUnique.mockResolvedValue(null);
-
       await expect(
         readPluginData('demo-plugin', 'recentEvents', [])
       ).resolves.toEqual([]);
     });
 
-    it('parses stored JSON values', async () => {
-      mockPluginData.findUnique.mockResolvedValue({
-        pluginId: 'demo-plugin',
-        key: 'recentEvents',
-        value: JSON.stringify([{ orderId: 'order_1' }]),
-      });
-
-      await expect(
-        readPluginData('demo-plugin', 'recentEvents', [])
-      ).resolves.toEqual([{ orderId: 'order_1' }]);
-    });
-
     it('returns the fallback when stored JSON is invalid', async () => {
-      mockPluginData.findUnique.mockResolvedValue({
+      await insertRow(PluginData, {
         pluginId: 'hold-check',
         key: 'holds',
         value: 'not-json',
@@ -58,26 +35,22 @@ describe('plugin data helpers', () => {
   });
 
   describe('writePluginData', () => {
-    it('upserts serialized JSON values', async () => {
-      mockPluginData.upsert.mockResolvedValue({});
-
+    it('stores JSON, replaces it on a second write, per plugin', async () => {
       await writePluginData('demo-plugin', 'recentEvents', [
         { orderId: 'order_1' },
       ]);
+      await writePluginData('demo-plugin', 'recentEvents', [
+        { orderId: 'order_2' },
+      ]);
+      await writePluginData('other-plugin', 'recentEvents', 1);
 
-      expect(mockPluginData.upsert).toHaveBeenCalledWith({
-        where: {
-          pluginId_key: { pluginId: 'demo-plugin', key: 'recentEvents' },
-        },
-        create: {
-          pluginId: 'demo-plugin',
-          key: 'recentEvents',
-          value: JSON.stringify([{ orderId: 'order_1' }]),
-        },
-        update: {
-          value: JSON.stringify([{ orderId: 'order_1' }]),
-        },
-      });
+      await expect(
+        readPluginData('demo-plugin', 'recentEvents', [])
+      ).resolves.toEqual([{ orderId: 'order_2' }]);
+      await expect(
+        readPluginData('other-plugin', 'recentEvents')
+      ).resolves.toBe(1);
+      expect((await db.query.pluginData.findMany()).length).toBe(2);
     });
   });
 });

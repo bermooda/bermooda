@@ -4,17 +4,12 @@ import { beforeEach, describe, it } from 'node:test';
 
 import { expect } from 'remix/assert';
 
-import { expectCalledWith, expectEqual, match } from '#/test/helpers/expect.js';
-import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+import { Setting } from '#/libs/db/schema/index.server.js';
 
-await mockModule('#/libs/prisma.server.js', {
-  default: {
-    setting: {
-      findUnique: fn(),
-      upsert: fn(),
-    },
-  },
-});
+import { db, resetDatabase } from '#/test/helpers/db.js';
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+import { insertRow, insertRows } from '#/test/helpers/rows.js';
 
 await mockModule('#/utils/cache/index.server.js', {
   getCachedResult: fn(async (_k, cb) => cb()),
@@ -23,7 +18,6 @@ await mockModule('#/utils/cache/index.server.js', {
 
 const { getCachedResult, invalidateCacheKey } =
   await import('#/utils/cache/index.server.js');
-const { default: prisma } = await import('#/libs/prisma.server.js');
 const { SETTING_DEFAULTS } = await import('#/core/settings/defaults.js');
 const {
   applyAdminSettingsPatch,
@@ -40,16 +34,19 @@ const {
   setMany,
 } = await import('#/core/settings/index.server.js');
 
-beforeEach(() => {
+beforeEach(async () => {
+  await resetDatabase();
   clearAllMocks();
 });
 
+async function storedSettings() {
+  const rows = await db.query.setting.findMany();
+  return Object.fromEntries(rows.map((row) => [row.key, row.value]));
+}
+
 describe('get', () => {
   it('calls getCachedResult with key "setting:<key>" and returns parsed JSON value', async () => {
-    prisma.setting.findUnique.mockResolvedValue({
-      key: 'defaultCurrency',
-      value: '"USD"',
-    });
+    await insertRow(Setting, { key: 'defaultCurrency', value: '"USD"' });
 
     const result = await get('defaultCurrency');
 
@@ -62,18 +59,13 @@ describe('get', () => {
   });
 
   it('returns null when setting not found', async () => {
-    prisma.setting.findUnique.mockResolvedValue(null);
-
     const result = await get('missing');
 
     expect(result).toBeNull();
   });
 
   it('returns raw string when value is not valid JSON', async () => {
-    prisma.setting.findUnique.mockResolvedValue({
-      key: 'activeTheme',
-      value: 'default',
-    });
+    await insertRow(Setting, { key: 'activeTheme', value: 'default' });
 
     const result = await get('activeTheme');
 
@@ -83,13 +75,10 @@ describe('get', () => {
 
 describe('getMany', () => {
   it('returns a map of parsed values', async () => {
-    prisma.setting.findUnique.mockImplementation(({ where: { key } }) => {
-      if (key === 'shopName') return Promise.resolve({ key, value: '"Acme"' });
-      if (key === 'defaultCurrency') {
-        return Promise.resolve({ key, value: '"EUR"' });
-      }
-      return Promise.resolve(null);
-    });
+    await insertRows(Setting, [
+      { key: 'shopName', value: '"Acme"' },
+      { key: 'defaultCurrency', value: '"EUR"' },
+    ]);
 
     const result = await getMany(['shopName', 'defaultCurrency', 'missing']);
 
@@ -102,43 +91,34 @@ describe('getMany', () => {
 });
 
 describe('set', () => {
-  it('calls prisma.setting.upsert with JSON.stringify(value) and invalidates cache', async () => {
-    prisma.setting.upsert.mockResolvedValue({});
-
+  it('stores JSON.stringify(value), replaces it, and invalidates cache', async () => {
     await set('defaultCurrency', 'EUR');
+    await set('defaultCurrency', 'AUD');
 
-    expect(prisma.setting.upsert).toHaveBeenCalledWith({
-      where: { key: 'defaultCurrency' },
-      create: { key: 'defaultCurrency', value: '"EUR"' },
-      update: { value: '"EUR"' },
-    });
+    expect(await storedSettings()).toEqual({ defaultCurrency: '"AUD"' });
     expect(invalidateCacheKey).toHaveBeenCalledWith('setting:defaultCurrency');
   });
 });
 
 describe('setMany', () => {
   it('persists each key/value pair', async () => {
-    prisma.setting.upsert.mockResolvedValue({});
-
     await setMany({ shopName: 'Acme', defaultCurrency: 'USD' });
 
-    expect(prisma.setting.upsert).toHaveBeenCalledTimes(2);
+    expect(await storedSettings()).toEqual({
+      shopName: '"Acme"',
+      defaultCurrency: '"USD"',
+    });
   });
 });
 
 describe('getEnabledCurrencies', () => {
   it('returns normalized enabled currencies', async () => {
-    prisma.setting.findUnique.mockResolvedValue({
-      key: 'currencies',
-      value: '["USD","EUR"]',
-    });
+    await insertRow(Setting, { key: 'currencies', value: '["USD","EUR"]' });
 
     await expect(getEnabledCurrencies()).resolves.toEqual(['USD', 'EUR']);
   });
 
   it('falls back to defaults when unset', async () => {
-    prisma.setting.findUnique.mockResolvedValue(null);
-
     await expect(getEnabledCurrencies()).resolves.toEqual(
       SETTING_DEFAULTS.currencies
     );
@@ -147,8 +127,6 @@ describe('getEnabledCurrencies', () => {
 
 describe('getAdminSettingsSnapshot', () => {
   it('returns normalized admin settings with defaults', async () => {
-    prisma.setting.findUnique.mockResolvedValue(null);
-
     const snapshot = await getAdminSettingsSnapshot();
 
     expect(snapshot.shopName).toBe('');
@@ -237,63 +215,38 @@ describe('parseAdminSettingsPatch', () => {
 
 describe('applyAdminSettingsPatch', () => {
   it('writes general settings', async () => {
-    prisma.setting.upsert.mockResolvedValue({});
-
     await applyAdminSettingsPatch({
       section: 'general',
       values: { shopName: 'Acme', contactEmail: 'hello@example.com' },
     });
 
-    expectCalledWith(
-      prisma.setting.upsert,
-      match.objectContaining({
-        where: { key: 'shopName' },
-        create: match.objectContaining({ value: '"Acme"' }),
-      })
-    );
+    expect(await storedSettings()).toMatchObject({
+      shopName: '"Acme"',
+      contactEmail: '"hello@example.com"',
+    });
   });
 });
 
 describe('seedDefaults', () => {
   it('writes all defaults when none exist', async () => {
-    prisma.setting.findUnique.mockResolvedValue(null);
-    prisma.setting.upsert.mockResolvedValue({});
-
     await seedDefaults();
 
-    expect(prisma.setting.upsert).toHaveBeenCalledTimes(
-      Object.keys(SETTING_DEFAULTS).length
+    const stored = await storedSettings();
+    expect(Object.keys(stored).sort()).toEqual(
+      Object.keys(SETTING_DEFAULTS).sort()
     );
-
-    const keys = prisma.setting.upsert.mock.calls.map(
-      (c) => c.arguments[0].where.key
-    );
-    expectEqual(keys, match.arrayContaining(Object.keys(SETTING_DEFAULTS)));
-
-    const currencyCall = prisma.setting.upsert.mock.calls.find(
-      (c) => c.arguments[0].where.key === 'defaultCurrency'
-    );
-    expect(currencyCall.arguments[0].create.value).toBe('"USD"');
+    expect(stored.defaultCurrency).toBe('"USD"');
   });
 
   it('skips keys that already exist', async () => {
-    prisma.setting.findUnique.mockImplementation(({ where: { key } }) => {
-      if (key === 'defaultCurrency') {
-        return Promise.resolve({ key, value: '"USD"' });
-      }
-      return Promise.resolve(null);
-    });
-    prisma.setting.upsert.mockResolvedValue({});
+    await insertRow(Setting, { key: 'defaultCurrency', value: '"EUR"' });
 
     await seedDefaults();
 
-    expect(prisma.setting.upsert).toHaveBeenCalledTimes(
-      Object.keys(SETTING_DEFAULTS).length - 1
+    const stored = await storedSettings();
+    expect(Object.keys(stored)).toHaveLength(
+      Object.keys(SETTING_DEFAULTS).length
     );
-
-    const keys = prisma.setting.upsert.mock.calls.map(
-      (c) => c.arguments[0].where.key
-    );
-    expect(keys).not.toContain('defaultCurrency');
+    expect(stored.defaultCurrency).toBe('"EUR"');
   });
 });

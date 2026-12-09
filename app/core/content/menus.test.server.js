@@ -4,11 +4,18 @@ import { beforeEach, describe, it } from 'node:test';
 
 import { expect } from 'remix/assert';
 
-import { expectCalledWith, match } from '#/test/helpers/expect.js';
-import { fn, makePrismaMock, mockModule } from '#/test/helpers/mock.js';
+import {
+  Category,
+  Menu,
+  MenuItem,
+  Page,
+  Slug,
+} from '#/libs/db/schema/index.server.js';
 
-const db = makePrismaMock(['menu', 'menuItem', 'slug', 'page', 'category']);
-await mockModule('#/libs/prisma.server.js', { default: db });
+import { db, resetDatabase } from '#/test/helpers/db.js';
+import { expectCalledWith } from '#/test/helpers/expect.js';
+import { fn, mockModule } from '#/test/helpers/mock.js';
+import { insertRow } from '#/test/helpers/rows.js';
 await mockModule('#/core/catalog/index.server.js', {
   getTranslations: fn().mockResolvedValue({}),
 });
@@ -32,10 +39,28 @@ const {
   upsertMenu,
 } = await import('#/core/content/menus.server.js');
 
-beforeEach(() => {
+beforeEach(async () => {
+  await resetDatabase();
   getTranslations.mockResolvedValue({});
-  db.slug.findFirst.mockResolvedValue(null);
+  loadPageTitleMap.mockResolvedValue(new Map());
+  loadCategoryTitleMap.mockResolvedValue(new Map());
 });
+
+/** @param {string} handle @param {string} [title] */
+function insertMenu(handle, title = handle) {
+  return insertRow(Menu, { handle, title });
+}
+
+/** @param {string} menuId */
+async function storedItems(menuId) {
+  const items = await db.query.menuItem.findMany({
+    where: { menuId },
+    orderBy: { position: 'asc' },
+  });
+  return items.map(
+    ({ id: _id, createdAt: _c, updatedAt: _u, ...item }) => item
+  );
+}
 
 describe('parseMenuFormInput', () => {
   it('defaults the handle and title to main without fields', () => {
@@ -90,87 +115,99 @@ describe('serializeMenu', () => {
 
 describe('listMenus', () => {
   it('lists menus by handle with their item counts', async () => {
-    db.menu.findMany.mockResolvedValue([
-      { id: 'm1', handle: 'footer', title: 'Footer', _count: { items: 2 } },
-    ]);
+    const footer = await insertMenu('footer', 'Footer');
+    const main = await insertMenu('main', 'Main');
+    for (const position of [0, 1]) {
+      await insertRow(MenuItem, { menuId: footer.id, label: 'x', position });
+    }
 
     expect(await listMenus()).toEqual([
       {
-        id: 'm1',
+        id: footer.id,
         handle: 'footer',
         title: 'Footer',
         itemCount: 2,
         items: undefined,
       },
+      {
+        id: main.id,
+        handle: 'main',
+        title: 'Main',
+        itemCount: 0,
+        items: undefined,
+      },
     ]);
-    expectCalledWith(
-      db.menu.findMany,
-      match.objectContaining({ orderBy: { handle: 'asc' } })
-    );
   });
 });
 
 describe('getMenuByHandle', () => {
   it('returns null for an unknown menu', async () => {
-    db.menu.findUnique.mockResolvedValue(null);
-
     expect(await getMenuByHandle('nope')).toBe(null);
   });
 
   it('builds a sorted tree with translated labels and resolved URLs', async () => {
-    db.menu.findUnique.mockResolvedValue({
-      id: 'm1',
-      handle: 'main',
-      title: 'Main',
-      items: [
-        { id: 'c', label: 'Shoes', categoryId: 'cat-1', position: 2 },
-        { id: 'p', label: 'About', pageId: 'page-1', position: 1 },
-        { id: 'x', label: 'Sale', url: '/sale', position: 3, openInNew: true },
-        { id: 'k', label: 'Child', parentId: 'p', position: 0 },
-        { id: 'g', label: 'Gone', pageId: 'page-gone', position: 4 },
-      ],
+    const menu = await insertMenu('main', 'Main');
+    const [aboutPage, gonePage] = [
+      await insertRow(Page, {}),
+      await insertRow(Page, {}),
+    ];
+    const shoes = await insertRow(Category, {});
+    for (const [entityType, entityId, slug, locale] of [
+      ['page', aboutPage.id, 'ueber-uns', 'de'],
+      ['page', aboutPage.id, 'about', 'en'],
+      ['category', shoes.id, 'schuhe', 'de'],
+    ]) {
+      await insertRow(Slug, {
+        entityType,
+        entityId,
+        slug,
+        locale,
+        canonical: true,
+      });
+    }
+    const item = (values) =>
+      insertRow(MenuItem, { menuId: menu.id, ...values });
+    await item({ label: 'Shoes', categoryId: shoes.id, position: 2 });
+    const about = await item({
+      label: 'About',
+      pageId: aboutPage.id,
+      position: 1,
     });
+    await item({ label: 'Sale', url: '/sale', position: 3, openInNew: true });
+    await item({ label: 'Child', parentId: about.id, position: 0 });
+    await item({ label: 'Gone', pageId: gonePage.id, position: 4 });
     getTranslations.mockImplementation(async (_type, id) =>
-      id === 'p' ? { label: 'Über uns' } : {}
+      id === about.id ? { label: 'Über uns' } : {}
     );
-    db.slug.findFirst.mockImplementation(async ({ where }) => {
-      if (where.entityId === 'page-1') return { slug: 'ueber-uns' };
-      if (where.entityId === 'cat-1') return { slug: 'schuhe' };
-      return null;
-    });
 
-    const menu = await getMenuByHandle('main', { locale: 'de' });
+    const result = await getMenuByHandle('main', { locale: 'de' });
 
-    expect(menu.items.map((item) => [item.label, item.url])).toEqual([
+    expect(result.items.map((i) => [i.label, i.url])).toEqual([
       ['Über uns', '/ueber-uns'],
       ['Shoes', '/categories/schuhe'],
       ['Sale', '/sale'],
       ['Gone', '#'],
     ]);
-    expect(menu.items[0].children.map((child) => child.label)).toEqual([
+    expect(result.items[0].children.map((child) => child.label)).toEqual([
       'Child',
     ]);
-    expect(menu.items[2].openInNew).toBe(true);
-    expectCalledWith(
-      db.slug.findFirst,
-      match.objectContaining({
-        where: match.objectContaining({ entityId: 'page-1', locale: 'de' }),
-      })
-    );
+    expect(result.items[2].openInNew).toBe(true);
   });
 });
 
 describe('getMenuOrThrow', () => {
-  it('returns the admin menu', async () => {
-    const menu = { id: 'm1', handle: 'main', items: [] };
-    db.menu.findUnique.mockResolvedValue(menu);
+  it('returns the admin menu with items by position', async () => {
+    const menu = await insertMenu('main');
+    await insertRow(MenuItem, { menuId: menu.id, label: 'B', position: 1 });
+    await insertRow(MenuItem, { menuId: menu.id, label: 'A', position: 0 });
 
-    expect(await getMenuOrThrow('main')).toBe(menu);
+    const result = await getMenuOrThrow('main');
+
+    expect(result.id).toBe(menu.id);
+    expect(result.items.map((i) => i.label)).toEqual(['A', 'B']);
   });
 
   it('throws a 404 error for an unknown handle', async () => {
-    db.menu.findUnique.mockResolvedValue(null);
-
     await expect(getMenuOrThrow('nope')).rejects.toMatchObject({
       code: 'NOT_FOUND',
       status: 404,
@@ -181,28 +218,20 @@ describe('getMenuOrThrow', () => {
 
 describe('upsertMenu', () => {
   it('replaces the items with defaults for missing fields', async () => {
-    db.menu.upsert.mockResolvedValue({ id: 'm1', handle: 'main' });
+    const menu = await insertMenu('main', 'Old');
+    await insertRow(MenuItem, { menuId: menu.id, label: 'Old item' });
 
-    await upsertMenu('main', {
+    const result = await upsertMenu('main', {
       items: [
         {},
         { label: 'Sale', url: '/sale', position: 2, openInNew: true },
       ],
     });
 
-    expectCalledWith(
-      db.menu.upsert,
-      match.objectContaining({
-        create: { handle: 'main', title: 'main' },
-        update: { title: 'main' },
-      })
-    );
-    expectCalledWith(db.menuItem.deleteMany, { where: { menuId: 'm1' } });
-    expect(
-      db.menuItem.create.mock.calls.map((c) => c.arguments[0].data)
-    ).toEqual([
+    expect(result).toMatchObject({ id: menu.id, title: 'main' });
+    expect(await storedItems(menu.id)).toEqual([
       {
-        menuId: 'm1',
+        menuId: menu.id,
         parentId: null,
         label: '',
         url: null,
@@ -212,7 +241,7 @@ describe('upsertMenu', () => {
         openInNew: false,
       },
       {
-        menuId: 'm1',
+        menuId: menu.id,
         parentId: null,
         label: 'Sale',
         url: '/sale',
@@ -224,57 +253,40 @@ describe('upsertMenu', () => {
     ]);
   });
 
-  it('keeps a given title and creates no items without them', async () => {
-    db.menu.upsert.mockResolvedValue({ id: 'm2', handle: 'footer' });
+  it('creates the menu, keeps a given title and creates no items without them', async () => {
+    const created = await upsertMenu('footer', { title: 'Footer' });
+    const again = await upsertMenu('footer', { title: 'Footer' });
 
-    await upsertMenu('footer', { title: 'Footer' });
-    await upsertMenu('footer');
-
-    expectCalledWith(
-      db.menu.upsert,
-      match.objectContaining({ update: { title: 'Footer' } })
-    );
-    expect(db.menuItem.create).toHaveBeenCalledTimes(0);
+    expect(again.id).toBe(created.id);
+    expect(created.title).toBe('Footer');
+    expect(await storedItems(created.id)).toEqual([]);
   });
 });
 
 describe('loadMenuEditorData', () => {
-  it('loads the menus, the menu and the page and category options', async () => {
-    db.menu.findMany.mockResolvedValue([]);
-    db.menu.findUnique.mockResolvedValue({ id: 'm1', handle: 'main' });
-    db.page.findMany.mockResolvedValue([
-      { id: 'page-1-abcdef' },
-      { id: 'page-2-abcdef' },
-    ]);
-    db.category.findMany.mockResolvedValue([{ id: 'cat-1-abcdef' }]);
-    loadPageTitleMap.mockResolvedValue(new Map([['page-1-abcdef', 'About']]));
-    loadCategoryTitleMap.mockResolvedValue(
-      new Map([['cat-1-abcdef', 'Shoes']])
-    );
+  it('loads the menus, the menu and the published page and category options', async () => {
+    const menu = await insertMenu('main');
+    const page1 = await insertRow(Page, { status: 'published', position: 0 });
+    const page2 = await insertRow(Page, { status: 'published', position: 1 });
+    await insertRow(Page, { status: 'draft', position: 2 });
+    const category = await insertRow(Category, {});
+    loadPageTitleMap.mockResolvedValue(new Map([[page1.id, 'About']]));
+    loadCategoryTitleMap.mockResolvedValue(new Map([[category.id, 'Shoes']]));
 
     const data = await loadMenuEditorData('main', { locale: 'de' });
 
     expect(data.handle).toBe('main');
-    expect(data.menu).toEqual({ id: 'm1', handle: 'main' });
+    expect(data.menu?.id).toBe(menu.id);
     expect(data.menuHandles).toBe(DEFAULT_MENU_HANDLES);
     expect(data.pages).toEqual([
-      { id: 'page-1-abcdef', title: 'About' },
-      { id: 'page-2-abcdef', title: 'page-2-a' },
+      { id: page1.id, title: 'About' },
+      { id: page2.id, title: page2.id.slice(0, 8) },
     ]);
-    expect(data.categories).toEqual([{ id: 'cat-1-abcdef', title: 'Shoes' }]);
-    expectCalledWith(
-      loadPageTitleMap,
-      ['page-1-abcdef', 'page-2-abcdef'],
-      'de'
-    );
+    expect(data.categories).toEqual([{ id: category.id, title: 'Shoes' }]);
+    expectCalledWith(loadPageTitleMap, [page1.id, page2.id], 'de');
   });
 
   it('defaults to the en locale', async () => {
-    db.menu.findMany.mockResolvedValue([]);
-    db.menu.findUnique.mockResolvedValue(null);
-    db.page.findMany.mockResolvedValue([]);
-    db.category.findMany.mockResolvedValue([]);
-
     await loadMenuEditorData('footer');
 
     expectCalledWith(loadCategoryTitleMap, [], 'en');

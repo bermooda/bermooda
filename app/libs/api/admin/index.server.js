@@ -1,7 +1,8 @@
 // Shared helpers for authenticated admin REST API routes (/api/admin/v1/*).
 
+import { publicError } from '#/libs/db/errors/index.server.js';
+import { parseListPagination } from '#/libs/db/pagination/index.server.js';
 import { handleError } from '#/libs/error/index.server.js';
-import { parseListPagination } from '#/libs/prisma/pagination/index.server.js';
 
 export {
   cartNotFoundResponse,
@@ -138,7 +139,8 @@ export function createDomainErrorMapper({
       status = 409;
     }
 
-    return Response.json({ error: err.message, code: err.code }, { status });
+    const { message, code } = publicError(err);
+    return Response.json({ error: message, code }, { status });
   };
 }
 

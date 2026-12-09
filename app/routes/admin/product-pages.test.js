@@ -281,7 +281,9 @@ describe('the product editor', () => {
 
   it('answers 404 for an unknown product', async () => {
     mocks.loadAdminProductEditorData.mockRejectedValue(
-      Object.assign(new Error('No record found'), { code: 'P2025' })
+      Object.assign(new Error('No record found'), {
+        code: 'DB_RECORD_NOT_FOUND',
+      })
     );
     const response = await fetchApp('/admin/products/nope');
     expect(response.status).toBe(404);

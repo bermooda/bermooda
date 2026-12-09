@@ -1,8 +1,15 @@
 // app/core/loyalty/index.server.js
 // Loyalty points ledger, redemption, and referral rewards.
 
+import { eq } from 'drizzle-orm';
+
 import logger from '#/utils/logger.server.js';
-import prisma from '#/libs/prisma.server.js';
+import db from '#/libs/db/index.server.js';
+import {
+  LoyaltyTransaction,
+  Referral,
+  ReferralCode,
+} from '#/libs/db/schema/index.server.js';
 import {
   get as settingsGet,
   set as settingsSet,
@@ -96,20 +103,20 @@ export function centsToPoints(cents, pointsPerDollar) {
 // ---------------------------------------------------------------------------
 
 /**
- * @param {import('@prisma/client').Prisma.TransactionClient | typeof prisma} client
+ * @param {import('#/libs/db/client.server.js').DatabaseOrTransaction} client
  * @param {string} customerId
  */
 async function resolveCurrentBalance(client, customerId) {
-  const latest = await client.loyaltyTransaction.findFirst({
+  const latest = await client.query.loyaltyTransaction.findFirst({
     where: { customerId },
     orderBy: { createdAt: 'desc' },
-    select: { balanceAfter: true },
+    columns: { balanceAfter: true },
   });
   return latest?.balanceAfter ?? 0;
 }
 
 export async function getLoyaltyBalance(customerId) {
-  return resolveCurrentBalance(prisma, customerId);
+  return resolveCurrentBalance(db, customerId);
 }
 
 /**
@@ -134,7 +141,7 @@ export async function getCustomerLoyaltySummary(customerId) {
 }
 
 /**
- * @param {import('@prisma/client').Prisma.TransactionClient | typeof prisma} client
+ * @param {import('#/libs/db/client.server.js').DatabaseOrTransaction} client
  * @param {string} customerId
  * @param {{ points: number, reason?: string, referenceType?: string, referenceId?: string }} params
  */
@@ -146,16 +153,18 @@ async function appendLoyaltyTransaction(
   const balanceAfter =
     (await resolveCurrentBalance(client, customerId)) + points;
 
-  return client.loyaltyTransaction.create({
-    data: {
+  const [entry] = await client
+    .insert(LoyaltyTransaction)
+    .values({
       customerId,
       points,
       balanceAfter,
       reason: reason ?? null,
       referenceType: referenceType ?? null,
       referenceId: referenceId ?? null,
-    },
-  });
+    })
+    .returning();
+  return entry;
 }
 
 /**
@@ -169,17 +178,17 @@ export async function listLoyaltyTransactions(
   customerId,
   { page = 1, limit = 50 } = {}
 ) {
-  const skip = (page - 1) * limit;
-  const where = { customerId };
-
   const [transactions, total] = await Promise.all([
-    prisma.loyaltyTransaction.findMany({
-      where,
+    db.query.loyaltyTransaction.findMany({
+      where: { customerId },
       orderBy: { createdAt: 'desc' },
-      skip,
-      take: limit,
+      offset: (page - 1) * limit,
+      limit,
     }),
-    prisma.loyaltyTransaction.count({ where }),
+    db.$count(
+      LoyaltyTransaction,
+      eq(LoyaltyTransaction.customerId, customerId)
+    ),
   ]);
 
   return { transactions, total };
@@ -194,7 +203,7 @@ export async function earnLoyaltyPoints(
     throw new Error('INVALID_LOYALTY_POINTS');
   }
 
-  const client = tx ?? prisma;
+  const client = tx ?? db;
   const entry = await appendLoyaltyTransaction(client, customerId, {
     points,
     reason,
@@ -218,7 +227,7 @@ export async function redeemLoyaltyPoints(
     throw new Error('INVALID_LOYALTY_REDEMPTION');
   }
 
-  const client = tx ?? prisma;
+  const client = tx ?? db;
   const currentBalance = await resolveCurrentBalance(client, customerId);
 
   if (currentBalance < points) {
@@ -291,29 +300,32 @@ function generateCodeFromId(customerId) {
 }
 
 export async function getOrCreateReferralCode(customerId) {
-  const existing = await prisma.referralCode.findUnique({
+  const existing = await db.query.referralCode.findFirst({
     where: { customerId },
   });
   if (existing) return existing;
 
   let code = generateCodeFromId(customerId);
   let suffix = 0;
-  while (await prisma.referralCode.findUnique({ where: { code } })) {
+  while (await db.query.referralCode.findFirst({ where: { code } })) {
     suffix += 1;
     code = `${generateCodeFromId(customerId)}${suffix}`;
   }
 
-  return prisma.referralCode.create({
-    data: { customerId, code },
-  });
+  const [created] = await db
+    .insert(ReferralCode)
+    .values({ customerId, code })
+    .returning();
+  return created;
 }
 
 async function getReferralCodeByCode(code) {
   if (!code) return null;
-  return prisma.referralCode.findUnique({
+  const ref = await db.query.referralCode.findFirst({
     where: { code: normalizeReferralCode(code) },
-    include: { customer: { select: { id: true, email: true } } },
+    with: { customer: { columns: { id: true, email: true } } },
   });
+  return ref ?? null;
 }
 
 export async function trackReferral(referralCode, referredCustomerId) {
@@ -323,14 +335,11 @@ export async function trackReferral(referralCode, referredCustomerId) {
     throw new Error('SELF_REFERRAL_NOT_ALLOWED');
   }
 
-  return prisma.referral.upsert({
-    where: { referredCustomerId },
-    create: {
-      referralCodeId: ref.id,
-      referredCustomerId,
-    },
-    update: {},
-  });
+  await db
+    .insert(Referral)
+    .values({ referralCodeId: ref.id, referredCustomerId })
+    .onConflictDoNothing({ target: Referral.referredCustomerId });
+  return db.query.referral.findFirst({ where: { referredCustomerId } });
 }
 
 /**
@@ -355,16 +364,16 @@ export async function settleReferral(referralCode, customerId) {
 }
 
 async function processReferralReward(orderId, customerId) {
-  const referral = await prisma.referral.findUnique({
+  const referral = await db.query.referral.findFirst({
     where: { referredCustomerId: customerId },
-    include: { referralCode: true },
+    with: { referralCode: true },
   });
   if (!referral || referral.rewardGrantedAt) return;
 
   const config = await getLoyaltyConfig();
   if (!config.enabled || config.referralBonusPoints <= 0) return;
 
-  await prisma.$transaction(async (tx) => {
+  await db.transaction(async (tx) => {
     await earnLoyaltyPoints(
       referral.referralCode.customerId,
       {
@@ -375,13 +384,10 @@ async function processReferralReward(orderId, customerId) {
       },
       tx
     );
-    await tx.referral.update({
-      where: { id: referral.id },
-      data: {
-        firstOrderId: orderId,
-        rewardGrantedAt: new Date(),
-      },
-    });
+    await tx
+      .update(Referral)
+      .set({ firstOrderId: orderId, rewardGrantedAt: new Date() })
+      .where(eq(Referral.id, referral.id));
   });
 
   logger.info(
@@ -415,9 +421,9 @@ async function earnOrderLoyaltyPoints(orderId, customerId, totalCents) {
  */
 export function registerLoyaltySubscribers({ on }) {
   on('order.confirmed', async ({ orderId }) => {
-    const order = await prisma.order.findUnique({
+    const order = await db.query.order.findFirst({
       where: { id: orderId },
-      select: { id: true, customerId: true, totalCents: true },
+      columns: { id: true, customerId: true, totalCents: true },
     });
     if (!order?.customerId) return;
 

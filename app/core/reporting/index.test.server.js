@@ -4,77 +4,31 @@ import { beforeEach, describe, it } from 'node:test';
 
 import { expect } from 'remix/assert';
 
+import {
+  Cart,
+  Category,
+  CheckoutSession,
+  ExportRun,
+  InventoryLevel,
+  OrderLine,
+  ProductCategory,
+  Refund,
+  ScheduledExport,
+  Translation,
+  VariantPrice,
+} from '#/libs/db/schema/index.server.js';
+
+import { resetDatabase } from '#/test/helpers/db.js';
 import { expectEqual, match } from '#/test/helpers/expect.js';
-import { fn, mockModule, resetAllMocks } from '#/test/helpers/mock.js';
+import {
+  insertCustomer,
+  insertLocation,
+  insertOrder,
+  insertRow,
+  insertRows,
+  insertVariant,
+} from '#/test/helpers/rows.js';
 
-await mockModule('#/libs/prisma.server.js', {
-  default: {
-    order: {
-      aggregate: fn(),
-      count: fn(),
-      findMany: fn(),
-    },
-    refund: {
-      aggregate: fn(),
-    },
-    checkoutSession: {
-      count: fn(),
-    },
-    productVariant: {
-      count: fn(),
-      findMany: fn(),
-    },
-    orderLine: {
-      findMany: fn(),
-    },
-    translation: {
-      findMany: fn(),
-    },
-    customer: {
-      count: fn(),
-      findMany: fn(),
-    },
-    inventoryLevel: {
-      findMany: fn(),
-    },
-    location: {
-      findMany: fn(),
-    },
-    variantPrice: {
-      findMany: fn(),
-    },
-    scheduledExport: {
-      groupBy: fn(),
-      count: fn(),
-    },
-    exportRun: {
-      findMany: fn(),
-      count: fn(),
-      groupBy: fn(),
-    },
-  },
-});
-
-await mockModule(
-  '#/core/catalog/translations.server.js',
-  await (async (importOriginal) => {
-    const actual = await importOriginal();
-    return {
-      ...actual,
-      loadProductTitleMap: fn(
-        async () =>
-          new Map([
-            ['p1', 'Hat'],
-            ['p2', 'Cap'],
-          ])
-      ),
-    };
-  })(() => import('#/core/catalog/translations.server.js'))
-);
-
-const { default: prisma } = await import('#/libs/prisma.server.js');
-const { loadProductTitleMap } =
-  await import('#/core/catalog/translations.server.js');
 const {
   parseDateRange,
   parseReportParams,
@@ -90,10 +44,32 @@ const {
   getExportMetrics,
 } = await import('#/core/reporting/index.server.js');
 
-describe('reporting', () => {
-  beforeEach(() => {
-    resetAllMocks();
+const JANUARY = { startDate: '2026-01-01', endDate: '2026-01-31' };
+const IN_JANUARY = new Date('2026-01-15T12:00:00.000Z');
+const IN_FEBRUARY = new Date('2026-02-15T12:00:00.000Z');
+
+/**
+ * @param {Date} createdAt
+ * @param {string} [step]
+ */
+async function insertCheckout(createdAt, step = 'information') {
+  const cart = await insertRow(Cart, { token: crypto.randomUUID() });
+  return insertRow(CheckoutSession, { cartId: cart.id, step, createdAt });
+}
+
+/** @param {string} productId @param {string} title */
+function productTitle(productId, title) {
+  return insertRow(Translation, {
+    entityType: 'product',
+    entityId: productId,
+    locale: 'en',
+    field: 'title',
+    value: title,
   });
+}
+
+describe('reporting', () => {
+  beforeEach(resetDatabase);
 
   it('parseDateRange defaults to last 30 days', () => {
     const { start, end } = parseDateRange({});
@@ -126,63 +102,93 @@ describe('reporting', () => {
     });
   });
 
-  it('getOverviewMetrics computes AOV and conversion', async () => {
-    prisma.order.aggregate.mockResolvedValue({
-      _sum: {
-        totalCents: 10000,
-        taxCents: 800,
-        discountCents: 500,
-        subtotalCents: 9000,
-      },
-      _count: 4,
+  it('getOverviewMetrics computes AOV, refunds and conversion in range', async () => {
+    const paid = await insertOrder({
+      status: 'paid',
+      totalCents: 6000,
+      taxCents: 500,
+      discountCents: 300,
+      createdAt: IN_JANUARY,
     });
-    prisma.order.count.mockResolvedValue(5);
-    prisma.refund.aggregate.mockResolvedValue({
-      _sum: { amountCents: 1000 },
-      _count: 1,
+    await insertOrder({
+      status: 'fulfilled',
+      totalCents: 4000,
+      taxCents: 300,
+      discountCents: 200,
+      createdAt: IN_JANUARY,
     });
-    prisma.checkoutSession.count
-      .mockResolvedValueOnce(2)
-      .mockResolvedValueOnce(10);
-
-    const result = await getOverviewMetrics({
-      startDate: '2026-01-01',
-      endDate: '2026-01-31',
-    });
-
-    expect(result.revenueCents).toBe(10000);
-    expect(result.aovCents).toBe(2500);
-    expect(result.conversionRate).toBe(20);
-    expect(result.taxCents).toBe(800);
-    expect(result.discountCents).toBe(500);
-  });
-
-  it('getSalesOverTime buckets orders by date', async () => {
-    prisma.order.findMany.mockResolvedValue([
+    await insertOrder({ status: 'pending', createdAt: IN_JANUARY });
+    await insertOrder({ status: 'paid', createdAt: IN_FEBRUARY });
+    await insertRows(Refund, [
       {
-        createdAt: new Date('2026-01-10T12:00:00Z'),
-        totalCents: 2000,
-        taxCents: 100,
-        discountCents: 0,
+        orderId: paid.id,
+        amountCents: 1000,
+        status: 'completed',
+        createdAt: IN_JANUARY,
       },
       {
-        createdAt: new Date('2026-01-10T15:00:00Z'),
-        totalCents: 3000,
-        taxCents: 200,
-        discountCents: 50,
-      },
-      {
-        createdAt: new Date('2026-01-11T09:00:00Z'),
-        totalCents: 1000,
-        taxCents: 50,
-        discountCents: 0,
+        orderId: paid.id,
+        amountCents: 999,
+        status: 'pending',
+        createdAt: IN_JANUARY,
       },
     ]);
+    await insertCheckout(IN_JANUARY, 'complete');
+    for (let i = 0; i < 4; i += 1) await insertCheckout(IN_JANUARY);
+    await insertCheckout(IN_FEBRUARY, 'complete');
 
-    const buckets = await getSalesOverTime({
-      startDate: '2026-01-01',
-      endDate: '2026-01-31',
+    const result = await getOverviewMetrics(JANUARY);
+
+    expect(result).toMatchObject({
+      orderCount: 3,
+      paidOrders: 2,
+      revenueCents: 10000,
+      taxCents: 800,
+      discountCents: 500,
+      refundCents: 1000,
+      refundCount: 1,
+      aovCents: 5000,
+      completedCheckouts: 1,
+      startedCheckouts: 5,
+      conversionRate: 20,
     });
+  });
+
+  it('getOverviewMetrics answers zeros without data', async () => {
+    const result = await getOverviewMetrics(JANUARY);
+
+    expect(result).toMatchObject({
+      orderCount: 0,
+      paidOrders: 0,
+      revenueCents: 0,
+      refundCents: 0,
+      aovCents: 0,
+      conversionRate: 0,
+    });
+  });
+
+  it('getSalesOverTime buckets paid orders by date', async () => {
+    await insertOrder({
+      status: 'paid',
+      totalCents: 2000,
+      createdAt: new Date('2026-01-10T12:00:00Z'),
+    });
+    await insertOrder({
+      status: 'paid',
+      totalCents: 3000,
+      createdAt: new Date('2026-01-10T15:00:00Z'),
+    });
+    await insertOrder({
+      status: 'refunded',
+      totalCents: 1000,
+      createdAt: new Date('2026-01-11T09:00:00Z'),
+    });
+    await insertOrder({
+      status: 'cancelled',
+      createdAt: new Date('2026-01-11T09:00:00Z'),
+    });
+
+    const buckets = await getSalesOverTime(JANUARY);
 
     expect(buckets).toHaveLength(2);
     expect(buckets[0]).toMatchObject({
@@ -197,128 +203,151 @@ describe('reporting', () => {
     });
   });
 
-  it('getSalesByProduct aggregates line items', async () => {
-    prisma.orderLine.findMany.mockResolvedValue([
+  it('getSalesByProduct aggregates lines of paid orders', async () => {
+    const shirt = await insertVariant({ sku: 'TS-1' });
+    const hat = await insertVariant({ sku: 'H-1' });
+    const order = await insertOrder({ status: 'paid', createdAt: IN_JANUARY });
+    const pending = await insertOrder({
+      status: 'pending',
+      createdAt: IN_JANUARY,
+    });
+    /** @param {string} orderId @param {object} line */
+    const line = (orderId, values) =>
+      insertRow(OrderLine, { orderId, priceCents: 0, ...values });
+    await line(order.id, {
+      title: 'T-Shirt',
+      sku: 'TS-1',
+      variantId: shirt.id,
+      quantity: 2,
+      totalCents: 4000,
+    });
+    await line(order.id, {
+      title: 'T-Shirt',
+      sku: 'TS-1',
+      variantId: shirt.id,
+      quantity: 1,
+      totalCents: 2000,
+    });
+    await line(order.id, {
+      title: 'Hat',
+      sku: 'H-1',
+      variantId: hat.id,
+      quantity: 1,
+      totalCents: 1500,
+    });
+    await line(pending.id, {
+      title: 'Hat',
+      variantId: hat.id,
+      quantity: 9,
+      totalCents: 9000,
+    });
+
+    const rows = await getSalesByProduct({ ...JANUARY, limit: 10 });
+
+    expect(rows).toEqual([
       {
         title: 'T-Shirt',
         sku: 'TS-1',
-        variantId: 'v1',
-        quantity: 2,
-        totalCents: 4000,
-      },
-      {
-        title: 'T-Shirt',
-        sku: 'TS-1',
-        variantId: 'v1',
-        quantity: 1,
-        totalCents: 2000,
+        variantId: shirt.id,
+        quantity: 3,
+        revenueCents: 6000,
       },
       {
         title: 'Hat',
         sku: 'H-1',
-        variantId: 'v2',
+        variantId: hat.id,
         quantity: 1,
-        totalCents: 1500,
+        revenueCents: 1500,
       },
     ]);
-
-    const rows = await getSalesByProduct({ limit: 10 });
-
-    expect(rows[0]).toMatchObject({
-      title: 'T-Shirt',
-      quantity: 3,
-      revenueCents: 6000,
-    });
-    expect(rows[1]).toMatchObject({
-      title: 'Hat',
-      quantity: 1,
-      revenueCents: 1500,
-    });
   });
 
   it('getSalesByCategory splits revenue across categories and labels uncategorized', async () => {
-    prisma.orderLine.findMany.mockResolvedValue([
+    const [shirts, sale] = await insertRows(Category, [{}, {}]);
+    await insertRows(Translation, [
       {
-        totalCents: 3000,
-        variant: {
-          product: {
-            categories: [
-              { category: { id: 'c1' } },
-              { category: { id: 'c2' } },
-            ],
-          },
-        },
+        entityType: 'category',
+        entityId: shirts.id,
+        locale: 'en',
+        field: 'title',
+        value: 'Shirts',
       },
       {
-        totalCents: 1000,
-        variant: {
-          product: {
-            categories: [],
-          },
-        },
+        entityType: 'category',
+        entityId: sale.id,
+        locale: 'en',
+        field: 'title',
+        value: 'Sale',
       },
     ]);
-    prisma.translation.findMany.mockResolvedValue([
-      { entityId: 'c1', value: 'Shirts' },
-      { entityId: 'c2', value: 'Sale' },
+    const shirt = await insertVariant();
+    await insertRows(ProductCategory, [
+      { productId: shirt.productId, categoryId: shirts.id },
+      { productId: shirt.productId, categoryId: sale.id },
+    ]);
+    const plain = await insertVariant();
+    const order = await insertOrder({ status: 'paid', createdAt: IN_JANUARY });
+    await insertRows(OrderLine, [
+      {
+        orderId: order.id,
+        variantId: shirt.id,
+        title: 'Shirt',
+        quantity: 1,
+        priceCents: 3000,
+        totalCents: 3000,
+      },
+      {
+        orderId: order.id,
+        variantId: plain.id,
+        title: 'Plain',
+        quantity: 1,
+        priceCents: 1000,
+        totalCents: 1000,
+      },
+      {
+        orderId: order.id,
+        title: 'Custom',
+        quantity: 1,
+        priceCents: 500,
+        totalCents: 500,
+      },
     ]);
 
-    const rows = await getSalesByCategory({ limit: 10, locale: 'en' });
+    const rows = await getSalesByCategory({
+      ...JANUARY,
+      limit: 10,
+      locale: 'en',
+    });
 
     expectEqual(
       rows,
       match.arrayContaining([
-        match.objectContaining({
-          categoryId: 'c1',
-          title: 'Shirts',
-          revenueCents: 1500,
-        }),
-        match.objectContaining({
-          categoryId: 'c2',
-          title: 'Sale',
-          revenueCents: 1500,
-        }),
-        match.objectContaining({
+        { categoryId: shirts.id, title: 'Shirts', revenueCents: 1500 },
+        { categoryId: sale.id, title: 'Sale', revenueCents: 1500 },
+        {
           categoryId: 'uncategorized',
           title: 'Uncategorized',
           revenueCents: 1000,
-        }),
+        },
       ])
     );
+    expect(rows).toHaveLength(3);
   });
 
   it('getDashboardReport composes all sections', async () => {
-    prisma.order.aggregate.mockResolvedValue({
-      _sum: {
-        totalCents: 1000,
-        taxCents: 100,
-        discountCents: 0,
-        subtotalCents: 900,
-      },
-      _count: 1,
+    await insertOrder({
+      status: 'paid',
+      totalCents: 1000,
+      createdAt: IN_JANUARY,
     });
-    prisma.order.count.mockResolvedValue(1);
-    prisma.refund.aggregate.mockResolvedValue({
-      _sum: { amountCents: 0 },
-      _count: 0,
-    });
-    prisma.checkoutSession.count
-      .mockResolvedValueOnce(1) // overview completed
-      .mockResolvedValueOnce(1) // overview started
-      .mockResolvedValueOnce(0); // ops abandoned
-    prisma.order.findMany.mockResolvedValue([]);
-    prisma.orderLine.findMany.mockResolvedValue([]);
-    prisma.productVariant.count.mockResolvedValue(0);
-    prisma.productVariant.findMany.mockResolvedValue([]);
 
-    const report = await getDashboardReport({
-      startDate: '2026-01-01',
-      endDate: '2026-01-31',
-    });
+    const report = await getDashboardReport(JANUARY);
 
     expectEqual(report, {
       overview: match.objectContaining({ revenueCents: 1000 }),
-      salesOverTime: [],
+      salesOverTime: [
+        match.objectContaining({ date: '2026-01-15', revenueCents: 1000 }),
+      ],
       salesByProduct: [],
       salesByCategory: [],
       ops: match.objectContaining({
@@ -329,146 +358,96 @@ describe('reporting', () => {
   });
 
   it('getOpsMetrics ranges abandoned/recent and snapshots low stock', async () => {
-    prisma.checkoutSession.count.mockResolvedValue(4);
-    prisma.order.findMany.mockResolvedValue([
+    for (let i = 0; i < 4; i += 1) await insertCheckout(IN_JANUARY);
+    await insertCheckout(IN_JANUARY, 'complete');
+    await insertCheckout(IN_FEBRUARY);
+    const customer = await insertCustomer({ email: 'buyer@example.com' });
+    const order = await insertOrder({
+      orderNumber: '1001',
+      status: 'paid',
+      totalCents: 2500,
+      customerId: customer.id,
+      createdAt: IN_JANUARY,
+    });
+    await insertOrder({ createdAt: IN_FEBRUARY });
+    const low = await insertVariant({
+      sku: 'SKU-1',
+      inventoryTracked: true,
+      inventoryCount: 1,
+    });
+    await productTitle(low.productId, 'Hat');
+    await insertVariant({
+      sku: 'SKU-2',
+      inventoryTracked: true,
+      inventoryCount: 3,
+    });
+    await insertVariant({ inventoryTracked: true, inventoryCount: 5 });
+    await insertVariant({ inventoryTracked: false, inventoryCount: 0 });
+
+    const ops = await getOpsMetrics({ ...JANUARY, limit: 1 });
+
+    expect(ops.abandonedCheckouts).toBe(4);
+    expectEqual(ops.recentOrders, [
       {
-        id: 'ord_1',
-        orderNumber: 1001,
+        id: order.id,
+        orderNumber: '1001',
         email: 'buyer@example.com',
         status: 'paid',
         totalCents: 2500,
         currency: 'USD',
-        createdAt: new Date('2026-01-15T12:00:00.000Z'),
+        createdAt: '2026-01-15T12:00:00.000Z',
         customer: { email: 'buyer@example.com' },
       },
     ]);
-    prisma.productVariant.count.mockResolvedValue(2);
-    prisma.productVariant.findMany.mockResolvedValue([
-      {
-        id: 'var_1',
-        sku: 'SKU-1',
-        inventoryCount: 1,
-        productId: 'p1',
-      },
-    ]);
-
-    const ops = await getOpsMetrics({
-      startDate: '2026-01-01',
-      endDate: '2026-01-31',
-      limit: 10,
-    });
-
-    expect(ops.abandonedCheckouts).toBe(4);
-    expectEqual(ops.recentOrders, [
-      match.objectContaining({
-        id: 'ord_1',
-        createdAt: '2026-01-15T12:00:00.000Z',
-      }),
-    ]);
-    expectEqual(ops.lowStock, {
+    expect(ops.lowStock).toEqual({
       threshold: 5,
       count: 2,
-      variants: [
-        match.objectContaining({
-          id: 'var_1',
-          sku: 'SKU-1',
-          inventoryCount: 1,
-          title: 'Hat',
-        }),
-      ],
+      variants: [{ id: low.id, sku: 'SKU-1', inventoryCount: 1, title: 'Hat' }],
     });
     expect(ops.range.start).toBe('2026-01-01T00:00:00.000Z');
     expect(ops.range.end).toBe('2026-01-31T23:59:59.999Z');
     expect(typeof ops.asOf).toBe('string');
-
-    const abandonedWhere =
-      prisma.checkoutSession.count.mock.calls[0].arguments[0].where;
-    expect(abandonedWhere.step).toEqual({ not: 'complete' });
-    expect(abandonedWhere.createdAt.gte.toISOString()).toBe(
-      '2026-01-01T00:00:00.000Z'
-    );
-    expect(abandonedWhere.createdAt.lte.toISOString()).toBe(
-      '2026-01-31T23:59:59.999Z'
-    );
-    expect(abandonedWhere.createdAt.lt).toBeInstanceOf(Date);
-
-    const recentArgs = prisma.order.findMany.mock.calls[0].arguments[0];
-    expect(recentArgs.take).toBe(10);
-    expectEqual(recentArgs.where.createdAt, {
-      gte: match.any(Date),
-      lte: match.any(Date),
-    });
-
-    const lowStockWhere =
-      prisma.productVariant.count.mock.calls[0].arguments[0].where;
-    expect(lowStockWhere).toEqual({
-      inventoryTracked: true,
-      inventoryCount: { lt: 5 },
-    });
-    expect(prisma.productVariant.findMany.mock.calls[0].arguments[0]).toEqual(
-      expect.objectContaining({
-        where: lowStockWhere,
-        select: {
-          id: true,
-          sku: true,
-          inventoryCount: true,
-          productId: true,
-        },
-      })
-    );
-    expect(loadProductTitleMap).toHaveBeenCalledWith(['p1'], undefined);
   });
 
   it('getCustomerMetrics splits new vs returning and ranks top spenders', async () => {
-    prisma.customer.count.mockResolvedValue(3);
-    prisma.order.findMany
-      // all-time paid: c1×2, c2×2, c3×1 → returning candidates {c1,c2}
-      .mockResolvedValueOnce([
-        { customerId: 'c1' },
-        { customerId: 'c1' },
-        { customerId: 'c2' },
-        { customerId: 'c2' },
-        { customerId: 'c3' },
-      ])
-      // in-range paid: c1 once (signup before range), c2 twice (signup in range)
-      .mockResolvedValueOnce([
-        {
-          customerId: 'c1',
-          totalCents: 5000,
-          customer: {
-            id: 'c1',
-            email: 'a@example.com',
-            name: 'A',
-            createdAt: new Date('2025-06-01T00:00:00.000Z'),
-          },
-        },
-        {
-          customerId: 'c2',
-          totalCents: 3000,
-          customer: {
-            id: 'c2',
-            email: 'b@example.com',
-            name: 'B',
-            createdAt: new Date('2026-01-15T00:00:00.000Z'),
-          },
-        },
-        {
-          customerId: 'c2',
-          totalCents: 2000,
-          customer: {
-            id: 'c2',
-            email: 'b@example.com',
-            name: 'B',
-            createdAt: new Date('2026-01-15T00:00:00.000Z'),
-          },
-        },
-      ]);
-
-    const result = await getCustomerMetrics({
-      startDate: '2026-01-01',
-      endDate: '2026-01-31',
-      limit: 10,
+    const before = new Date('2025-06-01T00:00:00.000Z');
+    const c1 = await insertCustomer({
+      email: 'a@example.com',
+      name: 'A',
+      createdAt: before,
     });
+    const c2 = await insertCustomer({
+      email: 'b@example.com',
+      name: 'B',
+      createdAt: IN_JANUARY,
+    });
+    const c3 = await insertCustomer({ createdAt: before });
+    await insertCustomer({ createdAt: IN_JANUARY });
+    await insertCustomer({ createdAt: IN_JANUARY });
+    // all-time paid: c1×2, c2×2, c3×1 → returning candidates {c1, c2}
+    await insertOrder({ customerId: c1.id, status: 'paid', createdAt: before });
+    await insertOrder({
+      customerId: c1.id,
+      status: 'paid',
+      totalCents: 5000,
+      createdAt: IN_JANUARY,
+    });
+    await insertOrder({
+      customerId: c2.id,
+      status: 'paid',
+      totalCents: 3000,
+      createdAt: IN_JANUARY,
+    });
+    await insertOrder({
+      customerId: c2.id,
+      status: 'fulfilled',
+      totalCents: 2000,
+      createdAt: IN_JANUARY,
+    });
+    await insertOrder({ customerId: c3.id, status: 'paid', createdAt: before });
+    await insertOrder({ status: 'paid', createdAt: IN_JANUARY });
+
+    const result = await getCustomerMetrics({ ...JANUARY, limit: 10 });
 
     expect(result.newCustomers).toBe(3);
     expect(result.returningCustomers).toBe(2);
@@ -476,139 +455,166 @@ describe('reporting', () => {
       new: { orders: 2, revenueCents: 5000 },
       returning: { orders: 1, revenueCents: 5000 },
     });
-    expect(result.topCustomers[0]).toEqual(
-      expect.objectContaining({
-        customerId: 'c2',
+    expect(result.topCustomers).toEqual([
+      {
+        customerId: c2.id,
         email: 'b@example.com',
+        name: 'B',
         revenueCents: 5000,
         orderCount: 2,
-      })
-    );
+      },
+      {
+        customerId: c1.id,
+        email: 'a@example.com',
+        name: 'A',
+        revenueCents: 5000,
+        orderCount: 1,
+      },
+    ]);
     expect(result.range.start).toBe('2026-01-01T00:00:00.000Z');
   });
 
   it('getInventoryMetrics snapshots stock, value, and by-location', async () => {
-    prisma.productVariant.findMany.mockResolvedValue([
-      {
-        id: 'v1',
-        sku: 'SKU-1',
-        inventoryCount: 2,
-        productId: 'p1',
-      },
-      {
-        id: 'v2',
-        sku: 'SKU-2',
-        inventoryCount: 0,
-        productId: 'p2',
-      },
+    const v1 = await insertVariant({
+      sku: 'SKU-1',
+      inventoryTracked: true,
+      inventoryCount: 2,
+    });
+    await productTitle(v1.productId, 'Hat');
+    const v2 = await insertVariant({
+      sku: 'SKU-2',
+      inventoryTracked: true,
+      inventoryCount: 0,
+    });
+    await insertRows(VariantPrice, [
+      { variantId: v1.id, currency: 'USD', priceCents: 1000 },
+      { variantId: v1.id, currency: 'EUR', priceCents: 9999 },
+      { variantId: v2.id, currency: 'USD', priceCents: 500 },
     ]);
-    prisma.variantPrice.findMany.mockResolvedValue([
-      { variantId: 'v1', priceCents: 1000 },
-      { variantId: 'v2', priceCents: 500 },
-    ]);
-    prisma.inventoryLevel.findMany.mockResolvedValue([
-      { locationId: 'loc1', variantId: 'v1', quantity: 2 },
-      { locationId: 'loc1', variantId: 'v2', quantity: 0 },
-    ]);
-    prisma.location.findMany.mockResolvedValue([
-      { id: 'loc1', name: 'Warehouse', code: 'WH' },
+    const warehouse = await insertLocation({ name: 'Warehouse', code: 'WH' });
+    const closed = await insertLocation({ active: false });
+    await insertRows(InventoryLevel, [
+      { locationId: warehouse.id, variantId: v1.id, quantity: 2 },
+      { locationId: warehouse.id, variantId: v2.id, quantity: 0 },
+      { locationId: closed.id, variantId: v1.id, quantity: 7 },
     ]);
 
-    const inv = await getInventoryMetrics({ currency: 'USD', limit: 10 });
+    const inv = await getInventoryMetrics({
+      currency: 'USD',
+      limit: 10,
+      locale: 'en',
+    });
+
     expectEqual(inv.asOf, match.any(String));
-    expect(inv.lowStock.count).toBe(1);
+    expect(inv.lowStock).toEqual({
+      count: 1,
+      variants: [{ id: v1.id, sku: 'SKU-1', inventoryCount: 2, title: 'Hat' }],
+    });
     expect(inv.outOfStock.count).toBe(1);
     expect(inv.stockValueCents).toBe(2000);
-    expect(inv.byLocation[0]).toEqual(
-      expect.objectContaining({
-        locationId: 'loc1',
+    expect(inv.byLocation).toEqual([
+      {
+        locationId: warehouse.id,
         name: 'Warehouse',
+        code: 'WH',
         units: 2,
-      })
-    );
+        stockValueCents: 2000,
+      },
+    ]);
   });
 
   it('getExportMetrics returns schedules, recent runs, and failure rate', async () => {
-    prisma.scheduledExport.groupBy.mockResolvedValue([
-      { exportType: 'orders', schedule: 'weekly', _count: { _all: 2 } },
+    const schedule = { label: 'Weekly', exportType: 'orders' };
+    const [scheduled] = await insertRows(ScheduledExport, [
+      { ...schedule, schedule: 'weekly' },
+      { ...schedule, schedule: 'weekly' },
+      { ...schedule, schedule: 'daily' },
     ]);
-    prisma.exportRun.findMany.mockResolvedValue([
+    const runs = [];
+    for (let i = 0; i < 8; i += 1) {
+      runs.push({
+        exportType: 'orders',
+        status: 'completed',
+        createdAt: new Date(`2026-01-0${i + 1}T00:00:00.000Z`),
+      });
+    }
+    await insertRows(ExportRun, [
+      ...runs,
       {
-        id: 'run1',
-        scheduledExportId: 'se1',
         exportType: 'orders',
         status: 'failed',
-        rowCount: null,
+        createdAt: new Date('2026-01-09T00:00:00.000Z'),
+      },
+      {
+        scheduledExportId: scheduled.id,
+        exportType: 'orders',
+        status: 'failed',
         error: 'boom',
+        fileContent: 'x',
         createdAt: new Date('2026-01-10T00:00:00.000Z'),
         completedAt: new Date('2026-01-10T00:01:00.000Z'),
-        fileContent: 'x',
+      },
+      {
+        exportType: 'orders',
+        status: 'failed',
+        createdAt: IN_FEBRUARY,
       },
     ]);
-    prisma.exportRun.count
-      .mockResolvedValueOnce(10) // total in range
-      .mockResolvedValueOnce(2); // failed in range
 
-    const result = await getExportMetrics({
-      startDate: '2026-01-01',
-      endDate: '2026-01-31',
-      limit: 5,
-    });
+    const result = await getExportMetrics({ ...JANUARY, limit: 1 });
 
-    expectEqual(result.schedules, [
-      match.objectContaining({
-        exportType: 'orders',
-        schedule: 'weekly',
-        count: 2,
-      }),
+    expect(result.schedules).toEqual([
+      { exportType: 'orders', schedule: 'daily', count: 1 },
+      { exportType: 'orders', schedule: 'weekly', count: 2 },
     ]);
-    expect(result.recentRuns[0]).toEqual(
-      expect.objectContaining({
-        id: 'run1',
-        status: 'failed',
-        error: 'boom',
-        hasFileContent: true,
-      })
-    );
-    expect(result.recentRuns[0].fileContent).toBeUndefined();
-    expect(result.failureRate).toEqual({
-      total: 10,
-      failed: 2,
-      rate: 20,
+    expect(result.recentRuns).toHaveLength(1);
+    expectEqual(result.recentRuns[0], {
+      id: match.any(String),
+      scheduledExportId: null,
+      exportType: 'orders',
+      status: 'failed',
+      rowCount: 0,
+      error: null,
+      createdAt: IN_FEBRUARY.toISOString(),
+      completedAt: null,
+      hasFileContent: false,
     });
+    expect(result.failureRate).toEqual({ total: 10, failed: 2, rate: 20 });
   });
 
   it('loadAdminDashboardData returns KPI payload', async () => {
-    prisma.order.count.mockResolvedValue(12);
-    prisma.order.aggregate.mockResolvedValue({ _sum: { totalCents: 45000 } });
-    prisma.checkoutSession.count.mockResolvedValue(3);
-    prisma.productVariant.count.mockResolvedValue(2);
-    prisma.order.findMany.mockResolvedValue([
-      {
-        id: 'ord_1',
-        orderNumber: 1001,
-        email: 'buyer@example.com',
-        status: 'paid',
-        totalCents: 2500,
-        currency: 'USD',
-        createdAt: new Date('2026-01-15T12:00:00.000Z'),
-        customer: { email: 'buyer@example.com' },
-      },
-    ]);
+    const customer = await insertCustomer({ email: 'buyer@example.com' });
+    const latest = await insertOrder({
+      orderNumber: '1001',
+      status: 'paid',
+      totalCents: 2500,
+      customerId: customer.id,
+      createdAt: IN_FEBRUARY,
+    });
+    await insertOrder({ totalCents: 42500, createdAt: IN_JANUARY });
+    const hoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    for (let i = 0; i < 3; i += 1) await insertCheckout(hoursAgo);
+    await insertCheckout(new Date());
+    await insertCheckout(hoursAgo, 'complete');
+    await insertVariant({ inventoryTracked: true, inventoryCount: 4 });
+    await insertVariant({ inventoryTracked: true, inventoryCount: 0 });
+    await insertVariant({ inventoryTracked: true, inventoryCount: 5 });
 
     const data = await loadAdminDashboardData();
 
     expectEqual(data, {
-      totalOrders: 12,
+      totalOrders: 2,
       totalRevenueCents: 45000,
       abandonedCheckouts: 3,
       lowStockCount: 2,
       recentOrders: [
         match.objectContaining({
-          id: 'ord_1',
-          orderNumber: 1001,
-          createdAt: '2026-01-15T12:00:00.000Z',
+          id: latest.id,
+          orderNumber: '1001',
+          createdAt: IN_FEBRUARY.toISOString(),
+          customer: { email: 'buyer@example.com' },
         }),
+        match.objectContaining({ customer: null }),
       ],
     });
   });

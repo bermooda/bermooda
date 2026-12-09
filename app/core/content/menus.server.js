@@ -1,7 +1,10 @@
 // app/core/content/menus.server.js
 // Navigation menu parse/serialize helpers and CRUD.
 
-import prisma from '#/libs/prisma.server.js';
+import { eq } from 'drizzle-orm';
+
+import db from '#/libs/db/index.server.js';
+import { Menu, MenuItem } from '#/libs/db/schema/index.server.js';
 import { getTranslations } from '#/core/catalog/index.server.js';
 import {
   loadCategoryTitleMap,
@@ -93,7 +96,7 @@ async function resolveMenuItemLabel(item, locale) {
  */
 async function resolveMenuItemUrl(item, { locale = 'en' } = {}) {
   if (item.pageId) {
-    const slugRow = await prisma.slug.findFirst({
+    const slugRow = await db.query.slug.findFirst({
       where: {
         entityType: 'page',
         entityId: item.pageId,
@@ -105,7 +108,7 @@ async function resolveMenuItemUrl(item, { locale = 'en' } = {}) {
   }
 
   if (item.categoryId) {
-    const slugRow = await prisma.slug.findFirst({
+    const slugRow = await db.query.slug.findFirst({
       where: {
         entityType: 'category',
         entityId: item.categoryId,
@@ -164,9 +167,11 @@ function throwMenuNotFound(handle) {
  * @returns {Promise<object[]>}
  */
 export async function listMenus() {
-  const menus = await prisma.menu.findMany({
+  const menus = await db.query.menu.findMany({
     orderBy: { handle: 'asc' },
-    include: { _count: { select: { items: true } } },
+    extras: {
+      itemCount: (menu) => db.$count(MenuItem, eq(MenuItem.menuId, menu.id)),
+    },
   });
   return menus.map((menu) => serializeMenu(menu));
 }
@@ -176,9 +181,9 @@ export async function listMenus() {
  * @param {{ locale?: string }} [options]
  */
 export async function getMenuByHandle(handle, { locale = 'en' } = {}) {
-  const menu = await prisma.menu.findUnique({
+  const menu = await db.query.menu.findFirst({
     where: { handle },
-    include: { items: true },
+    with: { items: true },
   });
   if (!menu) return null;
 
@@ -202,26 +207,27 @@ export async function getMenuOrThrow(handle) {
  * @param {{ title?: string, items?: object[] }} [options]
  */
 export async function upsertMenu(handle, { title, items = [] } = {}) {
-  const menu = await prisma.menu.upsert({
-    where: { handle },
-    create: { handle, title: title ?? handle },
-    update: { title: title ?? handle },
-  });
+  const [menu] = await db
+    .insert(Menu)
+    .values({ handle, title: title ?? handle })
+    .onConflictDoUpdate({
+      target: Menu.handle,
+      set: { title: title ?? handle },
+    })
+    .returning();
 
-  await prisma.menuItem.deleteMany({ where: { menuId: menu.id } });
+  await db.delete(MenuItem).where(eq(MenuItem.menuId, menu.id));
 
   for (const item of items) {
-    await prisma.menuItem.create({
-      data: {
-        menuId: menu.id,
-        parentId: item.parentId ?? null,
-        label: item.label ?? '',
-        url: item.url ?? null,
-        pageId: item.pageId ?? null,
-        categoryId: item.categoryId ?? null,
-        position: item.position ?? 0,
-        openInNew: item.openInNew ?? false,
-      },
+    await db.insert(MenuItem).values({
+      menuId: menu.id,
+      parentId: item.parentId ?? null,
+      label: item.label ?? '',
+      url: item.url ?? null,
+      pageId: item.pageId ?? null,
+      categoryId: item.categoryId ?? null,
+      position: item.position ?? 0,
+      openInNew: item.openInNew ?? false,
     });
   }
 
@@ -232,11 +238,11 @@ export async function upsertMenu(handle, { title, items = [] } = {}) {
  * @param {string} handle
  */
 export async function getMenuForAdmin(handle) {
-  const menu = await prisma.menu.findUnique({
+  const menu = await db.query.menu.findFirst({
     where: { handle },
-    include: { items: { orderBy: { position: 'asc' } } },
+    with: { items: { orderBy: { position: 'asc' } } },
   });
-  return menu;
+  return menu ?? null;
 }
 
 /**
@@ -249,11 +255,11 @@ export async function loadMenuEditorData(handle, { locale = 'en' } = {}) {
   const [menus, menu, pages, categories] = await Promise.all([
     listMenus(),
     getMenuForAdmin(handle),
-    prisma.page.findMany({
+    db.query.page.findMany({
       where: { status: 'published' },
       orderBy: { position: 'asc' },
     }),
-    prisma.category.findMany({ orderBy: { position: 'asc' } }),
+    db.query.category.findMany({ orderBy: { position: 'asc' } }),
   ]);
 
   const pageIds = pages.map((page) => page.id);

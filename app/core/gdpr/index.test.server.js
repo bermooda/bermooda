@@ -4,33 +4,17 @@ import { beforeEach, describe, it } from 'node:test';
 
 import { expect } from 'remix/assert';
 
-import { expectCalledWith, match } from '#/test/helpers/expect.js';
-import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+import {
+  Address,
+  Cart,
+  CustomerAccount,
+  CustomerSession,
+  CustomerTwoFactor,
+} from '#/libs/db/schema/index.server.js';
 
-const mockTx = {
-  customerSession: { deleteMany: fn() },
-  customerAccount: { deleteMany: fn() },
-  customerTwoFactor: { deleteMany: fn() },
-  address: { deleteMany: fn() },
-  cart: { updateMany: fn() },
-  order: { update: fn() },
-  customer: { update: fn() },
-};
+import { db, resetDatabase } from '#/test/helpers/db.js';
+import { insertCustomer, insertOrder, insertRow } from '#/test/helpers/rows.js';
 
-await mockModule('#/libs/prisma.server.js', {
-  default: {
-    customer: {
-      findUnique: fn(),
-      update: fn(),
-    },
-    order: {
-      findMany: fn(),
-    },
-    $transaction: fn(async (fn) => fn(mockTx)),
-  },
-});
-
-const { default: prisma } = await import('#/libs/prisma.server.js');
 const {
   DEFAULT_CONSENT,
   parseConsent,
@@ -46,9 +30,7 @@ const {
 } = await import('#/core/gdpr/index.server.js');
 
 describe('gdpr', () => {
-  beforeEach(() => {
-    clearAllMocks();
-  });
+  beforeEach(resetDatabase);
 
   it('parseConsent returns defaults when empty', () => {
     expect(parseConsent(null)).toEqual(DEFAULT_CONSENT);
@@ -90,105 +72,134 @@ describe('gdpr', () => {
   });
 
   it('getCustomerConsentSummary returns parsed consent', async () => {
-    prisma.customer.findUnique.mockResolvedValue({
-      id: 'c1',
+    const customer = await insertCustomer({
       consentJson: '{"analytics":true}',
-      erasedAt: null,
     });
 
-    const summary = await getCustomerConsentSummary('c1');
+    const summary = await getCustomerConsentSummary(customer.id);
 
-    expect(summary.customerId).toBe('c1');
+    expect(summary.customerId).toBe(customer.id);
     expect(summary.consent.analytics).toBe(true);
     expect(summary.erasedAt).toBeNull();
   });
 
   it('getCustomerConsentSummary throws when customer missing', async () => {
-    prisma.customer.findUnique.mockResolvedValue(null);
-
     await expect(getCustomerConsentSummary('missing')).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
   });
 
   it('exportCustomerData bundles customer records', async () => {
-    prisma.customer.findUnique.mockResolvedValue({
-      id: 'c1',
+    const customer = await insertCustomer({
       email: 'user@test.com',
       name: 'User',
-      phone: null,
-      preferredLocale: 'en',
-      emailVerified: true,
       consentJson: '{"analytics":true}',
-      createdAt: new Date('2026-01-01'),
-      erasedAt: null,
-      addresses: [],
-      orders: [],
-      carts: [],
-      sessions: [],
     });
+    await insertOrder({ customerId: customer.id });
+    await insertRow(Cart, { token: 'cart-1', customerId: customer.id });
 
-    const data = await exportCustomerData('c1');
+    const data = await exportCustomerData(customer.id);
 
     expect(data.customer.email).toBe('user@test.com');
     expect(data.customer.consent.analytics).toBe(true);
     expect(data.exportedAt).toBeTruthy();
+    expect(JSON.stringify(data)).toContain('cart-1');
+    await expect(exportCustomerData('missing')).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
   });
 
-  it('eraseCustomer anonymizes PII and preserves orders', async () => {
-    prisma.customer.findUnique.mockResolvedValue({
-      id: 'cust-abc12345',
-      erasedAt: null,
+  it('eraseCustomer anonymizes PII, drops sign-in data and preserves orders', async () => {
+    const customer = await insertCustomer({
+      email: 'jane@example.com',
+      name: 'Jane',
+      phone: '+1555',
     });
-    prisma.order.findMany.mockResolvedValue([
-      {
-        id: 'o1',
-        shippingAddressJson: JSON.stringify({
-          firstName: 'Jane',
-          line1: '123 Main',
-          country: 'US',
-        }),
-        billingAddressJson: null,
-      },
-    ]);
+    const customerId = customer.id;
+    await insertRow(CustomerSession, {
+      customerId,
+      token: 'session-token',
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+    await insertRow(CustomerAccount, {
+      customerId,
+      accountId: customerId,
+      providerId: 'credential',
+    });
+    await insertRow(CustomerTwoFactor, {
+      customerId,
+      secret: 's',
+      backupCodes: '[]',
+    });
+    await insertRow(Address, {
+      customerId,
+      firstName: 'Jane',
+      lastName: 'Doe',
+      line1: '123 Main',
+      city: 'Springfield',
+      country: 'US',
+    });
+    const cart = await insertRow(Cart, { token: 'cart-1', customerId });
+    const order = await insertOrder({
+      customerId,
+      email: 'jane@example.com',
+      shippingAddressJson: JSON.stringify({
+        firstName: 'Jane',
+        line1: '123 Main',
+        country: 'US',
+      }),
+    });
 
-    const result = await eraseCustomer('cust-abc12345');
+    const result = await eraseCustomer(customerId);
 
     expect(result.anonymizedEmail).toContain('@anonymized.invalid');
-    expect(mockTx.customerSession.deleteMany).toHaveBeenCalled();
-    expect(mockTx.address.deleteMany).toHaveBeenCalled();
-    expectCalledWith(mockTx.order.update, {
-      where: { id: 'o1' },
-      data: match.objectContaining({
-        email: result.anonymizedEmail,
-        shippingAddressJson: match.stringContaining('Anonymized'),
-      }),
+    for (const table of [
+      CustomerSession,
+      CustomerAccount,
+      CustomerTwoFactor,
+      Address,
+    ]) {
+      expect(await db.$count(table)).toBe(0);
+    }
+    const erasedCart = await db.query.cart.findFirst({
+      where: { id: cart.id },
     });
-    expectCalledWith(mockTx.customer.update, {
-      where: { id: 'cust-abc12345' },
-      data: match.objectContaining({
-        email: result.anonymizedEmail,
-        name: null,
-        erasedAt: match.any(Date),
-      }),
+    expect(erasedCart?.customerId).toBeNull();
+    const erasedOrder = await db.query.order.findFirst({
+      where: { id: order.id },
+    });
+    expect(erasedOrder?.customerId).toBe(customerId);
+    expect(erasedOrder?.email).toBe(result.anonymizedEmail);
+    expect(erasedOrder?.shippingAddressJson).toContain('Anonymized');
+    expect(erasedOrder?.shippingAddressJson).not.toContain('123 Main');
+    const erased = await db.query.customer.findFirst({
+      where: { id: customerId },
+    });
+    expect(erased).toMatchObject({
+      email: result.anonymizedEmail,
+      name: null,
+      phone: null,
+    });
+    expect(erased?.erasedAt).toBeInstanceOf(Date);
+
+    await expect(eraseCustomer(customerId)).rejects.toMatchObject({
+      code: 'ALREADY_ERASED',
     });
   });
 
   it('updateCustomerConsent merges preferences', async () => {
-    prisma.customer.findUnique.mockResolvedValue({
-      consentJson: '{"analytics":false,"marketing":false}',
+    const customer = await insertCustomer({
+      consentJson: '{"analytics":false,"marketing":true}',
     });
-    prisma.customer.update.mockResolvedValue({});
 
-    const next = await updateCustomerConsent('c1', { analytics: true });
+    const next = await updateCustomerConsent(customer.id, { analytics: true });
 
-    expect(next.analytics).toBe(true);
-    expect(prisma.customer.update).toHaveBeenCalled();
+    expect(next).toMatchObject({ analytics: true, marketing: true });
+    const summary = await getCustomerConsentSummary(customer.id);
+    expect(summary.consent).toMatchObject({ analytics: true, marketing: true });
   });
 
   it('updateCustomerConsent throws when customer missing', async () => {
-    prisma.customer.findUnique.mockResolvedValue(null);
-
     await expect(
       updateCustomerConsent('missing', { analytics: true })
     ).rejects.toMatchObject({ code: 'NOT_FOUND' });

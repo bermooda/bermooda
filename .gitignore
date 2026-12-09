@@ -20,17 +20,14 @@
 .env
 bermooda.config.js
 .bermooda/bootstrap-api-key
-/prisma/dev.db
-/prisma/dev.db-journal
-/prisma/queue.db
-/prisma/queue.db-shm
-/prisma/queue.db-wal
-/prisma/e2e-smoke.db
+/db/dev.db
+/db/dev.db-shm
+/db/dev.db-wal
+/db/queue*.db*
+/db/e2e-smoke.db
 # Written to the repo root by queue-backed tests
 /queue.db
 /queue.db-shm
 /queue.db-wal
 
-# Prisma client (created by `npm run prisma:generate`)
-/app/generated/prisma/
 /artifacts/

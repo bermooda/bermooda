@@ -4,25 +4,26 @@ import { beforeEach, describe, it } from 'node:test';
 
 import { expect } from 'remix/assert';
 
+import {
+  Cart,
+  CartLine,
+  CheckoutSession,
+  SalesChannel,
+} from '#/libs/db/schema/index.server.js';
+
+import { db, resetDatabase } from '#/test/helpers/db.js';
 import { expectCalledWith, match } from '#/test/helpers/expect.js';
 import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+import {
+  insertCustomer,
+  insertRow,
+  insertVariant,
+} from '#/test/helpers/rows.js';
 
 // ---------------------------------------------------------------------------
 // Mocks — must be hoisted before imports
 // ---------------------------------------------------------------------------
 
-await mockModule('#/libs/prisma.server.js', {
-  default: {
-    cart: {
-      findUnique: fn(),
-    },
-    checkoutSession: {
-      create: fn(),
-      findUnique: fn(),
-      update: fn(),
-    },
-  },
-});
 await mockModule('#/core/pricing/index.server.js', {
   applyPriceListToCartLines: fn(),
   resolveCustomerGroupIds: fn(),
@@ -50,7 +51,6 @@ await mockModule('#/core/events/index.server.js', {
   emitBefore: fn(),
 });
 
-const { default: prisma } = await import('#/libs/prisma.server.js');
 const { lockCart } = await import('#/core/cart/index.server.js');
 const {
   createCheckoutSession,
@@ -83,22 +83,45 @@ function makeTotalsCart(overrides = {}) {
   });
 }
 
-function makeSession(overrides = {}) {
-  return {
-    id: 'sess_1',
-    cartId: 'cart_1',
-    step: 'checkout',
-    shippingAddressJson: null,
-    billingAddressJson: null,
-    shippingOptionJson: null,
-    paymentIntentId: null,
-    couponCode: null,
-    cart: makeTotalsCart(),
-    ...overrides,
-  };
+/** @param {Partial<typeof Cart.$inferInsert>} [values] */
+function insertCart(values = {}) {
+  return insertRow(Cart, { token: crypto.randomUUID(), ...values });
 }
 
-beforeEach(() => {
+/**
+ * A checkout session on a cart with two lines (subtotal 2500).
+ *
+ * @param {Partial<typeof CheckoutSession.$inferInsert>} [values]
+ */
+async function insertSession(values = {}) {
+  const cart = await insertCart();
+  for (const [priceCentsSnapshot, quantity] of [
+    [1000, 2],
+    [500, 1],
+  ]) {
+    const variant = await insertVariant();
+    await insertRow(CartLine, {
+      cartId: cart.id,
+      variantId: variant.id,
+      priceCentsSnapshot,
+      quantity,
+      titleSnapshot: 'Item',
+    });
+  }
+  return insertRow(CheckoutSession, {
+    cartId: cart.id,
+    step: 'checkout',
+    ...values,
+  });
+}
+
+/** @param {string} id */
+function findSession(id) {
+  return db.query.checkoutSession.findFirst({ where: { id } });
+}
+
+beforeEach(async () => {
+  await resetDatabase();
   clearAllMocks();
   emitBefore.mockResolvedValue(undefined);
   // Safe defaults
@@ -323,85 +346,63 @@ describe('computeTotals — totalCents formula', () => {
 // ---------------------------------------------------------------------------
 
 describe('createCheckoutSession', () => {
-  it('calls lockCart with the provided cartId', async () => {
-    lockCart.mockResolvedValue({ id: 'cart_1', lockedAt: new Date() });
-    prisma.checkoutSession.create.mockResolvedValue(makeSession());
+  it('locks the cart and creates a session with step=checkout', async () => {
+    const cart = await insertCart();
+    lockCart.mockResolvedValue(cart);
 
-    await createCheckoutSession('cart_1');
+    const session = await createCheckoutSession(cart.id, {
+      email: 'test@example.com',
+    });
 
-    expect(lockCart).toHaveBeenCalledWith('cart_1');
-  });
-
-  it('creates session with step=checkout and provided cartId', async () => {
-    lockCart.mockResolvedValue({});
-    prisma.checkoutSession.create.mockResolvedValue(makeSession());
-
-    await createCheckoutSession('cart_1', { email: 'test@example.com' });
-
-    expectCalledWith(prisma.checkoutSession.create, {
-      data: match.objectContaining({
-        cartId: 'cart_1',
-        step: 'checkout',
-        email: 'test@example.com',
-      }),
+    expect(lockCart).toHaveBeenCalledWith(cart.id);
+    expect(await findSession(session.id)).toMatchObject({
+      cartId: cart.id,
+      step: 'checkout',
+      email: 'test@example.com',
+      customerId: null,
+      salesChannelId: null,
     });
   });
 
   it('emits checkout.started after creating the session', async () => {
-    const session = makeSession({
-      id: 'sess_started',
-      customerId: 'cust_1',
-      email: 'checkout@example.com',
-      salesChannelId: null,
-    });
-    lockCart.mockResolvedValue({});
-    prisma.checkoutSession.create.mockResolvedValue(session);
+    const cart = await insertCart();
+    const customer = await insertCustomer({ email: 'checkout@example.com' });
+    lockCart.mockResolvedValue(cart);
 
-    await createCheckoutSession('cart_1', {
-      customerId: 'cust_1',
+    const session = await createCheckoutSession(cart.id, {
+      customerId: customer.id,
       email: 'checkout@example.com',
     });
 
     expect(queueEmit).toHaveBeenCalledWith('checkout.started', {
-      sessionId: 'sess_started',
-      cartId: 'cart_1',
-      customerId: 'cust_1',
+      sessionId: session.id,
+      cartId: cart.id,
+      customerId: customer.id,
       email: 'checkout@example.com',
       salesChannelId: null,
     });
   });
 
-  it('copies salesChannelId from cart when omitted', async () => {
-    lockCart.mockResolvedValue({ id: 'cart_1', salesChannelId: 'ch_1' });
-    prisma.checkoutSession.create.mockResolvedValue(
-      makeSession({ salesChannelId: 'ch_1' })
-    );
+  it('copies salesChannelId from cart when omitted, prefers an explicit one', async () => {
+    const [cartChannel, override] = await Promise.all([
+      insertRow(SalesChannel, { name: 'Cart', handle: 'cart' }),
+      insertRow(SalesChannel, { name: 'Override', handle: 'override' }),
+    ]);
+    const cart = await insertCart({ salesChannelId: cartChannel.id });
+    lockCart.mockResolvedValue(cart);
 
-    await createCheckoutSession('cart_1');
-
-    expectCalledWith(prisma.checkoutSession.create, {
-      data: match.objectContaining({ salesChannelId: 'ch_1' }),
+    const copied = await createCheckoutSession(cart.id);
+    const explicit = await createCheckoutSession(cart.id, {
+      salesChannelId: override.id,
     });
-  });
 
-  it('uses explicit salesChannelId over cart channel', async () => {
-    lockCart.mockResolvedValue({ id: 'cart_1', salesChannelId: 'ch_cart' });
-    prisma.checkoutSession.create.mockResolvedValue(
-      makeSession({ salesChannelId: 'ch_override' })
-    );
-
-    await createCheckoutSession('cart_1', { salesChannelId: 'ch_override' });
-
-    expectCalledWith(prisma.checkoutSession.create, {
-      data: match.objectContaining({ salesChannelId: 'ch_override' }),
-    });
+    expect(copied.salesChannelId).toBe(cartChannel.id);
+    expect(explicit.salesChannelId).toBe(override.id);
   });
 });
 
 describe('createCheckoutSessionFromCartToken', () => {
   it('throws when the cart token is not found', async () => {
-    prisma.cart.findUnique.mockResolvedValue(null);
-
     await expect(
       createCheckoutSessionFromCartToken('missing-token')
     ).rejects.toMatchObject({
@@ -411,20 +412,17 @@ describe('createCheckoutSessionFromCartToken', () => {
   });
 
   it('creates a checkout session for a valid cart token', async () => {
-    prisma.cart.findUnique.mockResolvedValue({ id: 'cart_1', token: 'tok_1' });
-    lockCart.mockResolvedValue({});
-    prisma.checkoutSession.create.mockResolvedValue(makeSession());
+    const cart = await insertCart({ token: 'tok_1' });
+    lockCart.mockResolvedValue(cart);
 
-    await createCheckoutSessionFromCartToken('tok_1', {
+    const session = await createCheckoutSessionFromCartToken('tok_1', {
       email: 'buyer@example.com',
     });
 
-    expect(lockCart).toHaveBeenCalledWith('cart_1');
-    expectCalledWith(prisma.checkoutSession.create, {
-      data: match.objectContaining({
-        cartId: 'cart_1',
-        email: 'buyer@example.com',
-      }),
+    expect(lockCart).toHaveBeenCalledWith(cart.id);
+    expect(session).toMatchObject({
+      cartId: cart.id,
+      email: 'buyer@example.com',
     });
   });
 });
@@ -434,50 +432,46 @@ describe('createCheckoutSessionFromCartToken', () => {
 // ---------------------------------------------------------------------------
 
 describe('updateCheckoutSession', () => {
-  it('saves shippingAddressJson and keeps step checkout', async () => {
-    const session = makeSession({ step: 'checkout' });
-    prisma.checkoutSession.findUnique.mockResolvedValue(session);
-    prisma.checkoutSession.update.mockResolvedValue({
-      ...session,
-      step: 'checkout',
-      shippingAddressJson: '{"country":"AU"}',
-      cart: makeTotalsCart(),
-    });
+  it('saves shippingAddressJson, keeps step checkout and computes totals', async () => {
+    const created = await insertSession();
     computeActiveTax.mockResolvedValue({ taxCents: 0, rate: 0 });
 
-    const result = await updateCheckoutSession('sess_1', {
+    const result = await updateCheckoutSession(created.id, {
       shippingAddressJson: '{"country":"AU"}',
-    });
-
-    expect(emitBefore).toHaveBeenCalledWith('checkout.advance', {
-      sessionId: 'sess_1',
-      session,
-      fromStep: 'checkout',
-      toStep: 'checkout',
-      stepData: { shippingAddressJson: '{"country":"AU"}' },
     });
 
     expectCalledWith(
-      prisma.checkoutSession.update,
+      emitBefore,
+      'checkout.advance',
       match.objectContaining({
-        where: { id: 'sess_1' },
-        data: match.objectContaining({
-          shippingAddressJson: '{"country":"AU"}',
-          step: 'checkout',
-        }),
+        sessionId: created.id,
+        fromStep: 'checkout',
+        toStep: 'checkout',
+        stepData: { shippingAddressJson: '{"country":"AU"}' },
       })
     );
+    expect(await findSession(created.id)).toMatchObject({
+      step: 'checkout',
+      shippingAddressJson: '{"country":"AU"}',
+    });
     expect(result.step).toBe('checkout');
-    expect(result.totals).toBeDefined();
+    expect(result.shippingAddressJson).toBe('{"country":"AU"}');
+    expect(result.cart.lines).toHaveLength(2);
+    expect(result.totals.subtotalCents).toBe(2500);
+  });
+
+  it('throws CHECKOUT_SESSION_NOT_FOUND for unknown sessions', async () => {
+    await expect(updateCheckoutSession('missing', {})).rejects.toThrow(
+      'CHECKOUT_SESSION_NOT_FOUND'
+    );
   });
 
   it('throws MISSING_SHIPPING_ADDRESS when requireComplete and address missing', async () => {
-    const session = makeSession({ step: 'checkout' });
-    prisma.checkoutSession.findUnique.mockResolvedValue(session);
+    const session = await insertSession();
 
     await expect(
       updateCheckoutSession(
-        'sess_1',
+        session.id,
         {
           shippingOptionJson: '{"id":"opt_1"}',
           paymentProvider: 'stripe',
@@ -488,12 +482,11 @@ describe('updateCheckoutSession', () => {
   });
 
   it('throws MISSING_SHIPPING_OPTION when requireComplete and shipping missing', async () => {
-    const session = makeSession({ step: 'checkout' });
-    prisma.checkoutSession.findUnique.mockResolvedValue(session);
+    const session = await insertSession();
 
     await expect(
       updateCheckoutSession(
-        'sess_1',
+        session.id,
         {
           shippingAddressJson: '{"country":"AU"}',
           paymentProvider: 'stripe',
@@ -504,12 +497,11 @@ describe('updateCheckoutSession', () => {
   });
 
   it('throws MISSING_PAYMENT_PROVIDER when requireComplete and provider missing', async () => {
-    const session = makeSession({ step: 'checkout' });
-    prisma.checkoutSession.findUnique.mockResolvedValue(session);
+    const session = await insertSession();
 
     await expect(
       updateCheckoutSession(
-        'sess_1',
+        session.id,
         {
           shippingAddressJson: '{"country":"AU"}',
           shippingOptionJson: '{"id":"opt_1","priceCents":1500}',

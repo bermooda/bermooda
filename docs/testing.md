@@ -4,7 +4,7 @@
 
 Bermooda's tests run on Node's test runner (`node --test`), with `describe`/`it` and `mock` from `node:test` and `expect` from `remix/assert`. They moved from Vitest in Remix v3 Phase 7 ([plan](superpowers/plans/2026-12-03-remix-v3-migration.md)). The `.server` suffix marks tests of server-only modules; it does not select an environment.
 
-The philosophy is to test behavior through mocks and factories rather than hitting real databases. Prisma is mocked at the module level in server tests, keeping them fast and deterministic. A DB-per-worker pattern is available for integration tests that require a real SQLite instance.
+Tests check behavior against a real database: each test file gets its own copy of a migrated database ([Test database](#test-database)), inserts the rows it needs and asserts on what the code returns and writes. Mock collaborators (email, payment providers, other domains) where a test is about one module, not the database.
 
 ---
 
@@ -13,22 +13,26 @@ The philosophy is to test behavior through mocks and factories rather than hitti
 Each test file runs in its own process (`scripts/test.mjs`). A test file looks like this:
 
 ```js
-import { describe, it } from 'node:test';
+import { beforeEach, describe, it } from 'node:test';
 import { expect } from 'remix/assert';
 
-import { fn, makePrismaMock, mockModule } from '#/test/helpers/mock.js';
+import { Cart } from '#/libs/db/schema/index.server.js';
 
-const db = makePrismaMock(['cart']);
-await mockModule('#/libs/prisma.server.js', { default: db });
+import { resetDatabase } from '#/test/helpers/db.js';
+import { fn, mockModule } from '#/test/helpers/mock.js';
+import { insertRow } from '#/test/helpers/rows.js';
+
+await mockModule('#/core/events/job.server.js', { queueEmit: fn() });
 
 // Mocks apply to later imports only: import what they affect afterwards.
 const { getCart } = await import('#/core/cart/index.server.js');
 
 describe('getCart', () => {
+  beforeEach(resetDatabase);
+
   it('reads the cart', async () => {
-    db.cart.findUnique.mockResolvedValue({ id: 'c1' });
-    expect(await getCart('c1')).toEqual({ id: 'c1' });
-    expect(db.cart.findUnique).toHaveBeenCalledTimes(1);
+    const cart = await insertRow(Cart, { token: 't1' });
+    expect((await getCart('t1'))?.id).toBe(cart.id);
   });
 });
 ```
@@ -48,12 +52,12 @@ describe('getCart', () => {
 
 ## File Naming Conventions
 
-| Pattern                    | Environment | Purpose                                               |
-| -------------------------- | ----------- | ----------------------------------------------------- |
-| `app/**/*.test.js`         | Node        | Unit tests for pure logic and utilities               |
-| `app/**/*.test.jsx`        | Node        | Unit tests for JSX (`remix/component`)                |
-| `app/**/*.test.server.js`  | Node        | Server-side tests: Prisma services, loaders, adapters |
-| `app/**/*.test.server.jsx` | Node        | Server-side tests that render JSX (pages, emails)     |
+| Pattern                    | Environment | Purpose                                             |
+| -------------------------- | ----------- | --------------------------------------------------- |
+| `app/**/*.test.js`         | Node        | Unit tests for pure logic and utilities             |
+| `app/**/*.test.jsx`        | Node        | Unit tests for JSX (`remix/component`)              |
+| `app/**/*.test.server.js`  | Node        | Server-side tests: core services, loaders, adapters |
+| `app/**/*.test.server.jsx` | Node        | Server-side tests that render JSX (pages, emails)   |
 
 Server tests use the `.test.server.js` / `.test.server.jsx` suffix, like the server-only modules they cover.
 
@@ -74,7 +78,7 @@ them (`$provider.test.js`, `_signed-in-layout.test.js`).
 **Examples:**
 
 ```
-app/core/cart/index.test.server.js              # Mirrors index.server.js — Prisma mock, Node env
+app/core/cart/index.test.server.js              # Mirrors index.server.js — real test database
 app/core/cart/lines/index.test.js               # Pure logic, node:test
 app/ui/public/icons/icons.test.server.jsx       # Remix components rendered to HTML, Node
 app/routes/webhooks/$provider.test.js           # Route handler through fetchApp
@@ -151,35 +155,17 @@ Helpers live in `app/test/helpers/`.
 
 `fn`, `mockModule`, `importFresh`, `spyOn` and the env/global stubs are described under [Writing tests](#writing-tests).
 
-`makePrismaMock(models)` returns a mock Prisma client. Pass an array of model name strings; each model gets auto-mocked methods: `findUnique`, `findFirst`, `findMany`, `create`, `update`, `upsert`, `delete`, `deleteMany`, `count`. The client also includes `$transaction`.
-
-```js
-import { fn, makePrismaMock, mockModule } from '#/test/helpers/mock.js';
-
-const db = makePrismaMock(['cart', 'cartLine', 'product']);
-await mockModule('#/libs/prisma.server.js', { default: db });
-
-const { addLineToCart } = await import('#/core/cart/index.server.js');
-
-it('adds a line to the cart', async () => {
-  db.cart.findUnique.mockResolvedValue(makeCart());
-  db.cartLine.create.mockResolvedValue(makeCartLine());
-
-  await addLineToCart({ cartId: 'c1', variantId: 'v1' });
-
-  expect(db.cartLine.create).toHaveBeenCalledTimes(1);
-});
-```
-
 `makeLoggerMock()` returns a mock logger with `info`, `warn`, `error`, `debug` and `child` (which returns the logger), all `fn()`.
 
 ### Assertions — `expect.js`
 
 Vitest-style partial matches for `remix/assert`: see [Writing tests](#writing-tests).
 
-### Database URL helper — `db.js`
+### Database — `db.js` and `rows.js`
 
-`getTestDatabaseUrl(workerId)` returns the database URL for a test worker. It checks `DATABASE_URL_TEST` first, then falls back to `/tmp/bermooda-test-${workerId}.db`. Used by integration tests that need a real SQLite file.
+`db` is the app's client, pointed at the test file's database; `resetDatabase()` empties every table (`beforeEach(resetDatabase)`).
+
+`rows.js` inserts rows with the least a test has to spell out, each returning the row: `insertRow(Table, values)`, `insertRows(Table, values[])`, `insertCustomer()`, `insertProduct()`, `insertVariant()` (with a product unless `productId` is given), `insertLocation()` and `insertOrder()`.
 
 ### Request helpers — `request.js`
 
@@ -187,29 +173,14 @@ Utilities for constructing test requests, useful when testing Remix loaders and 
 
 ---
 
-## DB-per-Worker Pattern
+## Test database
 
-Current tests mock Prisma at the module level, which is sufficient for unit and service tests. For integration tests that need real database queries, use the DB-per-worker pattern.
+`app/test/global-setup.js` migrates a template database once per run, and `app/test/setup-database.js` (preloaded into every test process) gives each test file its own copy, so files run in parallel without sharing rows.
 
-Each test process gets its own SQLite file, preventing test parallelism from causing data collisions.
+- **SQLite** (default): the template is a file in a temporary directory, copied per test file.
+- **Postgres**: run with a `postgresql://` `DATABASE_URL` (`DATABASE_URL=postgresql://postgres@localhost:5432/bermooda_test npm run test`). The template is a database named after it, copied with `CREATE DATABASE … TEMPLATE`; the copies are dropped at the end.
 
-**When to use:**
-
-- Testing raw SQL or Prisma query behavior
-- Testing database constraints and transactions end-to-end
-- When mocking Prisma would obscure the logic under test
-
-**How it works:**
-
-`getTestDatabaseUrl(workerId)` returns a unique DB path per worker. Set `DATABASE_URL_TEST` to use a shared path, or omit it to use the automatic `/tmp/bermooda-test-${workerId}.db` fallback.
-
-**Running with a single worker** (required until migration isolation is added):
-
-```sh
-DATABASE_URL_TEST=file:/tmp/bermooda-test-0.db npm run test -- --test-concurrency=1 app/core/<area>
-```
-
-Integration test files should create and tear down their own data rather than relying on a pre-seeded database.
+Run the tests on both databases when a change touches queries.
 
 ---
 

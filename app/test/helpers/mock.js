@@ -336,36 +336,6 @@ export function unstubAllGlobals() {
   globalsBefore.clear();
 }
 
-/**
- * A minimal Prisma client mock with the given models.
- * Usage: `const db = makePrismaMock(['product', 'variant']);`
- *
- * @param {string[]} [models]
- */
-export function makePrismaMock(models = []) {
-  /** @type {Record<string, any>} */
-  const prisma = {
-    $transaction: fn(async (ops) => {
-      if (typeof ops === 'function') return ops(prisma);
-      return Promise.all(ops);
-    }),
-  };
-  for (const model of models) {
-    prisma[model] = {
-      findUnique: fn(),
-      findFirst: fn(),
-      findMany: fn(),
-      create: fn(),
-      update: fn(),
-      upsert: fn(),
-      delete: fn(),
-      deleteMany: fn(),
-      count: fn(),
-    };
-  }
-  return prisma;
-}
-
 /** A logger mock: `info`, `error`, `warn`, `debug`, and `child` (returns itself). */
 export function makeLoggerMock() {
   /** @type {Record<string, MockFn>} */

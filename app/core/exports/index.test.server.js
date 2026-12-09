@@ -4,36 +4,16 @@ import { beforeEach, describe, it } from 'node:test';
 
 import { expect } from 'remix/assert';
 
-import { expectCalledWith, match } from '#/test/helpers/expect.js';
-import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+import { ExportRun, ScheduledExport } from '#/libs/db/schema/index.server.js';
 
-await mockModule('#/libs/prisma.server.js', {
-  default: {
-    order: { findMany: fn() },
-    productVariant: { findMany: fn() },
-    customer: { findMany: fn() },
-    translation: { findMany: fn() },
-    scheduledExport: {
-      create: fn(),
-      findMany: fn(),
-      findUnique: fn(),
-      update: fn(),
-      delete: fn(),
-      count: fn(),
-    },
-    exportRun: {
-      create: fn(),
-      update: fn(),
-      findUnique: fn(),
-    },
-    $transaction: fn(async (ops) => {
-      if (typeof ops === 'function') return ops(prisma);
-      return Promise.all(ops);
-    }),
-  },
-});
+import { db, resetDatabase } from '#/test/helpers/db.js';
+import {
+  insertCustomer,
+  insertOrder,
+  insertRow,
+  insertVariant,
+} from '#/test/helpers/rows.js';
 
-const { default: prisma } = await import('#/libs/prisma.server.js');
 const {
   buildCsv,
   csvCell,
@@ -53,9 +33,7 @@ const {
 } = await import('#/core/exports/index.server.js');
 
 describe('exports', () => {
-  beforeEach(() => {
-    clearAllMocks();
-  });
+  beforeEach(resetDatabase);
 
   it('csvCell escapes commas and quotes', () => {
     expect(csvCell('hello')).toBe('hello');
@@ -117,22 +95,19 @@ describe('exports', () => {
     ).toThrow(/required/i);
   });
 
-  it('exportOrdersCsv returns order rows', async () => {
-    prisma.order.findMany.mockResolvedValue([
-      {
-        orderNumber: '1001',
-        email: 'buyer@test.com',
-        status: 'paid',
-        currency: 'USD',
-        subtotalCents: 2000,
-        shippingCents: 500,
-        taxCents: 100,
-        discountCents: 0,
-        totalCents: 2600,
-        paymentProvider: 'stripe',
-        createdAt: new Date('2026-01-15'),
-      },
-    ]);
+  it('exportOrdersCsv returns order rows in the range', async () => {
+    await insertOrder({
+      orderNumber: '1001',
+      email: 'buyer@test.com',
+      status: 'paid',
+      paymentProvider: 'stripe',
+      totalCents: 2600,
+      createdAt: new Date('2026-01-15'),
+    });
+    await insertOrder({
+      orderNumber: '999',
+      createdAt: new Date('2025-12-15'),
+    });
 
     const { csv, rowCount } = await exportOrdersCsv({
       startDate: '2026-01-01',
@@ -140,86 +115,107 @@ describe('exports', () => {
     });
 
     expect(rowCount).toBe(1);
-    expect(csv).toContain('1001');
-    expect(csv).toContain('buyer@test.com');
+    const [header, row] = csv.split('\n');
+    expect(header).toBe(
+      'order_number,email,status,currency,subtotal_cents,shipping_cents,tax_cents,discount_cents,total_cents,payment_provider,created_at'
+    );
+    expect(row).toBe(
+      '1001,buyer@test.com,paid,USD,1000,0,0,0,2600,stripe,2026-01-15T00:00:00.000Z'
+    );
+  });
+
+  it('resolveExportDownload exports products by product, then variant position', async () => {
+    const first = await insertVariant({ sku: 'B', position: 1 });
+    const second = await insertVariant({
+      sku: 'A',
+      position: 0,
+      productId: first.productId,
+    });
+
+    const result = await resolveExportDownload({ type: 'products' });
+
+    const rows = result.csv.split('\n').slice(1);
+    expect(rows.map((row) => row.split(',')[3])).toEqual(['A', 'B']);
+    expect(rows[0].startsWith(`${second.id},`)).toBe(true);
   });
 
   it('createScheduledExport stores a scheduled export', async () => {
-    prisma.scheduledExport.create.mockResolvedValue({
-      id: 'exp-1',
-      label: 'Daily orders',
-      exportType: 'orders',
-      schedule: 'daily',
-      filtersJson: null,
-      recipientEmail: null,
-      active: true,
-      lastRunAt: null,
-      createdAt: new Date('2026-01-01'),
-      updatedAt: new Date('2026-01-01'),
-    });
-
     const created = await createScheduledExport({
       label: 'Daily orders',
       exportType: 'orders',
       schedule: 'daily',
     });
 
-    expect(created.id).toBe('exp-1');
-    expect(prisma.scheduledExport.create).toHaveBeenCalled();
+    expect(created).toMatchObject({
+      label: 'Daily orders',
+      exportType: 'orders',
+      schedule: 'daily',
+      active: true,
+    });
+    expect(await db.$count(ScheduledExport)).toBe(1);
   });
 
-  it('listScheduledExports returns paginated scheduled exports', async () => {
-    prisma.scheduledExport.findMany.mockResolvedValue([
-      {
-        id: 'exp-1',
-        label: 'Daily orders',
+  it('listScheduledExports returns paginated scheduled exports with recent runs', async () => {
+    const created = await createScheduledExport({
+      label: 'Daily orders',
+      exportType: 'orders',
+      schedule: 'daily',
+    });
+    for (let day = 1; day <= 4; day += 1) {
+      await insertRow(ExportRun, {
+        scheduledExportId: created.id,
         exportType: 'orders',
-        schedule: 'daily',
-        filtersJson: null,
-        recipientEmail: null,
-        active: true,
-        lastRunAt: null,
-        createdAt: new Date('2026-01-01'),
-        updatedAt: new Date('2026-01-01'),
-        runs: [],
-      },
-    ]);
-    prisma.scheduledExport.count.mockResolvedValue(1);
+        createdAt: new Date(`2026-01-0${day}T00:00:00.000Z`),
+      });
+    }
 
     const result = await listScheduledExports({ page: 1, limit: 50 });
 
     expect(result.total).toBe(1);
     expect(result.scheduledExports).toHaveLength(1);
     expect(result.scheduledExports[0].label).toBe('Daily orders');
+    const newestThree = [
+      '2026-01-04T00:00:00.000Z',
+      '2026-01-03T00:00:00.000Z',
+      '2026-01-02T00:00:00.000Z',
+    ];
+    expect(result.scheduledExports[0].runs.map((run) => run.createdAt)).toEqual(
+      newestThree
+    );
+
+    const one = await getScheduledExport(created.id);
+    expect(one.label).toBe('Daily orders');
+    expect(one.runs.map((run) => run.createdAt)).toEqual(newestThree);
   });
 
   it('getScheduledExport throws when missing', async () => {
-    prisma.scheduledExport.findUnique.mockResolvedValue(null);
-
     await expect(getScheduledExport('missing')).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
   });
 
-  it('deleteScheduledExport throws when missing', async () => {
-    prisma.scheduledExport.findUnique.mockResolvedValue(null);
+  it('deleteScheduledExport deletes, and throws when missing', async () => {
+    const created = await createScheduledExport({
+      label: 'Daily orders',
+      exportType: 'orders',
+      schedule: 'daily',
+    });
 
-    await expect(deleteScheduledExport('missing')).rejects.toMatchObject({
+    await expect(deleteScheduledExport(created.id)).resolves.toEqual({
+      deleted: true,
+    });
+    await expect(deleteScheduledExport(created.id)).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
   });
 
   it('getExportRun throws when missing', async () => {
-    prisma.exportRun.findUnique.mockResolvedValue(null);
-
     await expect(getExportRun('missing')).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
   });
 
   it('resolveExportDownload returns immediate export CSV', async () => {
-    prisma.order.findMany.mockResolvedValue([]);
-
     const result = await resolveExportDownload({
       type: 'orders',
       startDate: '2026-01-01',
@@ -232,55 +228,60 @@ describe('exports', () => {
   });
 
   it('resolveExportDownload returns stored run CSV', async () => {
-    prisma.exportRun.findUnique.mockResolvedValue({
-      id: 'run-1',
-      scheduledExportId: 'exp-1',
+    const run = await insertRow(ExportRun, {
       exportType: 'customers',
       status: 'completed',
       rowCount: 1,
       fileContent: 'id,email\n1,a@b.com',
-      error: null,
-      createdAt: new Date('2026-01-01'),
       completedAt: new Date('2026-01-01'),
     });
 
-    const result = await resolveExportDownload({ runId: 'run-1' });
+    const result = await resolveExportDownload({ runId: run.id });
 
     expect(result.csv).toContain('a@b.com');
-    expect(result.filename).toBe('customers-export-run-1.csv');
+    expect(result.filename).toBe(`customers-export-${run.id}.csv`);
   });
 
-  it('runScheduledExport stores completed CSV', async () => {
-    prisma.scheduledExport.findUnique.mockResolvedValue({
-      id: 'exp-1',
+  it('runScheduledExport stores completed CSV and marks the schedule run', async () => {
+    const scheduled = await createScheduledExport({
+      label: 'Customers',
       exportType: 'customers',
-      filtersJson: null,
-      active: true,
+      schedule: 'daily',
     });
-    prisma.exportRun.create.mockResolvedValue({ id: 'run-1' });
-    prisma.customer.findMany.mockResolvedValue([
-      {
-        id: 'c1',
-        email: 'a@b.com',
-        name: 'A',
-        phone: null,
-        preferredLocale: null,
-        createdAt: new Date(),
-      },
-    ]);
-    prisma.exportRun.update.mockResolvedValue({});
-    prisma.scheduledExport.update.mockResolvedValue({});
+    await insertCustomer({ email: 'a@b.com', name: 'A' });
+    await insertCustomer({ email: 'gone@b.com', erasedAt: new Date() });
 
-    const result = await runScheduledExport('exp-1');
+    const result = await runScheduledExport(scheduled.id);
 
-    expect(result.runId).toBe('run-1');
-    expectCalledWith(prisma.exportRun.update, {
-      where: { id: 'run-1' },
-      data: match.objectContaining({
-        status: 'completed',
-        rowCount: 1,
-        fileContent: match.stringContaining('a@b.com'),
-      }),
+    expect(result.rowCount).toBe(1);
+    const run = await db.query.exportRun.findFirst({
+      where: { id: result.runId },
     });
+    expect(run).toMatchObject({
+      scheduledExportId: scheduled.id,
+      status: 'completed',
+      rowCount: 1,
+    });
+    expect(run?.fileContent).toContain('a@b.com');
+    expect(run?.fileContent).not.toContain('gone@b.com');
+    const after = await db.query.scheduledExport.findFirst({
+      where: { id: scheduled.id },
+    });
+    expect(after?.lastRunAt).toBeInstanceOf(Date);
+  });
+
+  it('runScheduledExport records a failed run', async () => {
+    const scheduled = await insertRow(ScheduledExport, {
+      label: 'Broken',
+      exportType: 'orders',
+      schedule: 'daily',
+      filtersJson: '{not json',
+    });
+
+    await expect(runScheduledExport(scheduled.id)).rejects.toThrow();
+
+    const [run] = await db.query.exportRun.findMany();
+    expect(run).toMatchObject({ status: 'failed' });
+    expect(run.error).toBeTruthy();
   });
 });

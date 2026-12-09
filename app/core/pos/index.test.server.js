@@ -4,26 +4,11 @@ import { beforeEach, describe, it } from 'node:test';
 
 import { expect } from 'remix/assert';
 
-import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+import { PosOrder, PosSession, User } from '#/libs/db/schema/index.server.js';
 
-await mockModule('#/libs/prisma.server.js', {
-  default: {
-    posSession: {
-      findMany: fn(),
-      findUnique: fn(),
-      findFirst: fn(),
-      count: fn(),
-      create: fn(),
-      update: fn(),
-    },
-    posOrder: {
-      create: fn(),
-    },
-    location: {
-      findUnique: fn(),
-    },
-  },
-});
+import { db, resetDatabase } from '#/test/helpers/db.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+import { insertLocation, insertRow } from '#/test/helpers/rows.js';
 
 await mockModule('#/utils/logger.server.js', {
   default: { info: fn(), error: fn() },
@@ -33,7 +18,6 @@ await mockModule('#/core/inventory/index.server.js', {
   listLocations: fn(),
 });
 
-const { default: prisma } = await import('#/libs/prisma.server.js');
 const { listLocations } = await import('#/core/inventory/index.server.js');
 const {
   buildSessionWhere,
@@ -51,8 +35,16 @@ const {
   serializeSession,
 } = await import('#/core/pos/index.server.js');
 
-beforeEach(() => {
+/** @type {{ id: string }} */
+let staff;
+
+beforeEach(async () => {
+  await resetDatabase();
   clearAllMocks();
+  staff = await insertRow(User, {
+    email: 'alex@example.com',
+    name: 'Alex',
+  });
 });
 
 describe('parseSessionListParams', () => {
@@ -176,139 +168,119 @@ describe('serializeSession', () => {
   });
 });
 
-describe('listPosSessions', () => {
-  it('returns paginated serialized sessions', async () => {
-    prisma.posSession.findMany.mockResolvedValue([
-      {
-        id: 'sess-1',
-        staffId: 'staff-1',
-        locationId: null,
-        status: 'open',
-        openedAt: new Date('2026-01-01'),
-        closedAt: null,
-        createdAt: new Date('2026-01-01'),
-        updatedAt: new Date('2026-01-01'),
-        location: null,
-        staff: { id: 'staff-1', name: 'Alex', email: 'alex@example.com' },
-        orders: [],
-      },
-    ]);
-    prisma.posSession.count.mockResolvedValue(1);
+describe('POS sessions', () => {
+  it('opens a session with its location and staff', async () => {
+    const location = await insertLocation({ name: 'Storefront' });
 
-    const result = await listPosSessions({ page: 1, limit: 20 });
+    const session = await openPosSession({
+      staffId: staff.id,
+      locationId: location.id,
+    });
 
-    expect(result.sessions).toHaveLength(1);
-    expect(result.total).toBe(1);
-    expect(result.totalPages).toBe(1);
+    expect(session).toMatchObject({
+      staffId: staff.id,
+      status: 'open',
+      location: { id: location.id, name: 'Storefront' },
+    });
+    expect(session.staff).toMatchObject({ name: 'Alex' });
   });
-});
 
-describe('getPosSession', () => {
-  it('throws when session is missing', async () => {
-    prisma.posSession.findUnique.mockResolvedValue(null);
+  it('rejects duplicate open sessions and unknown locations', async () => {
+    await openPosSession({ staffId: staff.id });
 
+    await expect(openPosSession({ staffId: staff.id })).rejects.toMatchObject({
+      code: 'SESSION_ALREADY_OPEN',
+    });
+    await expect(
+      openPosSession({ staffId: staff.id, locationId: 'missing' })
+    ).rejects.toMatchObject({ code: 'LOCATION_NOT_FOUND' });
+    expect(await db.$count(PosSession)).toBe(1);
+  });
+
+  it('lists sessions, newest first, with filters', async () => {
+    const closed = await insertRow(PosSession, {
+      staffId: staff.id,
+      status: 'closed',
+      openedAt: new Date('2026-01-01'),
+    });
+    const open = await insertRow(PosSession, {
+      staffId: staff.id,
+      openedAt: new Date('2026-01-02'),
+    });
+
+    const all = await listPosSessions({ page: 1, limit: 20 });
+    const closedOnly = await listPosSessions({ status: 'closed' });
+
+    expect(all.sessions.map((session) => session.id)).toEqual([
+      open.id,
+      closed.id,
+    ]);
+    expect(all.total).toBe(2);
+    expect(all.totalPages).toBe(1);
+    expect(closedOnly.sessions.map((session) => session.id)).toEqual([
+      closed.id,
+    ]);
+  });
+
+  it('getPosSession throws when session is missing', async () => {
     await expect(getPosSession('missing')).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
   });
-});
 
-describe('openPosSession', () => {
-  it('rejects duplicate open sessions for the same staff member', async () => {
-    prisma.location.findUnique.mockResolvedValue({ id: 'loc-1' });
-    prisma.posSession.findFirst.mockResolvedValue({ id: 'sess-open' });
+  it('closes an open session once', async () => {
+    const session = await openPosSession({ staffId: staff.id });
 
+    const closed = await closePosSession(session.id);
+
+    expect(closed.status).toBe('closed');
+    expect(closed.closedAt).toBeTruthy();
     await expect(
-      openPosSession({ staffId: 'staff-1', locationId: 'loc-1' })
-    ).rejects.toMatchObject({
-      code: 'SESSION_ALREADY_OPEN',
-    });
-  });
-
-  it('creates a session when staff has no open session', async () => {
-    prisma.posSession.findFirst.mockResolvedValue(null);
-    prisma.posSession.create.mockResolvedValue({
-      id: 'sess-1',
-      staffId: 'staff-1',
-      locationId: null,
-      status: 'open',
-      openedAt: new Date('2026-01-01'),
-      closedAt: null,
-      createdAt: new Date('2026-01-01'),
-      updatedAt: new Date('2026-01-01'),
-      location: null,
-      staff: { id: 'staff-1', name: 'Alex', email: 'alex@example.com' },
-      orders: [],
-    });
-
-    const session = await openPosSession({ staffId: 'staff-1' });
-
-    expect(session.id).toBe('sess-1');
-    expect(prisma.posSession.create).toHaveBeenCalled();
-  });
-});
-
-describe('closePosSession', () => {
-  it('requires an open session', async () => {
-    prisma.posSession.findUnique.mockResolvedValue({
-      id: 'sess-1',
-      status: 'closed',
-      orders: [],
-    });
-
-    await expect(
-      closePosSession(parseCloseSessionInput({ sessionId: 'sess-1' }))
-    ).rejects.toMatchObject({
-      code: 'SESSION_NOT_OPEN',
-    });
+      closePosSession(parseCloseSessionInput({ sessionId: session.id }))
+    ).rejects.toMatchObject({ code: 'SESSION_NOT_OPEN' });
   });
 });
 
 describe('createPosDraftOrder', () => {
   it('creates a draft order for an open session', async () => {
-    prisma.posSession.findUnique.mockResolvedValue({
-      id: 'sess-1',
-      status: 'open',
-      orders: [],
-    });
-    prisma.posOrder.create.mockResolvedValue({
-      id: 'pos-order-1',
-      posSessionId: 'sess-1',
-      orderId: null,
-      status: 'draft',
-      totalCents: 0,
-      currency: 'USD',
-      createdAt: new Date('2026-01-01'),
-      updatedAt: new Date('2026-01-01'),
-    });
+    const session = await openPosSession({ staffId: staff.id });
 
     const order = await createPosDraftOrder({
-      sessionId: 'sess-1',
+      sessionId: session.id,
       totalCents: 0,
-      currency: 'USD',
+      currency: 'usd',
     });
 
     expect(serializePosOrder(order).status).toBe('draft');
-    expect(prisma.posOrder.create).toHaveBeenCalledWith({
-      data: {
-        posSessionId: 'sess-1',
+    expect(await db.query.posOrder.findMany()).toMatchObject([
+      {
+        posSessionId: session.id,
         status: 'draft',
         currency: 'USD',
         totalCents: 0,
       },
-    });
+    ]);
+    expect((await getPosSession(session.id)).orders).toHaveLength(1);
+  });
+
+  it('refuses closed sessions', async () => {
+    const session = await openPosSession({ staffId: staff.id });
+    await closePosSession(session.id);
+
+    await expect(
+      createPosDraftOrder({ sessionId: session.id, totalCents: 0 })
+    ).rejects.toMatchObject({ code: 'SESSION_NOT_OPEN' });
+    expect(await db.$count(PosOrder)).toBe(0);
   });
 });
 
 describe('loadPosAdminIndexData dependencies', () => {
   it('uses listLocations from inventory core', async () => {
     listLocations.mockResolvedValue([{ id: 'loc-1', name: 'Storefront' }]);
-    prisma.posSession.findMany.mockResolvedValue([]);
-    prisma.posSession.count.mockResolvedValue(0);
 
     const { loadPosAdminIndexData } =
       await import('#/core/pos/index.server.js');
-    const data = await loadPosAdminIndexData({ staffId: 'staff-1' });
+    const data = await loadPosAdminIndexData({ staffId: staff.id });
 
     expect(listLocations).toHaveBeenCalled();
     expect(data.locations).toEqual([{ id: 'loc-1', name: 'Storefront' }]);

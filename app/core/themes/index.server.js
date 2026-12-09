@@ -7,7 +7,7 @@ import {
   invalidateCachePrefix,
 } from '#/utils/cache/index.server.js';
 import logger from '#/utils/logger.server.js';
-import prisma from '#/libs/prisma.server.js';
+import db from '#/libs/db/index.server.js';
 import { listExtensions } from '#/core/extensions/discovery.server.js';
 import {
   checkExtensionEngine,
@@ -218,7 +218,7 @@ export async function resolveActiveTheme() {
   const themeId = await getCachedResult(
     'theme:active',
     async () => {
-      const row = await prisma.setting.findUnique({
+      const row = await db.query.setting.findFirst({
         where: { key: 'activeTheme' },
       });
       return parseThemeId(row?.value);
