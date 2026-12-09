@@ -1,35 +1,39 @@
 // app/core/inventory/locations.test.server.js
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/libs/prisma.server.js', () => ({
+import { expect } from 'remix/assert';
+
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+await mockModule('#/libs/prisma.server.js', {
   default: {
     location: {
-      findFirst: vi.fn(),
-      findMany: vi.fn(),
-      create: vi.fn(),
+      findFirst: fn(),
+      findMany: fn(),
+      create: fn(),
     },
     productVariant: {
-      findUnique: vi.fn(),
+      findUnique: fn(),
     },
     inventoryLevel: {
-      findUnique: vi.fn(),
-      findMany: vi.fn(),
-      create: vi.fn(),
+      findUnique: fn(),
+      findMany: fn(),
+      create: fn(),
     },
-    $transaction: vi.fn(),
+    $transaction: fn(),
   },
-}));
+});
 
-import prisma from '#/libs/prisma.server.js';
-import {
+const { default: prisma } = await import('#/libs/prisma.server.js');
+const {
   createLocation,
   listInventoryLevelsForVariants,
   listLocationsWithInventory,
-} from '#/core/inventory/locations/index.server.js';
+} = await import('#/core/inventory/locations/index.server.js');
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  clearAllMocks();
 });
 
 describe('createLocation', () => {

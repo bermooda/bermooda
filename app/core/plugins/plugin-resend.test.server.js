@@ -23,9 +23,10 @@ import {
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { after, before, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { expect } from 'remix/assert';
 
 const PLUGIN_ID = '@bermooda/plugin-resend';
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -132,7 +133,7 @@ describe('@bermooda/plugin-resend on the Remix server', () => {
   /** @type {{ status: number | null, stdout: string, stderr: string }} */
   let result;
 
-  beforeAll(() => {
+  before(() => {
     // A shop's `app/plugins/resend/`, outside node_modules like an installed
     // plugin (the loader resolves extensionless imports only in source), with
     // its dependencies (`resend`) reachable as nested node_modules.
@@ -168,7 +169,7 @@ describe('@bermooda/plugin-resend on the Remix server', () => {
     );
   }, 120_000);
 
-  afterAll(() => {
+  after(() => {
     if (tmp) rmSync(tmp, { recursive: true, force: true });
   });
 

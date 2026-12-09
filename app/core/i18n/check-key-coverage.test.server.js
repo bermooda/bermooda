@@ -1,9 +1,10 @@
-// app/core/i18n/check-key-coverage.test.server.js
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+// app/core/i18n/check-key-coverage.test.server.js
+import { describe, it } from 'node:test';
 
-import { describe, expect, it } from 'vitest';
+import { expect } from 'remix/assert';
 
 import {
   checkAllCatalogs,

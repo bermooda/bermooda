@@ -1,23 +1,27 @@
-// app/core/plugins/registry.test.server.js
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+// app/core/plugins/registry.test.server.js
+import { afterEach, beforeEach, describe, it } from 'node:test';
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { expect } from 'remix/assert';
 
-vi.mock('#/utils/logger.server.js', () => ({
-  default: { info: vi.fn(), error: vi.fn(), warn: vi.fn() },
-}));
+import { expectCalledWith, match, expectEqual } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
 
-import logger from '#/utils/logger.server.js';
-import {
+await mockModule('#/utils/logger.server.js', {
+  default: { info: fn(), error: fn(), warn: fn() },
+});
+
+const { default: logger } = await import('#/utils/logger.server.js');
+const {
   __discoverPluginsFrom,
   __resetRegistry,
   getRegisteredPluginBySlug,
   listRegisteredPlugins,
   resolvePluginAdminRoute,
   resolvePluginStorefrontRoute,
-} from '#/core/plugins/registry.server.js';
+} = await import('#/core/plugins/registry.server.js');
 
 /**
  * @param {string} slug
@@ -65,7 +69,7 @@ function ext(
 describe('__discoverPluginsFrom', () => {
   beforeEach(() => {
     __resetRegistry();
-    vi.clearAllMocks();
+    clearAllMocks();
   });
 
   it('registers plugins and prefers the pluginManifest export', async () => {
@@ -81,14 +85,15 @@ describe('__discoverPluginsFrom', () => {
 
   it('soft-skips incompatible engines without importing them', async () => {
     const future = ext('future', pkg('future', { engine: '>=999.0.0' }));
-    future.load = vi.fn(future.load);
+    future.load = fn(future.load);
     await __discoverPluginsFrom([future]);
 
     expect(future.load).not.toHaveBeenCalled();
 
     expect(listRegisteredPlugins()).toHaveLength(0);
-    expect(logger.error).toHaveBeenCalledWith(
-      expect.objectContaining({ folder: 'future' }),
+    expectCalledWith(
+      logger.error,
+      match.objectContaining({ folder: 'future' }),
       'Skipping incompatible plugin'
     );
   });
@@ -109,8 +114,9 @@ describe('__discoverPluginsFrom', () => {
 
     expect(listRegisteredPlugins().map((p) => p.slug)).toEqual(['good']);
     for (const folder of ['no-title', 'renamed']) {
-      expect(logger.error).toHaveBeenCalledWith(
-        expect.objectContaining({ folder, err: expect.any(Error) }),
+      expectCalledWith(
+        logger.error,
+        match.objectContaining({ folder, err: match.any(Error) }),
         'Skipping malformed plugin'
       );
     }
@@ -144,12 +150,12 @@ describe('__discoverPluginsFrom', () => {
       ),
     ]);
 
-    expect(resolvePluginAdminRoute('search', '')).toEqual({
+    expectEqual(resolvePluginAdminRoute('search', ''), {
       path: '',
       loader,
       params: {},
     });
-    expect(resolvePluginStorefrontRoute('search', 'results/shoes')).toEqual({
+    expectEqual(resolvePluginStorefrontRoute('search', 'results/shoes'), {
       path: 'results/:q',
       params: { q: 'shoes' },
     });
@@ -221,8 +227,8 @@ describe('__discoverPluginsFrom', () => {
         {},
         pluginDir(['storefront/routes.client.js'])
       );
-      withBlocks.load = vi.fn(withBlocks.load);
-      withRoutes.load = vi.fn(withRoutes.load);
+      withBlocks.load = fn(withBlocks.load);
+      withRoutes.load = fn(withRoutes.load);
 
       await __discoverPluginsFrom([withBlocks, withRoutes]);
 
@@ -230,10 +236,11 @@ describe('__discoverPluginsFrom', () => {
       expect(withRoutes.load).not.toHaveBeenCalled();
       expect(listRegisteredPlugins()).toEqual([]);
       for (const folder of ['blocks', 'routes']) {
-        expect(logger.error).toHaveBeenCalledWith(
-          expect.objectContaining({
+        expectCalledWith(
+          logger.error,
+          match.objectContaining({
             folder,
-            reason: expect.stringMatching(/extension contract 1/),
+            reason: match.stringMatching(/extension contract 1/),
           }),
           'Skipping incompatible plugin'
         );
@@ -248,8 +255,9 @@ describe('__discoverPluginsFrom', () => {
       ]);
 
       expect(listRegisteredPlugins()).toEqual([]);
-      expect(logger.error).toHaveBeenCalledWith(
-        expect.objectContaining({ folder: 'hero' }),
+      expectCalledWith(
+        logger.error,
+        match.objectContaining({ folder: 'hero' }),
         'Skipping incompatible plugin'
       );
     });
@@ -278,8 +286,9 @@ describe('__discoverPluginsFrom', () => {
       await __discoverPluginsFrom([ext('odd', pkg('odd', { contract: 3 }))]);
 
       expect(listRegisteredPlugins()).toEqual([]);
-      expect(logger.error).toHaveBeenCalledWith(
-        expect.objectContaining({ folder: 'odd', err: expect.any(Error) }),
+      expectCalledWith(
+        logger.error,
+        match.objectContaining({ folder: 'odd', err: match.any(Error) }),
         'Skipping malformed plugin'
       );
     });

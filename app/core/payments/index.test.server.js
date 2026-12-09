@@ -1,63 +1,61 @@
 // app/core/payments/index.test.server.js
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
+
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
 
 // ---------------------------------------------------------------------------
-// Mocks — vi.hoisted ensures these are available inside vi.mock factories
-// (vi.mock calls are hoisted to the top of the file by Vitest/Vite).
+// Mocks — defined before the module mocks that use them.
 // ---------------------------------------------------------------------------
 
-const { mockSessionCreate, mockRefundsCreate, mockConstructEvent } = vi.hoisted(
-  () => ({
-    mockSessionCreate: vi.fn(),
-    mockRefundsCreate: vi.fn(),
-    mockConstructEvent: vi.fn(),
-  })
+const mockSessionCreate = fn();
+const mockRefundsCreate = fn();
+const mockConstructEvent = fn();
+
+await mockModule('#/utils/logger.server.js', {
+  default: {
+    child: fn(() => ({
+      info: fn(),
+      error: fn(),
+      debug: fn(),
+      warn: fn(),
+    })),
+    info: fn(),
+    error: fn(),
+  },
+});
+
+await mockModule(
+  'stripe',
+  (() => {
+    const MockStripe = fn().mockImplementation(function () {
+      return {
+        checkout: {
+          sessions: {
+            create: mockSessionCreate,
+          },
+        },
+        refunds: {
+          create: mockRefundsCreate,
+        },
+        webhooks: {
+          constructEvent: mockConstructEvent,
+        },
+      };
+    });
+    return { default: MockStripe };
+  })()
 );
 
-vi.mock('#/utils/logger.server.js', () => ({
-  default: {
-    child: vi.fn(() => ({
-      info: vi.fn(),
-      error: vi.fn(),
-      debug: vi.fn(),
-      warn: vi.fn(),
-    })),
-    info: vi.fn(),
-    error: vi.fn(),
-  },
-}));
-
-vi.mock('stripe', () => {
-  const MockStripe = vi.fn().mockImplementation(function () {
-    return {
-      checkout: {
-        sessions: {
-          create: mockSessionCreate,
-        },
-      },
-      refunds: {
-        create: mockRefundsCreate,
-      },
-      webhooks: {
-        constructEvent: mockConstructEvent,
-      },
-    };
-  });
-  return { default: MockStripe };
-});
+const { _registry, createPaymentSession, getProvider, registerProvider } =
+  await import('#/core/payments/index.server.js');
+const { stripeProvider } = await import('#/core/payments/stripe.server.js');
 
 // ---------------------------------------------------------------------------
 // Import modules AFTER mocks are registered.
 // ---------------------------------------------------------------------------
-
-import {
-  _registry,
-  createPaymentSession,
-  getProvider,
-  registerProvider,
-} from '#/core/payments/index.server.js';
-import { stripeProvider } from '#/core/payments/stripe.server.js';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -73,12 +71,12 @@ function makeCart({
 function makeRequest({ signature = 'sig_test', body = '{"id":"evt_1"}' } = {}) {
   return {
     headers: {
-      get: vi.fn((name) => {
+      get: fn((name) => {
         if (name === 'stripe-signature') return signature;
         return null;
       }),
     },
-    text: vi.fn().mockResolvedValue(body),
+    text: fn().mockResolvedValue(body),
   };
 }
 
@@ -90,11 +88,11 @@ describe('payment registry', () => {
   beforeEach(() => {
     // Clear registry between tests to avoid state leakage.
     _registry.clear();
-    vi.clearAllMocks();
+    clearAllMocks();
   });
 
   it('registerProvider + getProvider returns the same provider object', () => {
-    const provider = { createCheckoutSession: vi.fn() };
+    const provider = { createCheckoutSession: fn() };
     registerProvider('test', provider);
     expect(getProvider('test')).toBe(provider);
   });
@@ -108,14 +106,14 @@ describe('payment registry', () => {
   it('createPaymentSession delegates to the registered provider', async () => {
     const fakeSession = { id: 'cs_fake', url: 'https://pay.example/cs_fake' };
     const provider = {
-      createCheckoutSession: vi.fn().mockResolvedValue(fakeSession),
+      createCheckoutSession: fn().mockResolvedValue(fakeSession),
     };
     registerProvider('fake', provider);
 
     const params = { cart: makeCart(), successUrl: '/ok', cancelUrl: '/no' };
     const result = await createPaymentSession('fake', params);
 
-    expect(provider.createCheckoutSession).toHaveBeenCalledOnce();
+    expect(provider.createCheckoutSession).toHaveBeenCalledTimes(1);
     expect(provider.createCheckoutSession).toHaveBeenCalledWith(params);
     expect(result).toBe(fakeSession);
   });
@@ -123,7 +121,7 @@ describe('payment registry', () => {
 
 describe('stripeProvider.createCheckoutSession', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
     mockSessionCreate.mockResolvedValue({
       id: 'cs_stripe_123',
       url: 'https://checkout.stripe.com/cs_stripe_123',
@@ -145,8 +143,8 @@ describe('stripeProvider.createCheckoutSession', () => {
       cancelUrl: 'https://example.com/cancel',
     });
 
-    expect(mockSessionCreate).toHaveBeenCalledOnce();
-    const [args] = mockSessionCreate.mock.calls;
+    expect(mockSessionCreate).toHaveBeenCalledTimes(1);
+    const args = mockSessionCreate.mock.calls[0].arguments;
     expect(args[0].mode).toBe('payment');
     expect(args[0].success_url).toBe('https://example.com/success');
     expect(args[0].cancel_url).toBe('https://example.com/cancel');
@@ -190,7 +188,7 @@ describe('stripeProvider.createCheckoutSession', () => {
       cancelUrl: '/no',
     });
 
-    const [args] = mockSessionCreate.mock.calls;
+    const args = mockSessionCreate.mock.calls[0].arguments;
     expect(args[0].line_items).toEqual([
       {
         price_data: {
@@ -211,7 +209,7 @@ describe('stripeProvider.createCheckoutSession', () => {
       cancelUrl: '/no',
     });
 
-    const [args] = mockSessionCreate.mock.calls;
+    const args = mockSessionCreate.mock.calls[0].arguments;
     expect(args[0].line_items[0].price_data.currency).toBe('gbp');
   });
 
@@ -230,7 +228,7 @@ describe('stripeProvider.createCheckoutSession', () => {
       cancelUrl: '/no',
     });
 
-    const [args] = mockSessionCreate.mock.calls;
+    const args = mockSessionCreate.mock.calls[0].arguments;
     expect(args[0].line_items).toEqual([
       {
         price_data: {
@@ -246,7 +244,7 @@ describe('stripeProvider.createCheckoutSession', () => {
 
 describe('stripeProvider.verifyWebhook', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
   });
 
   it('calls constructEvent with raw body and returns { event, rawBody }', async () => {
@@ -258,8 +256,8 @@ describe('stripeProvider.verifyWebhook', () => {
 
     const result = await stripeProvider.verifyWebhook(req);
 
-    expect(mockConstructEvent).toHaveBeenCalledOnce();
-    const [calledBody, calledSig] = mockConstructEvent.mock.calls[0];
+    expect(mockConstructEvent).toHaveBeenCalledTimes(1);
+    const [calledBody, calledSig] = mockConstructEvent.mock.calls[0].arguments;
     expect(calledBody).toBe(rawBody);
     expect(calledSig).toBe('sig_real');
     expect(result.event).toBe(fakeEvent);
@@ -278,7 +276,7 @@ describe('stripeProvider.verifyWebhook', () => {
 
 describe('stripeProvider.createRefund', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
   });
 
   it('calls stripe.refunds.create and returns { refundId, status }', async () => {
@@ -290,7 +288,7 @@ describe('stripeProvider.createRefund', () => {
       reason: 'requested_by_customer',
     });
 
-    expect(mockRefundsCreate).toHaveBeenCalledOnce();
+    expect(mockRefundsCreate).toHaveBeenCalledTimes(1);
     expect(mockRefundsCreate).toHaveBeenCalledWith({
       payment_intent: 'pi_abc',
       amount: 500,

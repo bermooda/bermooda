@@ -1,16 +1,18 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, it } from 'node:test';
 
-vi.mock('#/utils/logger.server.js', () => ({
-  default: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
-}));
+import { expect } from 'remix/assert';
 
-import { jsx } from 'remix/component/jsx-runtime';
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import { fn, mockModule } from '#/test/helpers/mock.js';
 
-import logger from '#/utils/logger.server.js';
-import {
-  renderPluginHtml,
-  renderSlotBlocksHtml,
-} from '#/core/plugins/html.server.js';
+await mockModule('#/utils/logger.server.js', {
+  default: { error: fn(), info: fn(), warn: fn() },
+});
+
+const { jsx } = await import('remix/component/jsx-runtime');
+const { default: logger } = await import('#/utils/logger.server.js');
+const { renderPluginHtml, renderSlotBlocksHtml } =
+  await import('#/core/plugins/html.server.js');
 
 /** @param {{ props: { heading: string, totalOrders: number } }} handle */
 function WidgetBlock(handle) {
@@ -40,8 +42,9 @@ describe('plugin UI as static HTML', () => {
 
   it('renders a failing component as nothing and logs it', async () => {
     expect(await renderPluginHtml(BrokenBlock, {}, 'broken')).toBe('');
-    expect(logger.error).toHaveBeenCalledWith(
-      expect.objectContaining({ pluginId: 'broken' }),
+    expectCalledWith(
+      logger.error,
+      match.objectContaining({ pluginId: 'broken' }),
       'Plugin UI failed to render'
     );
   });

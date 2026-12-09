@@ -1,6 +1,8 @@
 // app/core/payments/manual.test.server.js
 
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
 
 import { manualProvider } from '#/core/payments/manual/index.server.js';
 

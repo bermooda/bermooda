@@ -2,7 +2,9 @@
 // Keeps define* helpers free of registry/plugin discovery, so a plugin can
 // import them from the barrel while discovery imports the plugin.
 
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
 
 import {
   PROVIDER_TYPES,

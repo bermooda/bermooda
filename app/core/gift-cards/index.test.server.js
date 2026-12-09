@@ -1,22 +1,27 @@
 // app/core/gift-cards/index.test.server.js
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/libs/prisma.server.js', () => ({
+import { expect } from 'remix/assert';
+
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+await mockModule('#/libs/prisma.server.js', {
   default: {
     giftCard: {
-      findUnique: vi.fn(),
-      findMany: vi.fn(),
-      count: vi.fn(),
-      create: vi.fn(),
-      update: vi.fn(),
+      findUnique: fn(),
+      findMany: fn(),
+      count: fn(),
+      create: fn(),
+      update: fn(),
     },
-    giftCardRedemption: { create: vi.fn() },
+    giftCardRedemption: { create: fn() },
   },
-}));
+});
 
-import prisma from '#/libs/prisma.server.js';
-import {
+const { default: prisma } = await import('#/libs/prisma.server.js');
+const {
   buildGiftCardSearchWhere,
   getGiftCardByCode,
   getIssueGiftCardInputError,
@@ -26,10 +31,10 @@ import {
   parseIssueGiftCardInput,
   redeemGiftCard,
   resolveGiftCardRedemption,
-} from '#/core/gift-cards/index.server.js';
+} = await import('#/core/gift-cards/index.server.js');
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  clearAllMocks();
 });
 
 describe('normalizeGiftCardCode', () => {
@@ -136,8 +141,8 @@ describe('issueGiftCard', () => {
       currency: 'usd',
     });
 
-    expect(prisma.giftCard.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
+    expectCalledWith(prisma.giftCard.create, {
+      data: match.objectContaining({
         code: 'SAVE50',
         balanceCents: 5000,
         currency: 'USD',
@@ -185,9 +190,10 @@ describe('listGiftCards', () => {
 
     const result = await listGiftCards({ page: 2, limit: 10, q: 'welcome' });
 
-    expect(prisma.giftCard.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { code: expect.objectContaining({ contains: 'WELCOME' }) },
+    expectCalledWith(
+      prisma.giftCard.findMany,
+      match.objectContaining({
+        where: { code: match.objectContaining({ contains: 'WELCOME' }) },
         skip: 10,
         take: 10,
       })

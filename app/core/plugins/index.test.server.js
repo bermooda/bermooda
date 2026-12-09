@@ -1,123 +1,105 @@
 // app/core/plugins/index.test.server.js
 // Server-environment tests for the plugin loader (runs in Node, not happy-dom).
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
+
+import {
+  expectCalledWith,
+  expectEqual,
+  expectLastCalledWith,
+  match,
+} from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+const registerPaymentProvider = fn();
+const unregisterPaymentProvider = fn();
+const registerShippingProvider = fn();
+const unregisterShippingProvider = fn();
+const registerTaxProvider = fn();
+const unregisterTaxProvider = fn();
+const registerSearchProvider = fn();
+const unregisterSearchProvider = fn();
+const setDefaultSearchProvider = fn();
+const getDefaultSearchProviderId = fn();
+const registerEmailProvider = fn();
+const unregisterEmailProvider = fn();
+const setActiveEmailProvider = fn();
+const getActiveEmailProviderId = fn();
+
+const settingsGet = fn().mockResolvedValue(null);
+const settingsSet = fn().mockResolvedValue(undefined);
+
+// Mock prisma — no real database.
+const mockPluginData = {
+  findUnique: fn(),
+  upsert: fn(),
+  delete: fn(),
+};
+
+const mockSetting = {
+  upsert: fn(),
+  findUnique: fn(),
+};
 
 // ---------------------------------------------------------------------------
 // Mocks — must be declared before any imports that use the mocked modules.
 // ---------------------------------------------------------------------------
 
-vi.mock('#/utils/logger.server.js', () => ({
+await mockModule('#/utils/logger.server.js', {
   default: {
-    child: vi.fn(() => ({
-      info: vi.fn(),
-      error: vi.fn(),
-      debug: vi.fn(),
-      warn: vi.fn(),
+    child: fn(() => ({
+      info: fn(),
+      error: fn(),
+      debug: fn(),
+      warn: fn(),
     })),
-    info: vi.fn(),
-    error: vi.fn(),
-    warn: vi.fn(),
+    info: fn(),
+    error: fn(),
+    warn: fn(),
   },
-}));
-
-vi.mock('#/core/i18n/index.server.js', () => ({
-  loadMessages: vi.fn().mockResolvedValue({}),
-}));
-
-vi.mock('#/core/events/job.server.js', () => ({
-  queueEmit: vi.fn(),
-}));
-
-const {
-  registerPaymentProvider,
-  unregisterPaymentProvider,
-  registerShippingProvider,
-  unregisterShippingProvider,
-  registerTaxProvider,
-  unregisterTaxProvider,
-  registerSearchProvider,
-  unregisterSearchProvider,
-  setDefaultSearchProvider,
-  getDefaultSearchProviderId,
-  registerEmailProvider,
-  unregisterEmailProvider,
-  setActiveEmailProvider,
-  getActiveEmailProviderId,
-} = vi.hoisted(() => ({
-  registerPaymentProvider: vi.fn(),
-  unregisterPaymentProvider: vi.fn(),
-  registerShippingProvider: vi.fn(),
-  unregisterShippingProvider: vi.fn(),
-  registerTaxProvider: vi.fn(),
-  unregisterTaxProvider: vi.fn(),
-  registerSearchProvider: vi.fn(),
-  unregisterSearchProvider: vi.fn(),
-  setDefaultSearchProvider: vi.fn(),
-  getDefaultSearchProviderId: vi.fn(),
-  registerEmailProvider: vi.fn(),
-  unregisterEmailProvider: vi.fn(),
-  setActiveEmailProvider: vi.fn(),
-  getActiveEmailProviderId: vi.fn(),
-}));
-
-const { settingsGet, settingsSet } = vi.hoisted(() => ({
-  settingsGet: vi.fn().mockResolvedValue(null),
-  settingsSet: vi.fn().mockResolvedValue(undefined),
-}));
-
-vi.mock('#/core/settings/index.server.js', () => ({
-  get: settingsGet,
-  set: settingsSet,
-}));
-
-vi.mock('#/core/payments/index.server.js', () => ({
+});
+await mockModule('#/core/events/job.server.js', {
+  queueEmit: fn(),
+});
+await mockModule('#/core/payments/index.server.js', {
   registerProvider: registerPaymentProvider,
   unregisterProvider: unregisterPaymentProvider,
-}));
-
-vi.mock('#/core/shipping/index.server.js', () => ({
-  registerProvider: registerShippingProvider,
-  unregisterProvider: unregisterShippingProvider,
-}));
-
-vi.mock('#/core/tax/index.server.js', () => ({
-  registerProvider: registerTaxProvider,
-  unregisterProvider: unregisterTaxProvider,
-}));
-
-vi.mock('#/core/search/index.server.js', () => ({
-  registerProvider: registerSearchProvider,
-  unregisterProvider: unregisterSearchProvider,
-  setDefaultProvider: setDefaultSearchProvider,
-  getDefaultProviderId: getDefaultSearchProviderId,
-}));
-
-vi.mock('#/libs/email/index.server.js', () => ({
+});
+await mockModule('#/libs/email/index.server.js', {
   registerProvider: registerEmailProvider,
   unregisterProvider: unregisterEmailProvider,
   setActiveProvider: setActiveEmailProvider,
   getActiveProviderId: getActiveEmailProviderId,
-}));
-
-// Mock prisma — no real database.
-const mockPluginData = {
-  findUnique: vi.fn(),
-  upsert: vi.fn(),
-  delete: vi.fn(),
-};
-
-const mockSetting = {
-  upsert: vi.fn(),
-  findUnique: vi.fn(),
-};
-
-vi.mock('#/libs/prisma.server.js', () => ({
+});
+await mockModule('#/libs/prisma.server.js', {
   default: {
     pluginData: mockPluginData,
     setting: mockSetting,
   },
-}));
+});
+await mockModule('#/core/settings/index.server.js', {
+  get: settingsGet,
+  set: settingsSet,
+});
+await mockModule('#/core/shipping/index.server.js', {
+  registerProvider: registerShippingProvider,
+  unregisterProvider: unregisterShippingProvider,
+});
+await mockModule('#/core/tax/index.server.js', {
+  registerProvider: registerTaxProvider,
+  unregisterProvider: unregisterTaxProvider,
+});
+await mockModule('#/core/search/index.server.js', {
+  registerProvider: registerSearchProvider,
+  unregisterProvider: unregisterSearchProvider,
+  setDefaultProvider: setDefaultSearchProvider,
+  getDefaultProviderId: getDefaultSearchProviderId,
+});
+await mockModule('#/core/i18n/index.server.js', {
+  loadMessages: fn().mockResolvedValue({}),
+});
 
 // ---------------------------------------------------------------------------
 // Import modules AFTER mocks are registered.
@@ -173,7 +155,7 @@ describe('definePlugin', () => {
   it('returns runtime providers after validation', () => {
     const providers = {
       test_search: defineProvider('search', {
-        provider: { search: vi.fn() },
+        provider: { search: fn() },
       }),
     };
     const runtime = { providers };
@@ -200,8 +182,8 @@ describe('definePlugin', () => {
 describe('defineHooks', () => {
   it('returns the hooks object unchanged', () => {
     const hooks = {
-      'order.created': vi.fn(),
-      'order.shipped': vi.fn(),
+      'order.created': fn(),
+      'order.shipped': fn(),
     };
     expect(defineHooks(hooks)).toBe(hooks);
   });
@@ -228,7 +210,7 @@ describe('defineHooks', () => {
 
 describe('defineProvider', () => {
   it('returns a provider spec with the type attached for "payment"', () => {
-    const spec = { name: 'Stripe', charge: vi.fn() };
+    const spec = { name: 'Stripe', charge: fn() };
     const result = defineProvider('payment', spec);
     expect(result.type).toBe('payment');
     expect(result.name).toBe('Stripe');
@@ -245,7 +227,7 @@ describe('defineProvider', () => {
   });
 
   it('returns a provider spec with the type attached for "search"', () => {
-    const provider = { search: vi.fn() };
+    const provider = { search: fn() };
     const result = defineProvider('search', { provider, isDefault: true });
     expect(result.type).toBe('search');
     expect(result.provider).toBe(provider);
@@ -255,7 +237,7 @@ describe('defineProvider', () => {
   it('returns a provider spec with the type attached for "email"', () => {
     const result = defineProvider('email', {
       name: 'Postmark',
-      send: vi.fn(),
+      send: fn(),
     });
     expect(result.type).toBe('email');
     expect(result.name).toBe('Postmark');
@@ -283,10 +265,10 @@ describe('defineProviders', () => {
     const providerMap = {
       test_payment: defineProvider('payment', {
         name: 'Test Payment',
-        createCheckoutSession: vi.fn(),
+        createCheckoutSession: fn(),
       }),
       test_search: defineProvider('search', {
-        provider: { search: vi.fn() },
+        provider: { search: fn() },
         isDefault: true,
       }),
     };
@@ -302,7 +284,7 @@ describe('defineProviders', () => {
   it('throws when a provider entry is missing a valid type', () => {
     expect(() =>
       defineProviders({
-        broken: { provider: { search: vi.fn() } },
+        broken: { provider: { search: fn() } },
       })
     ).toThrow(/broken/);
 
@@ -324,11 +306,11 @@ describe('Plugin ctx — plugin.get / plugin.set / plugin.delete', () => {
 
   beforeEach(() => {
     ctx = _buildCtx(pluginId);
-    vi.clearAllMocks();
+    clearAllMocks();
   });
 
   afterEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
   });
 
   describe('plugin.get', () => {
@@ -390,9 +372,10 @@ describe('Plugin ctx — plugin.get / plugin.set / plugin.delete', () => {
 
       await ctx.plugin.set('config', obj);
 
-      expect(mockPluginData.upsert).toHaveBeenCalledWith(
-        expect.objectContaining({
-          create: expect.objectContaining({ value: JSON.stringify(obj) }),
+      expectCalledWith(
+        mockPluginData.upsert,
+        match.objectContaining({
+          create: match.objectContaining({ value: JSON.stringify(obj) }),
         })
       );
     });
@@ -531,7 +514,7 @@ describe('resolvePluginStorefrontRoute', () => {
 describe('enable', () => {
   beforeEach(() => {
     __resetRegistry();
-    vi.clearAllMocks();
+    clearAllMocks();
     getDefaultSearchProviderId.mockReturnValue('db');
   });
 
@@ -542,7 +525,7 @@ describe('enable', () => {
   });
 
   it('registers hooks and marks the plugin enabled', async () => {
-    const handler = vi.fn();
+    const handler = fn();
     const manifest = validPlugin({
       id: 'plugin-a',
       title: 'Plugin A',
@@ -612,7 +595,7 @@ describe('enable', () => {
   });
 
   it('calls onEnable(ctx) when present', async () => {
-    const onEnable = vi.fn().mockResolvedValue(undefined);
+    const onEnable = fn().mockResolvedValue(undefined);
     const manifest = validPlugin({
       id: 'plugin-b',
       title: 'Plugin B',
@@ -622,9 +605,9 @@ describe('enable', () => {
 
     await _enable('plugin-b');
 
-    expect(onEnable).toHaveBeenCalledOnce();
+    expect(onEnable).toHaveBeenCalledTimes(1);
     // ctx should have plugin, settings, emit, queue, logger, t properties
-    const ctx = onEnable.mock.calls[0][0];
+    const ctx = onEnable.mock.calls[0].arguments[0];
     expect(ctx).toHaveProperty('plugin');
     expect(ctx).toHaveProperty('settings');
     expect(ctx.settings).toHaveProperty('getPluginSetting');
@@ -641,7 +624,7 @@ describe('enable', () => {
         providers: {
           acme_pay: defineProvider('payment', {
             name: 'Acme Pay',
-            createCheckoutSession: vi.fn(),
+            createCheckoutSession: fn(),
           }),
         },
       })
@@ -649,18 +632,19 @@ describe('enable', () => {
 
     await _enable('plugin-payment');
 
-    expect(registerPaymentProvider).toHaveBeenCalledOnce();
-    const [providerId, provider] = registerPaymentProvider.mock.calls[0];
+    expect(registerPaymentProvider).toHaveBeenCalledTimes(1);
+    const [providerId, provider] =
+      registerPaymentProvider.mock.calls[0].arguments;
     expect(providerId).toBe('acme_pay');
-    expect(provider).toEqual({
+    expectEqual(provider, {
       name: 'Acme Pay',
-      createCheckoutSession: expect.any(Function),
+      createCheckoutSession: match.any(Function),
     });
     expect(provider).not.toHaveProperty('type');
   });
 
   it('registers search providers with isDefault before calling onEnable', async () => {
-    const onEnable = vi.fn().mockResolvedValue(undefined);
+    const onEnable = fn().mockResolvedValue(undefined);
 
     register(
       validPlugin({
@@ -668,7 +652,7 @@ describe('enable', () => {
         title: 'Plugin Search',
         providers: {
           meilisearch: defineProvider('search', {
-            provider: { search: vi.fn() },
+            provider: { search: fn() },
             isDefault: true,
           }),
         },
@@ -678,9 +662,10 @@ describe('enable', () => {
 
     await _enable('plugin-search');
 
-    expect(registerSearchProvider).toHaveBeenCalledWith(
+    expectCalledWith(
+      registerSearchProvider,
       'meilisearch',
-      expect.objectContaining({ search: expect.any(Function) }),
+      match.objectContaining({ search: match.any(Function) }),
       { isDefault: true }
     );
     expect(registerSearchProvider.mock.invocationCallOrder[0]).toBeLessThan(
@@ -698,7 +683,7 @@ describe('enable', () => {
         providers: {
           postmark: defineProvider('email', {
             name: 'Postmark',
-            send: vi.fn(),
+            send: fn(),
           }),
         },
       })
@@ -706,19 +691,20 @@ describe('enable', () => {
 
     await _enable('plugin-email');
 
-    expect(registerEmailProvider).toHaveBeenCalledOnce();
-    const [providerId, provider, options] = registerEmailProvider.mock.calls[0];
+    expect(registerEmailProvider).toHaveBeenCalledTimes(1);
+    const [providerId, provider, options] =
+      registerEmailProvider.mock.calls[0].arguments;
     expect(providerId).toBe('postmark');
-    expect(provider).toEqual({
+    expectEqual(provider, {
       name: 'Postmark',
-      send: expect.any(Function),
+      send: match.any(Function),
     });
     expect(options).toEqual({ isActive: true });
     expect(provider).not.toHaveProperty('type');
   });
 
   it('is idempotent — second call does nothing when already enabled', async () => {
-    const handler = vi.fn();
+    const handler = fn();
     const manifest = validPlugin({
       id: 'plugin-c',
       title: 'Plugin C',
@@ -736,8 +722,8 @@ describe('enable', () => {
 
   it('unwinds hooks and providers when onEnable throws', async () => {
     const { _handlers } = await import('#/core/events/index.server.js');
-    const handler = vi.fn();
-    const onEnable = vi.fn().mockRejectedValue(new Error('bootstrap failed'));
+    const handler = fn();
+    const onEnable = fn().mockRejectedValue(new Error('bootstrap failed'));
 
     register(
       validPlugin({
@@ -747,7 +733,7 @@ describe('enable', () => {
         providers: {
           acme_pay: defineProvider('payment', {
             name: 'Acme Pay',
-            createCheckoutSession: vi.fn(),
+            createCheckoutSession: fn(),
           }),
         },
         onEnable,
@@ -768,7 +754,7 @@ describe('enable', () => {
 
     // Can retry enable after failure
     onEnable.mockResolvedValueOnce(undefined);
-    vi.clearAllMocks();
+    clearAllMocks();
     await _enable('plugin-fail-enable');
     expect(entry.isEnabled).toBe(true);
     expect(entry.handlers.get('order.created')).toBe(handler);
@@ -781,7 +767,7 @@ describe('enable', () => {
         title: 'Plugin Providers Only',
         providers: {
           meilisearch: defineProvider('search', {
-            provider: { search: vi.fn() },
+            provider: { search: fn() },
             isDefault: true,
           }),
         },
@@ -791,7 +777,7 @@ describe('enable', () => {
     await _enable('plugin-providers-only');
     await _enable('plugin-providers-only');
 
-    expect(registerSearchProvider).toHaveBeenCalledOnce();
+    expect(registerSearchProvider).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -802,7 +788,7 @@ describe('enable', () => {
 describe('disable', () => {
   beforeEach(() => {
     __resetRegistry();
-    vi.clearAllMocks();
+    clearAllMocks();
     getDefaultSearchProviderId.mockReturnValue('db');
   });
 
@@ -822,7 +808,7 @@ describe('disable', () => {
   });
 
   it('calls off() for each registered handler and clears handlers', async () => {
-    const handler = vi.fn();
+    const handler = fn();
     const manifest = validPlugin({
       id: 'plugin-e',
       title: 'Plugin E',
@@ -868,7 +854,7 @@ describe('disable', () => {
   });
 
   it('calls onDisable(ctx) when present', async () => {
-    const onDisable = vi.fn().mockResolvedValue(undefined);
+    const onDisable = fn().mockResolvedValue(undefined);
     const manifest = validPlugin({
       id: 'plugin-f',
       title: 'Plugin F',
@@ -878,8 +864,8 @@ describe('disable', () => {
 
     await _disable('plugin-f');
 
-    expect(onDisable).toHaveBeenCalledOnce();
-    const ctx = onDisable.mock.calls[0][0];
+    expect(onDisable).toHaveBeenCalledTimes(1);
+    const ctx = onDisable.mock.calls[0].arguments[0];
     expect(ctx).toHaveProperty('plugin');
   });
 
@@ -891,7 +877,7 @@ describe('disable', () => {
         providers: {
           postmark: defineProvider('email', {
             name: 'Postmark',
-            send: vi.fn(),
+            send: fn(),
           }),
         },
       })
@@ -910,19 +896,19 @@ describe('disable', () => {
         title: 'Plugin Search Disable',
         providers: {
           meilisearch: defineProvider('search', {
-            provider: { search: vi.fn() },
+            provider: { search: fn() },
             isDefault: true,
           }),
           acme_pay: defineProvider('payment', {
             name: 'Acme Pay',
-            createCheckoutSession: vi.fn(),
+            createCheckoutSession: fn(),
           }),
         },
       })
     );
 
     await _enable('plugin-search-disable');
-    vi.clearAllMocks();
+    clearAllMocks();
 
     await _disable('plugin-search-disable');
 
@@ -939,7 +925,7 @@ describe('disable', () => {
       slug: 'meilisearch-style',
       providers: {
         meilisearch: defineProvider('search', {
-          provider: { search: vi.fn() },
+          provider: { search: fn() },
           isDefault: true,
         }),
       },
@@ -947,13 +933,14 @@ describe('disable', () => {
 
     await _enable('meilisearch-style');
 
-    expect(registerSearchProvider).toHaveBeenCalledWith(
+    expectCalledWith(
+      registerSearchProvider,
       'meilisearch',
-      expect.objectContaining({ search: expect.any(Function) }),
+      match.objectContaining({ search: match.any(Function) }),
       { isDefault: true }
     );
 
-    vi.clearAllMocks();
+    clearAllMocks();
 
     await _disable('meilisearch-style');
 
@@ -965,7 +952,7 @@ describe('disable', () => {
 describe('setPluginEnabledState email exclusivity', () => {
   beforeEach(() => {
     __resetRegistry();
-    vi.clearAllMocks();
+    clearAllMocks();
     getActiveEmailProviderId.mockReturnValue(null);
     settingsGet.mockResolvedValue([]);
   });
@@ -979,7 +966,7 @@ describe('setPluginEnabledState email exclusivity', () => {
         providers: {
           resend: defineProvider('email', {
             name: 'Resend',
-            send: vi.fn(),
+            send: fn(),
           }),
         },
       })
@@ -992,7 +979,7 @@ describe('setPluginEnabledState email exclusivity', () => {
         providers: {
           sendgrid: defineProvider('email', {
             name: 'SendGrid',
-            send: vi.fn(),
+            send: fn(),
           }),
         },
       })
@@ -1002,30 +989,35 @@ describe('setPluginEnabledState email exclusivity', () => {
 
     settingsGet.mockResolvedValue(['@bermooda/plugin-resend']);
     await _enable('@bermooda/plugin-resend');
-    vi.clearAllMocks();
+    clearAllMocks();
     settingsGet.mockResolvedValue(['@bermooda/plugin-resend']);
 
     await setPluginEnabledState('@bermooda/plugin-sendgrid', true);
 
     expect(unregisterEmailProvider).toHaveBeenCalledWith('resend');
-    expect(registerEmailProvider).toHaveBeenCalledWith(
+    expectCalledWith(
+      registerEmailProvider,
       'sendgrid',
-      expect.objectContaining({ name: 'SendGrid' }),
+      match.objectContaining({ name: 'SendGrid' }),
       { isActive: true }
     );
-    expect(settingsSet).toHaveBeenCalledWith(
+    expectCalledWith(
+      settingsSet,
       'enabledPlugins',
-      expect.arrayContaining(['@bermooda/plugin-sendgrid'])
+      match.arrayContaining(['@bermooda/plugin-sendgrid'])
     );
-    expect(settingsSet).toHaveBeenCalledWith(
-      'enabledPlugins',
-      expect.not.arrayContaining(['@bermooda/plugin-resend'])
-    );
+    // Some `enabledPlugins` write leaves Resend out.
+    expect(
+      settingsSet.mock.calls.some(
+        ({ arguments: [key, value] }) =>
+          key === 'enabledPlugins' && !value.includes('@bermooda/plugin-resend')
+      )
+    ).toBe(true);
   });
 
   it('rolls back settings and leaves plugin disabled when onEnable throws', async () => {
-    const onEnable = vi.fn().mockRejectedValue(new Error('bootstrap failed'));
-    const handler = vi.fn();
+    const onEnable = fn().mockRejectedValue(new Error('bootstrap failed'));
+    const handler = fn();
 
     register(
       validPlugin({
@@ -1049,7 +1041,7 @@ describe('setPluginEnabledState email exclusivity', () => {
     expect(settingsSet).toHaveBeenCalledWith('enabledPlugins', [
       '@bermooda/plugin-flaky',
     ]);
-    expect(settingsSet).toHaveBeenLastCalledWith('enabledPlugins', []);
+    expectLastCalledWith(settingsSet, 'enabledPlugins', []);
 
     onEnable.mockResolvedValueOnce(undefined);
     await setPluginEnabledState('@bermooda/plugin-flaky', true);
@@ -1064,14 +1056,14 @@ describe('enablePersistedPlugins email exclusivity', () => {
       title,
       slug,
       providers: {
-        [slug]: defineProvider('email', { name: title, send: vi.fn() }),
+        [slug]: defineProvider('email', { name: title, send: fn() }),
       },
     });
   }
 
   beforeEach(() => {
     __resetRegistry();
-    vi.clearAllMocks();
+    clearAllMocks();
     getActiveEmailProviderId.mockReturnValue(null);
     register(emailPlugin('resend', 'Resend'));
     register(emailPlugin('sendgrid', 'SendGrid'));

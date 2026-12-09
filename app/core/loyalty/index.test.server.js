@@ -1,37 +1,45 @@
 // app/core/loyalty/index.test.server.js
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/libs/prisma.server.js', () => {
-  const prisma = {
-    loyaltyTransaction: {
-      findFirst: vi.fn(),
-      create: vi.fn(),
-      findMany: vi.fn(),
-      count: vi.fn(),
-    },
-    referralCode: {
-      findUnique: vi.fn(),
-      create: vi.fn(),
-    },
-    referral: { upsert: vi.fn(), findUnique: vi.fn() },
-    order: { findUnique: vi.fn() },
-    $transaction: vi.fn((fn) => fn(prisma)),
-  };
-  return { default: prisma };
+import { expect } from 'remix/assert';
+
+import { expectCalledWith, expectEqual, match } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+await mockModule(
+  '#/libs/prisma.server.js',
+  (() => {
+    const prisma = {
+      loyaltyTransaction: {
+        findFirst: fn(),
+        create: fn(),
+        findMany: fn(),
+        count: fn(),
+      },
+      referralCode: {
+        findUnique: fn(),
+        create: fn(),
+      },
+      referral: { upsert: fn(), findUnique: fn() },
+      order: { findUnique: fn() },
+      $transaction: fn((fn) => fn(prisma)),
+    };
+    return { default: prisma };
+  })()
+);
+
+await mockModule('#/utils/logger.server.js', {
+  default: { info: fn(), warn: fn(), error: fn() },
 });
 
-vi.mock('#/utils/logger.server.js', () => ({
-  default: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}));
+await mockModule('#/core/settings/index.server.js', {
+  get: fn().mockResolvedValue(null),
+  set: fn(),
+});
 
-vi.mock('#/core/settings/index.server.js', () => ({
-  get: vi.fn().mockResolvedValue(null),
-  set: vi.fn(),
-}));
-
-import prisma from '#/libs/prisma.server.js';
-import {
+const { default: prisma } = await import('#/libs/prisma.server.js');
+const {
   centsToPoints,
   earnLoyaltyPoints,
   getCustomerLoyaltySummary,
@@ -43,11 +51,11 @@ import {
   redeemLoyaltyPoints,
   resolveLoyaltyRedemption,
   settleReferral,
-} from '#/core/loyalty/index.server.js';
-import { get as settingsGet } from '#/core/settings/index.server.js';
+} = await import('#/core/loyalty/index.server.js');
+const { get: settingsGet } = await import('#/core/settings/index.server.js');
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  clearAllMocks();
   settingsGet.mockResolvedValue(null);
 });
 
@@ -105,8 +113,8 @@ describe('getLoyaltyBalance', () => {
 describe('getCustomerLoyaltySummary', () => {
   it('returns zeroed summary without a customer id', async () => {
     const summary = await getCustomerLoyaltySummary();
-    expect(summary).toEqual({
-      config: expect.objectContaining({ enabled: true }),
+    expectEqual(summary, {
+      config: match.objectContaining({ enabled: true }),
       balance: 0,
       enabled: false,
       valueCents: 0,
@@ -144,8 +152,9 @@ describe('listLoyaltyTransactions', () => {
     const result = await listLoyaltyTransactions('c1', { page: 2, limit: 10 });
 
     expect(result).toEqual({ transactions: [{ id: 'tx1' }], total: 3 });
-    expect(prisma.loyaltyTransaction.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
+    expectCalledWith(
+      prisma.loyaltyTransaction.findMany,
+      match.objectContaining({
         skip: 10,
         take: 10,
         where: { customerId: 'c1' },

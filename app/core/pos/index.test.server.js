@@ -1,37 +1,41 @@
 // app/core/pos/index.test.server.js
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/libs/prisma.server.js', () => ({
+import { expect } from 'remix/assert';
+
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+await mockModule('#/libs/prisma.server.js', {
   default: {
     posSession: {
-      findMany: vi.fn(),
-      findUnique: vi.fn(),
-      findFirst: vi.fn(),
-      count: vi.fn(),
-      create: vi.fn(),
-      update: vi.fn(),
+      findMany: fn(),
+      findUnique: fn(),
+      findFirst: fn(),
+      count: fn(),
+      create: fn(),
+      update: fn(),
     },
     posOrder: {
-      create: vi.fn(),
+      create: fn(),
     },
     location: {
-      findUnique: vi.fn(),
+      findUnique: fn(),
     },
   },
-}));
+});
 
-vi.mock('#/utils/logger.server.js', () => ({
-  default: { info: vi.fn(), error: vi.fn() },
-}));
+await mockModule('#/utils/logger.server.js', {
+  default: { info: fn(), error: fn() },
+});
 
-vi.mock('#/core/inventory/index.server.js', () => ({
-  listLocations: vi.fn(),
-}));
+await mockModule('#/core/inventory/index.server.js', {
+  listLocations: fn(),
+});
 
-import prisma from '#/libs/prisma.server.js';
-import { listLocations } from '#/core/inventory/index.server.js';
-import {
+const { default: prisma } = await import('#/libs/prisma.server.js');
+const { listLocations } = await import('#/core/inventory/index.server.js');
+const {
   buildSessionWhere,
   closePosSession,
   createPosDraftOrder,
@@ -45,10 +49,10 @@ import {
   parseSessionListParams,
   serializePosOrder,
   serializeSession,
-} from '#/core/pos/index.server.js';
+} = await import('#/core/pos/index.server.js');
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  clearAllMocks();
 });
 
 describe('parseSessionListParams', () => {
