@@ -560,8 +560,8 @@ Phase 6 findings:
 **PR split.** One area per PR, one at a time; each PR converts whole directories and drops nothing (file and test counts stay 177 / 1952 until a PR says otherwise):
 
 1. **7.1 Spike:** the helpers (`#/test/helpers/mock.js`, `app/test/global-setup.js`), `scripts/test-node.mjs`, the four files above, this record.
-2. **7.2 `unit` project:** the other 19 `unit` files; the `unit` Vitest project and `happy-dom` go.
-3. **7.3 Small areas:** `scripts/` (8), `app/ui` (6 more), `app/emails` (4), `app/utils` (10), `app/assets.test.server.js`, `app/router.test.server.js`.
+2. **7.2 `unit` project:** the other 19 `unit` files; the `unit` Vitest project and `happy-dom` go. `#/test/helpers/html-tree.js` parsed HTML with happy-dom, so the email snapshot test (`app/emails/render.test.server.js`) moves here too.
+3. **7.3 Small areas:** `scripts/` (8), `app/ui` (6 more), `app/emails` (3 more), `app/utils` (10), `app/assets.test.server.js`, `app/router.test.server.js`.
 4. **7.4 `app/libs`** (21 files).
 5. **7.5 `app/routes`** (29 files, about 7,000 lines; split in two if the diff is too large).
 6. **7.6–7.8 `app/core`** in three alphabetical parts (about 95 files, 23,500 lines).
@@ -569,7 +569,15 @@ Phase 6 findings:
 
 **Other repositories.** `theme-default` and `plugin-resend` have no tests (plugin-resend's compatibility test is `app/core/plugins/plugin-resend.test.server.js` here). `bermooda/cli` (Vitest, 23 files in `test/`) and `bermooda/mcp` (Vitest, 2 files) test Node CLIs, not Remix code, so this phase does not move them.
 
-Progress: 7.1 on branch `claude/hopeful-galileo-btsgs1`.
+Progress: 7.1 merged (#275). 7.2 on branch `claude/hopeful-galileo-btsgs1`.
+
+- **7.1 (spike).** Gates: lint, 177 files / 1952 tests (Vitest 173 / 1944, `node:test` 4 / 8), build; CI ran both parts.
+- **7.2 (`unit` project, happy-dom).** A codemod (not committed) does the mechanical part: the `vitest` import, `vi.mock` to `mockModule` with the imports after it made dynamic, `vi.fn`, `vi.hoisted`, the renamed matchers, `mock.calls[i][j]`. Hand work is what it flags.
+  - **`it.each` does not exist in `node:test`** (18 calls). It becomes a `for…of` over the same rows with a template-literal name (`%s` → `${x}`, `%j` → `${JSON.stringify(x)}`), one `it` per row, so the test count stays.
+  - **`expect.arrayContaining`, `expect.any(Function)`, `toBeTypeOf`** became a `toContain` loop, the expected function itself and `typeof`.
+  - **`htmlTree` without happy-dom.** A small tokenizer (void and raw-text elements, comments, doctype, character references) builds the tree. The 20 email snapshot files are byte-identical; happy-dom decoded character references inside comments, so the tokenizer does too. Only our renderers' well-formed markup is parsed; a browser's error recovery is not.
+  - **File snapshots:** `toMatchFileSnapshot` becomes `t.assert.fileSnapshot(value, path, { serializers: [identity] })` (Node 24), which writes raw text and fails on a missing or different file; `--test-update-snapshots` updates. **Fake `Date`:** `vi.useFakeTimers({ toFake: ['Date'] })` + `setSystemTime` becomes `mock.timers.enable({ apis: ['Date'], now })` of `node:test`.
+  - **Gates:** lint, 177 files / 1952 tests (Vitest 153 / 1766, `node:test` 24 / 186), build.
 
 ---
 
