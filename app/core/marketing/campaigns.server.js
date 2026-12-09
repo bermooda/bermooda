@@ -1,9 +1,15 @@
 // app/core/marketing/campaigns.server.js
 // Marketing campaign parsers, CRUD, and send.
 
+import { eq } from 'drizzle-orm';
+
 import logger from '#/utils/logger.server.js';
-import prisma from '#/libs/prisma.server.js';
+import db from '#/libs/db/index.server.js';
 import { buildPagination } from '#/libs/db/pagination/index.server.js';
+import {
+  CampaignDelivery,
+  MarketingCampaign,
+} from '#/libs/db/schema/index.server.js';
 import {
   getSegment,
   resolveSegmentCustomers,
@@ -12,10 +18,14 @@ import {
 import { notFound } from '#/core/marketing/shared.server.js';
 import { sendCampaignEmail } from '#/emails/index.server.jsx';
 
-const CAMPAIGN_LIST_INCLUDE = {
-  segment: true,
-  _count: { select: { deliveries: true } },
-};
+/** Relational-query options for a campaign with its segment and counts. */
+const CAMPAIGN_LIST_QUERY = /** @type {const} */ ({
+  with: { segment: true },
+  extras: {
+    deliveryCount: (campaign) =>
+      db.$count(CampaignDelivery, eq(CampaignDelivery.campaignId, campaign.id)),
+  },
+});
 
 /**
  * Parse admin/API create payload for a marketing campaign.
@@ -48,9 +58,32 @@ export function parseCreateCampaignInput(input = {}) {
   return { segmentId, name, subject, bodyHtml, scheduledAt };
 }
 
-function serializeCampaign(campaign) {
+/**
+ * Insert or update a customer's delivery of a campaign.
+ *
+ * @param {string} campaignId
+ * @param {{ id: string, email: string }} customer
+ * @param {{ status: string, sentAt?: Date }} values
+ */
+async function recordDelivery(campaignId, customer, values) {
+  await db
+    .insert(CampaignDelivery)
+    .values({
+      campaignId,
+      customerId: customer.id,
+      email: customer.email,
+      ...values,
+    })
+    .onConflictDoUpdate({
+      target: [CampaignDelivery.campaignId, CampaignDelivery.customerId],
+      set: values,
+    });
+}
+
+function serializeCampaign({ deliveryCount, ...campaign }) {
   return {
     ...campaign,
+    _count: { deliveries: Number(deliveryCount ?? 0) },
     segment: campaign.segment
       ? serializeSegment(campaign.segment)
       : campaign.segment,
@@ -66,8 +99,7 @@ export async function listCampaigns({ page = 1, limit = 50 } = {}) {
   const {
     page: safePage,
     limit: safeLimit,
-    skip,
-    take,
+    offset,
   } = buildPagination({
     page,
     limit,
@@ -75,13 +107,13 @@ export async function listCampaigns({ page = 1, limit = 50 } = {}) {
   });
 
   const [campaigns, total] = await Promise.all([
-    prisma.marketingCampaign.findMany({
+    db.query.marketingCampaign.findMany({
+      ...CAMPAIGN_LIST_QUERY,
       orderBy: { createdAt: 'desc' },
-      include: CAMPAIGN_LIST_INCLUDE,
-      skip,
-      take,
+      offset,
+      limit: safeLimit,
     }),
-    prisma.marketingCampaign.count(),
+    db.$count(MarketingCampaign),
   ]);
 
   return {
@@ -98,9 +130,9 @@ export async function listCampaigns({ page = 1, limit = 50 } = {}) {
  * @param {string} id
  */
 export async function getCampaign(id) {
-  const campaign = await prisma.marketingCampaign.findUnique({
+  const campaign = await db.query.marketingCampaign.findFirst({
+    ...CAMPAIGN_LIST_QUERY,
     where: { id },
-    include: CAMPAIGN_LIST_INCLUDE,
   });
   if (!campaign) notFound('Campaign');
   return serializeCampaign(campaign);
@@ -112,25 +144,25 @@ export async function createCampaign(input) {
 
   await getSegment(segmentId);
 
-  const campaign = await prisma.marketingCampaign.create({
-    data: {
+  const [created] = await db
+    .insert(MarketingCampaign)
+    .values({
       segmentId,
       name,
       subject,
       bodyHtml,
       scheduledAt: scheduledAt ?? null,
       status: scheduledAt ? 'scheduled' : 'draft',
-    },
-    include: CAMPAIGN_LIST_INCLUDE,
-  });
+    })
+    .returning();
 
-  return serializeCampaign(campaign);
+  return getCampaign(created.id);
 }
 
 export async function sendCampaign(campaignId) {
-  const campaign = await prisma.marketingCampaign.findUnique({
+  const campaign = await db.query.marketingCampaign.findFirst({
     where: { id: campaignId },
-    include: { segment: true },
+    with: { segment: true },
   });
   if (!campaign) notFound('Campaign');
   if (campaign.status === 'sent') {
@@ -143,13 +175,8 @@ export async function sendCampaign(campaignId) {
   let sent = 0;
 
   for (const customer of customers) {
-    const existing = await prisma.campaignDelivery.findUnique({
-      where: {
-        campaignId_customerId: {
-          campaignId,
-          customerId: customer.id,
-        },
-      },
+    const existing = await db.query.campaignDelivery.findFirst({
+      where: { campaignId, customerId: customer.id },
     });
     if (existing?.status === 'sent') continue;
 
@@ -161,24 +188,9 @@ export async function sendCampaign(campaignId) {
         name: customer.name ?? 'there',
       });
 
-      await prisma.campaignDelivery.upsert({
-        where: {
-          campaignId_customerId: {
-            campaignId,
-            customerId: customer.id,
-          },
-        },
-        create: {
-          campaignId,
-          customerId: customer.id,
-          email: customer.email,
-          status: 'sent',
-          sentAt: new Date(),
-        },
-        update: {
-          status: 'sent',
-          sentAt: new Date(),
-        },
+      await recordDelivery(campaignId, customer, {
+        status: 'sent',
+        sentAt: new Date(),
       });
       sent += 1;
     } catch (err) {
@@ -186,28 +198,14 @@ export async function sendCampaign(campaignId) {
         { err, campaignId, customerId: customer.id },
         'Campaign delivery failed'
       );
-      await prisma.campaignDelivery.upsert({
-        where: {
-          campaignId_customerId: {
-            campaignId,
-            customerId: customer.id,
-          },
-        },
-        create: {
-          campaignId,
-          customerId: customer.id,
-          email: customer.email,
-          status: 'failed',
-        },
-        update: { status: 'failed' },
-      });
+      await recordDelivery(campaignId, customer, { status: 'failed' });
     }
   }
 
-  await prisma.marketingCampaign.update({
-    where: { id: campaignId },
-    data: { status: 'sent', sentAt: new Date() },
-  });
+  await db
+    .update(MarketingCampaign)
+    .set({ status: 'sent', sentAt: new Date() })
+    .where(eq(MarketingCampaign.id, campaignId));
 
   logger.info({ campaignId, sent }, 'Campaign sent');
   return { sent, total: customers.length };

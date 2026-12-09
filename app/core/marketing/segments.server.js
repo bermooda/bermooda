@@ -1,14 +1,24 @@
 // app/core/marketing/segments.server.js
 // Marketing segment parsers, CRUD, and customer matching.
 
-import prisma from '#/libs/prisma.server.js';
+import { eq } from 'drizzle-orm';
+
+import db from '#/libs/db/index.server.js';
 import { buildPagination } from '#/libs/db/pagination/index.server.js';
+import {
+  MarketingCampaign,
+  MarketingSegment,
+} from '#/libs/db/schema/index.server.js';
 import { hasMarketingConsent } from '#/core/gdpr/index.server.js';
 import { notFound } from '#/core/marketing/shared.server.js';
 
-const SEGMENT_LIST_INCLUDE = {
-  _count: { select: { campaigns: true } },
-};
+/** Relational-query options for a segment with its campaign count. */
+const SEGMENT_LIST_QUERY = /** @type {const} */ ({
+  extras: {
+    campaignCount: (segment) =>
+      db.$count(MarketingCampaign, eq(MarketingCampaign.segmentId, segment.id)),
+  },
+});
 
 /**
  * @typedef {{ minOrders?: number, minSpentCents?: number, customerGroupId?: string }} SegmentRules
@@ -132,9 +142,12 @@ export function parseUpdateSegmentInput(input = {}) {
  * @param {object} segment
  * @returns {object}
  */
-export function serializeSegment(segment) {
+export function serializeSegment({ campaignCount, ...segment }) {
   return {
     ...segment,
+    ...(campaignCount !== undefined
+      ? { _count: { campaigns: Number(campaignCount) } }
+      : {}),
     rules: parseSegmentRules(segment.rulesJson),
   };
 }
@@ -148,8 +161,7 @@ export async function listSegments({ page = 1, limit = 50 } = {}) {
   const {
     page: safePage,
     limit: safeLimit,
-    skip,
-    take,
+    offset,
   } = buildPagination({
     page,
     limit,
@@ -157,13 +169,13 @@ export async function listSegments({ page = 1, limit = 50 } = {}) {
   });
 
   const [segments, total] = await Promise.all([
-    prisma.marketingSegment.findMany({
+    db.query.marketingSegment.findMany({
+      ...SEGMENT_LIST_QUERY,
       orderBy: { name: 'asc' },
-      include: SEGMENT_LIST_INCLUDE,
-      skip,
-      take,
+      offset,
+      limit: safeLimit,
     }),
-    prisma.marketingSegment.count(),
+    db.$count(MarketingSegment),
   ]);
 
   return {
@@ -180,9 +192,9 @@ export async function listSegments({ page = 1, limit = 50 } = {}) {
  * @param {string} id
  */
 export async function getSegment(id) {
-  const segment = await prisma.marketingSegment.findUnique({
+  const segment = await db.query.marketingSegment.findFirst({
+    ...SEGMENT_LIST_QUERY,
     where: { id },
-    include: SEGMENT_LIST_INCLUDE,
   });
   if (!segment) notFound('Segment');
   return serializeSegment(segment);
@@ -191,15 +203,12 @@ export async function getSegment(id) {
 export async function createSegment(input) {
   const { name, rules } = parseCreateSegmentInput(input);
 
-  const segment = await prisma.marketingSegment.create({
-    data: {
-      name,
-      rulesJson: JSON.stringify(rules),
-    },
-    include: SEGMENT_LIST_INCLUDE,
-  });
+  const [created] = await db
+    .insert(MarketingSegment)
+    .values({ name, rulesJson: JSON.stringify(rules) })
+    .returning();
 
-  return serializeSegment(segment);
+  return getSegment(created.id);
 }
 
 export async function updateSegment(id, input) {
@@ -218,18 +227,17 @@ export async function updateSegment(id, input) {
     delete data.rules;
   }
 
-  const segment = await prisma.marketingSegment.update({
-    where: { id },
-    data,
-    include: SEGMENT_LIST_INCLUDE,
-  });
+  await db
+    .update(MarketingSegment)
+    .set(data)
+    .where(eq(MarketingSegment.id, id));
 
-  return serializeSegment(segment);
+  return getSegment(id);
 }
 
 export async function deleteSegment(id) {
   await getSegment(id);
-  await prisma.marketingSegment.delete({ where: { id } });
+  await db.delete(MarketingSegment).where(eq(MarketingSegment.id, id));
 }
 
 /**
@@ -242,20 +250,15 @@ export async function customerMatchesSegment(customerId, rules) {
   if (!rules || Object.keys(rules).length === 0) return true;
 
   if (rules.customerGroupId) {
-    const member = await prisma.customerGroupMember.findUnique({
-      where: {
-        customerGroupId_customerId: {
-          customerGroupId: rules.customerGroupId,
-          customerId,
-        },
-      },
+    const member = await db.query.customerGroupMember.findFirst({
+      where: { customerGroupId: rules.customerGroupId, customerId },
     });
     if (!member) return false;
   }
 
-  const orders = await prisma.order.findMany({
+  const orders = await db.query.order.findMany({
     where: { customerId, status: { notIn: ['cancelled'] } },
-    select: { totalCents: true },
+    columns: { totalCents: true },
   });
 
   const orderCount = orders.length;
@@ -273,9 +276,9 @@ export async function resolveSegmentCustomers(segmentId) {
   const segment = await getSegment(segmentId);
   const rules = segment.rules;
 
-  const customers = await prisma.customer.findMany({
-    where: { erasedAt: null },
-    select: { id: true, email: true, name: true, consentJson: true },
+  const customers = await db.query.customer.findMany({
+    where: { erasedAt: { isNull: true } },
+    columns: { id: true, email: true, name: true, consentJson: true },
   });
 
   const matched = [];
