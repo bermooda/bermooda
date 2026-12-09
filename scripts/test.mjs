@@ -3,7 +3,8 @@
 // Runs the tests on Node's test runner (`node --test`): every `*.test.*` file
 // of the app and the scripts, each in its own process, with `.jsx` compiled by
 // `remix/node-tsx` and the `#/…` imports of installed themes and plugins
-// resolved as for `npm start`.
+// resolved as for `npm start`, and a migrated database of its own
+// (`app/test/database.js`).
 //
 // Usage: node scripts/test.mjs [--coverage] [path…] [node --test flags…]
 //   (a flag that takes a value is written `--flag=value`)
@@ -37,7 +38,7 @@ const COVERAGE_FLAGS = [
   '--test-coverage-exclude=app/!(core)/**',
   '--test-coverage-exclude=app/*.*',
   '--test-coverage-exclude=scripts/**',
-  '--test-coverage-exclude=prisma/**',
+  '--test-coverage-exclude=db/**',
   '--test-coverage-exclude=*.*',
   '--test-coverage-lines=80',
   '--test-coverage-branches=80',
@@ -92,6 +93,9 @@ function main() {
       'remix/node-tsx',
       '--import',
       './scripts/node-loader/register.mjs',
+      // Each test file's process gets its own copy of the test database.
+      '--import',
+      './app/test/setup-database.js',
       '--experimental-test-module-mocks',
       '--disable-warning=ExperimentalWarning',
       '--test',

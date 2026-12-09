@@ -1,4 +1,4 @@
-// app/libs/db/migrate.server.js
+// app/libs/db/migrate/index.server.js
 // Applies the Drizzle migrations of the active dialect (`db/migrations/sqlite`
 // or `db/migrations/postgres`), and takes over databases Prisma created.
 //
@@ -20,7 +20,7 @@ import { getDatabaseProvider } from '#/libs/db/provider/index.server.js';
 export const LAST_PRISMA_MIGRATION =
   '20261209101052_credential_account_id_is_user_id';
 
-const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
+const ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
 
 /**
  * @param {'sqlite' | 'postgresql'} provider
