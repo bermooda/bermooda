@@ -3,7 +3,7 @@
 
 import logger from '#/utils/logger.server.js';
 import prisma from '#/libs/prisma.server.js';
-import { buildPrismaPagination } from '#/libs/prisma/pagination/index.server.js';
+import { buildPagination } from '#/libs/db/pagination/index.server.js';
 import {
   getSegment,
   resolveSegmentCustomers,
@@ -68,7 +68,7 @@ export async function listCampaigns({ page = 1, limit = 50 } = {}) {
     limit: safeLimit,
     skip,
     take,
-  } = buildPrismaPagination({
+  } = buildPagination({
     page,
     limit,
     defaultLimit: 50,

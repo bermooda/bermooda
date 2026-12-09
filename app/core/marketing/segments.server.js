@@ -2,7 +2,7 @@
 // Marketing segment parsers, CRUD, and customer matching.
 
 import prisma from '#/libs/prisma.server.js';
-import { buildPrismaPagination } from '#/libs/prisma/pagination/index.server.js';
+import { buildPagination } from '#/libs/db/pagination/index.server.js';
 import { hasMarketingConsent } from '#/core/gdpr/index.server.js';
 import { notFound } from '#/core/marketing/shared.server.js';
 
@@ -150,7 +150,7 @@ export async function listSegments({ page = 1, limit = 50 } = {}) {
     limit: safeLimit,
     skip,
     take,
-  } = buildPrismaPagination({
+  } = buildPagination({
     page,
     limit,
     defaultLimit: 50,

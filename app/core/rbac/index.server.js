@@ -5,7 +5,7 @@ import config from '#/libs/config/index.js';
 import { isValidEmail, normalizeEmail } from '#/utils/email.js';
 import { adminAuth } from '#/libs/auth/admin/index.server.js';
 import prisma from '#/libs/prisma.server.js';
-import { DEFAULT_MAX_LIST_RESULTS } from '#/libs/prisma/pagination/index.server.js';
+import { DEFAULT_MAX_LIST_RESULTS } from '#/libs/db/pagination/index.server.js';
 import { isAdminEmailReady } from '#/core/auth/email-ready.server.js';
 import {
   ADMIN_ROLES,

@@ -2,13 +2,13 @@
 // B2B company accounts: parse/serialize helpers and CRUD.
 
 import prisma from '#/libs/prisma.server.js';
-import { containsFilter } from '#/libs/prisma/filters/index.server.js';
+import { containsFilter } from '#/libs/db/filters/index.server.js';
 import {
   buildPaginationMeta,
-  buildPrismaPagination,
+  buildPagination,
   parseListPagination,
   readQueryParam,
-} from '#/libs/prisma/pagination/index.server.js';
+} from '#/libs/db/pagination/index.server.js';
 import { serializeQuote } from '#/core/b2b/shared.server.js';
 
 export const COMPANY_MEMBER_ROLES = ['buyer', 'admin'];
@@ -262,7 +262,7 @@ export async function listCompanies(options = {}) {
     limit: safeLimit,
     skip,
     take,
-  } = buildPrismaPagination({
+  } = buildPagination({
     page: params.page,
     limit: params.limit,
     defaultLimit: DEFAULT_COMPANY_LIST_LIMIT,

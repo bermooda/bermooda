@@ -317,7 +317,7 @@ describe('the marketing pages', () => {
 
   it('show the duplicate message for a taken step number', async () => {
     mocks.createAbandonedCartSequence.mockRejectedValue(
-      domainError('Unique constraint failed', 'P2002')
+      domainError('Unique constraint failed', '23505')
     );
     const step = await post('/admin/marketing/sequences/new', {
       name: 'Reminder',

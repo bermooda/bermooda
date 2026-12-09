@@ -2,7 +2,7 @@
 // Abandoned-cart sequence parsers, CRUD, processing, and seed defaults.
 
 import prisma from '#/libs/prisma.server.js';
-import { buildPrismaPagination } from '#/libs/prisma/pagination/index.server.js';
+import { buildPagination } from '#/libs/db/pagination/index.server.js';
 import { queueEmit } from '#/core/events/job.server.js';
 import { hasMarketingConsent } from '#/core/gdpr/index.server.js';
 import { notFound } from '#/core/marketing/shared.server.js';
@@ -127,7 +127,7 @@ export async function listAbandonedCartSequences({
     limit: safeLimit,
     skip,
     take,
-  } = buildPrismaPagination({
+  } = buildPagination({
     page,
     limit,
     defaultLimit: 50,

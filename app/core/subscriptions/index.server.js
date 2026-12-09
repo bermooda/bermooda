@@ -5,10 +5,10 @@ import logger from '#/utils/logger.server.js';
 import prisma from '#/libs/prisma.server.js';
 import {
   buildPaginationMeta,
-  buildPrismaPagination,
+  buildPagination,
   parseListPagination,
   readQueryParam,
-} from '#/libs/prisma/pagination/index.server.js';
+} from '#/libs/db/pagination/index.server.js';
 import { loadProductTitleMap } from '#/core/catalog/translations.server.js';
 import { listRecentVariantsForInventory } from '#/core/inventory/index.server.js';
 
@@ -474,7 +474,7 @@ export async function listSubscriptionPlans(options = {}) {
     limit: safeLimit,
     skip,
     take,
-  } = buildPrismaPagination({
+  } = buildPagination({
     page: params.page,
     limit: params.limit,
     defaultLimit: DEFAULT_PLAN_LIST_LIMIT,
@@ -577,7 +577,7 @@ export async function listSubscriptions(options = {}) {
     limit: safeLimit,
     skip,
     take,
-  } = buildPrismaPagination({
+  } = buildPagination({
     page: params.page,
     limit: params.limit,
     defaultLimit: DEFAULT_SUBSCRIPTION_LIST_LIMIT,

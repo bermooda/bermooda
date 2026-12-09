@@ -2,13 +2,13 @@
 // Customer wishlists.
 
 import prisma from '#/libs/prisma.server.js';
-import { containsFilter } from '#/libs/prisma/filters/index.server.js';
+import { containsFilter } from '#/libs/db/filters/index.server.js';
 import {
   buildPaginationMeta,
-  buildPrismaPagination,
+  buildPagination,
   parseListPagination,
   readQueryParam,
-} from '#/libs/prisma/pagination/index.server.js';
+} from '#/libs/db/pagination/index.server.js';
 import {
   loadProductSlugMap,
   loadProductTitleMap,
@@ -421,7 +421,7 @@ export async function listWishlistItems(options) {
     limit: safeLimit,
     skip,
     take,
-  } = buildPrismaPagination({
+  } = buildPagination({
     page: params.page,
     limit: params.limit,
     defaultLimit: DEFAULT_WISHLIST_LIST_LIMIT,
@@ -479,7 +479,7 @@ export async function listWishlistItemsAdmin(options = {}) {
     limit: safeLimit,
     skip,
     take,
-  } = buildPrismaPagination({
+  } = buildPagination({
     page: params.page,
     limit: params.limit,
     defaultLimit: DEFAULT_WISHLIST_LIST_LIMIT,

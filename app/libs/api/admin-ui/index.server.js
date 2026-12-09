@@ -3,8 +3,12 @@
 import logger from '#/utils/logger.server.js';
 import { sendErrorAlert } from '#/libs/alerting/index.server.js';
 import { buildHandleErrorAlert } from '#/libs/alerting/shared/index.server.js';
+import {
+  DB_UNIQUE_VIOLATION,
+  databaseErrorCode,
+} from '#/libs/db/errors/index.server.js';
+import { parseListPagination } from '#/libs/db/pagination/index.server.js';
 import { handleError } from '#/libs/error/index.server.js';
-import { parseListPagination } from '#/libs/prisma/pagination/index.server.js';
 
 /**
  * Parse page/limit from admin list query params.
@@ -53,13 +57,14 @@ export function handleAdminActionError(
     throw err;
   }
 
+  const dbCode = databaseErrorCode(err);
   for (const [code, payload] of Object.entries(knownCodes)) {
-    if (err?.code === code || err?.message === code) {
+    if (err?.code === code || err?.message === code || dbCode === code) {
       return intent !== undefined ? { ...payload, intent } : payload;
     }
   }
 
-  if (err?.code === 'P2002') {
+  if (dbCode === DB_UNIQUE_VIOLATION) {
     const duplicate =
       shape === 'error'
         ? { error: 'A record with that value already exists.' }
@@ -93,12 +98,12 @@ export function handleAdminActionError(
 
 /** Codes of domain errors (`PLAN_NAME_REQUIRED`), whose messages are for users. */
 const DOMAIN_ERROR_CODE = /^[A-Z][A-Z0-9_]*$/;
-/** Codes from Prisma, Node, undici and SQLite: their messages stay internal. */
-const SYSTEM_ERROR_CODE = /^(P\d{4}|E[A-Z]+|ERR_\w+|UND_ERR_\w+|SQLITE_\w+)$/;
+/** Codes from the database layer, Node, undici and SQLite: their messages stay internal. */
+const SYSTEM_ERROR_CODE = /^(DB_\w+|E[A-Z]+|ERR_\w+|UND_ERR_\w+|SQLITE_\w+)$/;
 
 /**
  * Whether an error is a domain error, whose message is for users: it has an
- * UPPER_SNAKE `code` that is not a Prisma, Node, undici or SQLite code.
+ * UPPER_SNAKE `code` that is not a database, Node, undici or SQLite code.
  *
  * @param {unknown} err
  * @returns {boolean}
@@ -115,8 +120,8 @@ export function isDomainError(err) {
 /**
  * The message an admin form shows for a failed save: a domain error's own
  * message (errors with a `code` such as `PLAN_NAME_REQUIRED`), the duplicate
- * message for a unique constraint (`P2002`), otherwise `message` after the
- * error is logged and alerted (`handleError`): Prisma, Node and database
+ * message for a unique index (`DB_UNIQUE_VIOLATION`), otherwise `message`
+ * after the error is logged and alerted (`handleError`): Node and database
  * errors never reach the page.
  *
  * @param {unknown} err
@@ -124,7 +129,7 @@ export function isDomainError(err) {
  * @returns {string}
  */
 export function adminFormErrorMessage(err, { message, source, metadata }) {
-  if (/** @type {{ code?: unknown }} */ (err)?.code === 'P2002') {
+  if (databaseErrorCode(err) === DB_UNIQUE_VIOLATION) {
     return 'A record with that value already exists.';
   }
   if (isDomainError(err)) return /** @type {Error} */ (err).message;

@@ -4,10 +4,10 @@
 import prisma from '#/libs/prisma.server.js';
 import {
   buildPaginationMeta,
-  buildPrismaPagination,
+  buildPagination,
   parseListPagination,
   readQueryParam,
-} from '#/libs/prisma/pagination/index.server.js';
+} from '#/libs/db/pagination/index.server.js';
 import {
   listCompanies,
   requireCompanyRecord,
@@ -278,7 +278,7 @@ export async function listQuotes(options = {}) {
     limit: safeLimit,
     skip,
     take,
-  } = buildPrismaPagination({
+  } = buildPagination({
     page: params.page,
     limit: params.limit,
     defaultLimit: DEFAULT_QUOTE_LIST_LIMIT,

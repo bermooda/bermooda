@@ -3,13 +3,13 @@
 
 import logger from '#/utils/logger.server.js';
 import prisma from '#/libs/prisma.server.js';
-import { containsFilter } from '#/libs/prisma/filters/index.server.js';
+import { containsFilter } from '#/libs/db/filters/index.server.js';
 import {
   buildPaginationMeta,
-  buildPrismaPagination,
+  buildPagination,
   parseListPagination,
   readQueryParam,
-} from '#/libs/prisma/pagination/index.server.js';
+} from '#/libs/db/pagination/index.server.js';
 import {
   getTranslations,
   resolveSlug,
@@ -419,7 +419,7 @@ export async function listPages(options = {}) {
     limit: safeLimit,
     skip,
     take,
-  } = buildPrismaPagination({
+  } = buildPagination({
     page: params.page,
     limit: params.limit,
     defaultLimit: DEFAULT_PAGE_LIST_LIMIT,
@@ -458,7 +458,7 @@ export async function listPagesAdmin(source = {}) {
     limit: safeLimit,
     skip,
     take,
-  } = buildPrismaPagination({
+  } = buildPagination({
     page: params.page,
     limit: params.limit,
     defaultLimit: DEFAULT_PAGE_LIST_LIMIT,

@@ -1,5 +1,5 @@
-// app/libs/prisma/pagination/index.server.js
-// Shared Prisma list pagination helpers.
+// app/libs/db/pagination/index.server.js
+// Shared list pagination helpers.
 
 export const DEFAULT_MAX_LIST_RESULTS = 100;
 
@@ -67,19 +67,18 @@ export function normalizePagination({
 }
 
 /**
- * Build Prisma skip/take from page and limit.
+ * Build a query's `offset` and `limit` from page and limit.
  *
  * @param {{ page?: number, limit?: number, defaultLimit?: number, maxLimit?: number }} [opts]
- * @returns {{ page: number, limit: number, skip: number, take: number }}
+ * @returns {{ page: number, limit: number, offset: number }}
  */
-export function buildPrismaPagination(opts = {}) {
+export function buildPagination(opts = {}) {
   const { page, limit } = normalizePagination(opts);
 
   return {
     page,
     limit,
-    skip: (page - 1) * limit,
-    take: limit,
+    offset: (page - 1) * limit,
   };
 }
 

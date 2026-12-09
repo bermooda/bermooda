@@ -6,7 +6,7 @@ import { createHash, randomBytes } from 'crypto';
 
 import logger from '#/utils/logger.server.js';
 import prisma from '#/libs/prisma.server.js';
-import { parseListPagination } from '#/libs/prisma/pagination/index.server.js';
+import { parseListPagination } from '#/libs/db/pagination/index.server.js';
 import {
   API_KEY_SCOPES,
   apiKeySatisfiesScope,

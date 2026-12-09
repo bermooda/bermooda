@@ -8,6 +8,7 @@ import {
   createDomainErrorMapper,
   parseJsonBody,
 } from '#/libs/api/admin/index.server.js';
+import { isUniqueViolation } from '#/libs/db/errors/index.server.js';
 import {
   createLocation,
   listLocationsWithInventory,
@@ -46,13 +47,7 @@ async function create({ request }) {
     const location = await createLocation({ name, code, allowsPickup });
     return Response.json({ location }, { status: 201 });
   } catch (err) {
-    const error = /** @type {Error & { code?: string }} */ (err);
-    if (
-      error.code === 'P2002' ||
-      String(error.message || '')
-        .toLowerCase()
-        .includes('unique')
-    ) {
+    if (isUniqueViolation(err)) {
       return Response.json(
         { error: 'Location code already taken', code: 'LOCATION_CODE_TAKEN' },
         { status: 409 }

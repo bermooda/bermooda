@@ -1,7 +1,7 @@
 // Shared helpers for authenticated admin REST API routes (/api/admin/v1/*).
 
+import { parseListPagination } from '#/libs/db/pagination/index.server.js';
 import { handleError } from '#/libs/error/index.server.js';
-import { parseListPagination } from '#/libs/prisma/pagination/index.server.js';
 
 export {
   cartNotFoundResponse,

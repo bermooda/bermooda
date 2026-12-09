@@ -587,7 +587,7 @@ describe('the discount pages', () => {
       active: true,
     });
     mocks.updateDiscount.mockRejectedValue(
-      Object.assign(new Error('Unique'), { code: 'P2002' })
+      Object.assign(new Error('Unique'), { code: '23505' })
     );
     const response = await post('/admin/discounts/d1', {
       code: 'SAVE10',

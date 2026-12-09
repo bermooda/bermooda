@@ -32,7 +32,7 @@ await mockModule('#/core/catalog/translations.server.js', {
 
 const { default: prisma } = await import('#/libs/prisma.server.js');
 const { containsFilter } =
-  await import('#/libs/prisma/filters/index.server.js');
+  await import('#/libs/db/filters/index.server.js');
 const {
   buildSubscriptionWhere,
   deleteBackInStockSubscription,

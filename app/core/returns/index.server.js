@@ -5,10 +5,10 @@ import logger from '#/utils/logger.server.js';
 import prisma from '#/libs/prisma.server.js';
 import {
   buildPaginationMeta,
-  buildPrismaPagination,
+  buildPagination,
   parseListPagination,
   readQueryParam,
-} from '#/libs/prisma/pagination/index.server.js';
+} from '#/libs/db/pagination/index.server.js';
 import { queueEmit } from '#/core/events/job.server.js';
 import { incrementInventory } from '#/core/inventory/index.server.js';
 import { inventoryItemsFromLines } from '#/core/inventory/items/index.js';
@@ -612,7 +612,7 @@ export async function listReturns(options = {}) {
     limit: safeLimit,
     skip,
     take,
-  } = buildPrismaPagination({
+  } = buildPagination({
     page: params.page,
     limit: params.limit,
     defaultLimit: DEFAULT_RETURN_LIST_LIMIT,

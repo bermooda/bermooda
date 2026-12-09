@@ -4,13 +4,13 @@ import { expect } from 'remix/assert';
 
 import {
   buildPaginationMeta,
-  buildPrismaPagination,
+  buildPagination,
   normalizePagination,
   parseListPagination,
   readQueryParam,
-} from '#/libs/prisma/pagination/index.server.js';
+} from '#/libs/db/pagination/index.server.js';
 
-describe('prisma pagination', () => {
+describe('pagination', () => {
   it('reads params from URLSearchParams', () => {
     const params = new URLSearchParams('page=2&limit=25');
     expect(readQueryParam(params, 'page')).toBe('2');
@@ -55,15 +55,15 @@ describe('prisma pagination', () => {
     ).toEqual({ page: 2, limit: 100 });
   });
 
-  it('builds prisma skip/take values', () => {
+  it('builds offset/limit values', () => {
     expect(
-      buildPrismaPagination({
+      buildPagination({
         page: 3,
         limit: 10,
         defaultLimit: 20,
         maxLimit: 100,
       })
-    ).toEqual({ page: 3, limit: 10, skip: 20, take: 10 });
+    ).toEqual({ page: 3, limit: 10, offset: 20 });
   });
 
   it('builds pagination metadata', () => {

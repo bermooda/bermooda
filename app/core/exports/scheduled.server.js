@@ -2,7 +2,7 @@
 // Scheduled export CRUD and run orchestration.
 
 import prisma from '#/libs/prisma.server.js';
-import { buildPrismaPagination } from '#/libs/prisma/pagination/index.server.js';
+import { buildPagination } from '#/libs/db/pagination/index.server.js';
 import {
   parseCreateScheduledExportInput,
   serializeScheduledExport,
@@ -48,7 +48,7 @@ export async function listScheduledExports({
     limit: safeLimit,
     skip,
     take,
-  } = buildPrismaPagination({
+  } = buildPagination({
     page,
     limit,
     defaultLimit: DEFAULT_LIST_LIMIT,

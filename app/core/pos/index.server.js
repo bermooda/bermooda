@@ -5,10 +5,10 @@ import logger from '#/utils/logger.server.js';
 import prisma from '#/libs/prisma.server.js';
 import {
   buildPaginationMeta,
-  buildPrismaPagination,
+  buildPagination,
   parseListPagination,
   readQueryParam,
-} from '#/libs/prisma/pagination/index.server.js';
+} from '#/libs/db/pagination/index.server.js';
 import { listLocations } from '#/core/inventory/index.server.js';
 
 export const POS_SESSION_STATUSES = ['open', 'closed'];
@@ -337,7 +337,7 @@ export async function listPosSessions(options = {}) {
     limit: safeLimit,
     skip,
     take,
-  } = buildPrismaPagination({
+  } = buildPagination({
     page: params.page,
     limit: params.limit,
     defaultLimit: DEFAULT_SESSION_LIST_LIMIT,

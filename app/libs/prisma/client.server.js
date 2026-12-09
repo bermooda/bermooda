@@ -2,7 +2,7 @@ import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3';
 import { PrismaPg } from '@prisma/adapter-pg';
 import pg from 'pg';
 
-import { getDatabaseProvider } from '#/libs/prisma/provider/index.server.js';
+import { getDatabaseProvider } from '#/libs/db/provider/index.server.js';
 
 import { PrismaClient } from '#/generated/prisma/client.ts';
 

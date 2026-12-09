@@ -5,9 +5,9 @@
 import logger from '#/utils/logger.server.js';
 import prisma from '#/libs/prisma.server.js';
 import {
-  buildPrismaPagination,
+  buildPagination,
   normalizePagination,
-} from '#/libs/prisma/pagination/index.server.js';
+} from '#/libs/db/pagination/index.server.js';
 import {
   DOMAIN_EVENT_WILDCARD,
   DOMAIN_EVENTS,
@@ -208,7 +208,7 @@ export async function listSubscriptions({ page = 1, limit = 50 } = {}) {
     limit: safeLimit,
     skip,
     take,
-  } = buildPrismaPagination({
+  } = buildPagination({
     page,
     limit,
     defaultLimit: 50,

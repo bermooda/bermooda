@@ -5,7 +5,7 @@ import { randomBytes } from 'crypto';
 
 import logger from '#/utils/logger.server.js';
 import prisma from '#/libs/prisma.server.js';
-import { containsFilter } from '#/libs/prisma/filters/index.server.js';
+import { containsFilter } from '#/libs/db/filters/index.server.js';
 import { isCentsAtCurrencyPrecision } from '#/core/currency/format.js';
 import { isValidCurrencyCode } from '#/core/settings/index.server.js';
 

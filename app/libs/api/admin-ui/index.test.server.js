@@ -46,8 +46,9 @@ describe('admin-ui helpers', () => {
   });
 
   it('handleAdminActionError maps known codes', () => {
+    // A unique violation as Postgres reports it (SQLSTATE 23505).
     const err = new Error('Duplicate');
-    err.code = 'P2002';
+    err.code = '23505';
 
     expect(
       handleAdminActionError(err, {
@@ -93,16 +94,19 @@ describe('admin-ui helpers', () => {
     expect(adminFormErrorMessage(domain, opts)).toBe('Plan name is required.');
     expect(
       adminFormErrorMessage(
-        Object.assign(new Error('x'), { code: 'P2002' }),
+        new Error('UNIQUE constraint failed: Plan.name'),
         opts
       )
     ).toBe('A record with that value already exists.');
     expect(logger.error).not.toHaveBeenCalled();
 
-    const prisma = Object.assign(new Error('Foreign key failed'), {
-      code: 'P2003',
+    // A foreign key violation as Postgres reports it (SQLSTATE 23503).
+    const foreignKey = Object.assign(new Error('Foreign key failed'), {
+      code: '23503',
     });
-    expect(adminFormErrorMessage(prisma, opts)).toBe('Could not save plan.');
+    expect(adminFormErrorMessage(foreignKey, opts)).toBe(
+      'Could not save plan.'
+    );
     expect(adminFormErrorMessage(new Error('db down'), opts)).toBe(
       'Could not save plan.'
     );
@@ -121,7 +125,12 @@ describe('admin-ui helpers', () => {
     const coded = (code) => Object.assign(new Error('x'), { code });
     expect(isDomainError(coded('FILE_REQUIRED'))).toBe(true);
     expect(isDomainError(coded('NOT_FOUND'))).toBe(true);
-    for (const code of ['P2025', 'ECONNRESET', 'ERR_STREAM', 'SQLITE_FULL']) {
+    for (const code of [
+      'DB_RECORD_NOT_FOUND',
+      'ECONNRESET',
+      'ERR_STREAM',
+      'SQLITE_FULL',
+    ]) {
       expect(isDomainError(coded(code)), code).toBe(false);
     }
     expect(isDomainError(new Error('db down'))).toBe(false);

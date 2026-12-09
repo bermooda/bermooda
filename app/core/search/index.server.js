@@ -26,7 +26,7 @@
 
 import logger from '#/utils/logger.server.js';
 import prisma from '#/libs/prisma.server.js';
-import { containsFilter } from '#/libs/prisma/filters/index.server.js';
+import { containsFilter } from '#/libs/db/filters/index.server.js';
 import { localizeEntity } from '#/core/catalog/locale.server.js';
 import {
   applyChannelPricesToProducts,

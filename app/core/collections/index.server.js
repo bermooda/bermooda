@@ -2,7 +2,7 @@
 // Manual and smart product collections.
 
 import prisma from '#/libs/prisma.server.js';
-import { containsFilter } from '#/libs/prisma/filters/index.server.js';
+import { containsFilter } from '#/libs/db/filters/index.server.js';
 import {
   getTranslations,
   setSlug,

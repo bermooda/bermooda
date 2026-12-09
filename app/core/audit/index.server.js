@@ -5,10 +5,10 @@ import logger from '#/utils/logger.server.js';
 import prisma from '#/libs/prisma.server.js';
 import {
   buildPaginationMeta,
-  buildPrismaPagination,
+  buildPagination,
   parseListPagination,
   readQueryParam,
-} from '#/libs/prisma/pagination/index.server.js';
+} from '#/libs/db/pagination/index.server.js';
 import { DOMAIN_EVENTS } from '#/core/events/names/index.js';
 
 const DEFAULT_LIST_LIMIT = 50;
@@ -279,7 +279,7 @@ export async function listAuditLogs({
     limit: safeLimit,
     skip,
     take,
-  } = buildPrismaPagination({
+  } = buildPagination({
     page,
     limit,
     defaultLimit: DEFAULT_LIST_LIMIT,

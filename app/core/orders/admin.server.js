@@ -5,8 +5,8 @@ import logger from '#/utils/logger.server.js';
 import prisma from '#/libs/prisma.server.js';
 import {
   buildPaginationMeta,
-  buildPrismaPagination,
-} from '#/libs/prisma/pagination/index.server.js';
+  buildPagination,
+} from '#/libs/db/pagination/index.server.js';
 import { emitBefore } from '#/core/events/index.server.js';
 import { queueEmit } from '#/core/events/job.server.js';
 import { incrementInventory } from '#/core/inventory/index.server.js';
@@ -210,7 +210,7 @@ export async function listOrders({
     limit: safeLimit,
     skip,
     take,
-  } = buildPrismaPagination({
+  } = buildPagination({
     page,
     limit,
     defaultLimit: DEFAULT_ORDER_LIST_LIMIT,

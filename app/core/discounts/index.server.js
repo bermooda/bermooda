@@ -5,7 +5,7 @@ import prisma from '#/libs/prisma.server.js';
 import {
   containsFilter,
   equalsFilter,
-} from '#/libs/prisma/filters/index.server.js';
+} from '#/libs/db/filters/index.server.js';
 import { summarizeCartLines } from '#/core/cart/lines/index.js';
 import { isCentsAtCurrencyPrecision } from '#/core/currency/format.js';
 import { isValidCurrencyCode } from '#/core/settings/index.server.js';

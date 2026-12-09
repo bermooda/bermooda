@@ -4,13 +4,13 @@
 import { isValidEmail, normalizeEmail } from '#/utils/email.js';
 import logger from '#/utils/logger.server.js';
 import prisma from '#/libs/prisma.server.js';
-import { containsFilter } from '#/libs/prisma/filters/index.server.js';
+import { containsFilter } from '#/libs/db/filters/index.server.js';
 import {
   buildPaginationMeta,
-  buildPrismaPagination,
+  buildPagination,
   parseListPagination,
   readQueryParam,
-} from '#/libs/prisma/pagination/index.server.js';
+} from '#/libs/db/pagination/index.server.js';
 import { loadProductTitleMap } from '#/core/catalog/translations.server.js';
 import { sendBackInStockEmail } from '#/emails/index.server.jsx';
 
@@ -310,7 +310,7 @@ export async function listBackInStockSubscriptions(options = {}) {
       ? options
       : parseSubscriptionListParams(options);
 
-  const { page, limit, skip, take } = buildPrismaPagination({
+  const { page, limit, skip, take } = buildPagination({
     page: params.page,
     limit: params.limit,
     defaultLimit: DEFAULT_SUBSCRIPTION_LIST_LIMIT,

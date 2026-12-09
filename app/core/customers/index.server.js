@@ -5,7 +5,7 @@
 
 import { isValidEmail, normalizeEmail } from '#/utils/email.js';
 import prisma from '#/libs/prisma.server.js';
-import { containsFilter } from '#/libs/prisma/filters/index.server.js';
+import { containsFilter } from '#/libs/db/filters/index.server.js';
 
 // ---------------------------------------------------------------------------
 // Constants

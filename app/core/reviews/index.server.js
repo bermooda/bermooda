@@ -5,10 +5,10 @@ import logger from '#/utils/logger.server.js';
 import prisma from '#/libs/prisma.server.js';
 import {
   buildPaginationMeta,
-  buildPrismaPagination,
+  buildPagination,
   parseListPagination,
   readQueryParam,
-} from '#/libs/prisma/pagination/index.server.js';
+} from '#/libs/db/pagination/index.server.js';
 import { loadProductTitleMap } from '#/core/catalog/translations.server.js';
 
 export const REVIEW_STATUSES = ['pending', 'approved', 'rejected'];
@@ -344,7 +344,7 @@ export async function listReviews(options = {}) {
     limit: safeLimit,
     skip,
     take,
-  } = buildPrismaPagination({
+  } = buildPagination({
     page: params.page,
     limit: params.limit,
     defaultLimit: DEFAULT_REVIEW_LIST_LIMIT,

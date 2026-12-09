@@ -36,7 +36,7 @@ await mockModule('#/core/customers/index.server.js', {
 
 const { default: prisma } = await import('#/libs/prisma.server.js');
 const { containsFilter } =
-  await import('#/libs/prisma/filters/index.server.js');
+  await import('#/libs/db/filters/index.server.js');
 const { loadProductSlugMap, loadProductTitleMap } =
   await import('#/core/catalog/translations.server.js');
 const { getCustomer } = await import('#/core/customers/index.server.js');
