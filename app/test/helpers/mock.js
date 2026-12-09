@@ -20,6 +20,7 @@ const created = new Set();
  *   mockResolvedValueOnce: (value: unknown) => MockFn,
  *   mockRejectedValue: (error: unknown) => MockFn,
  *   mockRejectedValueOnce: (error: unknown) => MockFn,
+ *   mockClear: () => MockFn,
  *   mockReset: () => MockFn,
  * }} MockFn
  */
@@ -69,6 +70,11 @@ export function fn(implementation = () => undefined) {
       once(async () => {
         throw error;
       }),
+    mockClear: () => {
+      spy.mock.resetCalls();
+      nextOnce = 0;
+      return spy;
+    },
     mockReset: () => {
       spy.mock.resetCalls();
       nextOnce = 0;
@@ -106,6 +112,74 @@ afterEach(() => {
 export async function mockModule(specifier, exports, { actual = true } = {}) {
   const real = actual ? await import(specifier) : {};
   mock.module(specifier, { exports: { ...real, ...exports } });
+}
+
+let freshImports = 0;
+
+/**
+ * Imports a new instance of a module: it is evaluated again, its own imports
+ * are not (ESM has no `vi.resetModules()`). For modules that read
+ * `process.env` or keep state at their top level.
+ *
+ * @param {string} specifier - `#/…`
+ */
+export function importFresh(specifier) {
+  freshImports += 1;
+  return import(`${specifier}?fresh=${freshImports}`);
+}
+
+/** @type {Map<string, string | undefined>} values before the first stub */
+const envBefore = new Map();
+
+/**
+ * Sets `process.env[name]` (`undefined` deletes it) until `unstubAllEnvs()`.
+ *
+ * @param {string} name
+ * @param {string | undefined} value
+ */
+export function stubEnv(name, value) {
+  if (!envBefore.has(name)) envBefore.set(name, process.env[name]);
+  if (value === undefined) delete process.env[name];
+  else process.env[name] = value;
+}
+
+/** Restores every variable `stubEnv()` changed. */
+export function unstubAllEnvs() {
+  for (const [name, value] of envBefore) {
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = value;
+  }
+  envBefore.clear();
+}
+
+/** @type {Map<string, PropertyDescriptor | undefined>} */
+const globalsBefore = new Map();
+
+/**
+ * Sets `globalThis[name]` until `unstubAllGlobals()`.
+ *
+ * @param {string} name
+ * @param {unknown} value
+ */
+export function stubGlobal(name, value) {
+  if (!globalsBefore.has(name)) {
+    globalsBefore.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
+  }
+  Object.defineProperty(globalThis, name, {
+    value,
+    configurable: true,
+    writable: true,
+    enumerable: true,
+  });
+}
+
+/** Restores every global `stubGlobal()` changed. */
+export function unstubAllGlobals() {
+  for (const [name, descriptor] of globalsBefore) {
+    if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+    else delete globalThis[/** @type {any} */ (name)];
+  }
+  globalsBefore.clear();
 }
 
 /**
