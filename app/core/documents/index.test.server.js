@@ -1,27 +1,31 @@
 // app/core/documents/index.test.server.js
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/libs/prisma.server.js', () => ({
+import { expect } from 'remix/assert';
+
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+await mockModule('#/libs/prisma.server.js', {
   default: {
-    order: { findUnique: vi.fn() },
-    shipment: { findUnique: vi.fn() },
-    orderLine: { findMany: vi.fn() },
+    order: { findUnique: fn() },
+    shipment: { findUnique: fn() },
+    orderLine: { findMany: fn() },
   },
-}));
+});
 
-vi.mock('#/libs/config/index.js', () => ({
+await mockModule('#/libs/config/index.js', {
   PLATFORM_NAME: 'bermooda',
   default: {},
-}));
+});
 
-vi.mock('#/core/settings/index.server.js', () => ({
+await mockModule('#/core/settings/index.server.js', {
   SETTING_KEYS: { SHOP_NAME: 'shopName' },
-  get: vi.fn(async () => 'Acme Shop'),
-}));
+  get: fn(async () => 'Acme Shop'),
+});
 
-import prisma from '#/libs/prisma.server.js';
-import {
+const { default: prisma } = await import('#/libs/prisma.server.js');
+const {
   buildDocumentPdfResponse,
   buildInvoiceFilename,
   buildPackingSlipFilename,
@@ -33,7 +37,7 @@ import {
   mapDocumentErrorResponse,
   parseAddressJson,
   resolvePackingSlipLines,
-} from '#/core/documents/index.server.js';
+} = await import('#/core/documents/index.server.js');
 
 const sampleOrder = {
   id: 'order-1',
@@ -81,7 +85,7 @@ const sampleShipment = {
 
 describe('documents helpers', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
   });
 
   it('parseAddressJson returns empty object for invalid JSON', () => {
@@ -141,7 +145,7 @@ describe('documents helpers', () => {
 
 describe('documents loaders', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
   });
 
   it('loadOrderForInvoice returns order data', async () => {
@@ -194,7 +198,7 @@ describe('documents loaders', () => {
 
 describe('documents PDF generation', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
   });
 
   it('generateInvoicePdf returns a PDF buffer', async () => {

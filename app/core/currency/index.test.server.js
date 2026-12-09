@@ -1,21 +1,24 @@
 // app/core/currency/index.test.server.js
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/core/channels/index.server.js', () => ({
-  resolveChannelFromRequest: vi.fn(),
-}));
+import { expect } from 'remix/assert';
 
-vi.mock('#/core/settings/index.server.js', () => ({
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+await mockModule('#/core/settings/index.server.js', {
   DEFAULT_CURRENCY: 'USD',
   SETTING_KEYS: { DEFAULT_CURRENCY: 'defaultCurrency' },
-  get: vi.fn(),
-  getEnabledCurrencies: vi.fn(),
-}));
+  get: fn(),
+  getEnabledCurrencies: fn(),
+});
+await mockModule('#/core/channels/index.server.js', {
+  resolveChannelFromRequest: fn(),
+});
 
-// Import after mocks are registered
-import { resolveChannelFromRequest } from '#/core/channels/index.server.js';
-import {
+const { resolveChannelFromRequest } =
+  await import('#/core/channels/index.server.js');
+const {
   centsPerMinorUnit,
   centsToInputValue,
   centsToMajorUnitString,
@@ -26,15 +29,13 @@ import {
   isCentsAtCurrencyPrecision,
   parseDecimalToCents,
   roundCentsToCurrency,
-} from '#/core/currency/format.js';
-import {
-  getRequestCurrency,
-  setCurrencyCookie,
-} from '#/core/currency/index.server.js';
-import {
-  getEnabledCurrencies,
-  get as settingsGet,
-} from '#/core/settings/index.server.js';
+} = await import('#/core/currency/format.js');
+const { getRequestCurrency, setCurrencyCookie } =
+  await import('#/core/currency/index.server.js');
+const { getEnabledCurrencies, get: settingsGet } =
+  await import('#/core/settings/index.server.js');
+
+// Import after mocks are registered
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -55,7 +56,7 @@ function makeResponse() {
 // ---------------------------------------------------------------------------
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  clearAllMocks();
   getEnabledCurrencies.mockResolvedValue(['USD', 'EUR', 'GBP']);
   resolveChannelFromRequest.mockResolvedValue({
     isDefault: true,

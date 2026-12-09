@@ -1,51 +1,60 @@
 // app/core/cart/index.test.server.js
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/libs/prisma.server.js', () => ({
+import { expect } from 'remix/assert';
+
+import {
+  expectCalledWith,
+  expectLastCalledWith,
+  match,
+} from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+await mockModule('#/libs/prisma.server.js', {
   default: {
     cart: {
-      create: vi.fn(),
-      findUnique: vi.fn(),
-      findFirst: vi.fn(),
-      update: vi.fn(),
-      delete: vi.fn(),
-      deleteMany: vi.fn(),
+      create: fn(),
+      findUnique: fn(),
+      findFirst: fn(),
+      update: fn(),
+      delete: fn(),
+      deleteMany: fn(),
     },
     cartLine: {
-      create: vi.fn(),
-      findFirst: vi.fn(),
-      update: vi.fn(),
-      delete: vi.fn(),
+      create: fn(),
+      findFirst: fn(),
+      update: fn(),
+      delete: fn(),
     },
     variantPrice: {
-      findUnique: vi.fn(),
+      findUnique: fn(),
     },
     productVariant: {
-      findUnique: vi.fn(),
+      findUnique: fn(),
     },
     translation: {
-      findUnique: vi.fn(),
+      findUnique: fn(),
     },
-    $transaction: vi.fn((ops) => Promise.all(ops)),
+    $transaction: fn((ops) => Promise.all(ops)),
   },
-}));
+});
 
-vi.mock('#/utils/logger.server.js', () => ({
-  default: { info: vi.fn(), error: vi.fn() },
-}));
+await mockModule('#/utils/logger.server.js', {
+  default: { info: fn(), error: fn() },
+});
 
-vi.mock('#/core/pricing/index.server.js', () => ({
-  getCustomerGroupIds: vi.fn(),
-  resolveVariantPrice: vi.fn(),
-}));
+await mockModule('#/core/pricing/index.server.js', {
+  getCustomerGroupIds: fn(),
+  resolveVariantPrice: fn(),
+});
 
-vi.mock('#/core/events/job.server.js', () => ({
-  queueEmit: vi.fn(),
-}));
+await mockModule('#/core/events/job.server.js', {
+  queueEmit: fn(),
+});
 
-import prisma from '#/libs/prisma.server.js';
-import {
+const { default: prisma } = await import('#/libs/prisma.server.js');
+const {
   createCart,
   addLine,
   removeLine,
@@ -56,12 +65,12 @@ import {
   unlockCart,
   deleteCart,
   setCartCurrency,
-} from '#/core/cart/index.server.js';
-import { queueEmit } from '#/core/events/job.server.js';
-import { resolveVariantPrice } from '#/core/pricing/index.server.js';
+} = await import('#/core/cart/index.server.js');
+const { queueEmit } = await import('#/core/events/job.server.js');
+const { resolveVariantPrice } = await import('#/core/pricing/index.server.js');
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  clearAllMocks();
   resolveVariantPrice.mockResolvedValue({ priceCents: 1000, source: 'base' });
 });
 
@@ -110,9 +119,10 @@ describe('createCart', () => {
 
     const cart = await createCart({ customerId: 'cust_1' });
 
-    expect(prisma.cart.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ customerId: 'cust_1' }),
+    expectCalledWith(
+      prisma.cart.create,
+      match.objectContaining({
+        data: match.objectContaining({ customerId: 'cust_1' }),
       })
     );
     expect(cart.customerId).toBe('cust_1');
@@ -125,14 +135,15 @@ describe('createCart', () => {
 
     const cart = await createCart({ currency: 'EUR', customerId: 'cust_1' });
 
-    expect(queueEmit).toHaveBeenCalledWith(
+    expectCalledWith(
+      queueEmit,
       'cart.created',
-      expect.objectContaining({
+      match.objectContaining({
         cartId: cart.id,
         token: cart.token,
         currency: 'EUR',
         customerId: 'cust_1',
-        expiresAt: expect.any(Date),
+        expiresAt: match.any(Date),
       })
     );
   });
@@ -144,8 +155,8 @@ describe('createCart', () => {
 
     await createCart({ currency: 'USD', salesChannelId: 'ch_1' });
 
-    expect(prisma.cart.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ salesChannelId: 'ch_1' }),
+    expectCalledWith(prisma.cart.create, {
+      data: match.objectContaining({ salesChannelId: 'ch_1' }),
     });
   });
 
@@ -156,9 +167,10 @@ describe('createCart', () => {
 
     await createCart({ currency: 'USD', salesChannelId: 'ch_1' });
 
-    expect(queueEmit).toHaveBeenCalledWith(
+    expectCalledWith(
+      queueEmit,
       'cart.created',
-      expect.objectContaining({ salesChannelId: 'ch_1' })
+      match.objectContaining({ salesChannelId: 'ch_1' })
     );
   });
 });
@@ -271,8 +283,8 @@ describe('addLine — upsert', () => {
 
     await addLine('cart_1', 'variant_2', 1, { locale: 'en' });
 
-    expect(prisma.cartLine.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
+    expectCalledWith(prisma.cartLine.create, {
+      data: match.objectContaining({
         cartId: 'cart_1',
         variantId: 'variant_2',
         quantity: 1,
@@ -306,7 +318,7 @@ describe('addLine — upsert', () => {
 
     await addLine('cart_1', 'variant_untitled', 1, { locale: 'en' });
 
-    expect(prisma.translation.findUnique).toHaveBeenLastCalledWith({
+    expectLastCalledWith(prisma.translation.findUnique, {
       where: {
         entityType_entityId_locale_field: {
           entityType: 'product',
@@ -316,8 +328,8 @@ describe('addLine — upsert', () => {
         },
       },
     });
-    expect(prisma.cartLine.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ titleSnapshot: 'Stoneware mug' }),
+    expectCalledWith(prisma.cartLine.create, {
+      data: match.objectContaining({ titleSnapshot: 'Stoneware mug' }),
     });
   });
 
@@ -331,8 +343,8 @@ describe('addLine — upsert', () => {
 
     await addLine('cart_1', 'variant_no_title', 1, { locale: 'en' });
 
-    expect(prisma.cartLine.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ titleSnapshot: 'variant_no_title' }),
+    expectCalledWith(prisma.cartLine.create, {
+      data: match.objectContaining({ titleSnapshot: 'variant_no_title' }),
     });
   });
 });
@@ -539,10 +551,11 @@ describe('mergeGuestCart', () => {
 
     const result = await mergeGuestCart('guest-token', 'cust_1');
 
-    expect(prisma.cart.update).toHaveBeenCalledWith(
-      expect.objectContaining({
+    expectCalledWith(
+      prisma.cart.update,
+      match.objectContaining({
         where: { id: 'guest_cart' },
-        data: expect.objectContaining({ customerId: 'cust_1' }),
+        data: match.objectContaining({ customerId: 'cust_1' }),
       })
     );
     // New token must be a UUID, not the old one.
@@ -599,8 +612,8 @@ describe('mergeGuestCart', () => {
       data: { quantity: 4 },
     });
     // v2 is new on customer cart — should be created.
-    expect(prisma.cartLine.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
+    expectCalledWith(prisma.cartLine.create, {
+      data: match.objectContaining({
         cartId: 'cust_cart',
         variantId: 'v2',
         quantity: 1,
@@ -611,8 +624,9 @@ describe('mergeGuestCart', () => {
       where: { id: 'guest_cart' },
     });
     // Token rotated on surviving cart.
-    expect(prisma.cart.update).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: 'cust_cart' } })
+    expectCalledWith(
+      prisma.cart.update,
+      match.objectContaining({ where: { id: 'cust_cart' } })
     );
   });
 
@@ -672,9 +686,9 @@ describe('lockCart', () => {
 
     expect(result.lockedAt).toBeInstanceOf(Date);
     expect(result.lockedAt.getTime()).toBeGreaterThanOrEqual(before);
-    expect(prisma.cart.update).toHaveBeenCalledWith({
+    expectCalledWith(prisma.cart.update, {
       where: { id: 'cart_1' },
-      data: { lockedAt: expect.any(Date) },
+      data: { lockedAt: match.any(Date) },
     });
   });
 });
@@ -703,7 +717,7 @@ describe('expireCarts', () => {
 
     const result = await expireCarts();
 
-    const call = prisma.cart.deleteMany.mock.calls[0][0];
+    const call = prisma.cart.deleteMany.mock.calls[0].arguments[0];
     expect(call.where.expiresAt.lt).toBeInstanceOf(Date);
     expect(call.where.expiresAt.lt.getTime()).toBeGreaterThanOrEqual(
       before - 100

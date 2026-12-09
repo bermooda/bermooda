@@ -1,51 +1,59 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-const jobState = vi.hoisted(() => ({
-  add: vi.fn(),
+import { expect } from 'remix/assert';
+
+import {
+  clearAllMocks,
+  fn,
+  importFresh,
+  mockModule,
+} from '#/test/helpers/mock.js';
+
+const jobState = {
+  add: fn(),
   jobName: null,
   options: null,
-  dispatchHandlers: vi.fn(),
-}));
+  dispatchHandlers: fn(),
+};
 
-vi.mock('#/utils/logger.server.js', () => ({
+await mockModule('#/utils/logger.server.js', {
   default: {
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
+    info: fn(),
+    warn: fn(),
+    error: fn(),
   },
-}));
+});
 
-vi.mock('#/libs/queue.server.js', () => ({
+await mockModule('#/libs/queue.server.js', {
   default: { id: 'queue' },
-  defineQueueJob: vi.fn((name, options) => {
+  defineQueueJob: fn((name, options) => {
     jobState.jobName = name;
     jobState.options = options;
     return { add: jobState.add };
   }),
-}));
+});
 
-vi.mock('#/core/events/handlers.server.js', () => ({
+await mockModule('#/core/events/handlers.server.js', {
   dispatchHandlers: jobState.dispatchHandlers,
-}));
+});
 
 describe('domain event queue job', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
     jobState.add.mockReset();
     jobState.dispatchHandlers.mockReset();
     jobState.jobName = null;
     jobState.options = null;
-    vi.resetModules();
   });
 
   it('registers the domain_event job', async () => {
-    await import('#/core/events/job.server.js');
+    await importFresh('#/core/events/job.server.js');
 
     expect(jobState.jobName).toBe('domain_event');
   });
 
   it('queueEmit adds event and payload to the domain_event job', async () => {
-    const { queueEmit } = await import('#/core/events/job.server.js');
+    const { queueEmit } = await importFresh('#/core/events/job.server.js');
 
     queueEmit('order.created', { orderId: '1' });
 
@@ -56,7 +64,7 @@ describe('domain event queue job', () => {
   });
 
   it('domain_event processor dispatches handlers for valid events', async () => {
-    await import('#/core/events/job.server.js');
+    await importFresh('#/core/events/job.server.js');
 
     await jobState.options.process({
       event: 'order.created',
@@ -70,7 +78,7 @@ describe('domain event queue job', () => {
 
   it('domain_event processor skips jobs with missing event names', async () => {
     const { default: logger } = await import('#/utils/logger.server.js');
-    await import('#/core/events/job.server.js');
+    await importFresh('#/core/events/job.server.js');
 
     await jobState.options.process({ payload: { orderId: '1' } });
 

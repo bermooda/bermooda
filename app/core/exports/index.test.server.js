@@ -1,35 +1,40 @@
 // app/core/exports/index.test.server.js
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/libs/prisma.server.js', () => ({
+import { expect } from 'remix/assert';
+
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+await mockModule('#/libs/prisma.server.js', {
   default: {
-    order: { findMany: vi.fn() },
-    productVariant: { findMany: vi.fn() },
-    customer: { findMany: vi.fn() },
-    translation: { findMany: vi.fn() },
+    order: { findMany: fn() },
+    productVariant: { findMany: fn() },
+    customer: { findMany: fn() },
+    translation: { findMany: fn() },
     scheduledExport: {
-      create: vi.fn(),
-      findMany: vi.fn(),
-      findUnique: vi.fn(),
-      update: vi.fn(),
-      delete: vi.fn(),
-      count: vi.fn(),
+      create: fn(),
+      findMany: fn(),
+      findUnique: fn(),
+      update: fn(),
+      delete: fn(),
+      count: fn(),
     },
     exportRun: {
-      create: vi.fn(),
-      update: vi.fn(),
-      findUnique: vi.fn(),
+      create: fn(),
+      update: fn(),
+      findUnique: fn(),
     },
-    $transaction: vi.fn(async (ops) => {
+    $transaction: fn(async (ops) => {
       if (typeof ops === 'function') return ops(prisma);
       return Promise.all(ops);
     }),
   },
-}));
+});
 
-import prisma from '#/libs/prisma.server.js';
-import {
+const { default: prisma } = await import('#/libs/prisma.server.js');
+const {
   buildCsv,
   csvCell,
   exportOrdersCsv,
@@ -45,11 +50,11 @@ import {
   rowToObject,
   runScheduledExport,
   validateExportType,
-} from '#/core/exports/index.server.js';
+} = await import('#/core/exports/index.server.js');
 
 describe('exports', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
   });
 
   it('csvCell escapes commas and quotes', () => {
@@ -269,12 +274,12 @@ describe('exports', () => {
     const result = await runScheduledExport('exp-1');
 
     expect(result.runId).toBe('run-1');
-    expect(prisma.exportRun.update).toHaveBeenCalledWith({
+    expectCalledWith(prisma.exportRun.update, {
       where: { id: 'run-1' },
-      data: expect.objectContaining({
+      data: match.objectContaining({
         status: 'completed',
         rowCount: 1,
-        fileContent: expect.stringContaining('a@b.com'),
+        fileContent: match.stringContaining('a@b.com'),
       }),
     });
   });

@@ -1,26 +1,33 @@
 // app/core/api-keys/index.test.server.js
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
+
+import { expectCalledWith, match, matching } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
 
 // ---------------------------------------------------------------------------
 // Mock prisma — must be hoisted before other imports
 // ---------------------------------------------------------------------------
 
-vi.mock('#/libs/prisma.server.js', () => {
-  const apiKey = {
-    create: vi.fn(),
-    findUnique: vi.fn(),
-    findMany: vi.fn(),
-    count: vi.fn(),
-    update: vi.fn(),
-    delete: vi.fn(),
-  };
-  return { default: { apiKey } };
-});
+await mockModule(
+  '#/libs/prisma.server.js',
+  (() => {
+    const apiKey = {
+      create: fn(),
+      findUnique: fn(),
+      findMany: fn(),
+      count: fn(),
+      update: fn(),
+      delete: fn(),
+    };
+    return { default: { apiKey } };
+  })()
+);
 
-import prisma from '#/libs/prisma.server.js';
-
-import {
+const { default: prisma } = await import('#/libs/prisma.server.js');
+const {
   API_KEY_SCOPES,
   createApiKey,
   getApiKey,
@@ -31,10 +38,10 @@ import {
   revokeApiKey,
   serializeApiKey,
   validateApiKey,
-} from './index.server.js';
+} = await import('./index.server.js');
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  clearAllMocks();
 });
 
 // ---------------------------------------------------------------------------
@@ -77,21 +84,21 @@ describe('parseCreateApiKeyInput', () => {
   });
 
   it('throws LABEL_REQUIRED when label is empty', () => {
-    expect(() => parseCreateApiKeyInput({ label: '  ' })).toThrowError(
-      expect.objectContaining({ code: 'LABEL_REQUIRED' })
+    expect(() => parseCreateApiKeyInput({ label: '  ' })).toThrow(
+      matching(match.objectContaining({ code: 'LABEL_REQUIRED' }))
     );
   });
 
   it('throws SCOPES_REQUIRED when scopes is empty', () => {
-    expect(() =>
-      parseCreateApiKeyInput({ label: 'x', scopes: [] })
-    ).toThrowError(expect.objectContaining({ code: 'SCOPES_REQUIRED' }));
+    expect(() => parseCreateApiKeyInput({ label: 'x', scopes: [] })).toThrow(
+      matching(match.objectContaining({ code: 'SCOPES_REQUIRED' }))
+    );
   });
 
   it('throws SCOPES_INVALID for unknown scopes', () => {
     expect(() =>
       parseCreateApiKeyInput({ label: 'x', scopes: ['billing'] })
-    ).toThrowError(expect.objectContaining({ code: 'SCOPES_INVALID' }));
+    ).toThrow(matching(match.objectContaining({ code: 'SCOPES_INVALID' })));
   });
 
   it('parses expiresAt', () => {
@@ -156,7 +163,7 @@ describe('createApiKey', () => {
     expect(serialized.keyHash).toBeUndefined();
     expect(serialized.label).toBe('Test key');
     expect(serialized.scopes).toEqual(['admin']);
-    expect(prisma.apiKey.create).toHaveBeenCalledOnce();
+    expect(prisma.apiKey.create).toHaveBeenCalledTimes(1);
   });
 
   it('throws LABEL_REQUIRED when label is empty', async () => {
@@ -191,7 +198,7 @@ describe('validateApiKey', () => {
     expect(result.label).toBe('Test key');
     expect(result.scopes).toEqual(['admin']);
     expect(result.keyHash).toBeUndefined();
-    expect(prisma.apiKey.findUnique).toHaveBeenCalledOnce();
+    expect(prisma.apiKey.findUnique).toHaveBeenCalledTimes(1);
   });
 
   it('throws KEY_REQUIRED when key is empty', async () => {
@@ -276,8 +283,9 @@ describe('listApiKeys', () => {
       expect(k.keyHash).toBeUndefined();
       expect(Array.isArray(k.scopes)).toBe(true);
     }
-    expect(prisma.apiKey.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ skip: 0, take: 20 })
+    expectCalledWith(
+      prisma.apiKey.findMany,
+      match.objectContaining({ skip: 0, take: 20 })
     );
   });
 });

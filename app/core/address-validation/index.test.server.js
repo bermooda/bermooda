@@ -1,17 +1,21 @@
 // app/core/address-validation/index.test.server.js
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/utils/logger.server.js', () => ({
-  default: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
-}));
+import { expect } from 'remix/assert';
 
-vi.mock('#/core/settings/index.server.js', () => ({
-  get: vi.fn().mockResolvedValue('noop'),
-}));
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
 
-import logger from '#/utils/logger.server.js';
-import {
+await mockModule('#/utils/logger.server.js', {
+  default: { warn: fn(), error: fn(), info: fn() },
+});
+
+await mockModule('#/core/settings/index.server.js', {
+  get: fn().mockResolvedValue('noop'),
+});
+
+const { default: logger } = await import('#/utils/logger.server.js');
+const {
   _registry,
   formatAddressValidationError,
   hasMinimumAddressFields,
@@ -26,14 +30,14 @@ import {
   resolveAddressValidationProvider,
   unregisterProvider,
   validateAddress,
-} from '#/core/address-validation/index.server.js';
-import { get as settingsGet } from '#/core/settings/index.server.js';
-import { SETTING_KEYS } from '#/core/settings/keys.js';
+} = await import('#/core/address-validation/index.server.js');
+const { get: settingsGet } = await import('#/core/settings/index.server.js');
+const { SETTING_KEYS } = await import('#/core/settings/keys.js');
 
 beforeEach(() => {
   _registry.clear();
   registerProvider('noop', noopProvider);
-  vi.clearAllMocks();
+  clearAllMocks();
   settingsGet.mockResolvedValue('noop');
 });
 
@@ -170,7 +174,7 @@ describe('validateAddress', () => {
   it('delegates to a custom registered provider', async () => {
     registerProvider('custom', {
       name: 'Custom',
-      validate: vi.fn().mockResolvedValue({
+      validate: fn().mockResolvedValue({
         valid: false,
         normalized: null,
         suggestions: [{ line1: '2 Main St' }],
@@ -210,7 +214,7 @@ describe('normalizeAddressForSession', () => {
   it('normalizes valid addresses', async () => {
     registerProvider('custom', {
       name: 'Custom',
-      validate: vi.fn().mockResolvedValue({
+      validate: fn().mockResolvedValue({
         valid: true,
         normalized: { line1: '2 Main St', city: 'Sydney', country: 'AU' },
         suggestions: [],
@@ -231,7 +235,7 @@ describe('normalizeAddressForSession', () => {
   it('keeps raw address on soft validation failure', async () => {
     registerProvider('custom', {
       name: 'Custom',
-      validate: vi.fn().mockResolvedValue({
+      validate: fn().mockResolvedValue({
         valid: false,
         normalized: null,
         suggestions: [],
@@ -250,7 +254,7 @@ describe('normalizeAddressForSession', () => {
   it('throws on strict validation failure', async () => {
     registerProvider('custom', {
       name: 'Custom',
-      validate: vi.fn().mockResolvedValue({
+      validate: fn().mockResolvedValue({
         valid: false,
         normalized: null,
         suggestions: [],
@@ -270,7 +274,7 @@ describe('normalizeAddressForSession', () => {
   it('logs and keeps raw address when provider throws in soft mode', async () => {
     registerProvider('custom', {
       name: 'Custom',
-      validate: vi.fn().mockRejectedValue(new Error('Provider down')),
+      validate: fn().mockRejectedValue(new Error('Provider down')),
     });
     settingsGet.mockResolvedValue('custom');
 

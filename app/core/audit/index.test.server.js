@@ -1,24 +1,29 @@
 // app/core/audit/index.test.server.js
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/libs/prisma.server.js', () => ({
+import { expect } from 'remix/assert';
+
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+await mockModule('#/libs/prisma.server.js', {
   default: {
     auditLog: {
-      create: vi.fn(),
-      findMany: vi.fn(),
-      findUnique: vi.fn(),
-      count: vi.fn(),
+      create: fn(),
+      findMany: fn(),
+      findUnique: fn(),
+      count: fn(),
     },
   },
-}));
+});
 
-vi.mock('#/utils/logger.server.js', () => ({
-  default: { info: vi.fn(), error: vi.fn() },
-}));
+await mockModule('#/utils/logger.server.js', {
+  default: { info: fn(), error: fn() },
+});
 
-import prisma from '#/libs/prisma.server.js';
-import {
+const { default: prisma } = await import('#/libs/prisma.server.js');
+const {
   buildAuditLogWhere,
   entityIdFromPayload,
   entityTypeFromEvent,
@@ -29,7 +34,7 @@ import {
   recordAuditLog,
   registerAuditSubscribers,
   resolveAuditEntity,
-} from '#/core/audit/index.server.js';
+} = await import('#/core/audit/index.server.js');
 
 function mockAuditEntry(overrides = {}) {
   return {
@@ -49,7 +54,7 @@ function mockAuditEntry(overrides = {}) {
 
 function createEventBus() {
   const handlers = new Map();
-  const on = vi.fn((event, handler) => {
+  const on = fn((event, handler) => {
     if (!handlers.has(event)) handlers.set(event, []);
     handlers.get(event).push(handler);
   });
@@ -58,7 +63,7 @@ function createEventBus() {
 
 describe('audit', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
   });
 
   it('parseAuditListParams normalizes pagination and filters', () => {
@@ -107,8 +112,8 @@ describe('audit', () => {
       diff: { name: 'Jane' },
     });
 
-    expect(prisma.auditLog.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
+    expectCalledWith(prisma.auditLog.create, {
+      data: match.objectContaining({
         action: 'customer.updated',
         diffJson: '{"name":"Jane"}',
       }),
@@ -133,8 +138,8 @@ describe('audit', () => {
       entityId: 'o1',
     });
 
-    expect(prisma.auditLog.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ actorType: 'admin', actorId: 'u1' }),
+    expectCalledWith(prisma.auditLog.create, {
+      data: match.objectContaining({ actorType: 'admin', actorId: 'u1' }),
     });
   });
 
@@ -182,8 +187,9 @@ describe('audit', () => {
     expect(result.auditLogs).toHaveLength(1);
     expect(result.total).toBe(1);
     expect(result.auditLogs[0].metadata).toEqual({ orderId: 'o1' });
-    expect(prisma.auditLog.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
+    expectCalledWith(
+      prisma.auditLog.findMany,
+      match.objectContaining({
         where: { action: 'order.created' },
         take: 10,
       })
@@ -211,8 +217,8 @@ describe('audit', () => {
     expect(on).toHaveBeenCalled();
     await handlers.get('order.created')[0]({ orderId: 'o99' });
 
-    expect(prisma.auditLog.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
+    expectCalledWith(prisma.auditLog.create, {
+      data: match.objectContaining({
         actorType: 'system',
         action: 'order.created',
         entityId: 'o99',
@@ -237,8 +243,8 @@ describe('audit', () => {
     registerAuditSubscribers({ on });
     await handlers.get('product.deleted')[0]({ productId: 'prod_99' });
 
-    expect(prisma.auditLog.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
+    expectCalledWith(prisma.auditLog.create, {
+      data: match.objectContaining({
         action: 'product.deleted',
         entityType: 'product',
         entityId: 'prod_99',
@@ -263,8 +269,8 @@ describe('audit', () => {
     registerAuditSubscribers({ on });
     await handlers.get('customer.registered')[0]({ customerId: 'cust_99' });
 
-    expect(prisma.auditLog.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
+    expectCalledWith(prisma.auditLog.create, {
+      data: match.objectContaining({
         action: 'customer.registered',
         entityType: 'customer',
         entityId: 'cust_99',

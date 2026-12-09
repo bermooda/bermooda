@@ -1,51 +1,59 @@
 // app/core/customers/index.test.server.js
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
+
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
 
 // ---------------------------------------------------------------------------
 // Mock prisma — must be hoisted before imports that use it
 // ---------------------------------------------------------------------------
 
-vi.mock('#/libs/prisma.server.js', () => {
-  const tx = {
-    address: {
-      updateMany: vi.fn(),
-      create: vi.fn(),
-      update: vi.fn(),
-    },
-  };
+await mockModule(
+  '#/libs/prisma.server.js',
+  (() => {
+    const tx = {
+      address: {
+        updateMany: fn(),
+        create: fn(),
+        update: fn(),
+      },
+    };
 
-  const prisma = {
-    customer: {
-      findUnique: vi.fn(),
-      findMany: vi.fn(),
-      count: vi.fn(),
-      create: vi.fn(),
-      update: vi.fn(),
-    },
-    address: {
-      findMany: vi.fn(),
-      findUnique: vi.fn(),
-      findFirst: vi.fn(),
-      create: vi.fn(),
-      update: vi.fn(),
-      updateMany: vi.fn(),
-      delete: vi.fn(),
-    },
-    order: {
-      findMany: vi.fn(),
-      findFirst: vi.fn(),
-      count: vi.fn(),
-    },
-    $transaction: vi.fn((fn) => fn(tx)),
-    _tx: tx,
-  };
+    const prisma = {
+      customer: {
+        findUnique: fn(),
+        findMany: fn(),
+        count: fn(),
+        create: fn(),
+        update: fn(),
+      },
+      address: {
+        findMany: fn(),
+        findUnique: fn(),
+        findFirst: fn(),
+        create: fn(),
+        update: fn(),
+        updateMany: fn(),
+        delete: fn(),
+      },
+      order: {
+        findMany: fn(),
+        findFirst: fn(),
+        count: fn(),
+      },
+      $transaction: fn((fn) => fn(tx)),
+      _tx: tx,
+    };
 
-  return { default: prisma };
-});
+    return { default: prisma };
+  })()
+);
 
-import prisma from '#/libs/prisma.server.js';
-import {
+const { default: prisma } = await import('#/libs/prisma.server.js');
+const {
   buildCustomerSearchWhere,
   pickCustomerProfileFields,
   getCustomer,
@@ -59,7 +67,7 @@ import {
   setDefaultAddress,
   listOrders,
   getOrder,
-} from '#/core/customers/index.server.js';
+} = await import('#/core/customers/index.server.js');
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -114,7 +122,7 @@ function makeOrder(overrides = {}) {
 }
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  clearAllMocks();
   prisma.$transaction.mockImplementation((fn) => fn(prisma._tx));
   prisma._tx.address.updateMany.mockResolvedValue({ count: 0 });
   prisma._tx.address.create.mockResolvedValue({});
@@ -209,7 +217,7 @@ describe('updateCustomer', () => {
       emailVerified: false,
     });
 
-    const callData = prisma.customer.update.mock.calls[0][0].data;
+    const callData = prisma.customer.update.mock.calls[0].arguments[0].data;
     expect(callData).toEqual({
       name: 'Bob',
       phone: '+1555',
@@ -224,7 +232,7 @@ describe('updateCustomer', () => {
 
     await updateCustomer('cust_1', { phone: '+1999' });
 
-    const callData = prisma.customer.update.mock.calls[0][0].data;
+    const callData = prisma.customer.update.mock.calls[0].arguments[0].data;
     expect(callData).toEqual({ phone: '+1999' });
     expect(callData.name).toBeUndefined();
     expect(callData.preferredLocale).toBeUndefined();
@@ -302,8 +310,9 @@ describe('listCustomers', () => {
 
     const result = await listCustomers({ page: 2, limit: 10, q: 'alice' });
 
-    expect(prisma.customer.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
+    expectCalledWith(
+      prisma.customer.findMany,
+      match.objectContaining({
         skip: 10,
         take: 10,
         orderBy: { createdAt: 'desc' },
@@ -364,14 +373,15 @@ describe('addAddress', () => {
       isDefault: true,
     });
 
-    expect(prisma.$transaction).toHaveBeenCalledOnce();
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
     expect(prisma._tx.address.updateMany).toHaveBeenCalledWith({
       where: { customerId: 'cust_1', isDefault: true },
       data: { isDefault: false },
     });
-    expect(prisma._tx.address.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
+    expectCalledWith(
+      prisma._tx.address.create,
+      match.objectContaining({
+        data: match.objectContaining({
           customerId: 'cust_1',
           isDefault: true,
         }),
@@ -391,13 +401,14 @@ describe('updateAddress', () => {
 
     await updateAddress('addr_2', 'cust_1', { isDefault: true });
 
-    expect(prisma.$transaction).toHaveBeenCalledOnce();
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
     expect(prisma._tx.address.updateMany).toHaveBeenCalledWith({
       where: { customerId: 'cust_1', isDefault: true, id: { not: 'addr_2' } },
       data: { isDefault: false },
     });
-    expect(prisma._tx.address.update).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: 'addr_2', customerId: 'cust_1' } })
+    expectCalledWith(
+      prisma._tx.address.update,
+      match.objectContaining({ where: { id: 'addr_2', customerId: 'cust_1' } })
     );
   });
 
@@ -496,7 +507,7 @@ describe('setDefaultAddress', () => {
 
     await setDefaultAddress('addr_3', 'cust_1');
 
-    expect(prisma.$transaction).toHaveBeenCalledOnce();
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
     expect(prisma._tx.address.updateMany).toHaveBeenCalledWith({
       where: { customerId: 'cust_1', isDefault: true, id: { not: 'addr_3' } },
       data: { isDefault: false },
@@ -539,8 +550,9 @@ describe('listOrders', () => {
 
     await listOrders('cust_1', { page: 2, limit: 10 });
 
-    expect(prisma.order.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ skip: 10, take: 10 })
+    expectCalledWith(
+      prisma.order.findMany,
+      match.objectContaining({ skip: 10, take: 10 })
     );
   });
 
@@ -550,8 +562,9 @@ describe('listOrders', () => {
 
     await listOrders('cust_1', { page: 3, limit: 5 });
 
-    expect(prisma.order.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ skip: 10, take: 5 })
+    expectCalledWith(
+      prisma.order.findMany,
+      match.objectContaining({ skip: 10, take: 5 })
     );
   });
 
@@ -561,7 +574,7 @@ describe('listOrders', () => {
 
     await listOrders('cust_1');
 
-    const call = prisma.order.findMany.mock.calls[0][0];
+    const call = prisma.order.findMany.mock.calls[0].arguments[0];
     expect(call.orderBy).toEqual({ createdAt: 'desc' });
   });
 });
@@ -601,7 +614,7 @@ describe('getOrder', () => {
 
     await getOrder('order_99', 'cust_1');
 
-    const call = prisma.order.findFirst.mock.calls[0][0];
+    const call = prisma.order.findFirst.mock.calls[0].arguments[0];
     expect(call.where).toEqual({ id: 'order_99', customerId: 'cust_1' });
   });
 });

@@ -1,101 +1,122 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
-const sideEffectImports = vi.hoisted(() => ({
-  eventsJobLoaded: vi.fn(),
-}));
+import { expect } from 'remix/assert';
 
-vi.mock('#/core/events/index.server.js', () => ({ on: vi.fn() }));
-vi.mock('#/libs/auth/customer/index.server.js', () => ({
-  setOnCustomerRegistered: vi.fn(),
-}));
-vi.mock('#/core/orders/index.server.js', () => ({
-  registerPaymentEventHandlers: vi.fn(),
-}));
-vi.mock('#/core/payments/index.server.js', () => ({
-  registerProvider: vi.fn(),
-}));
-vi.mock('#/core/address-validation/index.server.js', () => ({
-  registerProvider: vi.fn(),
-  noopProvider: { name: 'No-op' },
-}));
-vi.mock('#/core/payments/manual/index.server.js', () => ({
-  manualProvider: { name: 'Manual' },
-}));
-vi.mock('#/core/payments/paypal/index.server.js', () => ({
-  paypalProvider: { name: 'PayPal' },
-}));
-vi.mock('#/core/payments/stripe.server.js', () => ({
-  stripeProvider: { name: 'Stripe' },
-  stripeElementProvider: { name: 'Card on site' },
-}));
-vi.mock('#/core/payments/klarna.server.js', () => ({
-  klarnaProvider: { name: 'Klarna' },
-}));
-vi.mock('#/core/webhooks/index.server.js', () => ({
-  registerWebhookSubscribers: vi.fn(),
-}));
-vi.mock('#/core/audit/index.server.js', () => ({
-  registerAuditSubscribers: vi.fn(),
-}));
-vi.mock('#/core/back-in-stock/index.server.js', () => ({
-  registerBackInStockSubscribers: vi.fn(),
-}));
-vi.mock('#/core/loyalty/index.server.js', () => ({
-  registerLoyaltySubscribers: vi.fn(),
-}));
-vi.mock('#/core/plugins/index.server.js', () => ({
-  discoverPlugins: vi.fn(),
-  enablePersistedPlugins: vi.fn().mockResolvedValue(undefined),
-}));
-vi.mock('#/core/rbac/index.server.js', () => ({
-  seedRolePermissions: vi.fn().mockResolvedValue(undefined),
-}));
-vi.mock('#/core/settings/index.server.js', () => ({
-  seedDefaults: vi.fn().mockResolvedValue(undefined),
-}));
-vi.mock('#/core/channels/index.server.js', () => ({
-  seedDefaultChannel: vi.fn().mockResolvedValue(undefined),
-}));
-vi.mock('#/core/marketing/job.server.js', () => ({
-  queueAbandonedCartSequence: vi.fn(),
-}));
-vi.mock('#/core/marketing/index.server.js', () => ({
-  seedDefaultAbandonedCartSequences: vi.fn().mockResolvedValue(undefined),
-}));
-vi.mock('#/emails/index.server.jsx', () => ({
-  sendCampaignEmail: vi.fn(),
-}));
-vi.mock('#/emails/job.server.js', () => ({
-  queueAbandonedCart: vi.fn(),
-}));
-vi.mock('#/core/shipping/index.server.js', () => ({
-  registerProvider: vi.fn(),
+import {
+  expectCalledWith,
+  expectNotCalledWith,
+  match,
+} from '#/test/helpers/expect.js';
+import { fn, importFresh, mockModule } from '#/test/helpers/mock.js';
+
+const sideEffectImports = {
+  eventsJobLoaded: fn(),
+};
+
+// Counts the loads of the domain event job module: Node reads a mocked module's
+// exports each time it is imported.
+mock.module('#/core/events/job.server.js', {
+  exports: {
+    get queueEmit() {
+      sideEffectImports.eventsJobLoaded();
+      return fn();
+    },
+  },
+});
+await mockModule('#/core/payments/index.server.js', {
+  registerProvider: fn(),
+});
+await mockModule('#/core/settings/index.server.js', {
+  seedDefaults: fn().mockResolvedValue(undefined),
+});
+await mockModule('#/core/shipping/index.server.js', {
+  registerProvider: fn(),
   flatRateProvider: { name: 'Flat Rate' },
-}));
-vi.mock('#/core/shipping/carrier/index.server.js', () => ({
-  carrierProvider: { name: 'Carrier' },
-}));
-vi.mock('#/core/shipping/pickup/index.server.js', () => ({
+});
+await mockModule('#/core/shipping/pickup/index.server.js', {
   pickupProvider: { name: 'Store Pickup' },
-}));
-vi.mock('#/core/tax/index.server.js', () => ({
-  registerProvider: vi.fn(),
+});
+await mockModule('#/core/tax/index.server.js', {
+  registerProvider: fn(),
   simplePercentProvider: { name: 'Simple Percent' },
   automaticTaxProvider: { name: 'Automatic Tax' },
-}));
-vi.mock('#/core/tax/taxjar.server.js', () => ({
+});
+await mockModule('#/core/tax/taxjar.server.js', {
   taxJarProvider: { name: 'TaxJar' },
-}));
-vi.mock('#/core/search/index.server.js', () => ({
-  registerProvider: vi.fn(),
+});
+await mockModule('#/utils/logger.server.js', {
+  default: { info: fn(), warn: fn(), error: fn() },
+});
+await mockModule('#/core/events/index.server.js', { on: fn() });
+await mockModule('#/core/address-validation/index.server.js', {
+  registerProvider: fn(),
+  noopProvider: { name: 'No-op' },
+});
+await mockModule('#/core/payments/manual/index.server.js', {
+  manualProvider: { name: 'Manual' },
+});
+await mockModule('#/core/payments/paypal/index.server.js', {
+  paypalProvider: { name: 'PayPal' },
+});
+await mockModule('#/core/payments/stripe.server.js', {
+  stripeProvider: { name: 'Stripe' },
+  stripeElementProvider: { name: 'Card on site' },
+});
+await mockModule('#/core/payments/klarna.server.js', {
+  klarnaProvider: { name: 'Klarna' },
+});
+await mockModule('#/core/webhooks/index.server.js', {
+  registerWebhookSubscribers: fn(),
+});
+await mockModule('#/core/audit/index.server.js', {
+  registerAuditSubscribers: fn(),
+});
+await mockModule('#/core/loyalty/index.server.js', {
+  registerLoyaltySubscribers: fn(),
+});
+await mockModule('#/core/channels/index.server.js', {
+  seedDefaultChannel: fn().mockResolvedValue(undefined),
+});
+await mockModule('#/core/orders/index.server.js', {
+  registerPaymentEventHandlers: fn(),
+});
+await mockModule('#/emails/index.server.jsx', {
+  sendCampaignEmail: fn(),
+});
+await mockModule('#/core/back-in-stock/index.server.js', {
+  registerBackInStockSubscribers: fn(),
+});
+await mockModule('#/emails/job.server.js', {
+  queueAbandonedCart: fn(),
+});
+await mockModule('#/libs/auth/customer/index.server.js', {
+  setOnCustomerRegistered: fn(),
+});
+await mockModule('#/core/rbac/index.server.js', {
+  seedRolePermissions: fn().mockResolvedValue(undefined),
+});
+await mockModule('#/core/marketing/index.server.js', {
+  seedDefaultAbandonedCartSequences: fn().mockResolvedValue(undefined),
+});
+await mockModule('#/core/marketing/job.server.js', {
+  queueAbandonedCartSequence: fn(),
+});
+await mockModule('#/core/shipping/carrier/index.server.js', {
+  carrierProvider: { name: 'Carrier' },
+});
+await mockModule('#/core/search/index.server.js', {
+  registerProvider: fn(),
   dbProvider: { name: 'Database' },
-}));
-vi.mock('#/core/themes/index.server.js', () => ({ discoverThemes: vi.fn() }));
-vi.mock('#/utils/logger.server.js', () => ({
-  default: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}));
+});
+await mockModule('#/core/plugins/index.server.js', {
+  discoverPlugins: fn(),
+  enablePersistedPlugins: fn().mockResolvedValue(undefined),
+});
+await mockModule('#/core/themes/index.server.js', { discoverThemes: fn() });
 
 describe('bootstrap.server', () => {
+  /** The bootstrap module the current test runs against. */
+  let bootstrapModule;
   let registerBuiltins;
   let __resetBootstrap;
   let registerPayment;
@@ -121,14 +142,11 @@ describe('bootstrap.server', () => {
     delete process.env.TAXJAR_API_KEY;
     delete process.env.CARRIER_API_KEY;
 
-    vi.resetModules();
     sideEffectImports.eventsJobLoaded.mockClear();
-    vi.doMock('#/core/events/job.server.js', () => {
-      sideEffectImports.eventsJobLoaded();
-      return { queueEmit: vi.fn() };
-    });
 
-    const bootstrap = await import('#/core/bootstrap/index.server.js');
+    // A fresh bootstrap module, so each test starts unregistered.
+    const bootstrap = await importFresh('#/core/bootstrap/index.server.js');
+    bootstrapModule = bootstrap;
     const payments = await import('#/core/payments/index.server.js');
     const shipping = await import('#/core/shipping/index.server.js');
     const tax = await import('#/core/tax/index.server.js');
@@ -172,47 +190,29 @@ describe('bootstrap.server', () => {
   it('registers all built-in providers and event handlers on first call', () => {
     registerBuiltins();
 
-    expect(registerPayment).toHaveBeenCalledWith('stripe', expect.any(Object));
-    expect(registerPayment).toHaveBeenCalledWith(
-      'stripe_element',
-      expect.any(Object)
-    );
-    expect(registerPayment).toHaveBeenCalledWith('paypal', expect.any(Object));
-    expect(registerPayment).toHaveBeenCalledWith('manual', expect.any(Object));
-    expect(registerPayment).not.toHaveBeenCalledWith(
-      'klarna',
-      expect.any(Object)
-    );
-    expect(registerShipping).toHaveBeenCalledWith(
-      'flat_rate',
-      expect.any(Object)
-    );
-    expect(registerShipping).toHaveBeenCalledWith('pickup', expect.any(Object));
-    expect(registerShipping).not.toHaveBeenCalledWith(
-      'carrier',
-      expect.any(Object)
-    );
-    expect(registerTax).toHaveBeenCalledWith(
-      'simple_percent',
-      expect.any(Object)
-    );
-    expect(registerTax).toHaveBeenCalledWith('automatic', expect.any(Object));
-    expect(registerTax).not.toHaveBeenCalledWith('taxjar', expect.any(Object));
-    expect(registerSearch).toHaveBeenCalledWith('db', expect.any(Object));
-    expect(registerAddressValidation).toHaveBeenCalledWith(
-      'noop',
-      expect.any(Object)
-    );
-    expect(discoverThemes).toHaveBeenCalledOnce();
-    expect(registerPaymentEventHandlers).toHaveBeenCalledOnce();
-    expect(registerAuditSubscribers).toHaveBeenCalledOnce();
-    expect(registerBackInStockSubscribers).toHaveBeenCalledOnce();
-    expect(registerLoyaltySubscribers).toHaveBeenCalledOnce();
-    expect(setOnCustomerRegistered).toHaveBeenCalledWith(expect.any(Function));
+    expectCalledWith(registerPayment, 'stripe', match.any(Object));
+    expectCalledWith(registerPayment, 'stripe_element', match.any(Object));
+    expectCalledWith(registerPayment, 'paypal', match.any(Object));
+    expectCalledWith(registerPayment, 'manual', match.any(Object));
+    expectNotCalledWith(registerPayment, 'klarna', match.any(Object));
+    expectCalledWith(registerShipping, 'flat_rate', match.any(Object));
+    expectCalledWith(registerShipping, 'pickup', match.any(Object));
+    expectNotCalledWith(registerShipping, 'carrier', match.any(Object));
+    expectCalledWith(registerTax, 'simple_percent', match.any(Object));
+    expectCalledWith(registerTax, 'automatic', match.any(Object));
+    expectNotCalledWith(registerTax, 'taxjar', match.any(Object));
+    expectCalledWith(registerSearch, 'db', match.any(Object));
+    expectCalledWith(registerAddressValidation, 'noop', match.any(Object));
+    expect(discoverThemes).toHaveBeenCalledTimes(1);
+    expect(registerPaymentEventHandlers).toHaveBeenCalledTimes(1);
+    expect(registerAuditSubscribers).toHaveBeenCalledTimes(1);
+    expect(registerBackInStockSubscribers).toHaveBeenCalledTimes(1);
+    expect(registerLoyaltySubscribers).toHaveBeenCalledTimes(1);
+    expectCalledWith(setOnCustomerRegistered, match.any(Function));
   });
 
   it('loads the domain event queue job during bootstrap module import', () => {
-    expect(sideEffectImports.eventsJobLoaded).toHaveBeenCalledOnce();
+    expect(sideEffectImports.eventsJobLoaded).toHaveBeenCalledTimes(1);
   });
 
   it('registers stub providers when env keys are set', () => {
@@ -222,12 +222,9 @@ describe('bootstrap.server', () => {
 
     registerBuiltins();
 
-    expect(registerPayment).toHaveBeenCalledWith('klarna', expect.any(Object));
-    expect(registerShipping).toHaveBeenCalledWith(
-      'carrier',
-      expect.any(Object)
-    );
-    expect(registerTax).toHaveBeenCalledWith('taxjar', expect.any(Object));
+    expectCalledWith(registerPayment, 'klarna', match.any(Object));
+    expectCalledWith(registerShipping, 'carrier', match.any(Object));
+    expectCalledWith(registerTax, 'taxjar', match.any(Object));
   });
 
   it('is idempotent — second call is a no-op', () => {
@@ -235,7 +232,7 @@ describe('bootstrap.server', () => {
     registerBuiltins();
 
     expect(registerPayment).toHaveBeenCalledTimes(4);
-    expect(registerPaymentEventHandlers).toHaveBeenCalledOnce();
+    expect(registerPaymentEventHandlers).toHaveBeenCalledTimes(1);
   });
 
   it('re-registers after __resetBootstrap', () => {
@@ -248,18 +245,18 @@ describe('bootstrap.server', () => {
   });
 
   it('whenReady runs initializeAsync once and shares the promise', async () => {
-    const bootstrap = await import('#/core/bootstrap/index.server.js');
+    const bootstrap = bootstrapModule;
     const plugins = await import('#/core/plugins/index.server.js');
 
     const first = bootstrap.whenReady();
     const second = bootstrap.whenReady();
     expect(first).toBe(second);
     await first;
-    expect(plugins.enablePersistedPlugins).toHaveBeenCalledOnce();
+    expect(plugins.enablePersistedPlugins).toHaveBeenCalledTimes(1);
   });
 
   it('whenReady waits for theme and plugin discovery before enabling plugins', async () => {
-    const bootstrap = await import('#/core/bootstrap/index.server.js');
+    const bootstrap = bootstrapModule;
     const plugins = await import('#/core/plugins/index.server.js');
     const themes = await import('#/core/themes/index.server.js');
     /** @type {string[]} */
@@ -282,7 +279,7 @@ describe('bootstrap.server', () => {
   });
 
   it('whenReady rejects when discovery fails', async () => {
-    const bootstrap = await import('#/core/bootstrap/index.server.js');
+    const bootstrap = bootstrapModule;
     const plugins = await import('#/core/plugins/index.server.js');
     plugins.discoverPlugins.mockRejectedValueOnce(
       new Error('Duplicate plugin slug "dup"')

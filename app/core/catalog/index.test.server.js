@@ -1,87 +1,81 @@
 // app/core/catalog/index.test.server.js
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/libs/prisma.server.js', () => ({
+import { expect } from 'remix/assert';
+
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+await mockModule('#/libs/prisma.server.js', {
   default: {
-    $transaction: vi.fn(async (ops) => {
+    $transaction: fn(async (ops) => {
       // Support both array-of-promises and callback forms.
       if (typeof ops === 'function') return ops(mockTx);
       return Promise.all(ops);
     }),
     translation: {
-      upsert: vi.fn(),
-      findMany: vi.fn(),
+      upsert: fn(),
+      findMany: fn(),
     },
     slug: {
-      findUnique: vi.fn(),
-      findFirst: vi.fn(),
-      findMany: vi.fn(),
-      upsert: vi.fn(),
-      updateMany: vi.fn(),
+      findUnique: fn(),
+      findFirst: fn(),
+      findMany: fn(),
+      upsert: fn(),
+      updateMany: fn(),
     },
     product: {
-      findMany: vi.fn(),
-      findUnique: vi.fn(),
-      count: vi.fn(),
-      create: vi.fn(),
-      update: vi.fn(),
-      delete: vi.fn(),
+      findMany: fn(),
+      findUnique: fn(),
+      count: fn(),
+      create: fn(),
+      update: fn(),
+      delete: fn(),
     },
     productVariant: {
-      create: vi.fn(),
-      update: vi.fn(),
-      delete: vi.fn(),
+      create: fn(),
+      update: fn(),
+      delete: fn(),
     },
     variantPrice: {
-      upsert: vi.fn(),
+      upsert: fn(),
     },
     category: {
-      findMany: vi.fn(),
-      findUnique: vi.fn(),
-      create: vi.fn(),
-      update: vi.fn(),
-      delete: vi.fn(),
+      findMany: fn(),
+      findUnique: fn(),
+      create: fn(),
+      update: fn(),
+      delete: fn(),
     },
     productMedia: {
-      upsert: vi.fn(),
-      delete: vi.fn(),
-      update: vi.fn(),
-      findFirst: vi.fn(),
-      count: vi.fn(),
+      upsert: fn(),
+      delete: fn(),
+      update: fn(),
+      findFirst: fn(),
+      count: fn(),
     },
   },
-}));
+});
 
-vi.mock('#/utils/logger.server.js', () => ({
-  default: { info: vi.fn(), error: vi.fn() },
-}));
+await mockModule('#/utils/logger.server.js', {
+  default: { info: fn(), error: fn() },
+});
 
-vi.mock('#/core/events/job.server.js', () => ({
-  queueEmit: vi.fn(),
-}));
+await mockModule('#/core/events/job.server.js', {
+  queueEmit: fn(),
+});
 
-vi.mock('#/core/storage/index.server.js', () => ({
-  uploadAndCreateMedia: vi.fn(),
-  deleteMedia: vi.fn(),
-}));
+await mockModule('#/core/storage/index.server.js', {
+  uploadAndCreateMedia: fn(),
+  deleteMedia: fn(),
+});
 
-import prisma from '#/libs/prisma.server.js';
-import { queueEmit } from '#/core/events/job.server.js';
-import {
-  deleteMedia,
-  uploadAndCreateMedia,
-} from '#/core/storage/index.server.js';
-
-// Build a transaction mock that delegates to the same mock fns.
-const mockTx = {
-  slug: {
-    updateMany: (...args) => prisma.slug.updateMany(...args),
-    upsert: (...args) => prisma.slug.upsert(...args),
-  },
-};
-
-import {
+const { default: prisma } = await import('#/libs/prisma.server.js');
+const { queueEmit } = await import('#/core/events/job.server.js');
+const { deleteMedia, uploadAndCreateMedia } =
+  await import('#/core/storage/index.server.js');
+const {
   resolveSlug,
   setSlug,
   setTranslation,
@@ -104,10 +98,18 @@ import {
   createCategory,
   updateCategory,
   deleteCategory,
-} from '#/core/catalog/index.server.js';
+} = await import('#/core/catalog/index.server.js');
+
+// Build a transaction mock that delegates to the same mock fns.
+const mockTx = {
+  slug: {
+    updateMany: (...args) => prisma.slug.updateMany(...args),
+    upsert: (...args) => prisma.slug.upsert(...args),
+  },
+};
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  clearAllMocks();
 });
 
 // ---------------------------------------------------------------------------
@@ -279,8 +281,9 @@ describe('listProducts', () => {
 
     await listProducts({ published: true });
 
-    expect(prisma.product.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
+    expectCalledWith(
+      prisma.product.findMany,
+      match.objectContaining({
         where: { publishedAt: { not: null } },
       })
     );
@@ -291,8 +294,9 @@ describe('listProducts', () => {
 
     await listProducts({ published: false });
 
-    expect(prisma.product.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
+    expectCalledWith(
+      prisma.product.findMany,
+      match.objectContaining({
         where: { publishedAt: null },
       })
     );
@@ -303,8 +307,9 @@ describe('listProducts', () => {
 
     await listProducts({ page: 3, limit: 10 });
 
-    expect(prisma.product.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ skip: 20, take: 10 })
+    expectCalledWith(
+      prisma.product.findMany,
+      match.objectContaining({ skip: 20, take: 10 })
     );
   });
 
@@ -341,7 +346,7 @@ describe('publishProduct', () => {
 
     await publishProduct('prod_1');
 
-    const call = prisma.product.update.mock.calls[0][0];
+    const call = prisma.product.update.mock.calls[0].arguments[0];
     expect(call.where).toEqual({ id: 'prod_1' });
     expect(call.data.publishedAt).toBeInstanceOf(Date);
   });
@@ -590,9 +595,10 @@ describe('createProduct', () => {
     const result = await createProduct({ locale: 'en', title: 'New Shirt' });
 
     expect(prisma.product.create).toHaveBeenCalled();
-    expect(prisma.translation.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        create: expect.objectContaining({
+    expectCalledWith(
+      prisma.translation.upsert,
+      match.objectContaining({
+        create: match.objectContaining({
           entityType: 'product',
           entityId: 'prod_new',
           locale: 'en',
@@ -604,18 +610,20 @@ describe('createProduct', () => {
     expect(result.id).toBe('prod_new');
   });
 
-  it.each([
+  for (const [input] of [
     [{}],
     [{ locale: 'en' }],
     [{ title: 'New Shirt' }],
     [{ locale: 'en', title: '  ' }],
-  ])('rejects %j without creating a product', async (input) => {
-    await expect(createProduct(input)).rejects.toMatchObject({
-      code: 'PRODUCT_INVALID',
-      status: 400,
+  ]) {
+    it(`rejects ${JSON.stringify(input)} without creating a product`, async () => {
+      await expect(createProduct(input)).rejects.toMatchObject({
+        code: 'PRODUCT_INVALID',
+        status: 400,
+      });
+      expect(prisma.product.create).not.toHaveBeenCalled();
     });
-    expect(prisma.product.create).not.toHaveBeenCalled();
-  });
+  }
 
   it('throws when prices are passed (prices must be set per-variant)', async () => {
     await expect(
@@ -649,9 +657,10 @@ describe('updateProduct', () => {
       where: { id: 'prod_1' },
       data: {},
     });
-    expect(prisma.translation.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        create: expect.objectContaining({
+    expectCalledWith(
+      prisma.translation.upsert,
+      match.objectContaining({
+        create: match.objectContaining({
           field: 'title',
           value: 'Updated Shirt',
         }),
@@ -833,9 +842,10 @@ describe('createCategory', () => {
     });
 
     expect(prisma.category.create).toHaveBeenCalled();
-    expect(prisma.translation.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        create: expect.objectContaining({
+    expectCalledWith(
+      prisma.translation.upsert,
+      match.objectContaining({
+        create: match.objectContaining({
           entityId: 'cat_new',
           field: 'title',
           value: 'Electronics',
@@ -854,9 +864,10 @@ describe('createCategory', () => {
       name: 'Electronics',
     });
 
-    expect(prisma.translation.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        create: expect.objectContaining({
+    expectCalledWith(
+      prisma.translation.upsert,
+      match.objectContaining({
+        create: match.objectContaining({
           field: 'title',
           value: 'Electronics',
         }),

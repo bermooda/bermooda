@@ -1,66 +1,64 @@
 // app/core/content/index.test.server.js
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/libs/prisma.server.js', () => ({
+import { expect } from 'remix/assert';
+
+import { expectEqual, match } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+await mockModule('#/libs/prisma.server.js', {
   default: {
     page: {
-      findMany: vi.fn(),
-      findUnique: vi.fn(),
-      count: vi.fn(),
-      create: vi.fn(),
-      update: vi.fn(),
-      delete: vi.fn(),
+      findMany: fn(),
+      findUnique: fn(),
+      count: fn(),
+      create: fn(),
+      update: fn(),
+      delete: fn(),
     },
-    slug: { findMany: vi.fn(), findFirst: vi.fn(), deleteMany: vi.fn() },
-    translation: { deleteMany: vi.fn(), findMany: vi.fn() },
+    slug: { findMany: fn(), findFirst: fn(), deleteMany: fn() },
+    translation: { deleteMany: fn(), findMany: fn() },
     menu: {
-      findMany: vi.fn(),
-      findUnique: vi.fn(),
-      upsert: vi.fn(),
+      findMany: fn(),
+      findUnique: fn(),
+      upsert: fn(),
     },
     menuItem: {
-      deleteMany: vi.fn(),
-      create: vi.fn(),
+      deleteMany: fn(),
+      create: fn(),
     },
-    category: { findMany: vi.fn() },
-    $transaction: vi.fn((ops) => Promise.all(ops)),
+    category: { findMany: fn() },
+    $transaction: fn((ops) => Promise.all(ops)),
   },
-}));
-
-vi.mock('#/utils/logger.server.js', () => ({
-  default: { info: vi.fn(), error: vi.fn() },
-}));
-
-vi.mock('#/core/catalog/index.server.js', () => ({
-  getTranslations: vi.fn(),
-  resolveSlug: vi.fn(),
-  setSlug: vi.fn(),
-  setTranslation: vi.fn(),
-}));
-
-vi.mock('#/core/catalog/translations.server.js', () => ({
-  loadCategoryTitleMap: vi.fn(),
-  loadPageTitleMap: vi.fn(),
-  withTranslations: vi.fn((base, translations) => ({
+});
+await mockModule('#/utils/logger.server.js', {
+  default: { info: fn(), error: fn() },
+});
+await mockModule('#/core/catalog/translations.server.js', {
+  loadCategoryTitleMap: fn(),
+  loadPageTitleMap: fn(),
+  withTranslations: fn((base, translations) => ({
     ...base,
     ...translations,
   })),
-}));
+});
+await mockModule('#/core/settings/index.server.js', {
+  getEnabledLocales: fn().mockResolvedValue(['en']),
+});
+await mockModule('#/core/catalog/index.server.js', {
+  getTranslations: fn(),
+  resolveSlug: fn(),
+  setSlug: fn(),
+  setTranslation: fn(),
+});
 
-vi.mock('#/core/settings/index.server.js', () => ({
-  getEnabledLocales: vi.fn().mockResolvedValue(['en']),
-}));
-
-import prisma from '#/libs/prisma.server.js';
-import {
-  getTranslations,
-  resolveSlug,
-  setSlug,
-  setTranslation,
-} from '#/core/catalog/index.server.js';
-import { loadPageTitleMap } from '#/core/catalog/translations.server.js';
-import {
+const { default: prisma } = await import('#/libs/prisma.server.js');
+const { getTranslations, resolveSlug, setSlug, setTranslation } =
+  await import('#/core/catalog/index.server.js');
+const { loadPageTitleMap } =
+  await import('#/core/catalog/translations.server.js');
+const {
   buildPageSearchWhere,
   createPage,
   deletePage,
@@ -76,10 +74,10 @@ import {
   serializePageListItem,
   updatePage,
   validatePageSlug,
-} from '#/core/content/index.server.js';
+} = await import('#/core/content/index.server.js');
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  clearAllMocks();
 });
 
 describe('isReservedPageSlug', () => {
@@ -303,8 +301,8 @@ describe('listPages', () => {
     prisma.slug.findMany.mockResolvedValue([{ entityId: 'p1', slug: 'about' }]);
 
     const result = await listPages({ page: 1, limit: 20 });
-    expect(result.pages).toEqual([
-      expect.objectContaining({ id: 'p1', title: 'About', slug: 'about' }),
+    expectEqual(result.pages, [
+      match.objectContaining({ id: 'p1', title: 'About', slug: 'about' }),
     ]);
     expect(result.total).toBe(1);
   });

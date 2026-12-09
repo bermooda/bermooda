@@ -1,23 +1,28 @@
 // app/core/discounts/index.test.server.js
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/libs/prisma.server.js', () => ({
+import { expect } from 'remix/assert';
+
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+await mockModule('#/libs/prisma.server.js', {
   default: {
     discount: {
-      findFirst: vi.fn(),
-      findMany: vi.fn(),
-      findUnique: vi.fn(),
-      create: vi.fn(),
-      update: vi.fn(),
-      delete: vi.fn(),
-      count: vi.fn(),
+      findFirst: fn(),
+      findMany: fn(),
+      findUnique: fn(),
+      create: fn(),
+      update: fn(),
+      delete: fn(),
+      count: fn(),
     },
   },
-}));
+});
 
-import prisma from '#/libs/prisma.server.js';
-import {
+const { default: prisma } = await import('#/libs/prisma.server.js');
+const {
   validateDiscount,
   getDiscount,
   createDiscount,
@@ -30,7 +35,7 @@ import {
   calculateDiscountAmount,
   isDiscountActive,
   resolvePromotions,
-} from '#/core/discounts/index.server.js';
+} = await import('#/core/discounts/index.server.js');
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -60,7 +65,7 @@ function makeDiscount(overrides = {}) {
 }
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  clearAllMocks();
 });
 
 // ---------------------------------------------------------------------------
@@ -254,8 +259,9 @@ describe('listDiscounts', () => {
 
     const result = await listDiscounts();
 
-    expect(prisma.discount.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: {} })
+    expectCalledWith(
+      prisma.discount.findMany,
+      match.objectContaining({ where: {} })
     );
     expect(result.discounts).toHaveLength(1);
     expect(result.total).toBe(1);
@@ -267,8 +273,9 @@ describe('listDiscounts', () => {
 
     await listDiscounts({ active: true });
 
-    expect(prisma.discount.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { active: true } })
+    expectCalledWith(
+      prisma.discount.findMany,
+      match.objectContaining({ where: { active: true } })
     );
   });
 
@@ -278,9 +285,10 @@ describe('listDiscounts', () => {
 
     await listDiscounts({ q: 'save' });
 
-    expect(prisma.discount.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { code: expect.objectContaining({ contains: 'SAVE' }) },
+    expectCalledWith(
+      prisma.discount.findMany,
+      match.objectContaining({
+        where: { code: match.objectContaining({ contains: 'SAVE' }) },
       })
     );
   });
@@ -291,8 +299,9 @@ describe('listDiscounts', () => {
 
     await listDiscounts({ page: 3, limit: 5 });
 
-    expect(prisma.discount.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ skip: 10, take: 5 })
+    expectCalledWith(
+      prisma.discount.findMany,
+      match.objectContaining({ skip: 10, take: 5 })
     );
   });
 
@@ -302,8 +311,9 @@ describe('listDiscounts', () => {
 
     await listDiscounts({ orderBy: { createdAt: 'desc' } });
 
-    expect(prisma.discount.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ orderBy: { createdAt: 'desc' } })
+    expectCalledWith(
+      prisma.discount.findMany,
+      match.objectContaining({ orderBy: { createdAt: 'desc' } })
     );
   });
 });
