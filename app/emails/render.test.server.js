@@ -187,7 +187,7 @@ describe('email templates', () => {
   for (const [name, Template, props] of FIXTURES) {
     it(`renders ${name}`, async (t) => {
       const html = await renderEmail(Template, props);
-      // Update with `npm run test:node -- --test-update-snapshots`.
+      // Update with `npm run test -- app/emails --test-update-snapshots`.
       t.assert.fileSnapshot(
         htmlTree(html),
         fileURLToPath(new URL(`./__snapshots__/${name}.txt`, import.meta.url)),

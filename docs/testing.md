@@ -2,15 +2,15 @@
 
 ## Overview
 
-Bermooda's tests run in Node. They are moving from [Vitest](https://vitest.dev/) to Node's test runner (`node:test`, see below); until that is done, `npm run test` runs both. The `.server` suffix marks tests of server-only modules; it no longer selects an environment.
+Bermooda's tests run on Node's test runner (`node --test`), with `describe`/`it` and `mock` from `node:test` and `expect` from `remix/assert`. They moved from Vitest in Remix v3 Phase 7 ([plan](superpowers/plans/2026-12-03-remix-v3-migration.md)). The `.server` suffix marks tests of server-only modules; it does not select an environment.
 
 The philosophy is to test behavior through mocks and factories rather than hitting real databases. Prisma is mocked at the module level in server tests, keeping them fast and deterministic. A DB-per-worker pattern is available for integration tests that require a real SQLite instance.
 
 ---
 
-## Moving to `node:test` (Remix v3, Phase 7)
+## Writing tests
 
-The tests are moving from Vitest to Node's test runner, a few directories per PR ([plan](superpowers/plans/2026-12-03-remix-v3-migration.md), Phase 7). A file that imports `node:test` runs with `npm run test:node` (`scripts/test-node.mjs`) and Vitest skips it; `npm run test` runs both. Write new and moved tests this way:
+Each test file runs in its own process (`scripts/test.mjs`). A test file looks like this:
 
 ```js
 import { describe, it } from 'node:test';
@@ -42,7 +42,7 @@ describe('getCart', () => {
 - `expect` from `remix/assert` is strict (`undefined` properties and prototypes count) and has no `expect.any`, `toHaveBeenCalledOnce` (use `toHaveBeenCalledTimes(1)`) or nested `expect.objectContaining`. For partial matches use `#/test/helpers/expect.js`: `expectCalledWith(spy, match.objectContaining({ id: 'c1' }), match.any(String))`, `expectEqual`, `expectMatchObject`, `expectNthCalledWith`, `expectLastCalledWith`, and `matching(…)` for `toThrow()`.
 - ESM has no `vi.resetModules()` and its exports cannot be spied on: `importFresh(specifier)` evaluates a module again (not its imports), and a function to spy on is mocked with `mockModule(…, { actual: true })` (`fn(real.someExport)` keeps the real behavior until a test changes it). `stubEnv`/`unstubAllEnvs` change `process.env`.
 - `it.each` does not exist: loop over the rows and call `it` per row.
-- `app/test/global-setup.js` gives each test file its own in-memory queue database.
+- `app/test/global-setup.js` runs once before the files: it sets `NODE_ENV=test` (unless set) and gives each test file its own in-memory queue database.
 
 ---
 
@@ -77,29 +77,31 @@ them (`$provider.test.js`, `_signed-in-layout.test.js`).
 app/core/cart/index.test.server.js              # Mirrors index.server.js — Prisma mock, Node env
 app/core/cart/lines/index.test.js               # Pure logic, node:test
 app/ui/public/icons/icons.test.server.jsx       # Remix components rendered to HTML, Node
-app/routes/webhooks/$provider.test.js           # Route handler through fetchApp, Node via routes include
+app/routes/webhooks/$provider.test.js           # Route handler through fetchApp
 ```
 
 ---
 
 ## Running Tests
 
-| Command                 | Description                                           |
-| ----------------------- | ----------------------------------------------------- |
-| `npm run test`          | Run all tests once (Vitest, then `npm run test:node`) |
-| `npm run test:watch`    | Watch mode — re-runs on file change                   |
-| `npm run test:coverage` | Run all tests and emit coverage report                |
+| Command                 | Description                                       |
+| ----------------------- | ------------------------------------------------- |
+| `npm run test`          | Run all tests once                                |
+| `npm run test:watch`    | Watch mode — re-runs on file change               |
+| `npm run test:coverage` | Run all tests with the `app/core` coverage report |
 
-To run one runner: `npx vitest run` for the files still on Vitest, `npm run test:node` for the files on `node:test` (add `--test-update-snapshots` to update file snapshots).
+Paths narrow the run to the test files under them, and other arguments go to `node --test` (write a flag's value with `=`): `npm run test -- app/core/cart`, `npm run test -- app/emails --test-update-snapshots`, `npm run test -- --test-name-pattern=checkout`.
 
 ---
 
 ## Test Setup
 
-Vitest loads `app/test-setup.js` before each test file (`node:test` files: see above). The setup file:
+`node --test` runs each file with `remix/node-tsx` (JSX) and the Node loader hooks of `npm start` (`scripts/node-loader/`), after `app/test/global-setup.js`:
 
-- Gives each test file its own in-memory queue database (`QUEUE_DATABASE_PATH=:memory:`)
-- Calls `vi.clearAllMocks()` after every test, so mock call history and return values never bleed between tests
+- `NODE_ENV=test` unless it is set, so the app does not start the development asset watcher or the pretty logger
+- Each test file gets its own in-memory queue database (`QUEUE_DATABASE_PATH=:memory:`)
+
+Importing `#/test/helpers/mock.js` clears every `fn()` call history after each test, so calls never bleed between tests.
 
 `#/*` maps to `./app/*` through the `imports` field of `package.json`, as in the application:
 
@@ -145,31 +147,35 @@ const cart = makeCart({ lines: [line] });
 
 Helpers live in `app/test/helpers/`.
 
-### Prisma mock — `mocks.js`
+### Mocks — `mock.js`
+
+`fn`, `mockModule`, `importFresh`, `spyOn` and the env/global stubs are described under [Writing tests](#writing-tests).
 
 `makePrismaMock(models)` returns a mock Prisma client. Pass an array of model name strings; each model gets auto-mocked methods: `findUnique`, `findFirst`, `findMany`, `create`, `update`, `upsert`, `delete`, `deleteMany`, `count`. The client also includes `$transaction`.
 
 ```js
-import { makePrismaMock, makeLoggerMock } from '#test/helpers/mocks.js';
-import { vi } from 'vitest';
+import { fn, makePrismaMock, mockModule } from '#/test/helpers/mock.js';
 
 const db = makePrismaMock(['cart', 'cartLine', 'product']);
-const logger = makeLoggerMock();
+await mockModule('#/libs/prisma.server.js', { default: db });
 
-vi.mock('#core/db.server.js', () => ({ db }));
+const { addLineToCart } = await import('#/core/cart/index.server.js');
 
-test('adds a line to the cart', async () => {
+it('adds a line to the cart', async () => {
   db.cart.findUnique.mockResolvedValue(makeCart());
   db.cartLine.create.mockResolvedValue(makeCartLine());
 
-  const result = await addLineToCart(db, { cartId: 'c1', variantId: 'v1' });
+  await addLineToCart({ cartId: 'c1', variantId: 'v1' });
 
-  expect(db.cartLine.create).toHaveBeenCalledOnce();
-  expect(result.lines).toHaveLength(1);
+  expect(db.cartLine.create).toHaveBeenCalledTimes(1);
 });
 ```
 
-`makeLoggerMock()` returns a mock logger with `info`, `warn`, `error`, and `debug` methods, all `vi.fn()`.
+`makeLoggerMock()` returns a mock logger with `info`, `warn`, `error`, `debug` and `child` (which returns the logger), all `fn()`.
+
+### Assertions — `expect.js`
+
+Vitest-style partial matches for `remix/assert`: see [Writing tests](#writing-tests).
 
 ### Database URL helper — `db.js`
 
@@ -185,7 +191,7 @@ Utilities for constructing test requests, useful when testing Remix loaders and 
 
 Current tests mock Prisma at the module level, which is sufficient for unit and service tests. For integration tests that need real database queries, use the DB-per-worker pattern.
 
-Each Vitest worker gets its own SQLite file, preventing test parallelism from causing data collisions.
+Each test process gets its own SQLite file, preventing test parallelism from causing data collisions.
 
 **When to use:**
 
@@ -200,7 +206,7 @@ Each Vitest worker gets its own SQLite file, preventing test parallelism from ca
 **Running with a single worker** (required until migration isolation is added):
 
 ```sh
-DATABASE_URL_TEST=file:/tmp/bermooda-test-0.db npx vitest --pool=forks --poolOptions.forks.singleFork
+DATABASE_URL_TEST=file:/tmp/bermooda-test-0.db npm run test -- --test-concurrency=1 app/core/<area>
 ```
 
 Integration test files should create and tear down their own data rather than relying on a pre-seeded database.
@@ -209,20 +215,17 @@ Integration test files should create and tear down their own data rather than re
 
 ## Coverage
 
-Coverage is collected with the v8 provider and scoped to `app/core/**`. All files in that directory are included in the report whether or not they have a test file.
+`npm run test:coverage` runs the tests with `--experimental-test-coverage`, scoped to `app/core` without its tests. Node reports the files some test loads; a file no test imports is not listed. Modules replaced with `mockModule` count only where they ran for real: `scripts/test.mjs` excludes everything outside `app/core` rather than including `app/core`, because Node checks include globs before it skips mocked modules.
 
 ### Thresholds
 
-The following thresholds apply to `app/core/**` and are enforced in CI:
+| Metric    | Threshold |
+| --------- | --------- |
+| Lines     | 80%       |
+| Branches  | 80%       |
+| Functions | 80%       |
 
-| Metric     | Threshold |
-| ---------- | --------- |
-| Statements | 80%       |
-| Branches   | 80%       |
-| Functions  | 80%       |
-| Lines      | 80%       |
-
-Dropping below any threshold causes `npm run test:coverage` to exit with a non-zero code and fails the CI build.
+Dropping below any threshold makes `npm run test:coverage` exit with a non-zero code. (Node has no statements metric.)
 
 ### Checking coverage locally
 
@@ -230,7 +233,7 @@ Dropping below any threshold causes `npm run test:coverage` to exit with a non-z
 npm run test:coverage
 ```
 
-The report is written to `coverage/` and printed to the terminal. Open `coverage/index.html` in a browser for line-by-line detail.
+The report is printed to the terminal, with the uncovered lines of each file.
 
 ---
 
@@ -276,4 +279,4 @@ The following 17 areas are the required coverage targets from the project specif
 
 ## CI
 
-The CI workflow (`.github/workflows/ci.yml`) runs three jobs on every pull request: `lint`, `build`, and `test`. The `test` job runs `npm run test:coverage`, which enforces the `app/core/**` 80% thresholds. A coverage regression that drops any metric below the threshold blocks the PR.
+The CI workflow (`.github/workflows/ci.yml`) runs three jobs on every pull request: `lint`, `build`, and `test`. The `test` job runs `npm run test`; coverage and its thresholds are checked locally with `npm run test:coverage`.

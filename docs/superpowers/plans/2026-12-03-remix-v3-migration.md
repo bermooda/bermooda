@@ -542,7 +542,7 @@ Phase 6 findings:
 
 ### Phase 7 (optional): Tests on `remix/test`
 
-- [ ] Move the `server` Vitest project to `remix/test` + `node:test` and the `unit` (happy-dom) project to `remix/component/test`. Then remove `vitest`, `@vitest/coverage-v8` (use `node --experimental-test-coverage` and keep the 80 % `app/core` threshold), and `happy-dom`. This phase is separate on purpose: it touches about 300 test files and is not required by the framework switch. Until it is done, Vitest keeps `vite` as a dev-only transitive dependency. _(7.1: the tests run on `node --test` with `node:test` and `remix/assert`, not on the `remix test` runner; see the spike.)_
+- [x] Move the `server` Vitest project to `remix/test` + `node:test` and the `unit` (happy-dom) project to `remix/component/test`. Then remove `vitest`, `@vitest/coverage-v8` (use `node --experimental-test-coverage` and keep the 80 % `app/core` threshold), and `happy-dom`. This phase is separate on purpose: it touches about 300 test files and is not required by the framework switch. Until it is done, Vitest keeps `vite` as a dev-only transitive dependency. _(7.1: the tests run on `node --test` with `node:test` and `remix/assert`, not on the `remix test` runner; see the spike.)_
 
 **Spike (7.1, 2026-12-09, `remix` 3.3.0).** Four tests were ported: a server test with a module mock (`app/core/inventory/tracking/index.test.server.js`), a route test through `fetchApp` with a module mock (`app/routes/robots.test.js`), a component test (`app/ui/admin/alert.test.server.jsx`, `renderToString`) and a `unit` test (`app/ui/public/cx.test.js`). The suite has 177 files and 1952 tests, not about 300 files.
 
@@ -569,7 +569,7 @@ Phase 6 findings:
 
 **Other repositories.** `theme-default` and `plugin-resend` have no tests (plugin-resend's compatibility test is `app/core/plugins/plugin-resend.test.server.js` here). `bermooda/cli` (Vitest, 23 files in `test/`) and `bermooda/mcp` (Vitest, 2 files) test Node CLIs, not Remix code, so this phase does not move them.
 
-Progress: 7.1 merged (#275). 7.2 merged (#276). 7.3 merged (#277). 7.4 merged (#278). 7.5 merged (#279). 7.5½ (runner fix) merged (#280). 7.6 merged (#281). 7.7 merged (#282). 7.8 on branch `claude/hopeful-galileo-btsgs1`.
+Progress: 7.1 merged (#275). 7.2 merged (#276). 7.3 merged (#277). 7.4 merged (#278). 7.5 merged (#279). 7.5½ (runner fix) merged (#280). 7.6 merged (#281). 7.7 merged (#282). 7.8 merged (#283). 7.9 on branch `claude/hopeful-galileo-btsgs1`.
 
 - **7.1 (spike).** Gates: lint, 177 files / 1952 tests (Vitest 173 / 1944, `node:test` 4 / 8), build; CI ran both parts.
 - **7.2 (`unit` project, happy-dom).** A codemod (not committed) does the mechanical part: the `vitest` import, `vi.mock` to `mockModule` with the imports after it made dynamic, `vi.fn`, `vi.hoisted`, the renamed matchers, `mock.calls[i][j]`. Hand work is what it flags.
@@ -612,6 +612,10 @@ Progress: 7.1 merged (#275). 7.2 merged (#276). 7.3 merged (#277). 7.4 merged (#
   - **`vi.resetModules()` before re-importing** the storage client (it reads `process.env` at its top level) became `importFresh()`.
   - **`expect.not.objectContaining`** (one, in `subscriptions`) was spelled out as a check on the calls.
   - **Gates:** lint, 177 files / 1952 tests (all on `node:test`), build.
+- **7.9 (Vitest removed).** `vitest`, `@vitest/coverage-v8` (and with them `vite`), `vitest.config.js`, `app/test-setup.js` and `#/test/helpers/mocks.js` are gone. `scripts/test-node.mjs` stays as `scripts/test.mjs`, the runner of `npm run test`, rather than a `node --test` line in `package.json`: the command needs seven flags, the theme and plugin folders excluded, the coverage globs below, and path arguments (`npm run test -- app/core/cart`). `npm run test:watch` passes `--watch`.
+  - **Coverage of mocked modules.** Node loads a module that `mock.module` replaces as `file:///…?node-test-mock=N`, and its coverage skips such URLs, but only after the include globs: with `--test-coverage-include=app/core/**` it reported the generated mock modules as the real files and merged them in (`#/core/cart/index.server.js` at 22 % instead of 96.5 %; 32.6 % lines overall). `scripts/test.mjs` excludes everything outside `app/core` instead of including it.
+  - **Numbers:** lines 80.6 %, branches 75.2 %, functions 78.4 % (Vitest on `master` before Phase 7: lines 73.6 %, branches 63.3 %, functions 76.5 %, statements 72.3 %). They don't compare one to one: Node reports only the files some test loads (Vitest listed every `app/core` file) and has no statements metric. `npm run test:coverage` keeps the 80 % thresholds on lines, branches and functions, so it fails on branches and functions, as it failed on all four before; CI runs `npm run test`, not coverage.
+  - **Gates:** lint, 177 files / 1952 tests, build; `npm run test:coverage` as above.
 
 ---
 
@@ -631,9 +635,9 @@ Progress: 7.1 merged (#275). 7.2 merged (#276). 7.3 merged (#277). 7.4 merged (#
 | `@react-email/body`, `@react-email/components`, `@react-email/render`                      | `remix/component/server` `renderToString`                 |
 | `isbot`, `dotenv`, `clsx`                                                                  | Not needed / `node --env-file` / `cx()`                   |
 | `@testing-library/dom`, `@testing-library/react`, `@testing-library/jest-dom`, `supertest` | `remix/component/test`, `router.fetch()`                  |
-| `happy-dom`, `vitest`, `@vitest/coverage-v8` (Phase 7)                                     | `remix/test`, `node:test`                                 |
+| `happy-dom`, `vitest`, `@vitest/coverage-v8` (Phase 7)                                     | `node --test`, `node:test`, `remix/assert`                |
 
-**Added (3):** `remix`, `@remix-run/ui`, `@tailwindcss/cli`.
+**Added (3):** `remix`, `@remix-run/ui`, `@tailwindcss/cli`. Phase 7 adds the dev dependency `oxc-parser` (test mocks read export names with it; `remix` already installs it).
 
 **Kept deliberately:** Prisma (+ adapters, `pg`), `better-auth`, `bcryptjs`, `@sturmfrei/litequu`, `pino`/`pino-pretty`, `stripe`, `@stripe/stripe-js`, `nodemailer`, `resend`, `@aws-sdk/client-ses`, `pdfkit`, `sharp`, `semver`, `telegraf`, `@isaacs/ttlcache`, `tailwindcss`, `oxlint`, `oxfmt`. These are domain integrations with no Remix equivalent, or the Remix equivalent (`data-table`, `remix/auth`) is not a like-for-like swap.
 

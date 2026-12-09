@@ -101,7 +101,7 @@ A `.env` file must exist in the repo root (see `.env.example`). `npm run setup` 
 
 ### Non-obvious notes
 
-- **Tests** run in Node and are moving from Vitest to `node:test` (Remix v3 Phase 7, [docs/testing.md](docs/testing.md)): files that import `node:test` run with `npm run test:node` (`node --test`, JSX through `remix/node-tsx` and the root `tsconfig.json`), the rest with Vitest (`vitest.config.js`, setup `app/test-setup.js`). `npm run test` runs both; `npm run test:coverage` reports coverage.
+- **Tests** run on Node's test runner ([docs/testing.md](docs/testing.md)): `npm run test` (`scripts/test.mjs`: `node --test`, JSX through `remix/node-tsx` and the root `tsconfig.json`, `app/test/global-setup.js`); `npm run test -- <paths>` narrows it; `npm run test:coverage` checks the `app/core` thresholds. Use `node:test` and `remix/assert`, with `#/test/helpers/mock.js` and `#/test/helpers/expect.js` for Vitest-style mocks and matchers.
 - The SQLite database file is created at `prisma/dev.db` on first `prisma migrate deploy`. Delete it and re-run `npm run setup` to reset.
 - The Prisma client under `app/generated/prisma/` is gitignored; create it with `npm run prisma:generate` (also run by `npm run setup`). Do not call `npx prisma generate` or `prisma generate` directly.
 - Lint exit code 1 from pre-existing oxfmt formatting warnings is expected and not a sign of breakage.

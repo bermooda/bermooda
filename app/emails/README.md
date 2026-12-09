@@ -72,6 +72,6 @@ async function handleSignUp(userData) {
    the constants in `components/styles.js`; the `className`s only hook the
    dark-mode rules in `components/layout.jsx`.
 4. Add a fixture to `render.test.server.js` and record its snapshot with
-   `npx vitest run app/emails -u`. Review the snapshot diff of every template
+   `npm run test -- app/emails --test-update-snapshots`. Review the snapshot diff of every template
    change: it is what mail clients receive.
 5. Format money with `formatPrice(cents, currency, locale)` from `#/core/currency/format`, passing the email's `locale` and the order's `currency`. Amounts are integer cents (1/100 of the major unit). See [Prices and currency](../../docs/themes.md#prices-and-currency).

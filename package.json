@@ -29,10 +29,9 @@
     "fmt:check": "oxfmt --check .",
     "check:i18n": "node scripts/check-i18n-key-coverage.mjs",
     "pretest": "node scripts/ensure-bermooda-config.mjs",
-    "test": "npm run test:node",
-    "test:node": "node scripts/test-node.mjs",
-    "test:watch": "vitest",
-    "test:coverage": "node scripts/ensure-bermooda-config.mjs && node scripts/test-node.mjs --coverage",
+    "test": "node scripts/test.mjs",
+    "test:watch": "node scripts/test.mjs --watch",
+    "test:coverage": "node scripts/ensure-bermooda-config.mjs && node scripts/test.mjs --coverage",
     "seed": "node --env-file-if-exists=.env --experimental-strip-types prisma/seed.js",
     "cli:bootstrap": "node scripts/cli-bootstrap.mjs",
     "cli:set-extensions": "node --experimental-strip-types scripts/cli-set-extensions.mjs",
@@ -73,12 +72,10 @@
     "@tailwindcss/cli": "4.3.3",
     "@types/nodemailer": "^8.0.1",
     "@types/semver": "^7.8.0",
-    "@vitest/coverage-v8": "^4.1.10",
     "heroicons": "^2.2.0",
     "oxc-parser": "^0.121.0",
     "oxfmt": "^0.62.0",
-    "oxlint": "^1.77.0",
-    "vitest": "^4.1.10"
+    "oxlint": "^1.77.0"
   },
   "files": [
     "app",
