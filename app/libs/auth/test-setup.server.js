@@ -1,21 +1,21 @@
-import { vi } from 'vitest';
+import { fn, mockModule } from '#/test/helpers/mock.js';
 
-export const adminAuthTestState = { sessionImpl: vi.fn() };
-export const customerAuthTestState = { sessionImpl: vi.fn() };
+export const adminAuthTestState = { sessionImpl: fn() };
+export const customerAuthTestState = { sessionImpl: fn() };
 
-vi.mock('os', () => ({
-  networkInterfaces: vi.fn(() => ({})),
-}));
+await mockModule('os', {
+  networkInterfaces: fn(() => ({})),
+});
 
-vi.mock('bcryptjs', () => ({
+await mockModule('bcryptjs', {
   default: {
-    hash: vi.fn(async (pw) => `hashed:${pw}`),
-    compare: vi.fn(async () => true),
+    hash: fn(async (pw) => `hashed:${pw}`),
+    compare: fn(async () => true),
   },
-}));
+});
 
-vi.mock('better-auth', () => ({
-  betterAuth: vi.fn((cfg) => {
+await mockModule('better-auth', {
+  betterAuth: fn((cfg) => {
     const isAdmin = cfg?.basePath?.includes('admin');
     return {
       _cfg: cfg,
@@ -25,65 +25,65 @@ vi.mock('better-auth', () => ({
             ? adminAuthTestState.sessionImpl(...args)
             : customerAuthTestState.sessionImpl(...args),
       },
-      handler: vi.fn(),
+      handler: fn(),
     };
   }),
-}));
+});
 
-vi.mock('better-auth/adapters/prisma', () => ({
-  prismaAdapter: vi.fn(() => ({})),
-}));
+await mockModule('better-auth/adapters/prisma', {
+  prismaAdapter: fn(() => ({})),
+});
 
-vi.mock('better-auth/plugins', () => ({
-  twoFactor: vi.fn(() => ({})),
-  admin: vi.fn(() => ({})),
-}));
+await mockModule('better-auth/plugins', {
+  twoFactor: fn(() => ({})),
+  admin: fn(() => ({})),
+});
 
-vi.mock('better-auth/api', () => ({
-  createAuthMiddleware: vi.fn((fn) => fn),
-}));
+await mockModule('better-auth/api', {
+  createAuthMiddleware: fn((fn) => fn),
+});
 
-vi.mock('#/libs/prisma.server.js', () => ({
+await mockModule('#/libs/prisma.server.js', {
   default: {
-    user: { findFirst: vi.fn() },
-    session: { findFirst: vi.fn() },
-    account: { findFirst: vi.fn() },
+    user: { findFirst: fn() },
+    session: { findFirst: fn() },
+    account: { findFirst: fn() },
   },
-}));
+});
 
-vi.mock('#/libs/rate-limit.server.js', () => ({
-  checkRateLimit: vi.fn(() => null),
-  rateLimitMiddleware: vi.fn((policy) => {
+await mockModule('#/libs/rate-limit.server.js', {
+  checkRateLimit: fn(() => null),
+  rateLimitMiddleware: fn((policy) => {
     return async function rateLimitMiddlewareHandler(context, next) {
       const { checkRateLimit } = await import('#/libs/rate-limit.server.js');
       return checkRateLimit(context.request, policy) ?? next();
     };
   }),
-}));
+});
 
-vi.mock('#/utils/logger.server.js', () => ({
+await mockModule('#/utils/logger.server.js', {
   default: {
-    info: vi.fn(),
-    error: vi.fn(),
-    warn: vi.fn(),
-    debug: vi.fn(),
-    child: vi.fn(() => ({ info: vi.fn(), error: vi.fn() })),
+    info: fn(),
+    error: fn(),
+    warn: fn(),
+    debug: fn(),
+    child: fn(() => ({ info: fn(), error: fn() })),
   },
-}));
+});
 
-vi.mock('#/emails/job.server.js', () => ({
-  queuePasswordResetEmail: vi.fn(),
-  queueStaffInviteEmail: vi.fn(),
-  queueTwoFactorOtp: vi.fn(),
-  queueVerifyEmail: vi.fn(),
-  queueCustomerWelcomeEmail: vi.fn(),
-}));
+await mockModule('#/emails/job.server.js', {
+  queuePasswordResetEmail: fn(),
+  queueStaffInviteEmail: fn(),
+  queueTwoFactorOtp: fn(),
+  queueVerifyEmail: fn(),
+  queueCustomerWelcomeEmail: fn(),
+});
 
-vi.mock('#/core/events/job.server.js', () => ({
-  queueEmit: vi.fn(),
-}));
+await mockModule('#/core/events/job.server.js', {
+  queueEmit: fn(),
+});
 
-vi.mock('#/libs/config/index.js', () => ({
+await mockModule('#/libs/config/index.js', {
   PLATFORM_NAME: 'bermooda',
   resolveDevPort: () => 3000,
   default: {
@@ -100,4 +100,4 @@ vi.mock('#/libs/config/index.js', () => ({
       fromNoReply: 'bermooda <noreply@example.com>',
     },
   },
-}));
+});

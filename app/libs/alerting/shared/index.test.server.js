@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
 
 import { SEVERITY } from '#/libs/alerting-types.server.js';
 import {

@@ -1,19 +1,22 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-const { sendErrorAlert } = vi.hoisted(() => ({
-  sendErrorAlert: vi.fn(async () => true),
-}));
+import { expect } from 'remix/assert';
 
-vi.mock('#/utils/logger.server.js', () => ({
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import { fn, mockModule } from '#/test/helpers/mock.js';
+
+const sendErrorAlert = fn(async () => true);
+
+await mockModule('#/utils/logger.server.js', {
   default: {
-    info: vi.fn(),
-    error: vi.fn(),
-    warn: vi.fn(),
-    debug: vi.fn(),
+    info: fn(),
+    error: fn(),
+    warn: fn(),
+    debug: fn(),
   },
-}));
+});
 
-vi.mock('#/libs/alerting/index.server.js', () => ({
+await mockModule('#/libs/alerting/index.server.js', {
   sendErrorAlert,
   SEVERITY: {
     LOW: 'low',
@@ -21,9 +24,9 @@ vi.mock('#/libs/alerting/index.server.js', () => ({
     HIGH: 'high',
     CRITICAL: 'critical',
   },
-}));
+});
 
-import { handleError } from '#/libs/error/index.server.js';
+const { handleError } = await import('#/libs/error/index.server.js');
 
 describe('error.server handleError', () => {
   beforeEach(() => {
@@ -38,8 +41,9 @@ describe('error.server handleError', () => {
       status: 500,
     });
 
-    expect(sendErrorAlert).toHaveBeenCalledWith(
-      expect.objectContaining({
+    expectCalledWith(
+      sendErrorAlert,
+      match.objectContaining({
         message: 'Database unavailable',
         source: 'admin.import',
         severity: 'high',
@@ -59,8 +63,9 @@ describe('error.server handleError', () => {
       source: 'queue.server',
     });
 
-    expect(sendErrorAlert).toHaveBeenCalledWith(
-      expect.objectContaining({
+    expectCalledWith(
+      sendErrorAlert,
+      match.objectContaining({
         message: 'Job failed',
         source: 'queue.server',
       })

@@ -1,13 +1,13 @@
-import '#/libs/auth/test-setup.server.js';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-import {
-  adminAuthContext,
-  adminAuthMiddleware,
-  adminAuthHandler,
-} from '#/libs/auth/admin/index.server.js';
-import { adminAuthTestState } from '#/libs/auth/test-setup.server.js';
-import { checkRateLimit } from '#/libs/rate-limit.server.js';
+import { expect } from 'remix/assert';
+
+import { fn } from '#/test/helpers/mock.js';
+
+const { adminAuthTestState } = await import('#/libs/auth/test-setup.server.js');
+const { adminAuthContext, adminAuthMiddleware, adminAuthHandler } =
+  await import('#/libs/auth/admin/index.server.js');
+const { checkRateLimit } = await import('#/libs/rate-limit.server.js');
 
 /**
  * Runs the middleware the way the router does.
@@ -18,9 +18,9 @@ async function runAdminAuthMiddleware(url) {
   const values = new Map();
   const context = {
     request: new Request(url),
-    set: vi.fn((key, value) => values.set(key, value)),
+    set: fn((key, value) => values.set(key, value)),
   };
-  const next = vi.fn(async () => new Response('handler'));
+  const next = fn(async () => new Response('handler'));
   const response = await adminAuthMiddleware(context, next);
   return { response, context, next, values };
 }
@@ -28,12 +28,12 @@ async function runAdminAuthMiddleware(url) {
 describe('adminAuthMiddleware', () => {
   beforeEach(() => {
     adminAuthTestState.sessionImpl.mockReset();
-    vi.mocked(checkRateLimit).mockReset();
+    checkRateLimit.mockReset();
   });
 
   it('answers 429 from the auth rate limit before checking the session', async () => {
     const limited = new Response(null, { status: 429 });
-    vi.mocked(checkRateLimit).mockReturnValue(limited);
+    checkRateLimit.mockReturnValue(limited);
 
     const { response, context, next } = await runAdminAuthMiddleware(
       'http://localhost:3000/admin/products'
@@ -103,7 +103,7 @@ describe('adminAuthMiddleware', () => {
     );
 
     expect(await response.text()).toBe('handler');
-    expect(next).toHaveBeenCalledOnce();
+    expect(next).toHaveBeenCalledTimes(1);
     expect(values.get(adminAuthContext)).toMatchObject({
       id: 'u1',
       email: 'admin@example.com',

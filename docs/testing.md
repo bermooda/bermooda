@@ -34,6 +34,8 @@ describe('getCart', () => {
 ```
 
 - `mockModule(specifier, exports)` keeps the module's other exports (ESM checks imported names); `{ actual: false }` skips the real module.
+- A CommonJS package is one `module.exports` object: `mockModule('nodemailer', { default: { createTransport } })` merges `default` with the named exports.
+- Import a module that mocks with top-level `await` (such as `#/libs/auth/test-setup.server.js`) with `await import()` before the modules under test: sibling static imports do not wait for it.
 - `fn()` mocks have `mockResolvedValue`, `mockReturnValue`, `mockRejectedValue`, their `*Once` forms and `mockImplementation`. Read calls as `spy.mock.calls[i].arguments`. Importing the helper clears every `fn()` call history after each test.
 - `expect` from `remix/assert` is strict (`undefined` properties and prototypes count) and has no `expect.any`, `toHaveBeenCalledOnce` (use `toHaveBeenCalledTimes(1)`) or nested `expect.objectContaining`. For partial matches use `#/test/helpers/expect.js`: `expectCalledWith(spy, match.objectContaining({ id: 'c1' }), match.any(String))`, `expectEqual`, `expectMatchObject`, `expectNthCalledWith`, `expectLastCalledWith`, and `matching(…)` for `toThrow()`.
 - ESM has no `vi.resetModules()` and its exports cannot be spied on: `importFresh(specifier)` evaluates a module again (not its imports), and a function to spy on is mocked with `mockModule` (`fn(real.someExport)` keeps the real behavior until a test changes it). `stubEnv`/`unstubAllEnvs` change `process.env`.
