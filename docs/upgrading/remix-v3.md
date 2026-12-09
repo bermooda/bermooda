@@ -483,3 +483,13 @@ The tests run on Node's test runner (`node --test`) with `expect` from `remix/as
 
 - Tests of your own code that use Vitest (`vi`, `vi.mock`, global `describe`/`it`) need Vitest back, or a move to `node:test`. The helpers that replace Vitest's are in `#/test/helpers/mock.js` (`fn`, `mockModule`, `importFresh`, `spyOn`, `stubEnv`, `stubGlobal`, `makePrismaMock`) and `#/test/helpers/expect.js` (nested `match.objectContaining`, `match.any`, … for `remix/assert`). `#/test/helpers/mocks.js` (the Vitest Prisma and logger mocks) is removed: use the same functions from `mock.js`.
 - `mockModule(specifier, exports)` must come before the import of the modules it affects; import those with `await import()`. An app module it replaces is not evaluated, and the exports it leaves out are `undefined`, as with a `vi.mock` factory; `{ actual: true }` keeps the real ones (`importOriginal`).
+
+## Close-out
+
+### Shop owners
+
+- **Signed-in admin pages have their own rate limit.** Since Phase 5, each signed-in admin page counted toward the sign-in `auth` limit: 20 requests a minute per client IP and path. Staff sharing one IP, or repeated saves of one page, got a `429` JSON response. They now count toward a separate `admin` limit of 300 a minute per IP and path, the same budget as the admin API. Sign-in, password reset and the security page's form keep the `auth` limit.
+
+### Custom code
+
+- `RATE_LIMITS` (`#/libs/rate-limit.server.js`) has an `admin` policy, and `adminAuthMiddleware` checks it instead of `auth`. Handlers behind it that need the stricter limit add `rateLimitMiddleware('auth')` themselves, as `/admin/security` does for its form.

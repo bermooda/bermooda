@@ -6,7 +6,11 @@ import { getClientIp } from '#/utils/request/index.server.js';
 
 /** @type {Record<string, { limit: number, windowMs: number }>} */
 export const RATE_LIMITS = {
+  // Sign-in, password and Better Auth endpoints (credential guessing).
   'auth': { limit: 20, windowMs: 60_000 },
+  // Signed-in admin pages (`adminAuthMiddleware`): the admin API's budget,
+  // so staff behind one IP and repeated saves stay below it.
+  'admin': { limit: 300, windowMs: 60_000 },
   'api-public': { limit: 120, windowMs: 60_000 },
   'api-admin': { limit: 300, windowMs: 60_000 },
   'webhooks': { limit: 200, windowMs: 60_000 },

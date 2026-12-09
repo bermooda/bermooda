@@ -3,7 +3,11 @@ import { beforeEach, describe, it } from 'node:test';
 import { expect } from 'remix/assert';
 
 import { __resetRateLimits } from '#/utils/rate-limit/index.server.js';
-import { RATE_LIMITS, rateLimitMiddleware } from '#/libs/rate-limit.server.js';
+import {
+  checkRateLimit,
+  RATE_LIMITS,
+  rateLimitMiddleware,
+} from '#/libs/rate-limit.server.js';
 
 import { fn } from '#/test/helpers/mock.js';
 
@@ -57,5 +61,14 @@ describe('rateLimitMiddleware', () => {
       200
     );
     expect((await auth(contextFor('/x'), next)).status).toBe(200);
+  });
+
+  it('gives signed-in admin pages more than the sign-in budget', () => {
+    const page = () => contextFor('/admin/settings').request;
+    for (let i = 0; i < RATE_LIMITS.auth.limit + 1; i++) {
+      expect(checkRateLimit(page(), 'admin')).toBe(null);
+    }
+    expect(checkRateLimit(page(), 'auth')).toBe(null);
+    expect(RATE_LIMITS.admin.limit).toBeGreaterThan(RATE_LIMITS.auth.limit);
   });
 });

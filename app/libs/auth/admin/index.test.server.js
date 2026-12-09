@@ -31,7 +31,7 @@ describe('adminAuthMiddleware', () => {
     checkRateLimit.mockReset();
   });
 
-  it('answers 429 from the auth rate limit before checking the session', async () => {
+  it('answers 429 from the admin rate limit before checking the session', async () => {
     const limited = new Response(null, { status: 429 });
     checkRateLimit.mockReturnValue(limited);
 
@@ -40,7 +40,7 @@ describe('adminAuthMiddleware', () => {
     );
 
     expect(response).toBe(limited);
-    expect(checkRateLimit).toHaveBeenCalledWith(context.request, 'auth');
+    expect(checkRateLimit).toHaveBeenCalledWith(context.request, 'admin');
     expect(adminAuthTestState.sessionImpl).not.toHaveBeenCalled();
     expect(next).not.toHaveBeenCalled();
   });
