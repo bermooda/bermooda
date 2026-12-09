@@ -1,11 +1,16 @@
 // app/core/discounts/index.server.js
 // Promotions engine: validation, stacking, automatic discounts, CRUD.
 
-import prisma from '#/libs/prisma.server.js';
+import { eq, sql } from 'drizzle-orm';
+
+import { countWhere } from '#/libs/db/count/index.server.js';
+import { oneRow } from '#/libs/db/errors/index.server.js';
 import {
   containsFilter,
   equalsFilter,
 } from '#/libs/db/filters/index.server.js';
+import db from '#/libs/db/index.server.js';
+import { Discount, OrderDiscount } from '#/libs/db/schema/index.server.js';
 import { summarizeCartLines } from '#/core/cart/lines/index.js';
 import { isCentsAtCurrencyPrecision } from '#/core/currency/format.js';
 import { isValidCurrencyCode } from '#/core/settings/index.server.js';
@@ -70,9 +75,10 @@ function validateDiscountConstraints(
 }
 
 async function findDiscountByCode(code) {
-  return prisma.discount.findFirst({
+  const discount = await db.query.discount.findFirst({
     where: { code: equalsFilter(code) },
   });
+  return discount ?? null;
 }
 
 /**
@@ -210,12 +216,12 @@ export async function resolvePromotions({
   );
 
   const [automaticDiscounts, codeDiscounts] = await Promise.all([
-    prisma.discount.findMany({
+    db.query.discount.findMany({
       where: { automatic: true, active: true },
       orderBy: { priority: 'desc' },
     }),
     codes.size > 0
-      ? prisma.discount.findMany({
+      ? db.query.discount.findMany({
           where: {
             code: { in: [...codes] },
             active: true,
@@ -280,25 +286,23 @@ export async function resolvePromotions({
  *
  * @param {string} orderId
  * @param {object[]} applied
- * @param {object} tx - Prisma transaction client
+ * @param {import('#/libs/db/client.server.js').DatabaseOrTransaction} tx
  */
 export async function persistOrderDiscounts(orderId, applied, tx) {
   for (const item of applied) {
-    await tx.orderDiscount.create({
-      data: {
-        orderId,
-        discountId: item.discountId,
-        code: item.code ?? null,
-        type: item.type,
-        value: item.value,
-        discountCents: item.discountCents,
-      },
+    await tx.insert(OrderDiscount).values({
+      orderId,
+      discountId: item.discountId,
+      code: item.code ?? null,
+      type: item.type,
+      value: item.value,
+      discountCents: item.discountCents,
     });
 
-    await tx.discount.update({
-      where: { id: item.discountId },
-      data: { usedCount: { increment: 1 } },
-    });
+    await tx
+      .update(Discount)
+      .set({ usedCount: sql`${Discount.usedCount} + 1` })
+      .where(eq(Discount.id, item.discountId));
   }
 }
 
@@ -327,7 +331,8 @@ export async function getDiscount(codeOrId) {
   const byCode = await findDiscountByCode(codeOrId);
   if (byCode) return byCode;
 
-  return prisma.discount.findUnique({ where: { id: codeOrId } }) ?? null;
+  const byId = await db.query.discount.findFirst({ where: { id: codeOrId } });
+  return byId ?? null;
 }
 
 // ---------------------------------------------------------------------------
@@ -335,15 +340,25 @@ export async function getDiscount(codeOrId) {
 // ---------------------------------------------------------------------------
 
 export async function createDiscount(data) {
-  return prisma.discount.create({ data });
+  const [discount] = await db.insert(Discount).values(data).returning();
+  return discount;
 }
 
 export async function updateDiscount(id, data) {
-  return prisma.discount.update({ where: { id }, data });
+  return oneRow(
+    await db.update(Discount).set(data).where(eq(Discount.id, id)).returning(),
+    'Discount not found'
+  );
 }
 
 export async function deleteDiscount(id) {
-  await prisma.discount.delete({ where: { id } });
+  oneRow(
+    await db
+      .delete(Discount)
+      .where(eq(Discount.id, id))
+      .returning({ id: Discount.id }),
+    'Discount not found'
+  );
 }
 
 /**
@@ -372,16 +387,14 @@ export async function listDiscounts({
     where.code = containsFilter(query.toUpperCase());
   }
 
-  const skip = (page - 1) * limit;
-
   const [discounts, total] = await Promise.all([
-    prisma.discount.findMany({
+    db.query.discount.findMany({
       where,
-      skip,
-      take: limit,
+      offset: (page - 1) * limit,
+      limit,
       orderBy,
     }),
-    prisma.discount.count({ where }),
+    countWhere('discount', where),
   ]);
 
   return { discounts, total };
