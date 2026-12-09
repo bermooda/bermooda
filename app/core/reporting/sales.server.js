@@ -1,7 +1,7 @@
 // app/core/reporting/sales.server.js
 // Sales analytics: over-time, by product, by category.
 
-import prisma from '#/libs/prisma.server.js';
+import db from '#/libs/db/index.server.js';
 import { loadCategoryTitleMap } from '#/core/catalog/translations.server.js';
 import { DEFAULT_LOCALE } from '#/core/i18n/locales.js';
 import {
@@ -17,9 +17,9 @@ import {
  * @param {{ startDate?: string, endDate?: string }} params
  */
 export async function getSalesOverTime(params = {}) {
-  const orders = await prisma.order.findMany({
+  const orders = await db.query.order.findMany({
     where: buildPaidOrderWhere(params),
-    select: {
+    columns: {
       createdAt: true,
       totalCents: true,
       taxCents: true,
@@ -61,9 +61,9 @@ export async function getSalesByProduct(params = {}) {
     MAX_REPORT_LIMIT
   );
 
-  const lines = await prisma.orderLine.findMany({
+  const lines = await db.query.orderLine.findMany({
     where: buildPaidOrderLineWhere(params),
-    select: {
+    columns: {
       title: true,
       sku: true,
       variantId: true,
@@ -106,23 +106,22 @@ export async function getSalesByCategory(params = {}) {
   );
   const locale = params.locale ?? DEFAULT_LOCALE;
 
-  const lines = await prisma.orderLine.findMany({
+  const lines = await db.query.orderLine.findMany({
     where: {
       ...buildPaidOrderLineWhere(params),
-      variantId: { not: null },
+      variantId: { isNotNull: true },
     },
-    select: {
-      totalCents: true,
+    columns: { totalCents: true },
+    with: {
       variant: {
-        select: {
+        columns: {},
+        with: {
           product: {
-            select: {
+            columns: {},
+            with: {
               categories: {
-                select: {
-                  category: {
-                    select: { id: true },
-                  },
-                },
+                columns: {},
+                with: { category: { columns: { id: true } } },
               },
             },
           },

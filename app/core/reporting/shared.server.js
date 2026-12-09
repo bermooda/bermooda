@@ -1,6 +1,8 @@
 // app/core/reporting/shared.server.js
 // Shared constants and query helpers for reporting.
 
+import { and, between, inArray } from 'drizzle-orm';
+
 import { DEFAULT_LOCALE } from '#/core/i18n/locales.js';
 
 export const PAID_ORDER_STATUSES = ['paid', 'fulfilled', 'refunded'];
@@ -23,7 +25,7 @@ export function parseDateRange({ startDate, endDate } = {}) {
 }
 
 /**
- * Build a Prisma createdAt filter for the given range.
+ * Build a relational-query `createdAt` filter for the given range.
  *
  * @param {{ start: Date, end: Date }} range
  */
@@ -32,7 +34,7 @@ export function buildCreatedAtFilter(range) {
 }
 
 /**
- * Prisma where clause for paid orders in a date range.
+ * Relational-query where clause for paid orders in a date range.
  *
  * @param {{ startDate?: string, endDate?: string }} params
  */
@@ -45,12 +47,36 @@ export function buildPaidOrderWhere(params = {}) {
 }
 
 /**
- * Prisma where clause for order lines on paid orders in a date range.
+ * Relational-query where clause for order lines on paid orders in a date range.
  *
  * @param {{ startDate?: string, endDate?: string }} params
  */
 export function buildPaidOrderLineWhere(params = {}) {
   return { order: buildPaidOrderWhere(params) };
+}
+
+/**
+ * SQL condition: `column` falls within the range (inclusive).
+ *
+ * @param {import('drizzle-orm').Column} column
+ * @param {{ start: Date, end: Date }} range
+ */
+export function inRange(column, range) {
+  return between(column, range.start, range.end);
+}
+
+/**
+ * SQL condition for paid orders created within the range.
+ *
+ * @param {{ createdAt: import('drizzle-orm').Column, status: import('drizzle-orm').Column }} order
+ *   the Order table
+ * @param {{ start: Date, end: Date }} range
+ */
+export function paidOrderCondition(order, range) {
+  return and(
+    inRange(order.createdAt, range),
+    inArray(order.status, PAID_ORDER_STATUSES)
+  );
 }
 
 /**

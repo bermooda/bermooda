@@ -10,6 +10,8 @@ import { randomUUID } from 'node:crypto';
 
 import {
   Customer,
+  Location,
+  Order,
   Product,
   ProductVariant,
 } from '#/libs/db/schema/index.server.js';
@@ -61,4 +63,26 @@ export function insertProduct(values = {}) {
 export async function insertVariant(values = {}) {
   const productId = values.productId ?? (await insertProduct()).id;
   return insertRow(ProductVariant, { ...values, productId });
+}
+
+/** @param {Partial<typeof Location.$inferInsert>} [values] */
+export function insertLocation(values = {}) {
+  return insertRow(Location, {
+    name: 'Warehouse',
+    code: randomUUID(),
+    ...values,
+  });
+}
+
+/** @param {Partial<typeof Order.$inferInsert>} [values] */
+export function insertOrder(values = {}) {
+  return insertRow(Order, {
+    orderNumber: randomUUID(),
+    email: 'buyer@example.com',
+    currency: 'USD',
+    subtotalCents: 1000,
+    totalCents: 1000,
+    shippingAddressJson: '{}',
+    ...values,
+  });
 }
