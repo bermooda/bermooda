@@ -2,13 +2,16 @@
 // Point-of-sale draft orders for in-store checkout.
 
 import logger from '#/utils/logger.server.js';
-import prisma from '#/libs/prisma.server.js';
+import { countWhere } from '#/libs/db/count/index.server.js';
+import db from '#/libs/db/index.server.js';
 import {
   buildPaginationMeta,
   buildPagination,
   parseListPagination,
   readQueryParam,
 } from '#/libs/db/pagination/index.server.js';
+import { PosOrder, PosSession } from '#/libs/db/schema/index.server.js';
+import { updateById } from '#/libs/db/update/index.server.js';
 import { listLocations } from '#/core/inventory/index.server.js';
 
 export const POS_SESSION_STATUSES = ['open', 'closed'];
@@ -19,18 +22,18 @@ export const MAX_SESSION_LIST_RESULTS = 100;
 
 const POS_SESSION_STATUS_SET = new Set(POS_SESSION_STATUSES);
 
-const SESSION_LIST_INCLUDE = {
-  location: { select: { id: true, name: true } },
+const SESSION_LIST_WITH = /** @type {const} */ ({
+  location: { columns: { id: true, name: true } },
   orders: {
-    select: { id: true, status: true, totalCents: true, currency: true },
+    columns: { id: true, status: true, totalCents: true, currency: true },
   },
-  staff: { select: { id: true, name: true, email: true } },
-};
+  staff: { columns: { id: true, name: true, email: true } },
+});
 
-const SESSION_DETAIL_INCLUDE = {
-  location: { select: { id: true, name: true } },
+const SESSION_DETAIL_WITH = /** @type {const} */ ({
+  location: { columns: { id: true, name: true } },
   orders: {
-    select: {
+    columns: {
       id: true,
       status: true,
       totalCents: true,
@@ -39,8 +42,8 @@ const SESSION_DETAIL_INCLUDE = {
       createdAt: true,
     },
   },
-  staff: { select: { id: true, name: true, email: true } },
-};
+  staff: { columns: { id: true, name: true, email: true } },
+});
 
 // ---------------------------------------------------------------------------
 // Input parsing
@@ -280,13 +283,10 @@ export async function loadPosAdminIndexData({ staffId }) {
 // Sessions
 // ---------------------------------------------------------------------------
 
-async function requireSessionRecord(
-  sessionId,
-  include = SESSION_DETAIL_INCLUDE
-) {
-  const session = await prisma.posSession.findUnique({
+async function requireSessionRecord(sessionId, include = SESSION_DETAIL_WITH) {
+  const session = await db.query.posSession.findFirst({
     where: { id: sessionId },
-    include,
+    with: include,
   });
 
   if (!session) {
@@ -335,8 +335,7 @@ export async function listPosSessions(options = {}) {
   const {
     page: safePage,
     limit: safeLimit,
-    skip,
-    take,
+    offset,
   } = buildPagination({
     page: params.page,
     limit: params.limit,
@@ -350,14 +349,14 @@ export async function listPosSessions(options = {}) {
   });
 
   const [items, total] = await Promise.all([
-    prisma.posSession.findMany({
+    db.query.posSession.findMany({
       where,
-      include: SESSION_LIST_INCLUDE,
+      with: SESSION_LIST_WITH,
       orderBy: { openedAt: 'desc' },
-      skip,
-      take,
+      offset,
+      limit: safeLimit,
     }),
-    prisma.posSession.count({ where }),
+    countWhere('posSession', where),
   ]);
 
   return {
@@ -375,9 +374,9 @@ export async function openPosSession(input) {
   const { staffId, locationId } = parseOpenSessionInput(input);
 
   if (locationId) {
-    const location = await prisma.location.findUnique({
+    const location = await db.query.location.findFirst({
       where: { id: locationId },
-      select: { id: true },
+      columns: { id: true },
     });
     if (!location) {
       throw Object.assign(new Error('Location not found.'), {
@@ -386,9 +385,9 @@ export async function openPosSession(input) {
     }
   }
 
-  const existingOpen = await prisma.posSession.findFirst({
+  const existingOpen = await db.query.posSession.findFirst({
     where: { staffId, status: 'open' },
-    select: { id: true },
+    columns: { id: true },
   });
   if (existingOpen) {
     throw Object.assign(
@@ -399,10 +398,11 @@ export async function openPosSession(input) {
     );
   }
 
-  const session = await prisma.posSession.create({
-    data: { staffId, locationId, status: 'open' },
-    include: SESSION_DETAIL_INCLUDE,
-  });
+  const [created] = await db
+    .insert(PosSession)
+    .values({ staffId, locationId, status: 'open' })
+    .returning();
+  const session = await requireSessionRecord(created.id);
 
   logger.info({ sessionId: session.id, staffId }, 'POS session opened');
   return serializeSession(session);
@@ -416,11 +416,11 @@ export async function closePosSession(input) {
 
   await requireOpenSession(sessionId);
 
-  const session = await prisma.posSession.update({
-    where: { id: sessionId },
-    data: { status: 'closed', closedAt: new Date() },
-    include: SESSION_DETAIL_INCLUDE,
+  await updateById(PosSession, sessionId, {
+    status: 'closed',
+    closedAt: new Date(),
   });
+  const session = await requireSessionRecord(sessionId);
 
   logger.info({ sessionId }, 'POS session closed');
   return serializeSession(session);
@@ -430,14 +430,15 @@ export async function createPosDraftOrder(input) {
   const data = parseCreateDraftOrderInput(input);
   await requireOpenSession(data.posSessionId);
 
-  const order = await prisma.posOrder.create({
-    data: {
+  const [order] = await db
+    .insert(PosOrder)
+    .values({
       posSessionId: data.posSessionId,
       status: 'draft',
       currency: data.currency,
       totalCents: data.totalCents,
-    },
-  });
+    })
+    .returning();
 
   logger.info(
     { posOrderId: order.id, posSessionId: data.posSessionId },
