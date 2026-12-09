@@ -1,90 +1,93 @@
 // The quote, subscription plan and inventory admin pages on Remix
 // (Phase 5.5b).
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-const mocks = vi.hoisted(() => ({
-  getSession: vi.fn(),
-  loadQuoteAdminIndexData: vi.fn(),
-  sendQuote: vi.fn(),
-  getQuote: vi.fn(),
-  createQuote: vi.fn(),
-  listCompanies: vi.fn(),
-  listVariantsForQuoteForm: vi.fn(),
-  loadSubscriptionPlanAdminData: vi.fn(),
-  getSubscriptionPlan: vi.fn(),
-  createSubscriptionPlan: vi.fn(),
-  updateSubscriptionPlan: vi.fn(),
-  ensureDefaultLocation: vi.fn(),
-  listRecentVariantsForInventory: vi.fn(),
-  listLocations: vi.fn(),
-  listInventoryLevelsForVariants: vi.fn(),
-  setInventoryLevelQuantity: vi.fn(),
-  createLocation: vi.fn(),
-  loggerError: vi.fn(),
-}));
+import { expect } from 'remix/assert';
 
-vi.mock('#/libs/auth/admin/index.server.js', async (importOriginal) => {
-  const original = await importOriginal();
-  const { redirect } = await import('remix/response/redirect');
-  return {
-    ...original,
-    adminAuthMiddleware: async (context, next) => {
-      const session = await mocks.getSession();
-      if (!session?.user) return redirect('/admin/login', 302);
-      context.set(original.adminAuthContext, session.user);
-      return next();
-    },
-  };
-});
-vi.mock('#/core/i18n/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  getAdminRequestLocale: vi.fn(async () => 'en'),
-  loadMessages: vi.fn(async () => {
-    const { readFile } = await import('node:fs/promises');
-    const url = new URL('../../core/i18n/messages/en.json', import.meta.url);
-    return JSON.parse(await readFile(url, 'utf8'));
-  }),
-}));
-vi.mock('#/core/b2b/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+const mocks = {
+  getSession: fn(),
+  loadQuoteAdminIndexData: fn(),
+  sendQuote: fn(),
+  getQuote: fn(),
+  createQuote: fn(),
+  listCompanies: fn(),
+  listVariantsForQuoteForm: fn(),
+  loadSubscriptionPlanAdminData: fn(),
+  getSubscriptionPlan: fn(),
+  createSubscriptionPlan: fn(),
+  updateSubscriptionPlan: fn(),
+  ensureDefaultLocation: fn(),
+  listRecentVariantsForInventory: fn(),
+  listLocations: fn(),
+  listInventoryLevelsForVariants: fn(),
+  setInventoryLevelQuantity: fn(),
+  createLocation: fn(),
+  loggerError: fn(),
+};
+
+await mockModule('#/core/b2b/index.server.js', {
   loadQuoteAdminIndexData: mocks.loadQuoteAdminIndexData,
   sendQuote: mocks.sendQuote,
   getQuote: mocks.getQuote,
   createQuote: mocks.createQuote,
   listCompanies: mocks.listCompanies,
   listVariantsForQuoteForm: mocks.listVariantsForQuoteForm,
-}));
-vi.mock('#/core/subscriptions/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  loadSubscriptionPlanAdminData: mocks.loadSubscriptionPlanAdminData,
-  getSubscriptionPlan: mocks.getSubscriptionPlan,
-  createSubscriptionPlan: mocks.createSubscriptionPlan,
-  updateSubscriptionPlan: mocks.updateSubscriptionPlan,
-}));
-vi.mock('#/core/inventory/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
+});
+await mockModule('#/utils/logger.server.js', {
+  default: {
+    error: mocks.loggerError,
+    warn: fn(),
+    info: fn(),
+    debug: fn(),
+  },
+});
+await mockModule('#/libs/alerting/index.server.js', {
+  sendErrorAlert: fn(),
+});
+await mockModule(
+  '#/libs/auth/admin/index.server.js',
+  await (async (importOriginal) => {
+    const original = await importOriginal();
+    const { redirect } = await import('remix/response/redirect');
+    return {
+      ...original,
+      adminAuthMiddleware: async (context, next) => {
+        const session = await mocks.getSession();
+        if (!session?.user) return redirect('/admin/login', 302);
+        context.set(original.adminAuthContext, session.user);
+        return next();
+      },
+    };
+  })(() => import('#/libs/auth/admin/index.server.js'))
+);
+await mockModule('#/core/i18n/index.server.js', {
+  getAdminRequestLocale: fn(async () => 'en'),
+  loadMessages: fn(async () => {
+    const { readFile } = await import('node:fs/promises');
+    const url = new URL('../../core/i18n/messages/en.json', import.meta.url);
+    return JSON.parse(await readFile(url, 'utf8'));
+  }),
+});
+await mockModule('#/core/inventory/index.server.js', {
   ensureDefaultLocation: mocks.ensureDefaultLocation,
   listRecentVariantsForInventory: mocks.listRecentVariantsForInventory,
   listLocations: mocks.listLocations,
   listInventoryLevelsForVariants: mocks.listInventoryLevelsForVariants,
   setInventoryLevelQuantity: mocks.setInventoryLevelQuantity,
   createLocation: mocks.createLocation,
-}));
-vi.mock('#/utils/logger.server.js', () => ({
-  default: {
-    error: mocks.loggerError,
-    warn: vi.fn(),
-    info: vi.fn(),
-    debug: vi.fn(),
-  },
-}));
-vi.mock('#/libs/alerting/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  sendErrorAlert: vi.fn(),
-}));
+});
+await mockModule('#/core/subscriptions/index.server.js', {
+  loadSubscriptionPlanAdminData: mocks.loadSubscriptionPlanAdminData,
+  getSubscriptionPlan: mocks.getSubscriptionPlan,
+  createSubscriptionPlan: mocks.createSubscriptionPlan,
+  updateSubscriptionPlan: mocks.updateSubscriptionPlan,
+});
 
-import { fetchApp } from '#/test/helpers/router.js';
+const { fetchApp } = await import('#/test/helpers/router.js');
 
 const ADMIN = { id: 'u1', name: 'Ada Lovelace', email: 'ada@example.com' };
 
@@ -142,7 +145,7 @@ const VARIANT = {
 };
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  clearAllMocks();
   mocks.getSession.mockResolvedValue({ user: ADMIN });
   mocks.loadQuoteAdminIndexData.mockResolvedValue({
     quotes: [
@@ -258,8 +261,9 @@ describe('the quote pages', () => {
     });
     expect(response.status).toBe(302);
     expect(response.headers.get('Location')).toBe('/admin/quotes/q9');
-    expect(mocks.createQuote).toHaveBeenCalledWith(
-      expect.objectContaining({ companyId: 'co1' })
+    expectCalledWith(
+      mocks.createQuote,
+      match.objectContaining({ companyId: 'co1' })
     );
   });
 
@@ -320,9 +324,10 @@ describe('the subscription plan pages', () => {
     });
     expect(response.status).toBe(302);
     expect(response.headers.get('Location')).toBe('/admin/subscriptions');
-    expect(mocks.updateSubscriptionPlan).toHaveBeenCalledWith(
+    expectCalledWith(
+      mocks.updateSubscriptionPlan,
       'sp1',
-      expect.objectContaining({ name: 'Weekly beans', active: false })
+      match.objectContaining({ name: 'Weekly beans', active: false })
     );
   });
 

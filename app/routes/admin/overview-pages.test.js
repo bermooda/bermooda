@@ -1,100 +1,98 @@
 // The read-only admin pages on Remix (Phase 5.3): dashboard, audit log,
 // reports, reviews, back-in-stock and wishlists.
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-const mocks = vi.hoisted(() => ({
-  getSession: vi.fn(),
-  dashboard: vi.fn(),
-  slotBlocks: vi.fn(),
-  listAuditLogs: vi.fn(),
-  report: vi.fn(),
-  listScheduledExports: vi.fn(),
-  deleteScheduledExport: vi.fn(),
-  queueScheduledExport: vi.fn(),
-  createScheduledExport: vi.fn(),
-  resolveExportDownload: vi.fn(),
-  recordAdminAudit: vi.fn(),
-  listReviews: vi.fn(),
-  moderateReview: vi.fn(),
-  deleteReview: vi.fn(),
-  backInStock: vi.fn(),
-  deleteSubscription: vi.fn(),
-  wishlists: vi.fn(),
-  deleteWishlistItem: vi.fn(),
-}));
+import { expect } from 'remix/assert';
 
-vi.mock('#/libs/auth/admin/index.server.js', async (importOriginal) => {
-  const original = await importOriginal();
-  const { redirect } = await import('remix/response/redirect');
-  return {
-    ...original,
-    adminAuthMiddleware: async (context, next) => {
-      const session = await mocks.getSession();
-      if (!session?.user) return redirect('/admin/login', 302);
-      context.set(original.adminAuthContext, session.user);
-      return next();
-    },
-  };
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+const mocks = {
+  getSession: fn(),
+  dashboard: fn(),
+  slotBlocks: fn(),
+  listAuditLogs: fn(),
+  report: fn(),
+  listScheduledExports: fn(),
+  deleteScheduledExport: fn(),
+  queueScheduledExport: fn(),
+  createScheduledExport: fn(),
+  resolveExportDownload: fn(),
+  recordAdminAudit: fn(),
+  listReviews: fn(),
+  moderateReview: fn(),
+  deleteReview: fn(),
+  backInStock: fn(),
+  deleteSubscription: fn(),
+  wishlists: fn(),
+  deleteWishlistItem: fn(),
+};
+
+await mockModule('#/core/settings/index.server.js', {
+  get: fn(async () => 'EUR'),
 });
-vi.mock('#/core/i18n/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  getAdminRequestLocale: vi.fn(async () => 'en'),
-  loadMessages: vi.fn(async () => {
+await mockModule(
+  '#/libs/auth/admin/index.server.js',
+  await (async (importOriginal) => {
+    const original = await importOriginal();
+    const { redirect } = await import('remix/response/redirect');
+    return {
+      ...original,
+      adminAuthMiddleware: async (context, next) => {
+        const session = await mocks.getSession();
+        if (!session?.user) return redirect('/admin/login', 302);
+        context.set(original.adminAuthContext, session.user);
+        return next();
+      },
+    };
+  })(() => import('#/libs/auth/admin/index.server.js'))
+);
+await mockModule('#/core/i18n/index.server.js', {
+  getAdminRequestLocale: fn(async () => 'en'),
+  loadMessages: fn(async () => {
     const { readFile } = await import('node:fs/promises');
     const url = new URL('../../core/i18n/messages/en.json', import.meta.url);
     return JSON.parse(await readFile(url, 'utf8'));
   }),
-}));
-vi.mock('#/core/settings/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  get: vi.fn(async () => 'EUR'),
-}));
-vi.mock('#/core/reporting/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
+});
+await mockModule('#/core/reporting/index.server.js', {
   loadAdminDashboardData: mocks.dashboard,
   getDashboardReport: mocks.report,
-}));
-vi.mock('#/core/admin/slots/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
+});
+await mockModule('#/core/admin/slots/index.server.js', {
   getAdminSlotBlockComponents: mocks.slotBlocks,
-}));
-vi.mock('#/core/audit/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
+});
+await mockModule('#/core/audit/index.server.js', {
   listAuditLogs: mocks.listAuditLogs,
   recordAdminAudit: mocks.recordAdminAudit,
-}));
-vi.mock('#/core/exports/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
+});
+await mockModule('#/core/exports/index.server.js', {
   listScheduledExports: mocks.listScheduledExports,
   deleteScheduledExport: mocks.deleteScheduledExport,
   createScheduledExport: mocks.createScheduledExport,
   resolveExportDownload: mocks.resolveExportDownload,
-}));
-vi.mock('#/core/exports/job.server.js', () => ({
+});
+await mockModule('#/core/exports/job.server.js', {
   queueScheduledExport: mocks.queueScheduledExport,
-}));
-vi.mock('#/core/reviews/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
+});
+await mockModule('#/core/reviews/index.server.js', {
   listReviews: mocks.listReviews,
-  countPendingReviews: vi.fn(async () => 3),
+  countPendingReviews: fn(async () => 3),
   moderateReview: mocks.moderateReview,
   deleteReview: mocks.deleteReview,
-}));
-vi.mock('#/core/back-in-stock/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
+});
+await mockModule('#/core/back-in-stock/index.server.js', {
   loadBackInStockAdminIndexData: mocks.backInStock,
   deleteBackInStockSubscription: mocks.deleteSubscription,
-}));
-vi.mock('#/core/wishlists/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
+});
+await mockModule('#/core/wishlists/index.server.js', {
   loadWishlistAdminIndexData: mocks.wishlists,
   deleteWishlistItem: mocks.deleteWishlistItem,
-}));
+});
 
-import { jsx } from 'remix/component/jsx-runtime';
-
-import { fetchApp } from '#/test/helpers/router.js';
+const { jsx } = await import('remix/component/jsx-runtime');
+const { fetchApp } = await import('#/test/helpers/router.js');
 
 const ADMIN = { id: 'u1', name: 'Ada Lovelace', email: 'ada@example.com' };
 
@@ -116,7 +114,7 @@ async function html(path) {
 }
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  clearAllMocks();
   mocks.getSession.mockResolvedValue({ user: ADMIN });
   mocks.slotBlocks.mockResolvedValue([]);
   mocks.dashboard.mockResolvedValue({
@@ -229,9 +227,10 @@ describe('/admin/dashboard', () => {
     expect(page).toContain(
       '<div class="contents" data-plugin-block="demo-plugin"><p>Orders: 1234</p></div>'
     );
-    expect(mocks.slotBlocks).toHaveBeenCalledWith(
+    expectCalledWith(
+      mocks.slotBlocks,
       'dashboard.widgets',
-      expect.objectContaining({ totalOrders: 1234 })
+      match.objectContaining({ totalOrders: 1234 })
     );
   });
 });
@@ -256,8 +255,9 @@ describe('/admin/audit-log', () => {
       totalPages: 3,
     });
     const page = await html('/admin/audit-log?action=product.updated');
-    expect(mocks.listAuditLogs).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'product.updated' })
+    expectCalledWith(
+      mocks.listAuditLogs,
+      match.objectContaining({ action: 'product.updated' })
     );
     expect(page).toContain('value="product.updated"');
     expect(page).toContain('{"title":"New"}');
@@ -292,9 +292,10 @@ describe('/admin/reports', () => {
     expect(mocks.queueScheduledExport).toHaveBeenCalledWith({
       scheduledExportId: 'se1',
     });
-    expect(mocks.recordAdminAudit).toHaveBeenCalledWith(
-      expect.objectContaining({
-        user: expect.objectContaining({ id: 'u1' }),
+    expectCalledWith(
+      mocks.recordAdminAudit,
+      match.objectContaining({
+        user: match.objectContaining({ id: 'u1' }),
         action: 'scheduled_export.queued',
       })
     );

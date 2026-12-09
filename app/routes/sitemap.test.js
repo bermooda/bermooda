@@ -1,10 +1,13 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, it } from 'node:test';
 
-vi.mock('#/core/seo/index.server.js', () => ({ buildSitemapXml: vi.fn() }));
+import { expect } from 'remix/assert';
 
-import { buildSitemapXml } from '#/core/seo/index.server.js';
+import { fn, mockModule } from '#/test/helpers/mock.js';
 
-import { fetchApp } from '#/test/helpers/router.js';
+await mockModule('#/core/seo/index.server.js', { buildSitemapXml: fn() });
+
+const { buildSitemapXml } = await import('#/core/seo/index.server.js');
+const { fetchApp } = await import('#/test/helpers/router.js');
 
 describe('GET /sitemap.xml', () => {
   it('serves the sitemap with its byte length', async () => {

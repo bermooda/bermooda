@@ -1,6 +1,18 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/core/storefront/page-context.server.js', () => ({
+import { expect } from 'remix/assert';
+
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+await mockModule('#/core/settings/index.server.js', {
+  getEnabledLocales: fn().mockResolvedValue(['en', 'es']),
+});
+await mockModule('#/core/i18n/index.server.js', {
+  appendLocaleCookie: fn((headers, locale) =>
+    headers.append('Set-Cookie', `locale=${locale}; Path=/`)
+  ),
+});
+await mockModule('#/core/storefront/page-context.server.js', {
   parseReturnTo: (formData, fallback = '/') => {
     const returnTo = formData.get('returnTo')?.toString();
     if (!returnTo || !returnTo.startsWith('/') || returnTo.startsWith('//')) {
@@ -8,21 +20,10 @@ vi.mock('#/core/storefront/page-context.server.js', () => ({
     }
     return returnTo;
   },
-}));
+});
 
-vi.mock('#/core/i18n/index.server.js', () => ({
-  appendLocaleCookie: vi.fn((headers, locale) =>
-    headers.append('Set-Cookie', `locale=${locale}; Path=/`)
-  ),
-}));
-
-vi.mock('#/core/settings/index.server.js', () => ({
-  getEnabledLocales: vi.fn().mockResolvedValue(['en', 'es']),
-}));
-
-import { appendLocaleCookie } from '#/core/i18n/index.server.js';
-
-import { fetchApp } from '#/test/helpers/router.js';
+const { appendLocaleCookie } = await import('#/core/i18n/index.server.js');
+const { fetchApp } = await import('#/test/helpers/router.js');
 
 /** @param {Record<string, string>} fields */
 function postForm(fields) {
@@ -33,7 +34,7 @@ function postForm(fields) {
 
 describe('POST /api/set-locale', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
   });
 
   it('set-locale sets cookie for enabled locale', async () => {

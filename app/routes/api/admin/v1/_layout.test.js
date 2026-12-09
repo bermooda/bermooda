@@ -1,46 +1,44 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
+
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
 
 // Tags each response with the rate-limit policies it passed.
-vi.mock('#/libs/rate-limit.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
+await mockModule('#/libs/rate-limit.server.js', {
   rateLimitMiddleware: (policy) => async (_context, next) => {
     const response = await next();
     response.headers.append('X-Test-Rate-Limit', policy);
     return response;
   },
-}));
+});
 
-vi.mock('#/core/api-keys/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  validateApiKey: vi.fn(),
-}));
+await mockModule('#/core/api-keys/index.server.js', {
+  validateApiKey: fn(),
+});
 
-vi.mock('#/core/audit/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  recordApiKeyAudit: vi.fn(),
-}));
+await mockModule('#/core/audit/index.server.js', {
+  recordApiKeyAudit: fn(),
+});
 
-vi.mock('#/core/subscriptions/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  createSubscriptionPlan: vi.fn(),
-  parseCreatePlanInput: vi.fn((body) => body),
-  updateSubscriptionPlan: vi.fn(),
-}));
+await mockModule('#/core/subscriptions/index.server.js', {
+  createSubscriptionPlan: fn(),
+  parseCreatePlanInput: fn((body) => body),
+  updateSubscriptionPlan: fn(),
+});
 
-import { validateApiKey } from '#/core/api-keys/index.server.js';
-import { recordApiKeyAudit } from '#/core/audit/index.server.js';
-import {
-  createSubscriptionPlan,
-  updateSubscriptionPlan,
-} from '#/core/subscriptions/index.server.js';
-
-import { fetchApp } from '#/test/helpers/router.js';
+const { validateApiKey } = await import('#/core/api-keys/index.server.js');
+const { recordApiKeyAudit } = await import('#/core/audit/index.server.js');
+const { createSubscriptionPlan, updateSubscriptionPlan } =
+  await import('#/core/subscriptions/index.server.js');
+const { fetchApp } = await import('#/test/helpers/router.js');
 
 const API_KEY = { id: 'key-1', label: 'Test', scopes: ['admin'] };
 const AUTH = { Authorization: 'Bearer berm_test' };
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  clearAllMocks();
 });
 
 describe('/api/admin/v1/*', () => {
@@ -72,8 +70,9 @@ describe('/api/admin/v1/*', () => {
     });
 
     expect(response.status).toBe(201);
-    expect(recordApiKeyAudit).toHaveBeenCalledWith(
-      expect.objectContaining({
+    expectCalledWith(
+      recordApiKeyAudit,
+      match.objectContaining({
         apiKey: API_KEY,
         action: 'api.post.subscriptions',
       })

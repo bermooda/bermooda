@@ -1,22 +1,24 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
+
+import { fn, mockModule } from '#/test/helpers/mock.js';
 
 // Tags each response with the rate-limit policies it passed.
-vi.mock('#/libs/rate-limit.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
+await mockModule('#/libs/rate-limit.server.js', {
   rateLimitMiddleware: (policy) => async (_context, next) => {
     const response = await next();
     response.headers.append('X-Test-Rate-Limit', policy);
     return response;
   },
-}));
+});
 
-vi.mock('#/core/setup/index.server.js', () => ({
-  getSetupStatus: vi.fn(),
-}));
+await mockModule('#/core/setup/index.server.js', {
+  getSetupStatus: fn(),
+});
 
-import { getSetupStatus } from '#/core/setup/index.server.js';
-
-import { fetchApp } from '#/test/helpers/router.js';
+const { getSetupStatus } = await import('#/core/setup/index.server.js');
+const { fetchApp } = await import('#/test/helpers/router.js');
 
 const URL = 'http://shop.example/api/admin/v1/setup';
 

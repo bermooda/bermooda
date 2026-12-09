@@ -1,94 +1,50 @@
 // The catalog content admin pages on Remix (Phase 5.4b): categories,
 // collections, pages, menus and channels.
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-const mocks = vi.hoisted(() => ({
-  getSession: vi.fn(),
-  loadCategoryAdminTreeData: vi.fn(),
-  deleteCategoryRecursive: vi.fn(),
-  setCategorySiblingOrder: vi.fn(),
-  loadCategoryAdminSelectOptions: vi.fn(),
-  createCategoryFromAdminInput: vi.fn(),
-  loadCategoryAdminEditData: vi.fn(),
-  saveCategoryAdminForm: vi.fn(),
-  listCollections: vi.fn(),
-  getCollection: vi.fn(),
-  createCollection: vi.fn(),
-  updateCollection: vi.fn(),
-  deleteCollection: vi.fn(),
-  loadCollectionAdminEditorOptions: vi.fn(),
-  listPagesAdmin: vi.fn(),
-  loadPageEditorData: vi.fn(),
-  createPage: vi.fn(),
-  updatePage: vi.fn(),
-  deletePage: vi.fn(),
-  loadMenuEditorData: vi.fn(),
-  upsertMenu: vi.fn(),
-  loadChannelAdminIndexData: vi.fn(),
-  parseChannelAdminAction: vi.fn(),
-  updateChannel: vi.fn(),
-  setChannelPriceOverride: vi.fn(),
-  parseCreateChannelInput: vi.fn(),
-  createChannel: vi.fn(),
-  getChannel: vi.fn(),
-  parseUpdateChannelInput: vi.fn(),
-  sendErrorAlert: vi.fn(),
-}));
+import { expect } from 'remix/assert';
 
-vi.mock('#/libs/auth/admin/index.server.js', async (importOriginal) => {
-  const original = await importOriginal();
-  const { redirect } = await import('remix/response/redirect');
-  return {
-    ...original,
-    adminAuthMiddleware: async (context, next) => {
-      const session = await mocks.getSession();
-      if (!session?.user) return redirect('/admin/login', 302);
-      context.set(original.adminAuthContext, session.user);
-      return next();
-    },
-  };
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+const mocks = {
+  getSession: fn(),
+  loadCategoryAdminTreeData: fn(),
+  deleteCategoryRecursive: fn(),
+  setCategorySiblingOrder: fn(),
+  loadCategoryAdminSelectOptions: fn(),
+  createCategoryFromAdminInput: fn(),
+  loadCategoryAdminEditData: fn(),
+  saveCategoryAdminForm: fn(),
+  listCollections: fn(),
+  getCollection: fn(),
+  createCollection: fn(),
+  updateCollection: fn(),
+  deleteCollection: fn(),
+  loadCollectionAdminEditorOptions: fn(),
+  listPagesAdmin: fn(),
+  loadPageEditorData: fn(),
+  createPage: fn(),
+  updatePage: fn(),
+  deletePage: fn(),
+  loadMenuEditorData: fn(),
+  upsertMenu: fn(),
+  loadChannelAdminIndexData: fn(),
+  parseChannelAdminAction: fn(),
+  updateChannel: fn(),
+  setChannelPriceOverride: fn(),
+  parseCreateChannelInput: fn(),
+  createChannel: fn(),
+  getChannel: fn(),
+  parseUpdateChannelInput: fn(),
+  sendErrorAlert: fn(),
+};
+
+await mockModule('#/utils/logger.server.js', {
+  default: { error: fn(), warn: fn(), info: fn(), debug: fn() },
 });
-vi.mock('#/core/i18n/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  getAdminRequestLocale: vi.fn(async () => 'en'),
-  loadMessages: vi.fn(async () => {
-    const { readFile } = await import('node:fs/promises');
-    const url = new URL('../../core/i18n/messages/en.json', import.meta.url);
-    return JSON.parse(await readFile(url, 'utf8'));
-  }),
-}));
-vi.mock('#/core/catalog/admin/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  loadCategoryAdminTreeData: mocks.loadCategoryAdminTreeData,
-  deleteCategoryRecursive: mocks.deleteCategoryRecursive,
-  setCategorySiblingOrder: mocks.setCategorySiblingOrder,
-  loadCategoryAdminSelectOptions: mocks.loadCategoryAdminSelectOptions,
-  createCategoryFromAdminInput: mocks.createCategoryFromAdminInput,
-  loadCategoryAdminEditData: mocks.loadCategoryAdminEditData,
-  saveCategoryAdminForm: mocks.saveCategoryAdminForm,
-}));
-vi.mock('#/core/collections/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  listCollections: mocks.listCollections,
-  getCollection: mocks.getCollection,
-  createCollection: mocks.createCollection,
-  updateCollection: mocks.updateCollection,
-  deleteCollection: mocks.deleteCollection,
-  loadCollectionAdminEditorOptions: mocks.loadCollectionAdminEditorOptions,
-}));
-vi.mock('#/core/content/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  listPagesAdmin: mocks.listPagesAdmin,
-  loadPageEditorData: mocks.loadPageEditorData,
-  createPage: mocks.createPage,
-  updatePage: mocks.updatePage,
-  deletePage: mocks.deletePage,
-  loadMenuEditorData: mocks.loadMenuEditorData,
-  upsertMenu: mocks.upsertMenu,
-}));
-vi.mock('#/core/channels/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
+await mockModule('#/core/channels/index.server.js', {
   loadChannelAdminIndexData: mocks.loadChannelAdminIndexData,
   parseChannelAdminAction: mocks.parseChannelAdminAction,
   updateChannel: mocks.updateChannel,
@@ -97,17 +53,64 @@ vi.mock('#/core/channels/index.server.js', async (importOriginal) => ({
   createChannel: mocks.createChannel,
   getChannel: mocks.getChannel,
   parseUpdateChannelInput: mocks.parseUpdateChannelInput,
-}));
-vi.mock('#/utils/logger.server.js', () => ({
-  default: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
-}));
-vi.mock('#/libs/alerting/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
+});
+await mockModule('#/libs/alerting/index.server.js', {
   sendErrorAlert: mocks.sendErrorAlert,
-}));
+});
+await mockModule(
+  '#/libs/auth/admin/index.server.js',
+  await (async (importOriginal) => {
+    const original = await importOriginal();
+    const { redirect } = await import('remix/response/redirect');
+    return {
+      ...original,
+      adminAuthMiddleware: async (context, next) => {
+        const session = await mocks.getSession();
+        if (!session?.user) return redirect('/admin/login', 302);
+        context.set(original.adminAuthContext, session.user);
+        return next();
+      },
+    };
+  })(() => import('#/libs/auth/admin/index.server.js'))
+);
+await mockModule('#/core/i18n/index.server.js', {
+  getAdminRequestLocale: fn(async () => 'en'),
+  loadMessages: fn(async () => {
+    const { readFile } = await import('node:fs/promises');
+    const url = new URL('../../core/i18n/messages/en.json', import.meta.url);
+    return JSON.parse(await readFile(url, 'utf8'));
+  }),
+});
+await mockModule('#/core/catalog/admin/index.server.js', {
+  loadCategoryAdminTreeData: mocks.loadCategoryAdminTreeData,
+  deleteCategoryRecursive: mocks.deleteCategoryRecursive,
+  setCategorySiblingOrder: mocks.setCategorySiblingOrder,
+  loadCategoryAdminSelectOptions: mocks.loadCategoryAdminSelectOptions,
+  createCategoryFromAdminInput: mocks.createCategoryFromAdminInput,
+  loadCategoryAdminEditData: mocks.loadCategoryAdminEditData,
+  saveCategoryAdminForm: mocks.saveCategoryAdminForm,
+});
+await mockModule('#/core/collections/index.server.js', {
+  listCollections: mocks.listCollections,
+  getCollection: mocks.getCollection,
+  createCollection: mocks.createCollection,
+  updateCollection: mocks.updateCollection,
+  deleteCollection: mocks.deleteCollection,
+  loadCollectionAdminEditorOptions: mocks.loadCollectionAdminEditorOptions,
+});
+await mockModule('#/core/content/index.server.js', {
+  listPagesAdmin: mocks.listPagesAdmin,
+  loadPageEditorData: mocks.loadPageEditorData,
+  createPage: mocks.createPage,
+  updatePage: mocks.updatePage,
+  deletePage: mocks.deletePage,
+  loadMenuEditorData: mocks.loadMenuEditorData,
+  upsertMenu: mocks.upsertMenu,
+});
 
-import { fetchApp } from '#/test/helpers/router.js';
-import { reorderCategoryTree } from '#/ui/admin/public/category-tree.jsx';
+const { fetchApp } = await import('#/test/helpers/router.js');
+const { reorderCategoryTree } =
+  await import('#/ui/admin/public/category-tree.jsx');
 
 const ADMIN = { id: 'u1', name: 'Ada Lovelace', email: 'ada@example.com' };
 
@@ -172,7 +175,7 @@ const TREE = [
 ];
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  clearAllMocks();
   mocks.getSession.mockResolvedValue({ user: ADMIN });
   mocks.loadCategoryAdminTreeData.mockResolvedValue({
     tree: TREE,
@@ -396,10 +399,7 @@ describe('the category pages', () => {
       'title[en]': 'Clothing',
     });
     expect(response.status).toBe(302);
-    expect(mocks.saveCategoryAdminForm).toHaveBeenCalledWith(
-      'cat1',
-      expect.any(FormData)
-    );
+    expectCalledWith(mocks.saveCategoryAdminForm, 'cat1', match.any(FormData));
   });
 
   it('answer an unknown category with 404', async () => {
@@ -447,7 +447,7 @@ describe('the collection pages', () => {
     });
     expect(response.status).toBe(200);
     expect(await response.text()).toContain('Collection saved');
-    const [id, input] = mocks.updateCollection.mock.calls[0];
+    const [id, input] = mocks.updateCollection.mock.calls[0].arguments;
     expect(id).toBe('col1');
     expect(input).toMatchObject({
       collectionType: 'smart',
@@ -484,7 +484,7 @@ describe('the collection pages', () => {
     });
     expect(response.status).toBe(302);
     expect(response.headers.get('Location')).toBe('/admin/collections/col9');
-    expect(mocks.createCollection.mock.calls[0][0]).toMatchObject({
+    expect(mocks.createCollection.mock.calls[0].arguments[0]).toMatchObject({
       productIds: ['p1', 'p2'],
       rules: undefined,
     });
@@ -502,9 +502,7 @@ describe('the collection pages', () => {
 describe('the page pages', () => {
   it('list pages with status pills that keep the search', async () => {
     const page = await html('/admin/pages?q=ab&status=draft&page=2');
-    expect(mocks.listPagesAdmin).toHaveBeenCalledWith(
-      expect.any(URLSearchParams)
-    );
+    expectCalledWith(mocks.listPagesAdmin, match.any(URLSearchParams));
     expect(page).toContain('href="/admin/pages?q=ab"');
     expect(page).toContain('href="/admin/pages?q=ab&amp;status=published"');
     expect(page).toContain('data-href="/admin/pages/pg1"');
@@ -534,9 +532,10 @@ describe('the page pages', () => {
     expect(response.status).toBe(200);
     const page = await response.text();
     expect(page).toContain('Page saved');
-    expect(mocks.updatePage).toHaveBeenCalledWith(
+    expectCalledWith(
+      mocks.updatePage,
       'pg1',
-      expect.objectContaining({ locale: 'de', slug: 'ueber-uns' })
+      match.objectContaining({ locale: 'de', slug: 'ueber-uns' })
     );
     expect(islandProps(page, 'LocaleTabs').active).toBe('de');
   });
@@ -599,7 +598,7 @@ describe('the menu page', () => {
     });
     expect(response.status).toBe(200);
     expect(await response.text()).toContain('Menu saved');
-    const [handle, { items }] = mocks.upsertMenu.mock.calls[0];
+    const [handle, { items }] = mocks.upsertMenu.mock.calls[0].arguments;
     expect(handle).toBe('footer');
     expect(
       items.map((item) => [item.label, item.pageId, item.openInNew])

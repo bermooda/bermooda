@@ -1,56 +1,57 @@
-import { jsx } from 'remix/component/jsx-runtime';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-const { components, rendered } = vi.hoisted(() => ({
-  components: new Map(),
-  rendered: vi.fn(),
-}));
+import { expect } from 'remix/assert';
 
-vi.mock('#/core/storefront/layout.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  loadStorefrontLayout: vi.fn(),
-}));
-vi.mock('#/core/themes/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  preloadStorefrontTheme: vi.fn(),
-}));
-vi.mock('#/core/storefront/page-context.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  loadStorefrontPageContext: vi.fn(),
-}));
-vi.mock('#/core/themes/storefront-components/index.js', () => ({
-  getStorefrontComponent: vi.fn((name) => components.get(name)),
-}));
-vi.mock('#/core/storefront/home.server.js', () => ({
-  loadHomePage: vi.fn(),
-}));
-vi.mock('#/core/storefront/cart.server.js', () => ({
-  loadCartPage: vi.fn(),
-  cartPageAction: vi.fn(),
-}));
-vi.mock('#/core/storefront/checkout.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  loadCheckoutPage: vi.fn(),
-  loadThankYouPage: vi.fn(),
-}));
-vi.mock('#/core/storefront/content.server.js', () => ({
-  loadContentPage: vi.fn(),
-}));
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
 
-import { dataWithStatus } from '#/libs/error/index.server.js';
-import { cartPageAction, loadCartPage } from '#/core/storefront/cart.server.js';
-import {
-  loadCheckoutPage,
-  loadThankYouPage,
-} from '#/core/storefront/checkout.server.js';
-import { loadContentPage } from '#/core/storefront/content.server.js';
-import { loadHomePage } from '#/core/storefront/home.server.js';
-import { loadStorefrontLayout } from '#/core/storefront/layout.server.js';
-import { loadStorefrontPageContext } from '#/core/storefront/page-context.server.js';
-import { preloadStorefrontTheme } from '#/core/themes/index.server.js';
-import { getStorefrontComponent } from '#/core/themes/storefront-components/index.js';
+const components = new Map();
+const rendered = fn();
 
-import { fetchApp } from '#/test/helpers/router.js';
+await mockModule('#/core/themes/storefront-components/index.js', {
+  getStorefrontComponent: fn((name) => components.get(name)),
+});
+await mockModule('#/core/themes/index.server.js', {
+  preloadStorefrontTheme: fn(),
+});
+await mockModule('#/core/storefront/page-context.server.js', {
+  loadStorefrontPageContext: fn(),
+});
+await mockModule('#/core/storefront/layout.server.js', {
+  loadStorefrontLayout: fn(),
+});
+await mockModule('#/core/storefront/home.server.js', {
+  loadHomePage: fn(),
+});
+await mockModule('#/core/storefront/cart.server.js', {
+  loadCartPage: fn(),
+  cartPageAction: fn(),
+});
+await mockModule('#/core/storefront/checkout.server.js', {
+  loadCheckoutPage: fn(),
+  loadThankYouPage: fn(),
+});
+await mockModule('#/core/storefront/content.server.js', {
+  loadContentPage: fn(),
+});
+
+const { jsx } = await import('remix/component/jsx-runtime');
+const { dataWithStatus } = await import('#/libs/error/index.server.js');
+const { cartPageAction, loadCartPage } =
+  await import('#/core/storefront/cart.server.js');
+const { loadCheckoutPage, loadThankYouPage } =
+  await import('#/core/storefront/checkout.server.js');
+const { loadContentPage } = await import('#/core/storefront/content.server.js');
+const { loadHomePage } = await import('#/core/storefront/home.server.js');
+const { loadStorefrontLayout } =
+  await import('#/core/storefront/layout.server.js');
+const { loadStorefrontPageContext } =
+  await import('#/core/storefront/page-context.server.js');
+const { preloadStorefrontTheme } =
+  await import('#/core/themes/index.server.js');
+const { getStorefrontComponent } =
+  await import('#/core/themes/storefront-components/index.js');
+const { fetchApp } = await import('#/test/helpers/router.js');
 
 /**
  * A theme component that records its props and renders a marker.
@@ -69,8 +70,10 @@ function testComponent(name) {
 
 /** The props of the last render of theme component `name`. */
 function propsOf(name) {
-  const calls = rendered.mock.calls.filter(([called]) => called === name);
-  return calls.at(-1)?.[1];
+  const calls = rendered.mock.calls.filter(
+    ({ arguments: [called] }) => called === name
+  );
+  return calls.at(-1)?.arguments[1];
 }
 
 /** @param {Record<string, string>} fields */
@@ -81,7 +84,7 @@ function postCart(fields) {
 }
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  clearAllMocks();
   components.clear();
   for (const name of ['HomePage', 'CartPage', 'NotFoundPage', 'Layout']) {
     components.set(name, testComponent(name));
@@ -150,7 +153,7 @@ describe('storefront pages', () => {
       'bermooda_ref=SUMMER; Path=/; HttpOnly',
     ]);
 
-    const [{ request, headers }] = loadStorefrontLayout.mock.calls[0];
+    const [{ request, headers }] = loadStorefrontLayout.mock.calls[0].arguments;
     expect(new URL(request.url).pathname).toBe('/');
     expect(headers).toBeInstanceOf(Headers);
   });
@@ -171,8 +174,9 @@ describe('storefront pages', () => {
     const response = await fetchApp('/thank-you/MISSING');
 
     expect(response.status).toBe(404);
-    expect(loadThankYouPage).toHaveBeenCalledWith(
-      expect.objectContaining({ params: { orderNumber: 'MISSING' } })
+    expectCalledWith(
+      loadThankYouPage,
+      match.objectContaining({ params: { orderNumber: 'MISSING' } })
     );
     const html = await response.text();
     expect(html).toContain('data-component="NotFoundPage"');
@@ -262,7 +266,7 @@ describe('storefront page actions', () => {
     expect(response.headers.get('Location')).toBe('/cart');
     expect(response.headers.getSetCookie()).toContain('cart_token=tok_1');
     expect(loadCartPage).not.toHaveBeenCalled();
-    const [{ request }] = cartPageAction.mock.calls[0];
+    const [{ request }] = cartPageAction.mock.calls[0].arguments;
     expect((await request.formData()).get('variantId')).toBe('var_1');
   });
 
@@ -339,8 +343,9 @@ describe('unknown storefront URLs', () => {
     const response = await fetchApp('/no-such-page');
 
     expect(response.status).toBe(404);
-    expect(loadContentPage).toHaveBeenCalledWith(
-      expect.objectContaining({ params: { slug: 'no-such-page' } })
+    expectCalledWith(
+      loadContentPage,
+      match.objectContaining({ params: { slug: 'no-such-page' } })
     );
     expect(response.headers.get('X-Not-Found')).toBeNull();
     expect(await response.text()).toContain('data-component="NotFoundPage"');

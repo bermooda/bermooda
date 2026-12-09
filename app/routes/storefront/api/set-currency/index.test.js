@@ -1,6 +1,22 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/core/storefront/page-context.server.js', () => ({
+import { expect } from 'remix/assert';
+
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+await mockModule('#/libs/error/index.server.js', {
+  handleError: fn(),
+});
+await mockModule('#/core/settings/index.server.js', {
+  getEnabledCurrencies: fn().mockResolvedValue(['USD', 'EUR']),
+  isValidCurrencyCode: fn((code) => /^[A-Z]{3}$/.test(code)),
+});
+await mockModule('#/core/currency/index.server.js', {
+  setCurrencyCookie: fn((response, currency) =>
+    response.headers.append('Set-Cookie', `currency=${currency}; Path=/`)
+  ),
+});
+await mockModule('#/core/storefront/page-context.server.js', {
   parseReturnTo: (formData, fallback = '/') => {
     const returnTo = formData.get('returnTo')?.toString();
     if (!returnTo || !returnTo.startsWith('/') || returnTo.startsWith('//')) {
@@ -8,32 +24,16 @@ vi.mock('#/core/storefront/page-context.server.js', () => ({
     }
     return returnTo;
   },
-}));
+});
+await mockModule('#/core/cart/index.server.js', {
+  getCart: fn(),
+  setCartCurrency: fn(),
+});
 
-vi.mock('#/core/currency/index.server.js', () => ({
-  setCurrencyCookie: vi.fn((response, currency) =>
-    response.headers.append('Set-Cookie', `currency=${currency}; Path=/`)
-  ),
-}));
-
-vi.mock('#/core/cart/index.server.js', () => ({
-  getCart: vi.fn(),
-  setCartCurrency: vi.fn(),
-}));
-
-vi.mock('#/libs/error/index.server.js', () => ({
-  handleError: vi.fn(),
-}));
-
-vi.mock('#/core/settings/index.server.js', () => ({
-  getEnabledCurrencies: vi.fn().mockResolvedValue(['USD', 'EUR']),
-  isValidCurrencyCode: vi.fn((code) => /^[A-Z]{3}$/.test(code)),
-}));
-
-import { handleError } from '#/libs/error/index.server.js';
-import { getCart, setCartCurrency } from '#/core/cart/index.server.js';
-
-import { fetchApp } from '#/test/helpers/router.js';
+const { handleError } = await import('#/libs/error/index.server.js');
+const { getCart, setCartCurrency } =
+  await import('#/core/cart/index.server.js');
+const { fetchApp } = await import('#/test/helpers/router.js');
 
 function switchCurrency(currency, cookie = 'cart_token=tok_1') {
   const body = new FormData();
@@ -48,7 +48,7 @@ function switchCurrency(currency, cookie = 'cart_token=tok_1') {
 
 describe('POST /api/set-currency', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
   });
 
   it('set-currency sets cookie for enabled currency', async () => {

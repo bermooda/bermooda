@@ -1,61 +1,47 @@
 // The settings admin pages on Remix (Phase 5.4c): settings (+ staff
 // invite), API settings (+ new key, new webhook) and loyalty.
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-const mocks = vi.hoisted(() => ({
-  getSession: vi.fn(),
-  getAdminSettingsSnapshot: vi.fn(),
-  saveGeneralSettings: vi.fn(),
-  saveSeoSettings: vi.fn(),
-  saveCurrencySettings: vi.fn(),
-  saveLocaleSettings: vi.fn(),
-  saveTaxSettings: vi.fn(),
-  saveShippingSettings: vi.fn(),
-  saveAddressValidationSettings: vi.fn(),
-  set: vi.fn(),
-  listAdminUsers: vi.fn(),
-  requirePermission: vi.fn(),
-  updateAdminUserRole: vi.fn(),
-  createAdminStaffUser: vi.fn(),
-  uploadMedia: vi.fn(),
-  listApiKeys: vi.fn(),
-  revokeApiKey: vi.fn(),
-  createApiKey: vi.fn(),
-  recordAdminAudit: vi.fn(),
-  listSubscriptions: vi.fn(),
-  deleteSubscription: vi.fn(),
-  updateSubscription: vi.fn(),
-  createSubscription: vi.fn(),
-  getLoyaltyConfig: vi.fn(),
-  updateLoyaltySettings: vi.fn(),
-  sendErrorAlert: vi.fn(),
-}));
+import { expect } from 'remix/assert';
 
-vi.mock('#/libs/auth/admin/index.server.js', async (importOriginal) => {
-  const original = await importOriginal();
-  const { redirect } = await import('remix/response/redirect');
-  return {
-    ...original,
-    adminAuthMiddleware: async (context, next) => {
-      const session = await mocks.getSession();
-      if (!session?.user) return redirect('/admin/login', 302);
-      context.set(original.adminAuthContext, session.user);
-      return next();
-    },
-  };
-});
-vi.mock('#/core/i18n/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  getAdminRequestLocale: vi.fn(async () => 'en'),
-  loadMessages: vi.fn(async () => {
-    const { readFile } = await import('node:fs/promises');
-    const url = new URL('../../core/i18n/messages/en.json', import.meta.url);
-    return JSON.parse(await readFile(url, 'utf8'));
-  }),
-}));
-vi.mock('#/core/settings/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
+import {
+  expectCalledWith,
+  expectLastCalledWith,
+  match,
+} from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+const mocks = {
+  getSession: fn(),
+  getAdminSettingsSnapshot: fn(),
+  saveGeneralSettings: fn(),
+  saveSeoSettings: fn(),
+  saveCurrencySettings: fn(),
+  saveLocaleSettings: fn(),
+  saveTaxSettings: fn(),
+  saveShippingSettings: fn(),
+  saveAddressValidationSettings: fn(),
+  set: fn(),
+  listAdminUsers: fn(),
+  requirePermission: fn(),
+  updateAdminUserRole: fn(),
+  createAdminStaffUser: fn(),
+  uploadMedia: fn(),
+  listApiKeys: fn(),
+  revokeApiKey: fn(),
+  createApiKey: fn(),
+  recordAdminAudit: fn(),
+  listSubscriptions: fn(),
+  deleteSubscription: fn(),
+  updateSubscription: fn(),
+  createSubscription: fn(),
+  getLoyaltyConfig: fn(),
+  updateLoyaltySettings: fn(),
+  sendErrorAlert: fn(),
+};
+
+await mockModule('#/core/settings/index.server.js', {
   getAdminSettingsSnapshot: mocks.getAdminSettingsSnapshot,
   saveGeneralSettings: mocks.saveGeneralSettings,
   saveSeoSettings: mocks.saveSeoSettings,
@@ -65,49 +51,66 @@ vi.mock('#/core/settings/index.server.js', async (importOriginal) => ({
   saveShippingSettings: mocks.saveShippingSettings,
   saveAddressValidationSettings: mocks.saveAddressValidationSettings,
   set: mocks.set,
-}));
-vi.mock('#/core/rbac/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
+});
+await mockModule('#/utils/logger.server.js', {
+  default: { error: fn(), warn: fn(), info: fn(), debug: fn() },
+});
+await mockModule('#/core/storage/index.server.js', {
+  uploadMedia: mocks.uploadMedia,
+});
+await mockModule('#/core/api-keys/index.server.js', {
+  listApiKeys: mocks.listApiKeys,
+  revokeApiKey: mocks.revokeApiKey,
+  createApiKey: mocks.createApiKey,
+});
+await mockModule('#/core/audit/index.server.js', {
+  recordAdminAudit: mocks.recordAdminAudit,
+});
+await mockModule('#/core/loyalty/index.server.js', {
+  getLoyaltyConfig: mocks.getLoyaltyConfig,
+  updateLoyaltySettings: mocks.updateLoyaltySettings,
+});
+await mockModule('#/libs/alerting/index.server.js', {
+  sendErrorAlert: mocks.sendErrorAlert,
+});
+await mockModule(
+  '#/libs/auth/admin/index.server.js',
+  await (async (importOriginal) => {
+    const original = await importOriginal();
+    const { redirect } = await import('remix/response/redirect');
+    return {
+      ...original,
+      adminAuthMiddleware: async (context, next) => {
+        const session = await mocks.getSession();
+        if (!session?.user) return redirect('/admin/login', 302);
+        context.set(original.adminAuthContext, session.user);
+        return next();
+      },
+    };
+  })(() => import('#/libs/auth/admin/index.server.js'))
+);
+await mockModule('#/core/i18n/index.server.js', {
+  getAdminRequestLocale: fn(async () => 'en'),
+  loadMessages: fn(async () => {
+    const { readFile } = await import('node:fs/promises');
+    const url = new URL('../../core/i18n/messages/en.json', import.meta.url);
+    return JSON.parse(await readFile(url, 'utf8'));
+  }),
+});
+await mockModule('#/core/rbac/index.server.js', {
   listAdminUsers: mocks.listAdminUsers,
   requirePermission: mocks.requirePermission,
   updateAdminUserRole: mocks.updateAdminUserRole,
   createAdminStaffUser: mocks.createAdminStaffUser,
-}));
-vi.mock('#/core/storage/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  uploadMedia: mocks.uploadMedia,
-}));
-vi.mock('#/core/api-keys/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  listApiKeys: mocks.listApiKeys,
-  revokeApiKey: mocks.revokeApiKey,
-  createApiKey: mocks.createApiKey,
-}));
-vi.mock('#/core/audit/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  recordAdminAudit: mocks.recordAdminAudit,
-}));
-vi.mock('#/core/webhooks/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
+});
+await mockModule('#/core/webhooks/index.server.js', {
   listSubscriptions: mocks.listSubscriptions,
   deleteSubscription: mocks.deleteSubscription,
   updateSubscription: mocks.updateSubscription,
   createSubscription: mocks.createSubscription,
-}));
-vi.mock('#/core/loyalty/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  getLoyaltyConfig: mocks.getLoyaltyConfig,
-  updateLoyaltySettings: mocks.updateLoyaltySettings,
-}));
-vi.mock('#/utils/logger.server.js', () => ({
-  default: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
-}));
-vi.mock('#/libs/alerting/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  sendErrorAlert: mocks.sendErrorAlert,
-}));
+});
 
-import { fetchApp } from '#/test/helpers/router.js';
+const { fetchApp } = await import('#/test/helpers/router.js');
 
 const ADMIN = { id: 'u1', name: 'Ada Lovelace', email: 'ada@example.com' };
 
@@ -182,7 +185,7 @@ const SETTINGS = {
 };
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  clearAllMocks();
   mocks.getSession.mockResolvedValue({ user: ADMIN });
   mocks.getAdminSettingsSnapshot.mockResolvedValue(SETTINGS);
   mocks.listAdminUsers.mockResolvedValue([
@@ -381,7 +384,7 @@ describe('/admin/settings', () => {
       intent: 'remove-seo-image',
     });
     expect(remove.status).toBe(200);
-    expect(mocks.set).toHaveBeenLastCalledWith('seo.ogImageUrl', '');
+    expectLastCalledWith(mocks.set, 'seo.ogImageUrl', '');
   });
 
   it('rejects an upload without a file', async () => {
@@ -399,10 +402,7 @@ describe('/admin/settings', () => {
       role: 'admin',
     });
     expect(response.status).toBe(200);
-    expect(mocks.requirePermission).toHaveBeenCalledWith(
-      ADMIN,
-      expect.any(String)
-    );
+    expectCalledWith(mocks.requirePermission, ADMIN, match.any(String));
     expect(mocks.updateAdminUserRole).toHaveBeenCalledWith('u2', 'admin');
     expect(islandProps(await response.text(), 'PanelTabs')[0].active).toBe(
       'admin-users'
@@ -507,8 +507,9 @@ describe('/admin/api-settings', () => {
     expect(mocks.updateSubscription).toHaveBeenCalledWith('sub12345678', {
       active: false,
     });
-    expect(mocks.recordAdminAudit).toHaveBeenCalledWith(
-      expect.objectContaining({
+    expectCalledWith(
+      mocks.recordAdminAudit,
+      match.objectContaining({
         user: ADMIN,
         action: 'webhook.updated',
         metadata: { active: false },
@@ -531,10 +532,9 @@ describe('/admin/api-settings', () => {
       id: 'sub12345678',
     });
     expect(mocks.deleteSubscription).toHaveBeenCalledWith('sub12345678');
-    expect(mocks.recordAdminAudit.mock.calls.map(([e]) => e.action)).toEqual([
-      'api_key.revoked',
-      'webhook.deleted',
-    ]);
+    expect(
+      mocks.recordAdminAudit.mock.calls.map(({ arguments: [e] }) => e.action)
+    ).toEqual(['api_key.revoked', 'webhook.deleted']);
   });
 
   it('answers a missing id or a failed action with a 400', async () => {
@@ -572,8 +572,9 @@ describe('/admin/api-settings/keys/new', () => {
       scopes: 'admin',
     });
     expect(response.status).toBe(200);
-    expect(mocks.createApiKey).toHaveBeenCalledWith(
-      expect.objectContaining({ label: 'POS', scopes: ['admin'] })
+    expectCalledWith(
+      mocks.createApiKey,
+      match.objectContaining({ label: 'POS', scopes: ['admin'] })
     );
     const page = await response.text();
     expect(page).toContain('bm_secret_123');

@@ -1,27 +1,28 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/libs/api/public/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  parseJsonBody: vi.fn(),
-}));
+import { expect } from 'remix/assert';
 
-vi.mock('#/core/cart/index.server.js', () => ({
-  createCart: vi.fn(),
-}));
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
 
-vi.mock('#/core/channels/index.server.js', () => ({
-  resolveChannelFromRequest: vi.fn(),
-}));
+await mockModule('#/libs/api/public/index.server.js', {
+  parseJsonBody: fn(),
+});
+await mockModule('#/core/channels/index.server.js', {
+  resolveChannelFromRequest: fn(),
+});
+await mockModule('#/core/cart/index.server.js', {
+  createCart: fn(),
+});
 
-import { parseJsonBody } from '#/libs/api/public/index.server.js';
-import { createCart } from '#/core/cart/index.server.js';
-import { resolveChannelFromRequest } from '#/core/channels/index.server.js';
-
-import { fetchApp } from '#/test/helpers/router.js';
+const { parseJsonBody } = await import('#/libs/api/public/index.server.js');
+const { createCart } = await import('#/core/cart/index.server.js');
+const { resolveChannelFromRequest } =
+  await import('#/core/channels/index.server.js');
+const { fetchApp } = await import('#/test/helpers/router.js');
 
 describe('POST /api/v1/cart', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
     resolveChannelFromRequest.mockResolvedValue({ id: 'ch_api' });
     parseJsonBody.mockResolvedValue({
       body: { currency: 'EUR' },

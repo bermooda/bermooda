@@ -92,8 +92,41 @@ export function fn(implementation = () => undefined) {
 /** Clears the call history of every `fn()` mock (implementations stay). */
 export function clearAllMocks() {
   for (const spy of created) {
-    spy.mock.resetCalls();
+    spy.mockClear();
   }
+}
+
+/** Clears every `fn()` mock and puts back the implementation it was made with. */
+export function resetAllMocks() {
+  for (const spy of created) {
+    spy.mockReset();
+  }
+}
+
+/** @type {Array<() => void>} */
+const restores = [];
+
+/**
+ * Replaces `object[method]` with an `fn()` mock that calls the original until
+ * a test changes it; `restoreAllMocks()` puts the original back.
+ *
+ * @param {Record<string, any>} object
+ * @param {string} method
+ * @returns {MockFn}
+ */
+export function spyOn(object, method) {
+  const original = object[method];
+  const spy = fn((...args) => original.apply(object, args));
+  object[method] = spy;
+  restores.push(() => {
+    object[method] = original;
+  });
+  return spy;
+}
+
+/** Puts back every method `spyOn()` replaced. */
+export function restoreAllMocks() {
+  while (restores.length > 0) restores.pop()?.();
 }
 
 afterEach(() => {

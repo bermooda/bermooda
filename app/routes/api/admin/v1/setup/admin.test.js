@@ -1,36 +1,38 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
+
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
 
 // Tags each response with the rate-limit policies it passed.
-vi.mock('#/libs/rate-limit.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
+await mockModule('#/libs/rate-limit.server.js', {
   rateLimitMiddleware: (policy) => async (_context, next) => {
     const response = await next();
     response.headers.append('X-Test-Rate-Limit', policy);
     return response;
   },
-}));
+});
 
-vi.mock('#/libs/error/index.server.js', () => ({
-  handleError: vi.fn(),
-}));
+await mockModule('#/libs/error/index.server.js', {
+  handleError: fn(),
+});
 
-vi.mock('#/libs/prisma.server.js', () => ({ default: {} }));
+await mockModule('#/libs/prisma.server.js', { default: {} });
 
-vi.mock('#/core/admin-onboarding/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  isOnboardingAvailable: vi.fn(),
-}));
+await mockModule('#/core/admin-onboarding/index.server.js', {
+  isOnboardingAvailable: fn(),
+});
 
-vi.mock('#/core/setup/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  createSetupAdmin: vi.fn(),
-}));
+await mockModule('#/core/setup/index.server.js', {
+  createSetupAdmin: fn(),
+});
 
-import { handleError } from '#/libs/error/index.server.js';
-import { isOnboardingAvailable } from '#/core/admin-onboarding/index.server.js';
-import { createSetupAdmin } from '#/core/setup/index.server.js';
-
-import { fetchApp } from '#/test/helpers/router.js';
+const { handleError } = await import('#/libs/error/index.server.js');
+const { isOnboardingAvailable } =
+  await import('#/core/admin-onboarding/index.server.js');
+const { createSetupAdmin } = await import('#/core/setup/index.server.js');
+const { fetchApp } = await import('#/test/helpers/router.js');
 
 const URL = 'http://shop.example/api/admin/v1/setup/admin';
 const BODY = {
@@ -46,7 +48,7 @@ function post({ token, body = JSON.stringify(BODY) } = {}) {
 }
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  clearAllMocks();
   delete process.env.SETUP_TOKEN;
   isOnboardingAvailable.mockResolvedValue(true);
   createSetupAdmin.mockResolvedValue({
@@ -146,9 +148,10 @@ describe('POST /api/admin/v1/setup/admin', () => {
       error: 'Internal server error',
       code: 'INTERNAL_ERROR',
     });
-    expect(handleError).toHaveBeenCalledWith(
+    expectCalledWith(
+      handleError,
       err,
-      expect.objectContaining({ source: 'api/admin/v1/setup/admin' })
+      match.objectContaining({ source: 'api/admin/v1/setup/admin' })
     );
   });
 });

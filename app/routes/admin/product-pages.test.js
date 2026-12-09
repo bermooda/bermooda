@@ -1,101 +1,98 @@
 // The product admin pages on Remix (Phase 5.6a).
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-const mocks = vi.hoisted(() => ({
-  getSession: vi.fn(),
-  loadProductsAdminIndexData: vi.fn(),
-  loadAdminProductEditorData: vi.fn(),
-  loadAdminProductEditorContext: vi.fn(),
-  persistAdminProduct: vi.fn(),
-  createBlankProduct: vi.fn(),
-  validatePrimarySlug: vi.fn(),
-  deleteProduct: vi.fn(),
-  detachMedia: vi.fn(),
-  uploadProductMedia: vi.fn(),
-  getProduct: vi.fn(),
-  listProductAttributes: vi.fn(),
-  createProductAttribute: vi.fn(),
-  deleteProductAttribute: vi.fn(),
-  listProductRelations: vi.fn(),
-  setProductRelations: vi.fn(),
-  getAdminSlotBlockComponents: vi.fn(),
-  loggerError: vi.fn(),
-}));
+import { expect } from 'remix/assert';
 
-vi.mock('#/libs/auth/admin/index.server.js', async (importOriginal) => {
-  const original = await importOriginal();
-  const { redirect } = await import('remix/response/redirect');
-  return {
-    ...original,
-    adminAuthMiddleware: async (context, next) => {
-      const session = await mocks.getSession();
-      if (!session?.user) return redirect('/admin/login', 302);
-      context.set(original.adminAuthContext, session.user);
-      return next();
-    },
-  };
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import { fn, mockModule, resetAllMocks } from '#/test/helpers/mock.js';
+
+const mocks = {
+  getSession: fn(),
+  loadProductsAdminIndexData: fn(),
+  loadAdminProductEditorData: fn(),
+  loadAdminProductEditorContext: fn(),
+  persistAdminProduct: fn(),
+  createBlankProduct: fn(),
+  validatePrimarySlug: fn(),
+  deleteProduct: fn(),
+  detachMedia: fn(),
+  uploadProductMedia: fn(),
+  getProduct: fn(),
+  listProductAttributes: fn(),
+  createProductAttribute: fn(),
+  deleteProductAttribute: fn(),
+  listProductRelations: fn(),
+  setProductRelations: fn(),
+  getAdminSlotBlockComponents: fn(),
+  loggerError: fn(),
+};
+
+await mockModule('#/core/catalog/attributes.server.js', {
+  listProductAttributes: mocks.listProductAttributes,
+  createProductAttribute: mocks.createProductAttribute,
+  deleteProductAttribute: mocks.deleteProductAttribute,
 });
-vi.mock('#/core/i18n/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  getAdminRequestLocale: vi.fn(async () => 'en'),
-  loadMessages: vi.fn(async () => {
+await mockModule('#/core/catalog/relations.server.js', {
+  listProductRelations: mocks.listProductRelations,
+  setProductRelations: mocks.setProductRelations,
+});
+await mockModule('#/utils/logger.server.js', {
+  default: {
+    error: mocks.loggerError,
+    warn: fn(),
+    info: fn(),
+    debug: fn(),
+  },
+});
+await mockModule('#/libs/alerting/index.server.js', {
+  sendErrorAlert: fn(),
+});
+await mockModule(
+  '#/libs/auth/admin/index.server.js',
+  await (async (importOriginal) => {
+    const original = await importOriginal();
+    const { redirect } = await import('remix/response/redirect');
+    return {
+      ...original,
+      adminAuthMiddleware: async (context, next) => {
+        const session = await mocks.getSession();
+        if (!session?.user) return redirect('/admin/login', 302);
+        context.set(original.adminAuthContext, session.user);
+        return next();
+      },
+    };
+  })(() => import('#/libs/auth/admin/index.server.js'))
+);
+await mockModule('#/core/i18n/index.server.js', {
+  getAdminRequestLocale: fn(async () => 'en'),
+  loadMessages: fn(async () => {
     const { readFile } = await import('node:fs/promises');
     const url = new URL('../../core/i18n/messages/en.json', import.meta.url);
     return JSON.parse(await readFile(url, 'utf8'));
   }),
-}));
-vi.mock('#/core/catalog/admin/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  loadProductsAdminIndexData: mocks.loadProductsAdminIndexData,
-  loadAdminProductEditorData: mocks.loadAdminProductEditorData,
-}));
-vi.mock(
-  '#/core/catalog/admin-product-form.server.js',
-  async (importOriginal) => ({
-    ...(await importOriginal()),
-    loadAdminProductEditorContext: mocks.loadAdminProductEditorContext,
-    persistAdminProduct: mocks.persistAdminProduct,
-    createBlankProduct: mocks.createBlankProduct,
-    validatePrimarySlug: mocks.validatePrimarySlug,
-  })
-);
-vi.mock('#/core/catalog/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
+});
+await mockModule('#/core/catalog/index.server.js', {
   deleteProduct: mocks.deleteProduct,
   detachMedia: mocks.detachMedia,
   uploadProductMedia: mocks.uploadProductMedia,
   getProduct: mocks.getProduct,
-}));
-vi.mock('#/core/catalog/attributes.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  listProductAttributes: mocks.listProductAttributes,
-  createProductAttribute: mocks.createProductAttribute,
-  deleteProductAttribute: mocks.deleteProductAttribute,
-}));
-vi.mock('#/core/catalog/relations.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  listProductRelations: mocks.listProductRelations,
-  setProductRelations: mocks.setProductRelations,
-}));
-vi.mock('#/core/admin/slots/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
+});
+await mockModule('#/core/catalog/admin/index.server.js', {
+  loadProductsAdminIndexData: mocks.loadProductsAdminIndexData,
+  loadAdminProductEditorData: mocks.loadAdminProductEditorData,
+});
+await mockModule('#/core/catalog/admin-product-form.server.js', {
+  loadAdminProductEditorContext: mocks.loadAdminProductEditorContext,
+  persistAdminProduct: mocks.persistAdminProduct,
+  createBlankProduct: mocks.createBlankProduct,
+  validatePrimarySlug: mocks.validatePrimarySlug,
+});
+await mockModule('#/core/admin/slots/index.server.js', {
   getAdminSlotBlockComponents: mocks.getAdminSlotBlockComponents,
-}));
-vi.mock('#/utils/logger.server.js', () => ({
-  default: {
-    error: mocks.loggerError,
-    warn: vi.fn(),
-    info: vi.fn(),
-    debug: vi.fn(),
-  },
-}));
-vi.mock('#/libs/alerting/index.server.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  sendErrorAlert: vi.fn(),
-}));
+});
 
-import { fetchApp } from '#/test/helpers/router.js';
+const { fetchApp } = await import('#/test/helpers/router.js');
 
 const ADMIN = { id: 'u1', name: 'Ada Lovelace', email: 'ada@example.com' };
 
@@ -156,7 +153,7 @@ const EDITOR = {
 
 beforeEach(() => {
   // Also drops the failures a test sets up (`mockRejectedValue`).
-  vi.resetAllMocks();
+  resetAllMocks();
   mocks.getSession.mockResolvedValue({ user: ADMIN });
   mocks.loadProductsAdminIndexData.mockResolvedValue({
     rows: [
@@ -267,10 +264,7 @@ describe('the product editor', () => {
     });
     expect(response.status).toBe(200);
     expect(await response.text()).toContain('Product saved.');
-    expect(mocks.persistAdminProduct).toHaveBeenCalledWith(
-      'p1',
-      expect.any(FormData)
-    );
+    expectCalledWith(mocks.persistAdminProduct, 'p1', match.any(FormData));
   });
 
   it('shows a failed save, logged', async () => {
@@ -290,10 +284,7 @@ describe('the product editor', () => {
       file,
     });
     expect(ok.status).toBe(200);
-    expect(mocks.uploadProductMedia).toHaveBeenCalledWith(
-      'p1',
-      expect.any(File)
-    );
+    expectCalledWith(mocks.uploadProductMedia, 'p1', match.any(File));
 
     mocks.uploadProductMedia.mockRejectedValue(
       Object.assign(new Error('No file provided.'), { code: 'FILE_REQUIRED' })
@@ -362,11 +353,9 @@ describe('the new product page', () => {
     });
     expect(response.status).toBe(302);
     expect(response.headers.get('Location')).toBe('/admin/products/p9');
-    expect(mocks.persistAdminProduct).toHaveBeenCalledWith(
-      'p9',
-      expect.any(FormData),
-      { variantIdMap: { 'new-variant-0': 'v9' } }
-    );
+    expectCalledWith(mocks.persistAdminProduct, 'p9', match.any(FormData), {
+      variantIdMap: { 'new-variant-0': 'v9' },
+    });
   });
 
   it('shows a slug error and creates nothing', async () => {

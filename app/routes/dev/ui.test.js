@@ -1,6 +1,9 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
 
 import { createAppRouter } from '#/router.js';
+import { stubEnv, unstubAllEnvs } from '#/test/helpers/mock.js';
 import { fetchApp } from '#/test/helpers/router.js';
 
 /** @param {Record<string, string>} fields */
@@ -26,7 +29,7 @@ const VALID = {
 
 describe('/dev/ui', () => {
   afterEach(() => {
-    vi.unstubAllEnvs();
+    unstubAllEnvs();
   });
 
   it('lists the fixtures', async () => {
@@ -81,7 +84,7 @@ describe('/dev/ui', () => {
   });
 
   it('is not served in production', async () => {
-    vi.stubEnv('NODE_ENV', 'production');
+    stubEnv('NODE_ENV', 'production');
     const router = createAppRouter({
       notFound: () => new Response('not found', { status: 404 }),
     });
