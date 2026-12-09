@@ -28,6 +28,8 @@ import { fileURLToPath } from 'node:url';
 
 import { expect } from 'remix/assert';
 
+import { isPostgres } from '#/libs/db/provider/index.server.js';
+
 const PLUGIN_ID = '@bermooda/plugin-resend';
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const PACKAGE_DIR = dirname(
@@ -101,29 +103,21 @@ function childScript(appDir) {
 
 /**
  * A migrated database for the child: the test database when CI provides one
- * (Postgres, schema pushed), otherwise a fresh SQLite file.
+ * (Postgres, already migrated), otherwise a fresh SQLite file.
  *
  * @param {string} tmp
  * @returns {string} DATABASE_URL
  */
 function prepareDatabase(tmp) {
-  if (process.env.DATABASE_PROVIDER === 'postgresql') {
+  if (isPostgres()) {
     return /** @type {string} */ (process.env.DATABASE_URL);
   }
   const url = `file:${join(tmp, 'shop.db')}`;
-  execFileSync(
-    process.execPath,
-    [
-      join(REPO_ROOT, 'node_modules/prisma/build/index.js'),
-      'migrate',
-      'deploy',
-    ],
-    {
-      cwd: REPO_ROOT,
-      env: { ...process.env, DATABASE_URL: url },
-      stdio: 'pipe',
-    }
-  );
+  execFileSync(process.execPath, [join(REPO_ROOT, 'scripts/db-migrate.mjs')], {
+    cwd: REPO_ROOT,
+    env: { ...process.env, DATABASE_URL: url },
+    stdio: 'pipe',
+  });
   return url;
 }
 
