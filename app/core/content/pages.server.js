@@ -1,15 +1,19 @@
 // app/core/content/pages.server.js
 // CMS page parse/validate/serialize helpers and CRUD.
 
+import { and, eq } from 'drizzle-orm';
+
 import logger from '#/utils/logger.server.js';
+import { countWhere } from '#/libs/db/count/index.server.js';
 import { containsFilter } from '#/libs/db/filters/index.server.js';
+import db from '#/libs/db/index.server.js';
 import {
   buildPaginationMeta,
   buildPagination,
   parseListPagination,
   readQueryParam,
 } from '#/libs/db/pagination/index.server.js';
-import prisma from '#/libs/prisma.server.js';
+import { Page, Slug, Translation } from '#/libs/db/schema/index.server.js';
 import {
   getTranslations,
   resolveSlug,
@@ -93,12 +97,12 @@ export async function buildPageSearchWhere({ status, q } = {}) {
 
   const query = q?.trim();
   if (query) {
-    const slugRows = await prisma.slug.findMany({
+    const slugRows = await db.query.slug.findMany({
       where: {
         entityType: 'page',
         slug: containsFilter(query),
       },
-      select: { entityId: true },
+      columns: { entityId: true },
     });
     const pageIds = slugRows.map((row) => row.entityId);
     where.id = { in: pageIds };
@@ -300,7 +304,7 @@ export function serializePageDetail(
 async function attachPageLocale(page, locale) {
   const [translations, slugRow] = await Promise.all([
     getTranslations('page', page.id, locale),
-    prisma.slug.findFirst({
+    db.query.slug.findFirst({
       where: { entityType: 'page', entityId: page.id, locale, canonical: true },
     }),
   ]);
@@ -332,13 +336,13 @@ async function loadPageSlugMap(pageIds, locale = 'en') {
   const uniqueIds = [...new Set(pageIds.filter(Boolean))];
   if (uniqueIds.length === 0) return new Map();
 
-  const rows = await prisma.slug.findMany({
+  const rows = await db.query.slug.findMany({
     where: {
       entityType: 'page',
       entityId: { in: uniqueIds },
       locale,
     },
-    select: { entityId: true, slug: true },
+    columns: { entityId: true, slug: true },
   });
 
   return new Map(rows.map((row) => [row.entityId, row.slug]));
@@ -360,7 +364,7 @@ function throwPageNotFound(pageId) {
  * @param {string} pageId
  */
 async function requirePageRecord(pageId) {
-  const page = await prisma.page.findUnique({ where: { id: pageId } });
+  const page = await db.query.page.findFirst({ where: { id: pageId } });
   if (!page) throwPageNotFound(pageId);
   return page;
 }
@@ -417,8 +421,7 @@ export async function listPages(options = {}) {
   const {
     page: safePage,
     limit: safeLimit,
-    skip,
-    take,
+    offset,
   } = buildPagination({
     page: params.page,
     limit: params.limit,
@@ -429,13 +432,13 @@ export async function listPages(options = {}) {
   const locale = params.locale ?? 'en';
 
   const [rows, total] = await Promise.all([
-    prisma.page.findMany({
+    db.query.page.findMany({
       where,
-      skip,
-      take,
-      orderBy: [{ position: 'asc' }, { createdAt: 'desc' }],
+      offset,
+      limit: safeLimit,
+      orderBy: { position: 'asc', createdAt: 'desc' },
     }),
-    prisma.page.count({ where }),
+    countWhere('page', where),
   ]);
 
   const pages = await serializePagesWithTitles(rows, locale);
@@ -456,8 +459,7 @@ export async function listPagesAdmin(source = {}) {
   const {
     page: safePage,
     limit: safeLimit,
-    skip,
-    take,
+    offset,
   } = buildPagination({
     page: params.page,
     limit: params.limit,
@@ -467,14 +469,14 @@ export async function listPagesAdmin(source = {}) {
   const where = await buildPageSearchWhere(params);
 
   const [total, publishedCount, draftCount, rows] = await Promise.all([
-    prisma.page.count({ where }),
-    prisma.page.count({ where: { ...where, status: 'published' } }),
-    prisma.page.count({ where: { ...where, status: 'draft' } }),
-    prisma.page.findMany({
+    countWhere('page', where),
+    countWhere('page', { ...where, status: 'published' }),
+    countWhere('page', { ...where, status: 'draft' }),
+    db.query.page.findMany({
       where,
-      orderBy: [{ position: 'asc' }, { createdAt: 'desc' }],
-      skip,
-      take,
+      orderBy: { position: 'asc', createdAt: 'desc' },
+      offset,
+      limit: safeLimit,
     }),
   ]);
 
@@ -503,7 +505,7 @@ export async function listPagesAdmin(source = {}) {
  * @param {{ locale?: string }} [options]
  */
 export async function getPage(id, { locale } = {}) {
-  const page = await prisma.page.findUnique({ where: { id } });
+  const page = await db.query.page.findFirst({ where: { id } });
   if (!page) return null;
   if (!locale) return page;
   return attachPageLocale(page, locale);
@@ -520,10 +522,10 @@ export async function loadPageEditorData(id) {
   if (!locales.includes('en')) locales.unshift('en');
 
   const [translations, slugRows] = await Promise.all([
-    prisma.translation.findMany({
+    db.query.translation.findMany({
       where: { entityType: 'page', entityId: id },
     }),
-    prisma.slug.findMany({
+    db.query.slug.findMany({
       where: { entityType: 'page', entityId: id },
     }),
   ]);
@@ -559,7 +561,7 @@ export async function getPageBySlug(
   const resolved = await resolveSlug(slug);
   if (!resolved || resolved.entityType !== 'page') return null;
 
-  const page = await prisma.page.findUnique({
+  const page = await db.query.page.findFirst({
     where: { id: resolved.entityId },
   });
   if (!page) return null;
@@ -576,13 +578,14 @@ export async function createPage(input = {}) {
   const { translations, slug, locale, type, status } =
     parseCreatePageInput(input);
 
-  const page = await prisma.page.create({
-    data: {
+  const [page] = await db
+    .insert(Page)
+    .values({
       type,
       status,
       publishedAt: status === 'published' ? new Date() : null,
-    },
-  });
+    })
+    .returning();
 
   await savePageTranslations(page.id, locale, translations);
   if (slug) {
@@ -621,7 +624,7 @@ export async function updatePage(id, input = {}) {
 
   const page =
     Object.keys(data).length > 0
-      ? await prisma.page.update({ where: { id }, data })
+      ? (await db.update(Page).set(data).where(eq(Page.id, id)).returning())[0]
       : existing;
 
   if (translations) {
@@ -639,13 +642,17 @@ export async function updatePage(id, input = {}) {
  */
 export async function deletePage(id) {
   await requirePageRecord(id);
-  await prisma.$transaction([
-    prisma.translation.deleteMany({
-      where: { entityType: 'page', entityId: id },
-    }),
-    prisma.slug.deleteMany({ where: { entityType: 'page', entityId: id } }),
-    prisma.page.delete({ where: { id } }),
-  ]);
+  await db.transaction(async (tx) => {
+    await tx
+      .delete(Translation)
+      .where(
+        and(eq(Translation.entityType, 'page'), eq(Translation.entityId, id))
+      );
+    await tx
+      .delete(Slug)
+      .where(and(eq(Slug.entityType, 'page'), eq(Slug.entityId, id)));
+    await tx.delete(Page).where(eq(Page.id, id));
+  });
   logger.info({ pageId: id }, 'page deleted');
 }
 
@@ -653,9 +660,9 @@ export async function deletePage(id) {
  * @param {{ locale?: string }} [options]
  */
 export async function listPublishedPages({ locale = 'en' } = {}) {
-  const pages = await prisma.page.findMany({
+  const pages = await db.query.page.findMany({
     where: { status: 'published' },
-    orderBy: [{ position: 'asc' }, { publishedAt: 'desc' }],
+    orderBy: { position: 'asc', publishedAt: 'desc' },
   });
 
   if (pages.length === 0) return [];
