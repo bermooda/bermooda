@@ -25,8 +25,6 @@ bermooda.config.js
 /db/dev.db-wal
 /db/queue*.db*
 /db/e2e-smoke.db
-# Databases from before the move to Drizzle (bermooda 0.13 and older)
-/prisma/
 # Written to the repo root by queue-backed tests
 /queue.db
 /queue.db-shm

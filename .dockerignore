@@ -7,4 +7,3 @@ README.md
 # Local databases stay out of the image (it uses /data).
 db/*.db
 db/*.db-*
-prisma
