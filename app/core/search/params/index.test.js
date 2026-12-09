@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
 
 import {
   parsePublicSearchParams,
@@ -57,11 +59,13 @@ describe('parsePublicSearchParams', () => {
     });
   });
 
-  it.each([
+  for (const [query, expected] of [
     ['page=abc&limit=-1', { page: 1, limit: 1 }],
     ['page=0&limit=abc', { page: 1, limit: 20 }],
-  ])('falls back or clamps for %s', (query, expected) => {
-    const url = new URL(`http://localhost/api/v1/search?${query}`);
-    expect(parsePublicSearchParams(url)).toMatchObject(expected);
-  });
+  ]) {
+    it(`falls back or clamps for ${query}`, () => {
+      const url = new URL(`http://localhost/api/v1/search?${query}`);
+      expect(parsePublicSearchParams(url)).toMatchObject(expected);
+    });
+  }
 });

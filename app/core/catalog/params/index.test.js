@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
 
 import {
   parsePublicCatalogDetailParams,
@@ -31,14 +33,16 @@ describe('parsePublicCatalogListParams', () => {
     });
   });
 
-  it.each([
+  for (const [query, expected] of [
     ['page=abc&limit=-1', { page: 1, limit: 1 }],
     ['page=0&limit=abc', { page: 1, limit: 20 }],
     ['page=-3&limit=0', { page: 1, limit: 20 }],
-  ])('falls back or clamps for %s', (query, expected) => {
-    const url = new URL(`http://localhost/api/v1/catalog?${query}`);
-    expect(parsePublicCatalogListParams(url)).toMatchObject(expected);
-  });
+  ]) {
+    it(`falls back or clamps for ${query}`, () => {
+      const url = new URL(`http://localhost/api/v1/catalog?${query}`);
+      expect(parsePublicCatalogListParams(url)).toMatchObject(expected);
+    });
+  }
 });
 
 describe('parsePublicCatalogDetailParams', () => {

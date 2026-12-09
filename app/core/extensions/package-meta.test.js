@@ -1,5 +1,7 @@
 // app/core/extensions/package-meta.test.js
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
 
 import {
   assertSlugMatchesFolder,
@@ -102,7 +104,7 @@ describe('mergeExtensionPackage', () => {
     });
     expect(merged.id).toBe('@acme/demo-plugin');
     expect(merged.title).toBe('Demo Plugin');
-    expect(merged.hooks['order.created']).toBeTypeOf('function');
+    expect(typeof merged.hooks['order.created']).toBe('function');
   });
 });
 

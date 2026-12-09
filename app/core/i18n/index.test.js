@@ -1,5 +1,7 @@
 // app/core/i18n/index.test.js
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
 
 import { negotiateAcceptLanguage, translate } from '#/core/i18n/index.js';
 
@@ -88,26 +90,30 @@ describe('translate', () => {
 describe('negotiateAcceptLanguage', () => {
   const supported = ['en', 'de', 'fr', 'pt-BR'];
 
-  it.each([
+  for (const [header, expected] of [
     ['de-CH,de;q=0.9', 'de'],
     ['es-ES,es;q=0.9,fr;q=0.8', 'fr'],
     ['en;q=0.1, fr;q=0.7, de;q=0.7', 'fr'],
     ['pt-br', 'pt-BR'],
     ['pt_BR', 'pt-BR'],
     ['FR-ca', 'fr'],
-  ])('%s → %s', (header, expected) => {
-    expect(negotiateAcceptLanguage(header, supported)).toBe(expected);
-  });
+  ]) {
+    it(`${header} → ${expected}`, () => {
+      expect(negotiateAcceptLanguage(header, supported)).toBe(expected);
+    });
+  }
 
-  it.each([
+  for (const [header] of [
     ['', 'empty header'],
     ['*', 'wildcard only'],
     ['es, ja;q=0.5', 'no supported range'],
     ['de;q=0, es', 'q=0 excludes a range'],
     ['de;q=abc', 'malformed q-value'],
-  ])('returns null for %j (%s)', (header) => {
-    expect(negotiateAcceptLanguage(header, supported)).toBeNull();
-  });
+  ]) {
+    it(`returns null for ${JSON.stringify(header)} (%s)`, () => {
+      expect(negotiateAcceptLanguage(header, supported)).toBeNull();
+    });
+  }
 
   it('returns null without supported locales', () => {
     expect(negotiateAcceptLanguage('de', [])).toBeNull();

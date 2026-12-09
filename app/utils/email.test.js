@@ -1,20 +1,24 @@
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
 
 import { isValidEmail, normalizeEmail } from '#/utils/email.js';
 
 describe('normalizeEmail', () => {
-  it.each([
+  for (const [input, expected] of [
     [' Shop@Example.COM ', 'shop@example.com'],
     [null, ''],
     [undefined, ''],
     [42, '42'],
-  ])('normalizes %j to %j', (input, expected) => {
-    expect(normalizeEmail(input)).toBe(expected);
-  });
+  ]) {
+    it(`normalizes ${JSON.stringify(input)} to ${JSON.stringify(expected)}`, () => {
+      expect(normalizeEmail(input)).toBe(expected);
+    });
+  }
 });
 
 describe('isValidEmail', () => {
-  it.each([
+  for (const [input, expected] of [
     ['a@example.com', true],
     [' A@Example.com ', true],
     ['', false],
@@ -22,7 +26,9 @@ describe('isValidEmail', () => {
     ['a b@example.com', false],
     ['not-an-email', false],
     [null, false],
-  ])('%j → %j', (input, expected) => {
-    expect(isValidEmail(input)).toBe(expected);
-  });
+  ]) {
+    it(`${JSON.stringify(input)} → ${JSON.stringify(expected)}`, () => {
+      expect(isValidEmail(input)).toBe(expected);
+    });
+  }
 });
