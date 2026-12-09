@@ -1,4 +1,4 @@
-// Covers provider detection used by createPrismaClient and CLI seed bootstrap.
+// Covers provider detection used by createDb, drizzle.config.js and the CLI.
 import { afterEach, describe, it } from 'node:test';
 
 import { expect } from 'remix/assert';
@@ -17,7 +17,7 @@ describe('getDatabaseProvider', () => {
   });
 
   it('defaults to sqlite for file URLs', () => {
-    process.env.DATABASE_URL = 'file:./prisma/dev.db';
+    process.env.DATABASE_URL = 'file:./db/dev.db';
     delete process.env.DATABASE_PROVIDER;
     expect(getDatabaseProvider()).toBe('sqlite');
     expect(isPostgres()).toBe(false);
@@ -37,7 +37,7 @@ describe('getDatabaseProvider', () => {
   });
 
   it('honors DATABASE_PROVIDER override', () => {
-    process.env.DATABASE_URL = 'file:./prisma/dev.db';
+    process.env.DATABASE_URL = 'file:./db/dev.db';
     process.env.DATABASE_PROVIDER = 'postgresql';
     expect(getDatabaseProvider()).toBe('postgresql');
   });

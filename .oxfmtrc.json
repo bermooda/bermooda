@@ -75,6 +75,7 @@
     ".siblings/**",
     "build/**",
     "app/generated/prisma/**",
+    "db/migrations/**",
     "CHANGELOG.md"
   ]
 }

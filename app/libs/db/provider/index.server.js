@@ -1,4 +1,4 @@
-// app/libs/prisma/provider/index.server.js
+// app/libs/db/provider/index.server.js
 // Detect the active database provider from environment configuration.
 
 /**
@@ -28,7 +28,7 @@ export function isPostgres() {
   return getDatabaseProvider() === 'postgresql';
 }
 
-/** Provider string for Better Auth prisma adapter. */
+/** Provider string for Better Auth's Drizzle adapter. */
 export function getBetterAuthProvider() {
-  return isPostgres() ? 'postgresql' : 'sqlite';
+  return isPostgres() ? 'pg' : 'sqlite';
 }
