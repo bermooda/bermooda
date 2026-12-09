@@ -1,6 +1,12 @@
 // Admin catalog loaders and mutations for HTML admin routes.
 
-import prisma from '#/libs/prisma.server.js';
+import { and, eq } from 'drizzle-orm';
+
+import { countWhere } from '#/libs/db/count/index.server.js';
+import { oneRow, recordNotFound } from '#/libs/db/errors/index.server.js';
+import { containsFilter, whereOf } from '#/libs/db/filters/index.server.js';
+import db from '#/libs/db/index.server.js';
+import { Category, Slug, Translation } from '#/libs/db/schema/index.server.js';
 import { setSlug } from '#/core/catalog/index.server.js';
 import {
   loadCategoryTitleMap,
@@ -25,12 +31,12 @@ export async function loadProductsAdminIndexData({
   let productIds = null;
 
   if (search) {
-    const slugRows = await prisma.slug.findMany({
+    const slugRows = await db.query.slug.findMany({
       where: {
         entityType: 'product',
-        slug: { contains: search },
+        slug: containsFilter(search),
       },
-      select: { entityId: true },
+      columns: { entityId: true },
     });
     productIds = slugRows.map((row) => row.entityId);
   }
@@ -38,22 +44,21 @@ export async function loadProductsAdminIndexData({
   const whereClause = productIds !== null ? { id: { in: productIds } } : {};
 
   const [total, publishedCount, draftCount, products] = await Promise.all([
-    prisma.product.count({ where: whereClause }),
-    prisma.product.count({
-      where: { ...whereClause, publishedAt: { not: null } },
+    countWhere('product', whereClause),
+    countWhere('product', {
+      ...whereClause,
+      publishedAt: { isNotNull: true },
     }),
-    prisma.product.count({
-      where: { ...whereClause, publishedAt: null },
-    }),
-    prisma.product.findMany({
+    countWhere('product', { ...whereClause, publishedAt: { isNull: true } }),
+    db.query.product.findMany({
       where: whereClause,
-      orderBy: [{ position: 'asc' }, { createdAt: 'desc' }],
-      skip: (page - 1) * limit,
-      take: limit,
-      include: {
-        variants: { select: { id: true } },
+      orderBy: { position: 'asc', createdAt: 'desc' },
+      offset: (page - 1) * limit,
+      limit,
+      with: {
+        variants: { columns: { id: true } },
         categories: {
-          include: {
+          with: {
             category: true,
           },
         },
@@ -72,7 +77,7 @@ export async function loadProductsAdminIndexData({
     loadCategoryTitleMap(categoryIds, DEFAULT_LIST_LOCALE),
     loadProductTitleMap(productIdList, DEFAULT_LIST_LOCALE),
     productIdList.length > 0
-      ? prisma.slug.findMany({
+      ? db.query.slug.findMany({
           where: {
             entityType: 'product',
             entityId: { in: productIdList },
@@ -120,35 +125,36 @@ export async function loadProductsAdminIndexData({
  * @param {string} id
  */
 export async function loadAdminProductEditorData(id) {
-  const product = await prisma.product.findUniqueOrThrow({
+  const product = await db.query.product.findFirst({
     where: { id },
-    include: {
+    with: {
       variants: {
         orderBy: { position: 'asc' },
-        include: { prices: true },
+        with: { prices: true },
       },
       options: {
         orderBy: { position: 'asc' },
-        include: {
+        with: {
           values: { orderBy: { position: 'asc' } },
         },
       },
       categories: {
         orderBy: { position: 'asc' },
-        select: { categoryId: true },
+        columns: { categoryId: true },
       },
       media: {
         orderBy: { position: 'asc' },
-        include: { media: true },
+        with: { media: true },
       },
     },
   });
+  if (!product) throw recordNotFound('Product not found');
 
   const [translations, slugRows] = await Promise.all([
-    prisma.translation.findMany({
+    db.query.translation.findMany({
       where: { entityType: 'product', entityId: id },
     }),
-    prisma.slug.findMany({
+    db.query.slug.findMany({
       where: { entityType: 'product', entityId: id },
     }),
   ]);
@@ -221,7 +227,7 @@ async function loadCategoryAdminLocales() {
 }
 
 async function loadCategoryAdminRecords() {
-  const categories = await prisma.category.findMany({
+  const categories = await db.query.category.findMany({
     orderBy: { position: 'asc' },
   });
 
@@ -229,10 +235,10 @@ async function loadCategoryAdminRecords() {
   const [translations, slugRows] =
     categoryIds.length > 0
       ? await Promise.all([
-          prisma.translation.findMany({
+          db.query.translation.findMany({
             where: { entityType: 'category', entityId: { in: categoryIds } },
           }),
-          prisma.slug.findMany({
+          db.query.slug.findMany({
             where: { entityType: 'category', entityId: { in: categoryIds } },
           }),
         ])
@@ -379,15 +385,16 @@ export function parseCategoryCreateInput(formData) {
  * @param {{ title: string, slugValue: string, parentId: string|null }} input
  */
 export async function createCategoryFromAdminInput(input) {
-  const lastSibling = await prisma.category.findFirst({
-    where: { parentId: input.parentId },
+  const lastSibling = await db.query.category.findFirst({
+    where: whereOf({ parentId: input.parentId ?? null }),
     orderBy: { position: 'desc' },
   });
   const position = (lastSibling?.position ?? -1) + 1;
 
-  const category = await prisma.category.create({
-    data: { parentId: input.parentId, position },
-  });
+  const [category] = await db
+    .insert(Category)
+    .values({ parentId: input.parentId, position })
+    .returning();
 
   await setTranslation(
     'category',
@@ -454,7 +461,7 @@ export async function saveCategoryAdminForm(id, formData) {
  */
 export async function deleteCategoryRecursive(id) {
   async function deleteNode(categoryId) {
-    const children = await prisma.category.findMany({
+    const children = await db.query.category.findMany({
       where: { parentId: categoryId },
     });
 
@@ -462,13 +469,26 @@ export async function deleteCategoryRecursive(id) {
       await deleteNode(child.id);
     }
 
-    await prisma.translation.deleteMany({
-      where: { entityType: 'category', entityId: categoryId },
-    });
-    await prisma.slug.deleteMany({
-      where: { entityType: 'category', entityId: categoryId },
-    });
-    await prisma.category.delete({ where: { id: categoryId } });
+    await db
+      .delete(Translation)
+      .where(
+        and(
+          eq(Translation.entityType, 'category'),
+          eq(Translation.entityId, categoryId)
+        )
+      );
+    await db
+      .delete(Slug)
+      .where(
+        and(eq(Slug.entityType, 'category'), eq(Slug.entityId, categoryId))
+      );
+    oneRow(
+      await db
+        .delete(Category)
+        .where(eq(Category.id, categoryId))
+        .returning({ id: Category.id }),
+      'Category not found'
+    );
   }
 
   await deleteNode(id);
@@ -483,8 +503,8 @@ export async function deleteCategoryRecursive(id) {
 export async function setCategorySiblingOrder(parentId, orderedIds) {
   if (!orderedIds.length) return;
 
-  const siblings = await prisma.category.findMany({
-    where: { parentId: parentId ?? null },
+  const siblings = await db.query.category.findMany({
+    where: whereOf({ parentId: parentId ?? null }),
     orderBy: { position: 'asc' },
   });
 
@@ -500,14 +520,11 @@ export async function setCategorySiblingOrder(parentId, orderedIds) {
     });
   }
 
-  await prisma.$transaction(
-    orderedIds.map((id, position) =>
-      prisma.category.update({
-        where: { id },
-        data: { position },
-      })
-    )
-  );
+  await db.transaction(async (tx) => {
+    for (const [position, id] of orderedIds.entries()) {
+      await tx.update(Category).set({ position }).where(eq(Category.id, id));
+    }
+  });
 }
 
 /**
@@ -518,15 +535,15 @@ export async function setCategorySiblingOrder(parentId, orderedIds) {
  * @returns {{ moved: boolean }}
  */
 export async function reorderCategory(id, intent) {
-  const current = await prisma.category.findUnique({ where: { id } });
+  const current = await db.query.category.findFirst({ where: { id } });
   if (!current) {
     throw Object.assign(new Error('Category not found.'), {
       code: 'NOT_FOUND',
     });
   }
 
-  const siblings = await prisma.category.findMany({
-    where: { parentId: current.parentId ?? null },
+  const siblings = await db.query.category.findMany({
+    where: whereOf({ parentId: current.parentId ?? null }),
     orderBy: { position: 'asc' },
   });
 
@@ -539,16 +556,16 @@ export async function reorderCategory(id, intent) {
 
   const sibling = siblings[swapIdx];
 
-  await prisma.$transaction([
-    prisma.category.update({
-      where: { id: current.id },
-      data: { position: sibling.position },
-    }),
-    prisma.category.update({
-      where: { id: sibling.id },
-      data: { position: current.position },
-    }),
-  ]);
+  await db.transaction(async (tx) => {
+    await tx
+      .update(Category)
+      .set({ position: sibling.position })
+      .where(eq(Category.id, current.id));
+    await tx
+      .update(Category)
+      .set({ position: current.position })
+      .where(eq(Category.id, sibling.id));
+  });
 
   return { moved: true };
 }

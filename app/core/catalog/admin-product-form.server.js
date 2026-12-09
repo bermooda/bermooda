@@ -1,7 +1,20 @@
 // app/core/catalog/admin-product-form.server.js
 // Shared admin product form persistence for create and edit routes.
 
-import prisma from '#/libs/prisma.server.js';
+import { and, eq, notInArray } from 'drizzle-orm';
+
+import db from '#/libs/db/index.server.js';
+import {
+  Product,
+  ProductCategory,
+  ProductOption,
+  ProductOptionValue,
+  ProductVariant,
+  Slug,
+  Translation,
+  VariantPrice,
+} from '#/libs/db/schema/index.server.js';
+import { updateById } from '#/libs/db/update/index.server.js';
 import {
   publishProduct,
   unpublishProduct,
@@ -23,7 +36,7 @@ export async function loadAdminProductEditorContext() {
   const [localesRaw, currenciesRaw, allCategories] = await Promise.all([
     get('locales'),
     get('currencies'),
-    prisma.category.findMany({ orderBy: { position: 'asc' } }),
+    db.query.category.findMany({ orderBy: { position: 'asc' } }),
   ]);
 
   const locales = Array.isArray(localesRaw) ? localesRaw : ['en'];
@@ -32,7 +45,7 @@ export async function loadAdminProductEditorContext() {
   const catIds = allCategories.map((c) => c.id);
   const catTranslations =
     catIds.length > 0
-      ? await prisma.translation.findMany({
+      ? await db.query.translation.findMany({
           where: {
             entityType: 'category',
             entityId: { in: catIds },
@@ -140,45 +153,41 @@ export async function persistAdminProduct(productId, formData, options = {}) {
     const fields = ['title', 'description', 'seoTitle', 'seoDescription'];
     for (const field of fields) {
       const value = data.get(`translation[${locale}][${field}]`) ?? '';
-      await prisma.translation.upsert({
-        where: {
-          entityType_entityId_locale_field: {
-            entityType: 'product',
-            entityId: productId,
-            locale,
-            field,
-          },
-        },
-        update: { value },
-        create: {
+      await db
+        .insert(Translation)
+        .values({
           entityType: 'product',
           entityId: productId,
           locale,
           field,
           value,
-        },
-      });
+        })
+        .onConflictDoUpdate({
+          target: [
+            Translation.entityType,
+            Translation.entityId,
+            Translation.locale,
+            Translation.field,
+          ],
+          set: { value },
+        });
     }
 
     const slugValue = data.get(`slug[${locale}]`)?.toString().trim();
     if (slugValue) {
       try {
-        await prisma.slug.upsert({
-          where: {
-            entityType_entityId_locale: {
-              entityType: 'product',
-              entityId: productId,
-              locale,
-            },
-          },
-          update: { slug: slugValue },
-          create: {
+        await db
+          .insert(Slug)
+          .values({
             entityType: 'product',
             entityId: productId,
             locale,
             slug: slugValue,
-          },
-        });
+          })
+          .onConflictDoUpdate({
+            target: [Slug.entityType, Slug.entityId, Slug.locale],
+            set: { slug: slugValue },
+          });
       } catch {
         // Slug collision — skip silently (unique constraint)
       }
@@ -186,23 +195,22 @@ export async function persistAdminProduct(productId, formData, options = {}) {
   }
 
   const selectedCatIds = data.getAll('categoryIds[]');
-  await prisma.productCategory.deleteMany({
-    where: {
-      productId,
-      categoryId: { notIn: selectedCatIds },
-    },
-  });
+  await db
+    .delete(ProductCategory)
+    .where(
+      and(
+        eq(ProductCategory.productId, productId),
+        notInArray(ProductCategory.categoryId, selectedCatIds)
+      )
+    );
   for (let i = 0; i < selectedCatIds.length; i++) {
-    await prisma.productCategory.upsert({
-      where: {
-        productId_categoryId: {
-          productId,
-          categoryId: selectedCatIds[i],
-        },
-      },
-      update: { position: i },
-      create: { productId, categoryId: selectedCatIds[i], position: i },
-    });
+    await db
+      .insert(ProductCategory)
+      .values({ productId, categoryId: selectedCatIds[i], position: i })
+      .onConflictDoUpdate({
+        target: [ProductCategory.productId, ProductCategory.categoryId],
+        set: { position: i },
+      });
   }
 
   const submittedOptionKeys = [...data.keys()].filter((k) =>
@@ -251,27 +259,27 @@ export async function persistAdminProduct(productId, formData, options = {}) {
   const persistedOptionIds = submittedOptionIds.filter(
     (x) => !x.startsWith('new-')
   );
-  await prisma.productOption.deleteMany({
-    where: {
-      productId,
-      id: { notIn: persistedOptionIds },
-    },
-  });
+  await db
+    .delete(ProductOption)
+    .where(
+      and(
+        eq(ProductOption.productId, productId),
+        notInArray(ProductOption.id, persistedOptionIds)
+      )
+    );
 
   for (const [optId, optData] of Object.entries(optionDataMap)) {
     const name = optData.name ?? '';
     let dbOptionId;
 
     if (optId.startsWith('new-')) {
-      const created = await prisma.productOption.create({
-        data: { productId, name, position: 0 },
-      });
+      const [created] = await db
+        .insert(ProductOption)
+        .values({ productId, name, position: 0 })
+        .returning();
       dbOptionId = created.id;
     } else {
-      await prisma.productOption.update({
-        where: { id: optId },
-        data: { name },
-      });
+      await updateById(ProductOption, optId, { name });
       dbOptionId = optId;
     }
 
@@ -279,12 +287,14 @@ export async function persistAdminProduct(productId, formData, options = {}) {
       .map((v) => v?.id)
       .filter((v) => v && !v.startsWith('new-'));
 
-    await prisma.productOptionValue.deleteMany({
-      where: {
-        optionId: dbOptionId,
-        id: { notIn: submittedValueIds },
-      },
-    });
+    await db
+      .delete(ProductOptionValue)
+      .where(
+        and(
+          eq(ProductOptionValue.optionId, dbOptionId),
+          notInArray(ProductOptionValue.id, submittedValueIds)
+        )
+      );
 
     for (let vi = 0; vi < (optData.values ?? []).length; vi++) {
       const valData = optData.values[vi];
@@ -292,13 +302,13 @@ export async function persistAdminProduct(productId, formData, options = {}) {
       const valId = valData.id;
 
       if (!valId || valId.startsWith('new-')) {
-        await prisma.productOptionValue.create({
-          data: { optionId: dbOptionId, value: valData.value, position: vi },
-        });
+        await db
+          .insert(ProductOptionValue)
+          .values({ optionId: dbOptionId, value: valData.value, position: vi });
       } else {
-        await prisma.productOptionValue.update({
-          where: { id: valId },
-          data: { value: valData.value, position: vi },
+        await updateById(ProductOptionValue, valId, {
+          value: valData.value,
+          position: vi,
         });
       }
     }
@@ -320,29 +330,24 @@ export async function persistAdminProduct(productId, formData, options = {}) {
     const sku = varData.sku ?? null;
     const inventoryCount = parseInt(varData.inventoryCount ?? '0', 10);
 
-    await prisma.productVariant.update({
-      where: { id: varId },
-      data: { sku: sku || null },
-    });
+    await updateById(ProductVariant, varId, { sku: sku || null });
 
     await setDefaultLocationQuantity(varId, inventoryCount);
 
     for (const [currency, priceData] of Object.entries(
       priceDataMap[varId] ?? {}
     )) {
-      await prisma.variantPrice.upsert({
-        where: { variantId_currency: { variantId: varId, currency } },
-        update: {
-          priceCents: priceData.priceCents ?? 0,
-          comparePriceCents: priceData.comparePriceCents ?? null,
-        },
-        create: {
-          variantId: varId,
-          currency,
-          priceCents: priceData.priceCents ?? 0,
-          comparePriceCents: priceData.comparePriceCents ?? null,
-        },
-      });
+      const price = {
+        priceCents: priceData.priceCents ?? 0,
+        comparePriceCents: priceData.comparePriceCents ?? null,
+      };
+      await db
+        .insert(VariantPrice)
+        .values({ variantId: varId, currency, ...price })
+        .onConflictDoUpdate({
+          target: [VariantPrice.variantId, VariantPrice.currency],
+          set: price,
+        });
     }
   }
 }
@@ -368,7 +373,7 @@ export async function validatePrimarySlug(formData, primaryLocale) {
     };
   }
 
-  const existing = await prisma.slug.findUnique({ where: { slug } });
+  const existing = await db.query.slug.findFirst({ where: { slug } });
   if (existing) {
     return { error: `Slug "${slug}" is already taken.` };
   }
@@ -382,19 +387,18 @@ export async function validatePrimarySlug(formData, primaryLocale) {
  * @returns {Promise<{ id: string, defaultVariantId: string }>}
  */
 export async function createBlankProduct() {
-  const product = await prisma.product.create({
-    data: {
-      variants: {
-        create: [{ inventoryCount: 0, inventoryTracked: true, position: 0 }],
-      },
-    },
-    include: {
-      variants: { orderBy: { position: 'asc' }, take: 1 },
-    },
-  });
+  return db.transaction(async (tx) => {
+    const [product] = await tx.insert(Product).values({}).returning();
+    const [variant] = await tx
+      .insert(ProductVariant)
+      .values({
+        productId: product.id,
+        inventoryCount: 0,
+        inventoryTracked: true,
+        position: 0,
+      })
+      .returning();
 
-  return {
-    id: product.id,
-    defaultVariantId: product.variants[0].id,
-  };
+    return { id: product.id, defaultVariantId: variant.id };
+  });
 }

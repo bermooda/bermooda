@@ -9,7 +9,7 @@
  * A contract is, per request: status, media type, redirect target, `Allow`,
  * the names of cookies set, and the JSON *shape* (keys and value types, not
  * values). Shapes depend on seeded data, so record and verify against a
- * freshly seeded database (`npm run prisma:reset` + `npm run seed`).
+ * freshly seeded database (a new `DATABASE_URL`, `npm run db:migrate` and `npm run seed`).
  *
  * Usage (server running, e.g. `npm run build && npm start`):
  *   node scripts/http-contract.mjs record [--base http://localhost:3000]
@@ -267,7 +267,7 @@ export async function provisionApiKey() {
   const db = await openLocalSqlite(ROOT);
   const key = `berm_${randomBytes(32).toString('hex')}`;
   const id = `httpcontract${randomBytes(8).toString('hex')}`;
-  const now = new Date().toISOString().replace('Z', '+00:00'); // Prisma's SQLite DateTime text format
+  const now = new Date().toISOString().replace('Z', '+00:00'); // the DATETIME text the SQLite schema stores
   db.prepare(
     'INSERT INTO ApiKey (id, label, keyHash, scopes, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?)'
   ).run(

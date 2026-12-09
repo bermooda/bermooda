@@ -1,13 +1,13 @@
 // Canonical slug lookup and localized entity hydration.
 
-import prisma from '#/libs/prisma.server.js';
+import db from '#/libs/db/index.server.js';
 import {
   getTranslations,
   withTranslations,
 } from '#/core/catalog/translations.server.js';
 
 export async function fetchCanonicalSlug(entityType, entityId, locale) {
-  const slugRow = await prisma.slug.findFirst({
+  const slugRow = await db.query.slug.findFirst({
     where: { entityType, entityId, locale, canonical: true },
   });
   return slugRow?.slug ?? null;

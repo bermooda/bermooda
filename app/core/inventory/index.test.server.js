@@ -1,126 +1,154 @@
 // app/core/inventory/index.test.server.js
+// Stock movements across locations, against the test database.
 
 import { beforeEach, describe, it } from 'node:test';
 
 import { expect } from 'remix/assert';
 
-import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+import { InventoryLevel, Location } from '#/libs/db/schema/index.server.js';
 
-await mockModule('#/libs/prisma.server.js', {
-  default: {
-    $transaction: fn(),
-  },
-});
+import { db, resetDatabase } from '#/test/helpers/db.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+import { insertRow, insertVariant } from '#/test/helpers/rows.js';
 
 await mockModule('#/core/events/job.server.js', {
   queueEmit: fn(),
 });
 
-await mockModule('#/core/inventory/locations/index.server.js', {
-  getTotalAvailableQuantity: fn(),
-  decrementLocationLevels: fn(),
-  incrementLocationLevels: fn(),
-});
-
-await mockModule('#/core/inventory/tracking/index.server.js', {
-  filterTrackedInventoryItems: fn(),
-});
-
-const { default: prisma } = await import('#/libs/prisma.server.js');
 const { queueEmit } = await import('#/core/events/job.server.js');
 const { decrementInventory, incrementInventory } =
   await import('#/core/inventory/index.server.js');
-const {
-  decrementLocationLevels,
-  getTotalAvailableQuantity,
-  incrementLocationLevels,
-} = await import('#/core/inventory/locations/index.server.js');
-const { filterTrackedInventoryItems } =
-  await import('#/core/inventory/tracking/index.server.js');
 
-const txClient = {};
-
-beforeEach(() => {
+beforeEach(async () => {
+  await resetDatabase();
   clearAllMocks();
-  prisma.$transaction.mockImplementation((fn) => fn(txClient));
 });
 
+/** @param {string} variantId */
+async function levelsOf(variantId) {
+  const levels = await db.query.inventoryLevel.findMany({
+    where: { variantId },
+    with: { location: true },
+  });
+  return Object.fromEntries(
+    levels.map((level) => [level.location.code, level.quantity])
+  );
+}
+
+/** @param {string} variantId */
+async function inventoryCount(variantId) {
+  const variant = await db.query.productVariant.findFirst({
+    where: { id: variantId },
+  });
+  return variant?.inventoryCount;
+}
+
 describe('decrementInventory', () => {
-  it('skips when no tracked variants are returned', async () => {
-    filterTrackedInventoryItems.mockResolvedValue([]);
+  it('skips untracked variants', async () => {
+    const variant = await insertVariant({
+      inventoryTracked: false,
+      inventoryCount: 1,
+    });
 
-    await decrementInventory(
-      [{ variantId: 'v-untracked', quantity: 5 }],
-      txClient
-    );
+    await decrementInventory([{ variantId: variant.id, quantity: 5 }]);
 
-    expect(decrementLocationLevels).not.toHaveBeenCalled();
+    expect(await inventoryCount(variant.id)).toBe(1);
+    expect(await db.query.inventoryLevel.findMany()).toEqual([]);
   });
 
-  it('throws INSUFFICIENT_INVENTORY with details when stock is insufficient', async () => {
-    filterTrackedInventoryItems.mockResolvedValue([
-      { variantId: 'v-low', quantity: 5 },
-    ]);
-    getTotalAvailableQuantity.mockResolvedValue(2);
+  it('throws INSUFFICIENT_INVENTORY with details and changes nothing', async () => {
+    const low = await insertVariant({ inventoryCount: 2 });
+    const ok = await insertVariant({ inventoryCount: 9 });
 
-    let caughtErr;
+    let caught;
     try {
-      await decrementInventory([{ variantId: 'v-low', quantity: 5 }], txClient);
+      await decrementInventory([
+        { variantId: ok.id, quantity: 1 },
+        { variantId: low.id, quantity: 5 },
+      ]);
     } catch (err) {
-      caughtErr = err;
+      caught = err;
     }
 
-    expect(caughtErr.message).toBe('INSUFFICIENT_INVENTORY');
-    expect(caughtErr.details).toEqual([
-      { variantId: 'v-low', requested: 5, available: 2 },
+    expect(caught?.message).toBe('INSUFFICIENT_INVENTORY');
+    expect(caught?.details).toEqual([
+      { variantId: low.id, requested: 5, available: 2 },
     ]);
+    expect(await inventoryCount(ok.id)).toBe(9);
   });
 
-  it('decrements tracked variants when stock is sufficient', async () => {
-    filterTrackedInventoryItems.mockResolvedValue([
-      { variantId: 'v-ok', quantity: 3 },
-    ]);
-    getTotalAvailableQuantity.mockResolvedValue(10);
+  it('takes stock from the default location first, then the fullest', async () => {
+    const variant = await insertVariant({ inventoryCount: 4 });
+    const annex = await insertRow(Location, { name: 'Annex', code: 'a' });
+    const depot = await insertRow(Location, { name: 'Depot', code: 'd' });
+    // The default location (created on demand) holds the legacy count.
+    await decrementInventory([{ variantId: variant.id, quantity: 1 }]);
+    for (const [location, quantity] of [
+      [annex, 2],
+      [depot, 6],
+    ]) {
+      await insertRow(InventoryLevel, {
+        variantId: variant.id,
+        locationId: location.id,
+        quantity,
+      });
+    }
 
-    await decrementInventory([{ variantId: 'v-ok', quantity: 3 }], txClient);
+    await decrementInventory([{ variantId: variant.id, quantity: 7 }]);
 
-    expect(decrementLocationLevels).toHaveBeenCalledWith(txClient, 'v-ok', 3);
+    expect(await levelsOf(variant.id)).toEqual({ default: 0, d: 2, a: 2 });
+    expect(await inventoryCount(variant.id)).toBe(4);
+  });
+
+  it('runs inside a given transaction', async () => {
+    const variant = await insertVariant({ inventoryCount: 3 });
+
+    await expect(
+      db.transaction(async (tx) => {
+        await decrementInventory([{ variantId: variant.id, quantity: 2 }], tx);
+        expect(
+          (
+            await tx.query.productVariant.findFirst({
+              where: { id: variant.id },
+            })
+          )?.inventoryCount
+        ).toBe(1);
+        throw new Error('roll back');
+      })
+    ).rejects.toThrow('roll back');
+
+    expect(await inventoryCount(variant.id)).toBe(3);
   });
 });
 
 describe('incrementInventory', () => {
-  it('increments tracked variants and emits restock event', async () => {
-    filterTrackedInventoryItems.mockResolvedValue([
-      { variantId: 'v-tracked', quantity: 4 },
-    ]);
-    incrementLocationLevels.mockResolvedValue({
-      previousTotal: 0,
-      newTotal: 4,
-    });
+  it('restocks the default location and emits inventory.restocked', async () => {
+    const variant = await insertVariant({ inventoryCount: 0 });
 
-    await incrementInventory(
-      [{ variantId: 'v-tracked', quantity: 4 }],
-      txClient
-    );
+    await incrementInventory([{ variantId: variant.id, quantity: 4 }]);
 
-    expect(incrementLocationLevels).toHaveBeenCalledWith(
-      txClient,
-      'v-tracked',
-      4
-    );
+    expect(await levelsOf(variant.id)).toEqual({ default: 4 });
+    expect(await inventoryCount(variant.id)).toBe(4);
     expect(queueEmit).toHaveBeenCalledWith('inventory.restocked', {
-      variantId: 'v-tracked',
+      variantId: variant.id,
     });
   });
 
-  it('skips untracked variants during increment', async () => {
-    filterTrackedInventoryItems.mockResolvedValue([]);
+  it('does not emit when the variant was already in stock', async () => {
+    const variant = await insertVariant({ inventoryCount: 2 });
 
-    await incrementInventory(
-      [{ variantId: 'v-untracked', quantity: 10 }],
-      txClient
-    );
+    await incrementInventory([{ variantId: variant.id, quantity: 1 }]);
 
-    expect(incrementLocationLevels).not.toHaveBeenCalled();
+    expect(await inventoryCount(variant.id)).toBe(3);
+    expect(queueEmit).not.toHaveBeenCalled();
+  });
+
+  it('skips untracked variants', async () => {
+    const variant = await insertVariant({ inventoryTracked: false });
+
+    await incrementInventory([{ variantId: variant.id, quantity: 10 }]);
+
+    expect(await db.query.inventoryLevel.findMany()).toEqual([]);
+    expect(await db.query.location.findMany()).toEqual([]);
   });
 });

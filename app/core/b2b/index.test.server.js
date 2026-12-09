@@ -2,44 +2,8 @@ import { beforeEach, describe, it } from 'node:test';
 
 import { expect } from 'remix/assert';
 
-import { expectCalledWith, match } from '#/test/helpers/expect.js';
-import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
-
-const prismaMock = {
-  company: {
-    findMany: fn(),
-    findUnique: fn(),
-    create: fn(),
-    count: fn(),
-  },
-  companyMember: {
-    create: fn(),
-    findUnique: fn(),
-  },
-  customer: {
-    findUnique: fn(),
-    findMany: fn(),
-  },
-  productVariant: {
-    findUnique: fn(),
-    findMany: fn(),
-  },
-  quote: {
-    findMany: fn(),
-    findUnique: fn(),
-    create: fn(),
-    update: fn(),
-    count: fn(),
-  },
-  quoteLine: {
-    create: fn(),
-  },
-  $transaction: fn(),
-};
-
-await mockModule('#/libs/prisma.server.js', {
-  default: prismaMock,
-});
+import { db, resetDatabase } from '#/test/helpers/db.js';
+import { insertCustomer, insertVariant } from '#/test/helpers/rows.js';
 
 const {
   addCompanyMember,
@@ -63,9 +27,7 @@ const {
 } = await import('#/core/b2b/index.server.js');
 
 describe('b2b core', () => {
-  beforeEach(() => {
-    clearAllMocks();
-  });
+  beforeEach(resetDatabase);
 
   it('parseCreateCompanyInput requires name', () => {
     expect(() => parseCreateCompanyInput({})).toThrow(
@@ -109,193 +71,155 @@ describe('b2b core', () => {
   });
 
   it('createCompany persists company data', async () => {
-    prismaMock.company.create.mockResolvedValue({
-      id: 'co_1',
-      name: 'Acme',
-      taxId: null,
-      netTermsDays: 30,
-      active: true,
-      createdAt: new Date('2026-01-01T00:00:00.000Z'),
-      updatedAt: new Date('2026-01-01T00:00:00.000Z'),
-    });
+    const company = await createCompany({ name: 'Acme', netTermsDays: 30 });
 
-    const company = await createCompany({
-      name: 'Acme',
-      netTermsDays: 30,
-    });
-
-    expect(company.name).toBe('Acme');
-    expectCalledWith(prismaMock.company.create, {
-      data: match.objectContaining({ name: 'Acme', netTermsDays: 30 }),
-    });
+    expect(company).toMatchObject({ name: 'Acme', netTermsDays: 30 });
+    expect(await db.query.company.findMany()).toHaveLength(1);
   });
 
-  it('listCompanies returns paginated payload', async () => {
-    prismaMock.company.findMany.mockResolvedValue([
-      {
-        id: 'co_1',
-        name: 'Acme',
-        taxId: null,
-        netTermsDays: 30,
-        active: true,
-        createdAt: new Date('2026-01-01T00:00:00.000Z'),
-        updatedAt: new Date('2026-01-01T00:00:00.000Z'),
-        _count: { members: 1, quotes: 0 },
-      },
-    ]);
-    prismaMock.company.count.mockResolvedValue(1);
+  it('listCompanies returns paginated payload with counts', async () => {
+    const acme = await createCompany({ name: 'Acme' });
+    await createCompany({ name: 'Beta' });
+    await addCompanyMember({
+      companyId: acme.id,
+      customerId: (await insertCustomer()).id,
+    });
 
     const result = await listCompanies(parseCompanyListParams({ page: '1' }));
+    const search = await listCompanies({ page: 1, limit: 10, q: 'bet' });
 
-    expect(result.companies).toHaveLength(1);
-    expect(result.total).toBe(1);
+    expect(result.total).toBe(2);
     expect(result.page).toBe(1);
+    expect(result.companies[0]).toMatchObject({
+      name: 'Acme',
+      memberCount: 1,
+      quoteCount: 0,
+    });
+    expect(search.companies.map((c) => c.name)).toEqual(['Beta']);
   });
 
   it('getCompany throws when missing', async () => {
-    prismaMock.company.findUnique.mockResolvedValue(null);
-
     await expect(getCompany('missing')).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
   });
 
-  it('addCompanyMember rejects duplicate members', async () => {
-    prismaMock.company.findUnique.mockResolvedValue({ id: 'co_1' });
-    prismaMock.customer.findUnique.mockResolvedValue({ id: 'cus_1' });
-    prismaMock.companyMember.findUnique.mockResolvedValue({ id: 'mem_1' });
+  it('addCompanyMember adds a customer once', async () => {
+    const company = await createCompany({ name: 'Acme' });
+    const customer = await insertCustomer({ email: 'buyer@example.com' });
 
     expect(() =>
       parseAddCompanyMemberInput({
-        companyId: 'co_1',
-        customerId: 'cus_1',
+        companyId: company.id,
+        customerId: customer.id,
       })
     ).not.toThrow();
+    const member = await addCompanyMember({
+      companyId: company.id,
+      customerId: customer.id,
+    });
 
+    expect(member.customer).toMatchObject({
+      id: customer.id,
+      email: 'buyer@example.com',
+    });
     await expect(
-      addCompanyMember({ companyId: 'co_1', customerId: 'cus_1' })
+      addCompanyMember({ companyId: company.id, customerId: customer.id })
     ).rejects.toMatchObject({ code: 'MEMBER_EXISTS' });
+    await expect(
+      addCompanyMember({ companyId: company.id, customerId: 'missing' })
+    ).rejects.toMatchObject({ code: 'CUSTOMER_NOT_FOUND' });
+    expect((await getCompany(company.id)).members).toHaveLength(1);
   });
 
   it('createQuote creates lines and totals', async () => {
-    prismaMock.company.findUnique.mockResolvedValue({ id: 'co_1' });
-    prismaMock.productVariant.findUnique.mockResolvedValue({
-      id: 'var_1',
-      sku: 'SKU-1',
-      product: { title: 'Widget' },
-    });
-    prismaMock.$transaction.mockImplementation(async (fn) => fn(prismaMock));
-    prismaMock.quote.create.mockResolvedValue({
-      id: 'quo_1',
-      quoteNumber: 'QUO-1',
-    });
-    prismaMock.quote.update.mockResolvedValue({
-      id: 'quo_1',
-      subtotalCents: 2000,
-      totalCents: 2000,
-    });
-    prismaMock.quote.findUnique.mockResolvedValue({
-      id: 'quo_1',
-      quoteNumber: 'QUO-1',
-      companyId: 'co_1',
-      customerId: null,
-      status: 'draft',
-      currency: 'USD',
-      subtotalCents: 2000,
-      totalCents: 2000,
-      notes: null,
-      orderId: null,
-      expiresAt: null,
-      createdAt: new Date('2026-01-01T00:00:00.000Z'),
-      updatedAt: new Date('2026-01-01T00:00:00.000Z'),
-      company: { id: 'co_1', name: 'Acme', netTermsDays: 30 },
-      customer: null,
-      lines: [],
-    });
+    const company = await createCompany({ name: 'Acme', netTermsDays: 30 });
+    const variant = await insertVariant({ sku: 'SKU-1' });
 
     const quote = await createQuote(
       parseCreateQuoteInput({
-        companyId: 'co_1',
-        lines: [{ variantId: 'var_1', quantity: 2, priceCents: 1000 }],
+        companyId: company.id,
+        lines: [{ variantId: variant.id, quantity: 2, priceCents: 1000 }],
       })
     );
 
-    expectCalledWith(prismaMock.quoteLine.create, {
-      data: match.objectContaining({
-        variantId: 'var_1',
-        quantity: 2,
-        priceCents: 1000,
-        titleSnapshot: 'Widget',
-      }),
+    expect(quote).toMatchObject({
+      status: 'draft',
+      subtotalCents: 2000,
+      totalCents: 2000,
+      company: { id: company.id, netTermsDays: 30 },
     });
-    expect(quote.totalCents).toBe(2000);
+    expect(quote.lines).toMatchObject([
+      { variantId: variant.id, quantity: 2, priceCents: 1000 },
+    ]);
+    const [line] = await db.query.quoteLine.findMany();
+    expect(line.titleSnapshot).toBe('SKU-1');
+    const detail = await getCompany(company.id);
+    expect(detail.quotes).toHaveLength(1);
+    expect(detail.quoteCount).toBe(1);
   });
 
-  it('listQuotes returns serialized quotes', async () => {
-    prismaMock.quote.findMany.mockResolvedValue([
-      {
-        id: 'quo_1',
-        quoteNumber: 'QUO-1',
-        companyId: 'co_1',
-        customerId: null,
-        status: 'draft',
-        currency: 'USD',
-        subtotalCents: 1000,
-        totalCents: 1000,
-        notes: null,
-        orderId: null,
-        expiresAt: null,
-        createdAt: new Date('2026-01-01T00:00:00.000Z'),
-        updatedAt: new Date('2026-01-01T00:00:00.000Z'),
-        company: { id: 'co_1', name: 'Acme' },
-        customer: null,
-        _count: { lines: 1 },
-      },
-    ]);
-    prismaMock.quote.count.mockResolvedValue(1);
+  it('createQuote rejects unknown companies, customers and variants', async () => {
+    const company = await createCompany({ name: 'Acme' });
+    const lines = [{ variantId: 'missing', quantity: 1, priceCents: 100 }];
+
+    await expect(
+      createQuote(parseCreateQuoteInput({ companyId: 'missing', lines }))
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(
+      createQuote(
+        parseCreateQuoteInput({
+          companyId: company.id,
+          customerId: 'missing',
+          lines,
+        })
+      )
+    ).rejects.toMatchObject({ code: 'CUSTOMER_NOT_FOUND' });
+    await expect(
+      createQuote(parseCreateQuoteInput({ companyId: company.id, lines }))
+    ).rejects.toMatchObject({ code: 'VARIANT_NOT_FOUND' });
+  });
+
+  it('listQuotes returns serialized quotes with line counts', async () => {
+    const company = await createCompany({ name: 'Acme' });
+    const variant = await insertVariant();
+    await createQuote(
+      parseCreateQuoteInput({
+        companyId: company.id,
+        lines: [{ variantId: variant.id, quantity: 1, priceCents: 1000 }],
+      })
+    );
 
     const result = await listQuotes();
 
-    expect(result.quotes[0].formattedTotal).toContain('10.00');
     expect(result.total).toBe(1);
+    expect(result.quotes[0].formattedTotal).toContain('10.00');
+    expect(result.quotes[0].lineCount).toBe(1);
+    expect(result.quotes[0].company).toMatchObject({ name: 'Acme' });
   });
 
   it('getQuote throws when missing', async () => {
-    prismaMock.quote.findUnique.mockResolvedValue(null);
-
     await expect(getQuote('missing')).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
   });
 
   it('sendQuote updates status to sent', async () => {
-    prismaMock.quote.findUnique.mockResolvedValue({ id: 'quo_1' });
-    prismaMock.quote.update.mockResolvedValue({
-      id: 'quo_1',
-      quoteNumber: 'QUO-1',
-      companyId: 'co_1',
-      customerId: null,
-      status: 'sent',
-      currency: 'USD',
-      subtotalCents: 1000,
-      totalCents: 1000,
-      notes: null,
-      orderId: null,
-      expiresAt: null,
-      createdAt: new Date('2026-01-01T00:00:00.000Z'),
-      updatedAt: new Date('2026-01-01T00:00:00.000Z'),
-      company: { id: 'co_1', name: 'Acme', netTermsDays: 30 },
-      customer: null,
-      lines: [],
-    });
+    const company = await createCompany({ name: 'Acme' });
+    const variant = await insertVariant();
+    const created = await createQuote(
+      parseCreateQuoteInput({
+        companyId: company.id,
+        lines: [{ variantId: variant.id, quantity: 1, priceCents: 1000 }],
+      })
+    );
 
-    const quote = await sendQuote('quo_1');
+    const quote = await sendQuote(created.id);
 
     expect(quote.status).toBe('sent');
-    expectCalledWith(prismaMock.quote.update, {
-      where: { id: 'quo_1' },
-      data: { status: 'sent' },
-      include: match.any(Object),
+    expect((await getQuote(created.id)).status).toBe('sent');
+    await expect(sendQuote('missing')).rejects.toMatchObject({
+      code: 'NOT_FOUND',
     });
   });
 

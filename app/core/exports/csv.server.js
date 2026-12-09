@@ -1,7 +1,7 @@
 // app/core/exports/csv.server.js
 // CSV helpers, validation/parse helpers, and serialize helpers for exports.
 
-import prisma from '#/libs/prisma.server.js';
+import db from '#/libs/db/index.server.js';
 
 export const EXPORT_TYPES = ['orders', 'products', 'customers', 'inventory'];
 export const EXPORT_SCHEDULES = ['daily', 'weekly', 'monthly'];
@@ -251,7 +251,7 @@ export function serializeScheduledExport(
  * @param {{ includeFileContent?: boolean }} [opts]
  */
 export async function getExportRun(runId, { includeFileContent = false } = {}) {
-  const run = await prisma.exportRun.findUnique({ where: { id: runId } });
+  const run = await db.query.exportRun.findFirst({ where: { id: runId } });
   if (!run) {
     throw Object.assign(new Error('Export run not found'), {
       code: 'NOT_FOUND',

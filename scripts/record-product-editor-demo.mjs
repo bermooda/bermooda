@@ -25,14 +25,14 @@ const outputDir = path.resolve(__dirname, '../artifacts/product-editor-demo');
 const artifactDir = '/opt/cursor/artifacts';
 
 function clearStaleVerifications() {
-  execSync(`sqlite3 prisma/dev.db "DELETE FROM Verification;"`, {
+  execSync(`sqlite3 db/dev.db "DELETE FROM Verification;"`, {
     cwd: path.resolve(__dirname, '..'),
   });
 }
 
 function fetchLatestOtp() {
   const row = execSync(
-    `sqlite3 prisma/dev.db "SELECT value FROM Verification WHERE identifier LIKE '2fa-otp-%' ORDER BY createdAt DESC LIMIT 1;"`,
+    `sqlite3 db/dev.db "SELECT value FROM Verification WHERE identifier LIKE '2fa-otp-%' ORDER BY createdAt DESC LIMIT 1;"`,
     { cwd: path.resolve(__dirname, '..'), encoding: 'utf8' }
   ).trim();
   return row.split(':')[0] ?? '';

@@ -2,9 +2,11 @@
 // First-admin onboarding workflow: availability check, input validation, creation.
 
 import bcrypt from 'bcryptjs';
+import { eq } from 'drizzle-orm';
 
 import { isValidEmail, normalizeEmail } from '#/utils/email.js';
-import prisma from '#/libs/prisma.server.js';
+import db from '#/libs/db/index.server.js';
+import { Account, Setting, User } from '#/libs/db/schema/index.server.js';
 import { SETTING_KEYS } from '#/core/settings/keys.js';
 
 export const ADMIN_ONBOARDING_MIN_PASSWORD_LENGTH = 12;
@@ -21,12 +23,12 @@ export const ADMIN_ONBOARDING_MIN_PASSWORD_LENGTH = 12;
  * @returns {Promise<boolean>}
  */
 export async function isOnboardingAvailable() {
-  const flag = await prisma.setting.findUnique({
+  const flag = await db.query.setting.findFirst({
     where: { key: SETTING_KEYS.ADMIN_SETUP_COMPLETE },
   });
-  if (flag !== null) return false;
+  if (flag) return false;
 
-  const adminCount = await prisma.user.count({ where: { role: 'admin' } });
+  const adminCount = await db.$count(User, eq(User.role, 'admin'));
   return adminCount === 0;
 }
 
@@ -184,32 +186,29 @@ export async function createFirstAdmin({
   const normalizedEmail = normalizeEmail(email);
   const passwordHash = await bcrypt.hash(password, 12);
 
-  return prisma.$transaction(async (tx) => {
-    const user = await tx.user.create({
-      data: {
+  return db.transaction(async (tx) => {
+    const [user] = await tx
+      .insert(User)
+      .values({
         email: normalizedEmail,
         name: name.trim(),
         emailVerified: true,
         role: 'admin',
-      },
-    });
+      })
+      .returning();
 
     // better-auth (>= 1.7) only signs in with a credential account whose
     // `accountId` is the user's id.
-    await tx.account.create({
-      data: {
-        userId: user.id,
-        accountId: user.id,
-        providerId: 'credential',
-        password: passwordHash,
-      },
+    await tx.insert(Account).values({
+      userId: user.id,
+      accountId: user.id,
+      providerId: 'credential',
+      password: passwordHash,
     });
 
-    await tx.setting.create({
-      data: {
-        key: SETTING_KEYS.ADMIN_SETUP_COMPLETE,
-        value: JSON.stringify(true),
-      },
+    await tx.insert(Setting).values({
+      key: SETTING_KEYS.ADMIN_SETUP_COMPLETE,
+      value: JSON.stringify(true),
     });
 
     return user;

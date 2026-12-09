@@ -2,31 +2,14 @@
 
 import { beforeEach, describe, it } from 'node:test';
 
+import { eq } from 'drizzle-orm';
 import { expect } from 'remix/assert';
 
-import { expectCalledWith, match, matching } from '#/test/helpers/expect.js';
-import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+import { ApiKey } from '#/libs/db/schema/index.server.js';
 
-// ---------------------------------------------------------------------------
-// Mock prisma — must be hoisted before other imports
-// ---------------------------------------------------------------------------
+import { db, resetDatabase } from '#/test/helpers/db.js';
+import { match, matching } from '#/test/helpers/expect.js';
 
-await mockModule(
-  '#/libs/prisma.server.js',
-  (() => {
-    const apiKey = {
-      create: fn(),
-      findUnique: fn(),
-      findMany: fn(),
-      count: fn(),
-      update: fn(),
-      delete: fn(),
-    };
-    return { default: { apiKey } };
-  })()
-);
-
-const { default: prisma } = await import('#/libs/prisma.server.js');
 const {
   API_KEY_SCOPES,
   createApiKey,
@@ -40,9 +23,16 @@ const {
   validateApiKey,
 } = await import('./index.server.js');
 
-beforeEach(() => {
-  clearAllMocks();
-});
+beforeEach(resetDatabase);
+
+/**
+ * Create a key with these scopes; returns the raw key and its record.
+ *
+ * @param {string[]} [scopes]
+ */
+function createKey(scopes = ['admin']) {
+  return createApiKey({ label: 'Test key', scopes });
+}
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -150,20 +140,17 @@ describe('serializeApiKey', () => {
 
 describe('createApiKey', () => {
   it('returns a raw key and a serialized record without keyHash', async () => {
-    const record = makeRecord();
-    prisma.apiKey.create.mockResolvedValue(record);
-
-    const { key, record: serialized } = await createApiKey({
-      label: 'Test key',
-      scopes: ['admin'],
-    });
+    const { key, record } = await createKey(['admin']);
 
     expect(key).toMatch(/^berm_/);
     expect(key.length).toBeGreaterThan(10);
-    expect(serialized.keyHash).toBeUndefined();
-    expect(serialized.label).toBe('Test key');
-    expect(serialized.scopes).toEqual(['admin']);
-    expect(prisma.apiKey.create).toHaveBeenCalledTimes(1);
+    expect(record.keyHash).toBeUndefined();
+    expect(record.label).toBe('Test key');
+    expect(record.scopes).toEqual(['admin']);
+    const stored = await db.query.apiKey.findFirst({
+      where: { id: record.id },
+    });
+    expect(stored?.keyHash).not.toBe(key);
   });
 
   it('throws LABEL_REQUIRED when label is empty', async () => {
@@ -172,7 +159,7 @@ describe('createApiKey', () => {
     ).rejects.toMatchObject({
       code: 'LABEL_REQUIRED',
     });
-    expect(prisma.apiKey.create).not.toHaveBeenCalled();
+    expect(await db.$count(ApiKey)).toBe(0);
   });
 
   it('throws SCOPES_REQUIRED when scopes is empty', async () => {
@@ -181,24 +168,28 @@ describe('createApiKey', () => {
     ).rejects.toMatchObject({
       code: 'SCOPES_REQUIRED',
     });
-    expect(prisma.apiKey.create).not.toHaveBeenCalled();
+    expect(await db.$count(ApiKey)).toBe(0);
   });
 });
 
 // ---------------------------------------------------------------------------
 
 describe('validateApiKey', () => {
-  it('returns the serialized record for a valid key', async () => {
-    const record = makeRecord();
-    prisma.apiKey.findUnique.mockResolvedValue(record);
-    prisma.apiKey.update.mockResolvedValue(record);
+  it('returns the serialized record for a valid key and records its use', async () => {
+    const { key, record } = await createKey(['admin']);
 
-    const result = await validateApiKey('berm_validkey', ['admin']);
+    const result = await validateApiKey(key, ['admin']);
 
-    expect(result.label).toBe('Test key');
+    expect(result.id).toBe(record.id);
     expect(result.scopes).toEqual(['admin']);
     expect(result.keyHash).toBeUndefined();
-    expect(prisma.apiKey.findUnique).toHaveBeenCalledTimes(1);
+    // lastUsedAt is written without blocking validation.
+    let lastUsedAt = null;
+    for (let i = 0; i < 50 && !lastUsedAt; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      lastUsedAt = (await getApiKey(record.id)).lastUsedAt;
+    }
+    expect(lastUsedAt).toBeTruthy();
   });
 
   it('throws KEY_REQUIRED when key is empty', async () => {
@@ -206,11 +197,9 @@ describe('validateApiKey', () => {
       code: 'KEY_REQUIRED',
       status: 401,
     });
-    expect(prisma.apiKey.findUnique).not.toHaveBeenCalled();
   });
 
   it('throws KEY_INVALID for an unknown key', async () => {
-    prisma.apiKey.findUnique.mockResolvedValue(null);
     await expect(validateApiKey('berm_notreal')).rejects.toMatchObject({
       code: 'KEY_INVALID',
       status: 401,
@@ -218,46 +207,42 @@ describe('validateApiKey', () => {
   });
 
   it('throws INSUFFICIENT_SCOPE when scope not satisfied', async () => {
-    const record = makeRecord({ scopes: '["storefront"]' });
-    prisma.apiKey.findUnique.mockResolvedValue(record);
-    await expect(validateApiKey('berm_key', ['admin'])).rejects.toMatchObject({
+    const { key } = await createKey(['storefront']);
+    await expect(validateApiKey(key, ['admin'])).rejects.toMatchObject({
       code: 'INSUFFICIENT_SCOPE',
       status: 403,
     });
   });
 
   it('accepts granular scope when key has admin', async () => {
-    const record = makeRecord({ scopes: '["admin"]' });
-    prisma.apiKey.findUnique.mockResolvedValue(record);
-    prisma.apiKey.update.mockResolvedValue(record);
+    const { key } = await createKey(['admin']);
 
-    const result = await validateApiKey('berm_key', ['products:write']);
+    const result = await validateApiKey(key, ['products:write']);
     expect(result.scopes).toContain('admin');
   });
 
   it('accepts exact granular scope without admin', async () => {
-    const record = makeRecord({ scopes: '["products:write"]' });
-    prisma.apiKey.findUnique.mockResolvedValue(record);
-    prisma.apiKey.update.mockResolvedValue(record);
+    const { key } = await createKey(['products:write']);
 
-    const result = await validateApiKey('berm_key', ['products:write']);
+    const result = await validateApiKey(key, ['products:write']);
     expect(result.scopes).toContain('products:write');
   });
 
   it('accepts when required scopes are a subset of key scopes', async () => {
-    const record = makeRecord({ scopes: '["admin","storefront"]' });
-    prisma.apiKey.findUnique.mockResolvedValue(record);
-    prisma.apiKey.update.mockResolvedValue(record);
+    const { key } = await createKey(['admin', 'storefront']);
 
-    const result = await validateApiKey('berm_key', ['admin']);
+    const result = await validateApiKey(key, ['admin']);
     expect(result.scopes).toContain('admin');
   });
 
   it('throws KEY_EXPIRED for an expired key', async () => {
-    const past = new Date(Date.now() - 1000);
-    const record = makeRecord({ expiresAt: past });
-    prisma.apiKey.findUnique.mockResolvedValue(record);
-    await expect(validateApiKey('berm_key')).rejects.toMatchObject({
+    const { key, record } = await createKey(['admin']);
+    await db
+      .update(ApiKey)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(ApiKey.id, record.id));
+
+    await expect(validateApiKey(key)).rejects.toMatchObject({
       code: 'KEY_EXPIRED',
       status: 401,
     });
@@ -267,26 +252,25 @@ describe('validateApiKey', () => {
 // ---------------------------------------------------------------------------
 
 describe('listApiKeys', () => {
-  it('returns paginated keys with scopes parsed and keyHash removed', async () => {
-    prisma.apiKey.findMany.mockResolvedValue([
-      makeRecord({ id: '1', label: 'A', scopes: '["admin"]' }),
-      makeRecord({ id: '2', label: 'B', scopes: '["storefront"]' }),
-    ]);
-    prisma.apiKey.count.mockResolvedValue(2);
+  it('returns paginated keys, newest first, with scopes parsed and keyHash removed', async () => {
+    const first = await createKey(['admin']);
+    await db
+      .update(ApiKey)
+      .set({ createdAt: new Date('2026-01-01') })
+      .where(eq(ApiKey.id, first.record.id));
+    const second = await createKey(['storefront']);
 
-    const result = await listApiKeys({ page: 1, limit: 20 });
-    expect(result.apiKeys).toHaveLength(2);
+    const result = await listApiKeys({ page: 1, limit: 1 });
+
     expect(result.total).toBe(2);
     expect(result.page).toBe(1);
-    expect(result.limit).toBe(20);
-    for (const k of result.apiKeys) {
-      expect(k.keyHash).toBeUndefined();
-      expect(Array.isArray(k.scopes)).toBe(true);
-    }
-    expectCalledWith(
-      prisma.apiKey.findMany,
-      match.objectContaining({ skip: 0, take: 20 })
-    );
+    expect(result.limit).toBe(1);
+    expect(result.apiKeys.map((k) => k.id)).toEqual([second.record.id]);
+    expect(result.apiKeys[0].keyHash).toBeUndefined();
+    expect(result.apiKeys[0].scopes).toEqual(['storefront']);
+
+    const next = await listApiKeys({ page: 2, limit: 1 });
+    expect(next.apiKeys.map((k) => k.id)).toEqual([first.record.id]);
   });
 });
 
@@ -294,14 +278,13 @@ describe('listApiKeys', () => {
 
 describe('getApiKey', () => {
   it('returns a serialized key', async () => {
-    prisma.apiKey.findUnique.mockResolvedValue(makeRecord());
-    const result = await getApiKey('key-1');
-    expect(result.id).toBe('key-1');
+    const { record } = await createKey();
+    const result = await getApiKey(record.id);
+    expect(result.id).toBe(record.id);
     expect(result.keyHash).toBeUndefined();
   });
 
   it('throws NOT_FOUND when key is missing', async () => {
-    prisma.apiKey.findUnique.mockResolvedValue(null);
     await expect(getApiKey('missing')).rejects.toMatchObject({
       code: 'NOT_FOUND',
       status: 404,
@@ -312,22 +295,21 @@ describe('getApiKey', () => {
 // ---------------------------------------------------------------------------
 
 describe('revokeApiKey', () => {
-  it('deletes an existing key', async () => {
-    prisma.apiKey.findUnique.mockResolvedValue(makeRecord());
-    prisma.apiKey.delete.mockResolvedValue({});
-    await expect(revokeApiKey('key-1')).resolves.toEqual({ revoked: true });
-    expect(prisma.apiKey.delete).toHaveBeenCalledWith({
-      where: { id: 'key-1' },
+  it('deletes an existing key, which then no longer validates', async () => {
+    const { key, record } = await createKey();
+
+    await expect(revokeApiKey(record.id)).resolves.toEqual({ revoked: true });
+
+    await expect(validateApiKey(key)).rejects.toMatchObject({
+      code: 'KEY_INVALID',
     });
   });
 
   it('throws NOT_FOUND when key is missing', async () => {
-    prisma.apiKey.findUnique.mockResolvedValue(null);
     await expect(revokeApiKey('missing')).rejects.toMatchObject({
       code: 'NOT_FOUND',
       status: 404,
     });
-    expect(prisma.apiKey.delete).not.toHaveBeenCalled();
   });
 });
 

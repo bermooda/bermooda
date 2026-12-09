@@ -1,14 +1,23 @@
 // app/core/returns/index.server.js
 // Returns/RMA service: customer and admin flows, restock on receipt.
 
+import { eq, sql } from 'drizzle-orm';
+
 import logger from '#/utils/logger.server.js';
-import prisma from '#/libs/prisma.server.js';
+import { countWhere } from '#/libs/db/count/index.server.js';
+import db from '#/libs/db/index.server.js';
 import {
   buildPaginationMeta,
-  buildPrismaPagination,
+  buildPagination,
   parseListPagination,
   readQueryParam,
-} from '#/libs/prisma/pagination/index.server.js';
+} from '#/libs/db/pagination/index.server.js';
+import {
+  OrderLine,
+  Return,
+  ReturnLine,
+} from '#/libs/db/schema/index.server.js';
+import { updateById } from '#/libs/db/update/index.server.js';
 import { queueEmit } from '#/core/events/job.server.js';
 import { incrementInventory } from '#/core/inventory/index.server.js';
 import { inventoryItemsFromLines } from '#/core/inventory/items/index.js';
@@ -32,15 +41,15 @@ export const MAX_RETURN_LIST_RESULTS = 100;
 const RETURN_STATUS_SET = new Set(RETURN_STATUSES);
 const RETURN_RESOLUTION_SET = new Set(RETURN_RESOLUTIONS);
 
-const RETURN_DETAIL_INCLUDE = {
-  lines: { include: { orderLine: true } },
-  order: { select: { orderNumber: true, email: true, customerId: true } },
-};
+const RETURN_DETAIL_WITH = /** @type {const} */ ({
+  lines: { with: { orderLine: true } },
+  order: { columns: { orderNumber: true, email: true, customerId: true } },
+});
 
-const RETURN_LIST_INCLUDE = {
-  lines: { include: { orderLine: { select: { title: true, sku: true } } } },
-  order: { select: { id: true, orderNumber: true, email: true } },
-};
+const RETURN_LIST_WITH = /** @type {const} */ ({
+  lines: { with: { orderLine: { columns: { title: true, sku: true } } } },
+  order: { columns: { id: true, orderNumber: true, email: true } },
+});
 
 // ---------------------------------------------------------------------------
 // Input parsing
@@ -78,7 +87,7 @@ export function parseReturnListParams(source = {}) {
 }
 
 /**
- * Build a Prisma where clause for return list filters.
+ * Build a relational-query where clause for return list filters.
  *
  * @param {{ orderId?: string, customerId?: string, status?: string }} filters
  */
@@ -245,9 +254,9 @@ function throwOrderNotFound() {
 }
 
 async function requireReturnRecord(returnId) {
-  const returnRecord = await prisma.return.findUnique({
+  const returnRecord = await db.query.return.findFirst({
     where: { id: returnId },
-    include: RETURN_DETAIL_INCLUDE,
+    with: RETURN_DETAIL_WITH,
   });
   if (!returnRecord) throwReturnNotFound(returnId);
   return returnRecord;
@@ -296,9 +305,9 @@ export async function requestReturn(orderId, params = {}) {
   const customerId = params.customerId?.toString().trim() || undefined;
   const { reason, lines } = parseRequestReturnInput(params);
 
-  const order = await prisma.order.findUnique({
+  const order = await db.query.order.findFirst({
     where: { id: orderId },
-    include: { lines: true },
+    with: { lines: true },
   });
 
   if (!order) throwOrderNotFound();
@@ -309,29 +318,28 @@ export async function requestReturn(orderId, params = {}) {
 
   validateReturnLines(order.lines, lines);
 
-  const returnRecord = await prisma.$transaction(async (tx) => {
-    const created = await tx.return.create({
-      data: {
+  const returnRecord = await db.transaction(async (tx) => {
+    const [created] = await tx
+      .insert(Return)
+      .values({
         orderId,
         customerId: customerId ?? order.customerId ?? null,
         reason: reason ?? null,
         status: 'requested',
-      },
-    });
+      })
+      .returning();
 
     for (const line of lines) {
-      await tx.returnLine.create({
-        data: {
-          returnId: created.id,
-          orderLineId: line.orderLineId,
-          quantity: line.quantity,
-        },
+      await tx.insert(ReturnLine).values({
+        returnId: created.id,
+        orderLineId: line.orderLineId,
+        quantity: line.quantity,
       });
     }
 
-    return tx.return.findUnique({
+    return tx.query.return.findFirst({
       where: { id: created.id },
-      include: RETURN_DETAIL_INCLUDE,
+      with: RETURN_DETAIL_WITH,
     });
   });
 
@@ -370,14 +378,11 @@ export async function approveReturn(returnId, { resolution } = {}) {
     });
   }
 
-  const updated = await prisma.return.update({
-    where: { id: returnId },
-    data: {
-      status: 'approved',
-      resolution: resolution ?? returnRecord.resolution ?? 'refund',
-    },
-    include: RETURN_DETAIL_INCLUDE,
+  await updateById(Return, returnId, {
+    status: 'approved',
+    resolution: resolution ?? returnRecord.resolution ?? 'refund',
   });
+  const updated = await requireReturnRecord(returnId);
 
   await queueEmit('return.approved', {
     returnId,
@@ -412,31 +417,29 @@ export async function receiveReturn(returnId) {
     }))
   );
 
-  await prisma.$transaction(async (tx) => {
+  await db.transaction(async (tx) => {
     if (inventoryItems.length > 0) {
       await incrementInventory(inventoryItems, tx);
     }
 
     for (const line of returnRecord.lines) {
-      await tx.returnLine.update({
-        where: { id: line.id },
-        data: { restocked: true },
-      });
+      await tx
+        .update(ReturnLine)
+        .set({ restocked: true })
+        .where(eq(ReturnLine.id, line.id));
 
-      await tx.orderLine.update({
-        where: { id: line.orderLineId },
-        data: {
-          returnedQuantity: {
-            increment: line.quantity,
-          },
-        },
-      });
+      await tx
+        .update(OrderLine)
+        .set({
+          returnedQuantity: sql`${OrderLine.returnedQuantity} + ${line.quantity}`,
+        })
+        .where(eq(OrderLine.id, line.orderLineId));
     }
 
-    await tx.return.update({
-      where: { id: returnId },
-      data: { status: 'received' },
-    });
+    await tx
+      .update(Return)
+      .set({ status: 'received' })
+      .where(eq(Return.id, returnId));
   });
 
   const updated = await requireReturnRecord(returnId);
@@ -494,9 +497,9 @@ export async function completeReturn(returnId, options = {}) {
       restoreInventory: false,
     });
 
-    await prisma.return.update({
-      where: { id: returnId },
-      data: { status: 'refunded', resolution: 'refund' },
+    await updateById(Return, returnId, {
+      status: 'refunded',
+      resolution: 'refund',
     });
   } else if (effectiveResolution === 'store_credit') {
     if (!returnRecord.customerId) {
@@ -506,7 +509,7 @@ export async function completeReturn(returnId, options = {}) {
       );
     }
 
-    await prisma.$transaction(async (tx) => {
+    await db.transaction(async (tx) => {
       await issueStoreCredit(
         returnRecord.customerId,
         {
@@ -518,19 +521,21 @@ export async function completeReturn(returnId, options = {}) {
         tx
       );
 
-      await tx.return.update({
-        where: { id: returnId },
-        data: {
+      await updateById(
+        Return,
+        returnId,
+        {
           status: 'refunded',
           resolution: 'store_credit',
           storeCreditCents: creditAmount,
         },
-      });
+        { client: tx }
+      );
     });
   } else if (effectiveResolution === 'exchange') {
-    await prisma.return.update({
-      where: { id: returnId },
-      data: { status: 'exchanged', resolution: 'exchange' },
+    await updateById(Return, returnId, {
+      status: 'exchanged',
+      resolution: 'exchange',
     });
   }
 
@@ -564,11 +569,8 @@ export async function cancelReturn(returnId) {
     });
   }
 
-  const updated = await prisma.return.update({
-    where: { id: returnId },
-    data: { status: 'cancelled' },
-    include: RETURN_DETAIL_INCLUDE,
-  });
+  await updateById(Return, returnId, { status: 'cancelled' });
+  const updated = await requireReturnRecord(returnId);
 
   await queueEmit('return.cancelled', { returnId, orderId: updated.orderId });
 
@@ -610,9 +612,8 @@ export async function listReturns(options = {}) {
   const {
     page: safePage,
     limit: safeLimit,
-    skip,
-    take,
-  } = buildPrismaPagination({
+    offset,
+  } = buildPagination({
     page: params.page,
     limit: params.limit,
     defaultLimit: DEFAULT_RETURN_LIST_LIMIT,
@@ -621,14 +622,14 @@ export async function listReturns(options = {}) {
   const where = buildReturnWhere(params);
 
   const [items, total] = await Promise.all([
-    prisma.return.findMany({
+    db.query.return.findMany({
       where,
-      include: RETURN_LIST_INCLUDE,
+      with: RETURN_LIST_WITH,
       orderBy: { createdAt: 'desc' },
-      skip,
-      take,
+      offset,
+      limit: safeLimit,
     }),
-    prisma.return.count({ where }),
+    countWhere('return', where),
   ]);
 
   return {

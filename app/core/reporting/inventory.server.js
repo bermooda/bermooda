@@ -1,7 +1,7 @@
 // app/core/reporting/inventory.server.js
 // Inventory snapshot analytics for reporting.
 
-import prisma from '#/libs/prisma.server.js';
+import db from '#/libs/db/index.server.js';
 import { loadProductTitleMap } from '#/core/catalog/translations.server.js';
 import {
   DEFAULT_REPORT_LIMIT,
@@ -64,9 +64,9 @@ export async function getInventoryMetrics(params = {}) {
     (await get(SETTING_KEYS.DEFAULT_CURRENCY)) ||
     DEFAULT_CURRENCY;
 
-  const tracked = await prisma.productVariant.findMany({
+  const tracked = await db.query.productVariant.findMany({
     where: { inventoryTracked: true },
-    select: {
+    columns: {
       id: true,
       sku: true,
       inventoryCount: true,
@@ -79,12 +79,9 @@ export async function getInventoryMetrics(params = {}) {
     locale || undefined
   );
 
-  const prices = await prisma.variantPrice.findMany({
-    where: {
-      variantId: { in: tracked.map((v) => v.id) },
-      currency,
-    },
-    select: { variantId: true, priceCents: true },
+  const prices = await db.query.variantPrice.findMany({
+    where: { variantId: { in: tracked.map((v) => v.id) }, currency },
+    columns: { variantId: true, priceCents: true },
   });
   const priceByVariant = new Map(
     prices.map((p) => [p.variantId, p.priceCents])
@@ -100,12 +97,12 @@ export async function getInventoryMetrics(params = {}) {
     stockValueCents += v.inventoryCount * (priceByVariant.get(v.id) ?? 0);
   }
 
-  const levels = await prisma.inventoryLevel.findMany({
-    select: { locationId: true, variantId: true, quantity: true },
+  const levels = await db.query.inventoryLevel.findMany({
+    columns: { locationId: true, variantId: true, quantity: true },
   });
-  const locations = await prisma.location.findMany({
+  const locations = await db.query.location.findMany({
     where: { active: true },
-    select: { id: true, name: true, code: true },
+    columns: { id: true, name: true, code: true },
   });
   const locById = new Map(locations.map((l) => [l.id, l]));
 

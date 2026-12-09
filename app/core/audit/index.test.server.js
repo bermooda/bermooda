@@ -4,25 +4,16 @@ import { beforeEach, describe, it } from 'node:test';
 
 import { expect } from 'remix/assert';
 
-import { expectCalledWith, match } from '#/test/helpers/expect.js';
-import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+import { AuditLog } from '#/libs/db/schema/index.server.js';
 
-await mockModule('#/libs/prisma.server.js', {
-  default: {
-    auditLog: {
-      create: fn(),
-      findMany: fn(),
-      findUnique: fn(),
-      count: fn(),
-    },
-  },
-});
+import { db, resetDatabase } from '#/test/helpers/db.js';
+import { fn, mockModule } from '#/test/helpers/mock.js';
+import { insertRow } from '#/test/helpers/rows.js';
 
 await mockModule('#/utils/logger.server.js', {
   default: { info: fn(), error: fn() },
 });
 
-const { default: prisma } = await import('#/libs/prisma.server.js');
 const {
   buildAuditLogWhere,
   entityIdFromPayload,
@@ -36,9 +27,9 @@ const {
   resolveAuditEntity,
 } = await import('#/core/audit/index.server.js');
 
-function mockAuditEntry(overrides = {}) {
-  return {
-    id: 'audit-1',
+/** @param {Partial<typeof AuditLog.$inferInsert>} [overrides] */
+function insertAuditEntry(overrides = {}) {
+  return insertRow(AuditLog, {
     actorType: 'admin',
     actorId: 'user-1',
     actorEmail: 'admin@test.com',
@@ -49,7 +40,11 @@ function mockAuditEntry(overrides = {}) {
     metadataJson: null,
     createdAt: new Date('2026-01-01'),
     ...overrides,
-  };
+  });
+}
+
+async function entries() {
+  return db.query.auditLog.findMany();
 }
 
 function createEventBus() {
@@ -62,9 +57,7 @@ function createEventBus() {
 }
 
 describe('audit', () => {
-  beforeEach(() => {
-    clearAllMocks();
-  });
+  beforeEach(resetDatabase);
 
   it('parseAuditListParams normalizes pagination and filters', () => {
     const params = new URLSearchParams(
@@ -98,10 +91,6 @@ describe('audit', () => {
   });
 
   it('recordAuditLog persists an entry', async () => {
-    prisma.auditLog.create.mockResolvedValue(
-      mockAuditEntry({ diffJson: '{"name":"Jane"}' })
-    );
-
     const result = await recordAuditLog({
       actorType: 'admin',
       actorId: 'user-1',
@@ -112,25 +101,18 @@ describe('audit', () => {
       diff: { name: 'Jane' },
     });
 
-    expectCalledWith(prisma.auditLog.create, {
-      data: match.objectContaining({
+    expect(result.diff).toEqual({ name: 'Jane' });
+    expect(await entries()).toMatchObject([
+      {
+        id: result.id,
         action: 'customer.updated',
         diffJson: '{"name":"Jane"}',
-      }),
-    });
-    expect(result.diff).toEqual({ name: 'Jane' });
+        metadataJson: null,
+      },
+    ]);
   });
 
   it('recordAdminAudit uses admin actor type', async () => {
-    prisma.auditLog.create.mockResolvedValue(
-      mockAuditEntry({
-        id: 'audit-2',
-        action: 'order.cancelled',
-        entityType: 'order',
-        entityId: 'o1',
-      })
-    );
-
     await recordAdminAudit({
       user: { id: 'u1', email: 'a@b.com' },
       action: 'order.cancelled',
@@ -138,143 +120,99 @@ describe('audit', () => {
       entityId: 'o1',
     });
 
-    expectCalledWith(prisma.auditLog.create, {
-      data: match.objectContaining({ actorType: 'admin', actorId: 'u1' }),
-    });
+    expect(await entries()).toMatchObject([
+      { actorType: 'admin', actorId: 'u1', actorEmail: 'a@b.com' },
+    ]);
   });
 
   it('getAuditLog returns a serialized entry', async () => {
-    prisma.auditLog.findUnique.mockResolvedValue(
-      mockAuditEntry({ metadataJson: '{"orderId":"o1"}' })
-    );
+    const entry = await insertAuditEntry({ metadataJson: '{"orderId":"o1"}' });
 
-    const result = await getAuditLog('audit-1');
+    const result = await getAuditLog(entry.id);
 
-    expect(result.id).toBe('audit-1');
+    expect(result.id).toBe(entry.id);
     expect(result.metadata).toEqual({ orderId: 'o1' });
   });
 
   it('getAuditLog throws NOT_FOUND when missing', async () => {
-    prisma.auditLog.findUnique.mockResolvedValue(null);
-
     await expect(getAuditLog('missing')).rejects.toMatchObject({
       code: 'NOT_FOUND',
       status: 404,
     });
   });
 
-  it('listAuditLogs returns paginated results', async () => {
-    prisma.auditLog.findMany.mockResolvedValue([
-      mockAuditEntry({
+  it('listAuditLogs filters and paginates, newest first', async () => {
+    await insertAuditEntry({ action: 'customer.updated' });
+    for (let day = 2; day <= 4; day += 1) {
+      await insertAuditEntry({
         actorType: 'system',
         actorId: null,
         actorEmail: null,
         action: 'order.created',
         entityType: 'order',
-        entityId: 'o1',
-        metadataJson: '{"orderId":"o1"}',
-        createdAt: new Date('2026-01-02'),
-      }),
-    ]);
-    prisma.auditLog.count.mockResolvedValue(1);
+        entityId: `o${day}`,
+        metadataJson: `{"orderId":"o${day}"}`,
+        createdAt: new Date(`2026-01-0${day}`),
+      });
+    }
 
     const result = await listAuditLogs({
-      page: 1,
-      limit: 10,
+      page: 2,
+      limit: 2,
       action: 'order.created',
     });
 
+    expect(result.total).toBe(3);
     expect(result.auditLogs).toHaveLength(1);
-    expect(result.total).toBe(1);
-    expect(result.auditLogs[0].metadata).toEqual({ orderId: 'o1' });
-    expectCalledWith(
-      prisma.auditLog.findMany,
-      match.objectContaining({
-        where: { action: 'order.created' },
-        take: 10,
-      })
-    );
+    expect(result.auditLogs[0].metadata).toEqual({ orderId: 'o2' });
   });
 
   it('registerAuditSubscribers writes system entries on events', async () => {
     const { on, handlers } = createEventBus();
-
-    prisma.auditLog.create.mockResolvedValue(
-      mockAuditEntry({
-        id: 'a2',
-        actorType: 'system',
-        actorId: null,
-        actorEmail: null,
-        action: 'order.created',
-        entityType: 'order',
-        entityId: 'o99',
-        metadataJson: '{"orderId":"o99"}',
-      })
-    );
 
     registerAuditSubscribers({ on });
 
     expect(on).toHaveBeenCalled();
     await handlers.get('order.created')[0]({ orderId: 'o99' });
 
-    expectCalledWith(prisma.auditLog.create, {
-      data: match.objectContaining({
+    expect(await entries()).toMatchObject([
+      {
         actorType: 'system',
         action: 'order.created',
+        entityType: 'order',
         entityId: 'o99',
-      }),
-    });
+        metadataJson: '{"orderId":"o99"}',
+      },
+    ]);
   });
 
-  it('maps product events to product audit entries', async () => {
+  it('maps product and customer events to their entities', async () => {
     const { on, handlers } = createEventBus();
-
-    prisma.auditLog.create.mockResolvedValue(
-      mockAuditEntry({
-        id: 'a3',
-        actorType: 'system',
-        action: 'product.deleted',
-        entityType: 'product',
-        entityId: 'prod_99',
-        metadataJson: '{"productId":"prod_99"}',
-      })
-    );
 
     registerAuditSubscribers({ on });
     await handlers.get('product.deleted')[0]({ productId: 'prod_99' });
+    await handlers.get('customer.registered')[0]({ customerId: 'cust_99' });
 
-    expectCalledWith(prisma.auditLog.create, {
-      data: match.objectContaining({
+    const rows = await entries();
+    expect(
+      rows
+        .map(({ action, entityType, entityId }) => ({
+          action,
+          entityType,
+          entityId,
+        }))
+        .sort((a, b) => a.action.localeCompare(b.action))
+    ).toEqual([
+      {
+        action: 'customer.registered',
+        entityType: 'customer',
+        entityId: 'cust_99',
+      },
+      {
         action: 'product.deleted',
         entityType: 'product',
         entityId: 'prod_99',
-      }),
-    });
-  });
-
-  it('maps customer.registered to the customer entity id', async () => {
-    const { on, handlers } = createEventBus();
-
-    prisma.auditLog.create.mockResolvedValue(
-      mockAuditEntry({
-        id: 'a4',
-        actorType: 'system',
-        action: 'customer.registered',
-        entityType: 'customer',
-        entityId: 'cust_99',
-        metadataJson: '{"customerId":"cust_99"}',
-      })
-    );
-
-    registerAuditSubscribers({ on });
-    await handlers.get('customer.registered')[0]({ customerId: 'cust_99' });
-
-    expectCalledWith(prisma.auditLog.create, {
-      data: match.objectContaining({
-        action: 'customer.registered',
-        entityType: 'customer',
-        entityId: 'cust_99',
-      }),
-    });
+      },
+    ]);
   });
 });

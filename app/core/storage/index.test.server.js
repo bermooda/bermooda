@@ -4,7 +4,11 @@ import { beforeEach, describe, it } from 'node:test';
 
 import { expect } from 'remix/assert';
 
+import { Media } from '#/libs/db/schema/index.server.js';
+
+import { db, resetDatabase } from '#/test/helpers/db.js';
 import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+import { insertRow } from '#/test/helpers/rows.js';
 
 await mockModule('#/core/storage/client/index.server.js', {
   putObject: fn(),
@@ -13,17 +17,6 @@ await mockModule('#/core/storage/client/index.server.js', {
   isStorageConfigured: fn(),
 });
 
-await mockModule('#/libs/prisma.server.js', {
-  default: {
-    media: {
-      create: fn(),
-      findUnique: fn(),
-      delete: fn(),
-    },
-  },
-});
-
-const { default: prisma } = await import('#/libs/prisma.server.js');
 const {
   putObject,
   getObjectUrl,
@@ -96,25 +89,14 @@ describe('uploadMedia', () => {
 });
 
 describe('createMediaRecord', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await resetDatabase();
     clearAllMocks();
   });
 
   it('persists all upload fields including variantsJson', async () => {
-    const createdAt = new Date('2026-01-01T00:00:00.000Z');
-    const updatedAt = new Date('2026-01-02T00:00:00.000Z');
-    prisma.media.create.mockResolvedValue({
-      id: 'media_1',
-      storageKey: 'media/key.jpg',
-      url: 'https://cdn.example.com/media/key.jpg',
-      mimeType: 'image/jpeg',
-      width: 1200,
-      height: 800,
-      variantsJson: '{"640":{"url":"https://cdn.example.com/key-640w.webp"}}',
-      altText: null,
-      createdAt,
-      updatedAt,
-    });
+    const variantsJson =
+      '{"640":{"url":"https://cdn.example.com/key-640w.webp"}}';
 
     const result = await createMediaRecord({
       storageKey: 'media/key.jpg',
@@ -122,56 +104,46 @@ describe('createMediaRecord', () => {
       mimeType: 'image/jpeg',
       width: 1200,
       height: 800,
-      variantsJson: '{"640":{"url":"https://cdn.example.com/key-640w.webp"}}',
+      variantsJson,
     });
 
-    expect(prisma.media.create).toHaveBeenCalledWith({
-      data: {
-        storageKey: 'media/key.jpg',
-        url: 'https://cdn.example.com/media/key.jpg',
-        mimeType: 'image/jpeg',
-        width: 1200,
-        height: 800,
-        variantsJson: '{"640":{"url":"https://cdn.example.com/key-640w.webp"}}',
-      },
+    const stored = await db.query.media.findFirst({
+      where: { id: result.id },
     });
-    expect(result.id).toBe('media_1');
+    expect(stored).toMatchObject({
+      storageKey: 'media/key.jpg',
+      url: 'https://cdn.example.com/media/key.jpg',
+      mimeType: 'image/jpeg',
+      width: 1200,
+      height: 800,
+      variantsJson,
+    });
+    expect((await getMedia(result.id)).id).toBe(result.id);
   });
 });
 
 describe('uploadAndCreateMedia', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await resetDatabase();
     clearAllMocks();
     putObject.mockResolvedValue('https://cdn.example.com/media/key.jpg');
-    prisma.media.create.mockResolvedValue({
-      id: 'media_1',
-      storageKey: 'media/key.jpg',
-      url: 'https://cdn.example.com/media/key.jpg',
-      mimeType: 'image/jpeg',
-      width: null,
-      height: null,
-      variantsJson: null,
-      altText: null,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    });
   });
 
   it('uploads and persists a media record', async () => {
     const result = await uploadAndCreateMedia(makeFile());
     expect(putObject).toHaveBeenCalledTimes(1);
-    expect(prisma.media.create).toHaveBeenCalledTimes(1);
-    expect(result.id).toBe('media_1');
+    expect(await db.$count(Media)).toBe(1);
+    expect(typeof result.id).toBe('string');
   });
 });
 
 describe('getMedia', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await resetDatabase();
     clearAllMocks();
   });
 
   it('throws NOT_FOUND when media is missing', async () => {
-    prisma.media.findUnique.mockResolvedValue(null);
     await expect(getMedia('missing')).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
@@ -179,29 +151,35 @@ describe('getMedia', () => {
 });
 
 describe('deleteMedia', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await resetDatabase();
     clearAllMocks();
     isStorageConfigured.mockReturnValue(true);
     deleteObject.mockResolvedValue(undefined);
   });
 
   it('deletes storage objects and the media row', async () => {
-    prisma.media.findUnique.mockResolvedValue({
-      id: 'media_1',
+    const media = await insertRow(Media, {
       storageKey: 'media/key.jpg',
+      url: 'https://cdn.example.com/media/key.jpg',
+      mimeType: 'image/jpeg',
       variantsJson: JSON.stringify({
         '640': { storageKey: 'media/key-640w.webp' },
       }),
     });
-    prisma.media.delete.mockResolvedValue({});
 
-    await deleteMedia('media_1');
+    await deleteMedia(media.id);
 
     expect(deleteObject).toHaveBeenCalledWith('media/key.jpg');
     expect(deleteObject).toHaveBeenCalledWith('media/key-640w.webp');
-    expect(prisma.media.delete).toHaveBeenCalledWith({
-      where: { id: 'media_1' },
+    expect(await db.$count(Media)).toBe(0);
+  });
+
+  it('throws NOT_FOUND when media is missing', async () => {
+    await expect(deleteMedia('missing')).rejects.toMatchObject({
+      code: 'NOT_FOUND',
     });
+    expect(deleteObject).not.toHaveBeenCalled();
   });
 });
 

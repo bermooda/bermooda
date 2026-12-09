@@ -1,5 +1,5 @@
 import { betterAuth } from 'better-auth';
-import { prismaAdapter } from 'better-auth/adapters/prisma';
+import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { twoFactor } from 'better-auth/plugins';
 import { redirect } from 'remix/response/redirect';
 import { createContextKey } from 'remix/router';
@@ -17,8 +17,15 @@ import {
   getTrustedOrigins,
   pickAuthUserContextFields,
 } from '#/libs/auth/shared/index.server.js';
-import prisma from '#/libs/prisma.server.js';
-import { getBetterAuthProvider } from '#/libs/prisma/provider/index.server.js';
+import db from '#/libs/db/index.server.js';
+import { getBetterAuthProvider } from '#/libs/db/provider/index.server.js';
+import {
+  Account,
+  Session,
+  TwoFactor,
+  User,
+  Verification,
+} from '#/libs/db/schema/index.server.js';
 import { checkRateLimit } from '#/libs/rate-limit.server.js';
 import {
   queuePasswordResetEmail,
@@ -28,6 +35,15 @@ import {
 
 const ADMIN_AUTH_BASE_URL = config.baseUrl + config.auth.adminBasePath;
 
+/** The tables of the admin Better Auth models, by model name. */
+export const adminAuthSchema = {
+  user: User,
+  session: Session,
+  account: Account,
+  verification: Verification,
+  twoFactor: TwoFactor,
+};
+
 /**
  * Queue either a staff invite (set-password) or password-reset email.
  * Invited staff have no credential password yet.
@@ -36,9 +52,9 @@ const ADMIN_AUTH_BASE_URL = config.baseUrl + config.auth.adminBasePath;
  * @returns {Promise<'invite' | 'reset'>}
  */
 export async function sendAdminPasswordResetOrInvite({ user, url }) {
-  const account = await prisma.account.findFirst({
+  const account = await db.query.account.findFirst({
     where: { userId: user.id, providerId: 'credential' },
-    select: { password: true },
+    columns: { password: true },
   });
 
   if (!account?.password) {
@@ -61,8 +77,9 @@ export async function sendAdminPasswordResetOrInvite({ user, url }) {
 export const adminAuth = betterAuth({
   appName: PLATFORM_NAME,
 
-  database: prismaAdapter(prisma, {
+  database: drizzleAdapter(db, {
     provider: getBetterAuthProvider(),
+    schema: adminAuthSchema,
   }),
 
   secret: process.env.BETTER_AUTH_SECRET,
@@ -88,7 +105,7 @@ export const adminAuth = betterAuth({
     },
     // `session.user.role` feeds the permission checks (`requirePermission`);
     // without it every admin was refused. Only the app sets it (`Role` in
-    // schema.prisma; new users default to staff).
+    // `app/libs/db/schema/`; new users default to staff).
     additionalFields: {
       role: { type: ['admin', 'staff'], required: false, input: false },
     },

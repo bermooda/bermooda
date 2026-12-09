@@ -1,6 +1,6 @@
 import config from '#/libs/config/index.js';
 import logger from '#/utils/logger.server.js';
-import prisma from '#/libs/prisma.server.js';
+import db from '#/libs/db/index.server.js';
 import { createThrottledJob, defineQueueJob } from '#/libs/queue.server.js';
 import { on } from '#/core/events/index.server.js';
 import {
@@ -394,15 +394,10 @@ on('return.received', async (payload) => {
  * @param {string} orderId
  */
 async function loadOrderEmailContext(orderId) {
-  const order = await prisma.order.findUnique({
+  const order = await db.query.order.findFirst({
     where: { id: orderId },
-    select: {
-      id: true,
-      orderNumber: true,
-      email: true,
-      currency: true,
-      customer: { select: { preferredLocale: true } },
-    },
+    columns: { id: true, orderNumber: true, email: true, currency: true },
+    with: { customer: { columns: { preferredLocale: true } } },
   });
 
   if (!order) return null;

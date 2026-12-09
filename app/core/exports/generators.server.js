@@ -1,7 +1,7 @@
 // app/core/exports/generators.server.js
 // CSV generators and download resolution for exports.
 
-import prisma from '#/libs/prisma.server.js';
+import db from '#/libs/db/index.server.js';
 import { loadProductTitleMap } from '#/core/catalog/translations.server.js';
 import {
   buildCsv,
@@ -19,10 +19,10 @@ import {
  */
 export async function exportOrdersCsv(filters = {}) {
   const range = parseDateRange(filters);
-  const orders = await prisma.order.findMany({
+  const orders = await db.query.order.findMany({
     where: { createdAt: buildCreatedAtFilter(range) },
     orderBy: { createdAt: 'desc' },
-    select: {
+    columns: {
       orderNumber: true,
       email: true,
       status: true,
@@ -69,17 +69,22 @@ export async function exportOrdersCsv(filters = {}) {
 }
 
 export async function exportProductsCsv(locale = DEFAULT_LOCALE) {
-  const variants = await prisma.productVariant.findMany({
-    orderBy: [{ product: { position: 'asc' } }, { position: 'asc' }],
-    select: {
-      id: true,
-      sku: true,
-      inventoryCount: true,
-      inventoryTracked: true,
-      productId: true,
-      prices: { select: { currency: true, priceCents: true } },
-    },
-  });
+  const variants = (
+    await db.query.productVariant.findMany({
+      orderBy: { position: 'asc' },
+      columns: {
+        id: true,
+        sku: true,
+        inventoryCount: true,
+        inventoryTracked: true,
+        productId: true,
+      },
+      with: {
+        product: { columns: { position: true } },
+        prices: { columns: { currency: true, priceCents: true } },
+      },
+    })
+  ).sort((a, b) => a.product.position - b.product.position);
 
   const titleByProduct = await loadProductTitleMap(
     variants.map((variant) => variant.productId),
@@ -110,10 +115,10 @@ export async function exportProductsCsv(locale = DEFAULT_LOCALE) {
 }
 
 export async function exportCustomersCsv() {
-  const customers = await prisma.customer.findMany({
-    where: { erasedAt: null },
+  const customers = await db.query.customer.findMany({
+    where: { erasedAt: { isNull: true } },
     orderBy: { createdAt: 'desc' },
-    select: {
+    columns: {
       id: true,
       email: true,
       name: true,
@@ -145,10 +150,10 @@ export async function exportCustomersCsv() {
 }
 
 export async function exportInventoryCsv(locale = DEFAULT_LOCALE) {
-  const variants = await prisma.productVariant.findMany({
+  const variants = await db.query.productVariant.findMany({
     where: { inventoryTracked: true },
     orderBy: { inventoryCount: 'asc' },
-    select: {
+    columns: {
       id: true,
       sku: true,
       inventoryCount: true,

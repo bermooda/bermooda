@@ -2,107 +2,86 @@ import { beforeEach, describe, it } from 'node:test';
 
 import { expect } from 'remix/assert';
 
-import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+import { InventoryLevel } from '#/libs/db/schema/index.server.js';
+import { pickupProvider } from '#/core/shipping/pickup/index.server.js';
 
-const prismaMock = {
-  location: {
-    findMany: fn(),
-  },
-  inventoryLevel: {
-    findMany: fn(),
-  },
-  productVariant: {
-    findMany: fn(),
-  },
-};
-
-await mockModule('#/libs/prisma.server.js', {
-  default: prismaMock,
-});
-
-const { pickupProvider } =
-  await import('#/core/shipping/pickup/index.server.js');
+import { resetDatabase } from '#/test/helpers/db.js';
+import {
+  insertLocation,
+  insertRow,
+  insertVariant,
+} from '#/test/helpers/rows.js';
 
 describe('pickupProvider.getQuotes', () => {
-  beforeEach(() => {
-    clearAllMocks();
+  /** @type {{ id: string }} */
+  let variant;
+
+  beforeEach(async () => {
+    await resetDatabase();
+    variant = await insertVariant({ inventoryTracked: true });
   });
 
-  it('returns pickup options for locations with stock', async () => {
-    prismaMock.location.findMany.mockResolvedValue([
-      {
-        id: 'loc_1',
-        name: 'Downtown Store',
-        addressJson: JSON.stringify({
-          line1: '1 Main St',
-          city: 'Sydney',
-          state: 'NSW',
-          postalCode: '2000',
-        }),
-      },
-    ]);
+  /** @param {number} quantity */
+  function cart(quantity) {
+    return { lines: [{ variantId: variant.id, quantity }] };
+  }
 
-    prismaMock.productVariant.findMany.mockResolvedValue([
-      { id: 'var_1', inventoryTracked: true },
-    ]);
-    prismaMock.inventoryLevel.findMany.mockResolvedValue([
-      {
-        variantId: 'var_1',
+  it('returns pickup options for active pickup locations with stock, default first', async () => {
+    const address = { line1: '1 Main St', city: 'Sydney' };
+    const other = await insertLocation({ name: 'A Store', allowsPickup: true });
+    const main = await insertLocation({
+      name: 'Downtown Store',
+      allowsPickup: true,
+      isDefault: true,
+      addressJson: JSON.stringify(address),
+    });
+    await insertLocation({ name: 'Closed', allowsPickup: true, active: false });
+    await insertLocation({ name: 'Warehouse', allowsPickup: false });
+    for (const location of [other, main]) {
+      await insertRow(InventoryLevel, {
+        variantId: variant.id,
+        locationId: location.id,
         quantity: 5,
-        variant: { inventoryTracked: true },
-      },
+      });
+    }
+
+    const quotes = await pickupProvider.getQuotes({ cart: cart(2) });
+
+    expect(quotes.map((quote) => quote.id)).toEqual([
+      `pickup:${main.id}`,
+      `pickup:${other.id}`,
     ]);
+    expect(quotes[0]).toMatchObject({
+      providerId: 'pickup',
+      name: 'Pick up at Downtown Store',
+      priceCents: 0,
+      pickupLocationId: main.id,
+      pickupAddress: address,
+    });
+  });
 
-    const cart = {
-      lines: [{ variantId: 'var_1', quantity: 2 }],
-    };
+  it('skips locations without sufficient stock or any stock record', async () => {
+    const low = await insertLocation({ allowsPickup: true });
+    await insertLocation({ allowsPickup: true });
+    await insertRow(InventoryLevel, {
+      variantId: variant.id,
+      locationId: low.id,
+      quantity: 1,
+    });
 
-    const quotes = await pickupProvider.getQuotes({ cart });
+    await expect(pickupProvider.getQuotes({ cart: cart(2) })).resolves.toEqual(
+      []
+    );
+  });
+
+  it('ignores stock for untracked variants', async () => {
+    const untracked = await insertVariant({ inventoryTracked: false });
+    await insertLocation({ allowsPickup: true });
+
+    const quotes = await pickupProvider.getQuotes({
+      cart: { lines: [{ variantId: untracked.id, quantity: 3 }] },
+    });
 
     expect(quotes).toHaveLength(1);
-    expect(quotes[0].id).toBe('pickup:loc_1');
-    expect(quotes[0].providerId).toBe('pickup');
-    expect(quotes[0].priceCents).toBe(0);
-    expect(quotes[0].pickupLocationId).toBe('loc_1');
-  });
-
-  it('skips locations without sufficient stock', async () => {
-    prismaMock.location.findMany.mockResolvedValue([
-      { id: 'loc_1', name: 'Empty Store', addressJson: null },
-    ]);
-
-    prismaMock.productVariant.findMany.mockResolvedValue([
-      { id: 'var_1', inventoryTracked: true },
-    ]);
-    prismaMock.inventoryLevel.findMany.mockResolvedValue([
-      {
-        variantId: 'var_1',
-        quantity: 0,
-        variant: { inventoryTracked: true },
-      },
-    ]);
-
-    const quotes = await pickupProvider.getQuotes({
-      cart: { lines: [{ variantId: 'var_1', quantity: 1 }] },
-    });
-
-    expect(quotes).toHaveLength(0);
-  });
-
-  it('skips locations when tracked variants have no inventory record', async () => {
-    prismaMock.location.findMany.mockResolvedValue([
-      { id: 'loc_1', name: 'No Stock Record', addressJson: null },
-    ]);
-
-    prismaMock.productVariant.findMany.mockResolvedValue([
-      { id: 'var_1', inventoryTracked: true },
-    ]);
-    prismaMock.inventoryLevel.findMany.mockResolvedValue([]);
-
-    const quotes = await pickupProvider.getQuotes({
-      cart: { lines: [{ variantId: 'var_1', quantity: 1 }] },
-    });
-
-    expect(quotes).toHaveLength(0);
   });
 });

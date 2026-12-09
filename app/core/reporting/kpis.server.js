@@ -1,7 +1,16 @@
 // app/core/reporting/kpis.server.js
 // Overview KPIs, customers, ops, and dashboard aggregates.
 
-import prisma from '#/libs/prisma.server.js';
+import { and, count, eq, inArray, lt, ne, sum } from 'drizzle-orm';
+
+import db from '#/libs/db/index.server.js';
+import {
+  CheckoutSession,
+  Customer,
+  Order,
+  ProductVariant,
+  Refund,
+} from '#/libs/db/schema/index.server.js';
 import { loadProductTitleMap } from '#/core/catalog/translations.server.js';
 import { LOW_STOCK_THRESHOLD } from '#/core/reporting/inventory.server.js';
 import {
@@ -13,11 +22,22 @@ import {
   DEFAULT_REPORT_LIMIT,
   MAX_REPORT_LIMIT,
   PAID_ORDER_STATUSES,
-  parseDateRange,
   buildCreatedAtFilter,
+  inRange,
+  paidOrderCondition,
+  parseDateRange,
 } from '#/core/reporting/shared.server.js';
 
 const REFUND_COMPLETED_STATUSES = ['completed', 'succeeded', 'paid'];
+
+/**
+ * `SUM(column)` as a number (null without rows).
+ *
+ * @param {import('drizzle-orm').Column} column
+ */
+function sumOf(column) {
+  return sum(column).mapWith(Number);
+}
 
 /**
  * Overview KPIs: revenue, orders, AOV, tax, discounts, refunds, conversion.
@@ -26,48 +46,47 @@ const REFUND_COMPLETED_STATUSES = ['completed', 'succeeded', 'paid'];
  */
 export async function getOverviewMetrics(params = {}) {
   const range = parseDateRange(params);
-  const dateFilter = buildCreatedAtFilter(range);
+  const checkoutInRange = inRange(CheckoutSession.createdAt, range);
 
   const [
-    orderAgg,
+    [orderAgg],
     orderCount,
-    refundAgg,
+    [refundAgg],
     completedCheckouts,
     startedCheckouts,
   ] = await Promise.all([
-    prisma.order.aggregate({
-      where: { createdAt: dateFilter, status: { in: PAID_ORDER_STATUSES } },
-      _sum: {
-        totalCents: true,
-        taxCents: true,
-        discountCents: true,
-        subtotalCents: true,
-      },
-      _count: true,
-    }),
-    prisma.order.count({ where: { createdAt: dateFilter } }),
-    prisma.refund.aggregate({
-      where: {
-        createdAt: dateFilter,
-        status: { in: REFUND_COMPLETED_STATUSES },
-      },
-      _sum: { amountCents: true },
-      _count: true,
-    }),
-    prisma.checkoutSession.count({
-      where: { createdAt: dateFilter, step: 'complete' },
-    }),
-    prisma.checkoutSession.count({
-      where: { createdAt: dateFilter },
-    }),
+    db
+      .select({
+        count: count(),
+        totalCents: sumOf(Order.totalCents),
+        taxCents: sumOf(Order.taxCents),
+        discountCents: sumOf(Order.discountCents),
+      })
+      .from(Order)
+      .where(paidOrderCondition(Order, range)),
+    db.$count(Order, inRange(Order.createdAt, range)),
+    db
+      .select({ count: count(), amountCents: sumOf(Refund.amountCents) })
+      .from(Refund)
+      .where(
+        and(
+          inRange(Refund.createdAt, range),
+          inArray(Refund.status, REFUND_COMPLETED_STATUSES)
+        )
+      ),
+    db.$count(
+      CheckoutSession,
+      and(checkoutInRange, eq(CheckoutSession.step, 'complete'))
+    ),
+    db.$count(CheckoutSession, checkoutInRange),
   ]);
 
-  const paidOrders = orderAgg._count;
-  const revenueCents = orderAgg._sum.totalCents ?? 0;
-  const taxCents = orderAgg._sum.taxCents ?? 0;
-  const discountCents = orderAgg._sum.discountCents ?? 0;
-  const refundCents = refundAgg._sum.amountCents ?? 0;
-  const refundCount = refundAgg._count;
+  const paidOrders = orderAgg.count;
+  const revenueCents = orderAgg.totalCents ?? 0;
+  const taxCents = orderAgg.taxCents ?? 0;
+  const discountCents = orderAgg.discountCents ?? 0;
+  const refundCents = refundAgg.amountCents ?? 0;
+  const refundCount = refundAgg.count;
   const aovCents = paidOrders > 0 ? Math.round(revenueCents / paidOrders) : 0;
   const conversionRate =
     startedCheckouts > 0
@@ -101,31 +120,31 @@ export async function loadAdminDashboardData() {
 
   const [
     totalOrders,
-    revenueAgg,
+    [revenueAgg],
     abandonedCheckouts,
     lowStockCount,
     recentOrders,
   ] = await Promise.all([
-    prisma.order.count(),
-    prisma.order.aggregate({
-      _sum: { totalCents: true },
-    }),
-    prisma.checkoutSession.count({
-      where: {
-        step: { not: 'complete' },
-        createdAt: { lt: oneHourAgo },
-      },
-    }),
-    prisma.productVariant.count({
-      where: {
-        inventoryTracked: true,
-        inventoryCount: { lt: 5 },
-      },
-    }),
-    prisma.order.findMany({
-      take: 10,
+    db.$count(Order),
+    db.select({ totalCents: sumOf(Order.totalCents) }).from(Order),
+    db.$count(
+      CheckoutSession,
+      and(
+        ne(CheckoutSession.step, 'complete'),
+        lt(CheckoutSession.createdAt, oneHourAgo)
+      )
+    ),
+    db.$count(
+      ProductVariant,
+      and(
+        eq(ProductVariant.inventoryTracked, true),
+        lt(ProductVariant.inventoryCount, 5)
+      )
+    ),
+    db.query.order.findMany({
+      limit: 10,
       orderBy: { createdAt: 'desc' },
-      select: {
+      columns: {
         id: true,
         orderNumber: true,
         email: true,
@@ -133,16 +152,14 @@ export async function loadAdminDashboardData() {
         totalCents: true,
         currency: true,
         createdAt: true,
-        customer: {
-          select: { email: true },
-        },
       },
+      with: { customer: { columns: { email: true } } },
     }),
   ]);
 
   return {
     totalOrders,
-    totalRevenueCents: revenueAgg._sum.totalCents ?? 0,
+    totalRevenueCents: revenueAgg.totalCents ?? 0,
     abandonedCheckouts,
     lowStockCount,
     recentOrders: recentOrders.map((order) => ({
@@ -185,22 +202,21 @@ export async function getCustomerMetrics(params = {}) {
 
   const [newCustomers, allTimePaidCustomerIds, rangedPaidOrders] =
     await Promise.all([
-      prisma.customer.count({ where: { createdAt: dateFilter } }),
-      prisma.order.findMany({
-        where: { ...paid, customerId: { not: null } },
-        select: { customerId: true },
+      db.$count(Customer, inRange(Customer.createdAt, range)),
+      db.query.order.findMany({
+        where: { ...paid, customerId: { isNotNull: true } },
+        columns: { customerId: true },
       }),
-      prisma.order.findMany({
+      db.query.order.findMany({
         where: {
           ...paid,
-          customerId: { not: null },
+          customerId: { isNotNull: true },
           createdAt: dateFilter,
         },
-        select: {
-          customerId: true,
-          totalCents: true,
+        columns: { customerId: true, totalCents: true },
+        with: {
           customer: {
-            select: { id: true, email: true, name: true, createdAt: true },
+            columns: { id: true, email: true, name: true, createdAt: true },
           },
         },
       }),
@@ -318,21 +334,19 @@ export async function getOpsMetrics(params = {}) {
 
   const [abandonedCheckouts, recentOrders, lowStockCount, lowStockVariants] =
     await Promise.all([
-      prisma.checkoutSession.count({
-        where: {
-          step: { not: 'complete' },
-          createdAt: {
-            gte: dateFilter.gte,
-            lte: dateFilter.lte,
-            lt: oneHourAgo,
-          },
-        },
-      }),
-      prisma.order.findMany({
+      db.$count(
+        CheckoutSession,
+        and(
+          ne(CheckoutSession.step, 'complete'),
+          inRange(CheckoutSession.createdAt, range),
+          lt(CheckoutSession.createdAt, oneHourAgo)
+        )
+      ),
+      db.query.order.findMany({
         where: { createdAt: dateFilter },
-        take: limit,
+        limit,
         orderBy: { createdAt: 'desc' },
-        select: {
+        columns: {
           id: true,
           orderNumber: true,
           email: true,
@@ -340,15 +354,21 @@ export async function getOpsMetrics(params = {}) {
           totalCents: true,
           currency: true,
           createdAt: true,
-          customer: { select: { email: true } },
         },
+        with: { customer: { columns: { email: true } } },
       }),
-      prisma.productVariant.count({ where: lowStockWhere }),
-      prisma.productVariant.findMany({
+      db.$count(
+        ProductVariant,
+        and(
+          eq(ProductVariant.inventoryTracked, true),
+          lt(ProductVariant.inventoryCount, LOW_STOCK_THRESHOLD)
+        )
+      ),
+      db.query.productVariant.findMany({
         where: lowStockWhere,
-        take: limit,
+        limit,
         orderBy: { inventoryCount: 'asc' },
-        select: {
+        columns: {
           id: true,
           sku: true,
           inventoryCount: true,

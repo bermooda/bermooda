@@ -4,14 +4,12 @@ import { beforeEach, describe, it } from 'node:test';
 
 import { expect } from 'remix/assert';
 
-import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+import { Setting, User } from '#/libs/db/schema/index.server.js';
+import { SETTING_KEYS } from '#/core/settings/keys.js';
 
-await mockModule('#/libs/prisma.server.js', {
-  default: {
-    user: { count: fn() },
-    setting: { findUnique: fn() },
-  },
-});
+import { resetDatabase } from '#/test/helpers/db.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+import { insertRow } from '#/test/helpers/rows.js';
 
 await mockModule('#/core/admin-onboarding/index.server.js', {
   isOnboardingAvailable: fn(),
@@ -25,7 +23,6 @@ await mockModule('#/core/api-keys/index.server.js', {
   listApiKeys: fn(),
 });
 
-const { default: prisma } = await import('#/libs/prisma.server.js');
 const { createFirstAdmin, isOnboardingAvailable } =
   await import('#/core/admin-onboarding/index.server.js');
 const { createApiKey, listApiKeys } =
@@ -42,7 +39,8 @@ const {
   setupTokensMatch,
 } = await import('./index.server.js');
 
-beforeEach(() => {
+beforeEach(async () => {
+  await resetDatabase();
   clearAllMocks();
   delete process.env.SETUP_TOKEN;
 });
@@ -175,11 +173,26 @@ describe('parseSetupAdminInput', () => {
 });
 
 describe('getSetupStatus', () => {
+  it('reports no admin and an unfinished setup on an empty shop', async () => {
+    isOnboardingAvailable.mockResolvedValue(true);
+    await insertRow(User, { email: 'staff@example.com', role: 'staff' });
+    listApiKeys.mockResolvedValue({ apiKeys: [], total: 0, page: 1, limit: 1 });
+
+    await expect(getSetupStatus()).resolves.toMatchObject({
+      adminExists: false,
+      adminSetupComplete: false,
+    });
+  });
+
   it('reports bootstrap availability from counts', async () => {
     isOnboardingAvailable.mockResolvedValue(false);
-    prisma.user.count.mockResolvedValue(1);
+    await insertRow(User, { email: 'admin@example.com', role: 'admin' });
+    await insertRow(User, { email: 'staff@example.com', role: 'staff' });
     listApiKeys.mockResolvedValue({ apiKeys: [], total: 0, page: 1, limit: 1 });
-    prisma.setting.findUnique.mockResolvedValue({ value: 'true' });
+    await insertRow(Setting, {
+      key: SETTING_KEYS.ADMIN_SETUP_COMPLETE,
+      value: 'true',
+    });
 
     await expect(getSetupStatus()).resolves.toEqual({
       onboardingAvailable: false,
@@ -251,9 +264,7 @@ describe('createBootstrapApiKeyTrusted', () => {
 describe('createBootstrapApiKey', () => {
   it('requires an admin user', async () => {
     isOnboardingAvailable.mockResolvedValue(true);
-    prisma.user.count.mockResolvedValue(0);
     listApiKeys.mockResolvedValue({ apiKeys: [], total: 0, page: 1, limit: 1 });
-    prisma.setting.findUnique.mockResolvedValue(null);
 
     await expect(createBootstrapApiKey()).rejects.toMatchObject({
       code: 'ADMIN_REQUIRED',

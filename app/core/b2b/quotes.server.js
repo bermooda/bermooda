@@ -1,13 +1,18 @@
 // app/core/b2b/quotes.server.js
 // B2B quote workflow: parse/serialize helpers and CRUD/status transitions.
 
-import prisma from '#/libs/prisma.server.js';
+import { eq } from 'drizzle-orm';
+
+import { countWhere } from '#/libs/db/count/index.server.js';
+import db from '#/libs/db/index.server.js';
 import {
   buildPaginationMeta,
-  buildPrismaPagination,
+  buildPagination,
   parseListPagination,
   readQueryParam,
-} from '#/libs/prisma/pagination/index.server.js';
+} from '#/libs/db/pagination/index.server.js';
+import { Quote, QuoteLine } from '#/libs/db/schema/index.server.js';
+import { updateById } from '#/libs/db/update/index.server.js';
 import {
   listCompanies,
   requireCompanyRecord,
@@ -32,19 +37,27 @@ export const MAX_QUOTE_LIST_RESULTS = 100;
 
 const QUOTE_STATUS_SET = new Set(QUOTE_STATUSES);
 
-const QUOTE_LIST_INCLUDE = {
-  company: { select: { id: true, name: true } },
-  customer: { select: { id: true, email: true, name: true } },
-  _count: { select: { lines: true } },
+/** Relational-query options for the quote list (`lineCount` extra). */
+const QUOTE_LIST_QUERY = {
+  with: {
+    company: { columns: { id: true, name: true } },
+    customer: { columns: { id: true, email: true, name: true } },
+  },
+  extras: {
+    lineCount: (quote) => db.$count(QuoteLine, eq(QuoteLine.quoteId, quote.id)),
+  },
 };
 
-const QUOTE_DETAIL_INCLUDE = {
-  company: { select: { id: true, name: true, netTermsDays: true } },
-  customer: { select: { id: true, email: true, name: true } },
-  lines: {
-    include: {
-      variant: {
-        include: { product: true, prices: true },
+/** Relational-query options for the quote detail. */
+const QUOTE_DETAIL_QUERY = {
+  with: {
+    company: { columns: { id: true, name: true, netTermsDays: true } },
+    customer: { columns: { id: true, email: true, name: true } },
+    lines: {
+      with: {
+        variant: {
+          with: { product: true, prices: true },
+        },
       },
     },
   },
@@ -86,7 +99,7 @@ export function parseQuoteListParams(source = {}) {
 }
 
 /**
- * Build a Prisma where clause for quote list filters.
+ * Build a relational-query where clause for quote list filters.
  *
  * @param {{ companyId?: string, customerId?: string, status?: string }} filters
  */
@@ -223,10 +236,10 @@ function throwQuoteNotFound(quoteId) {
   });
 }
 
-async function requireQuoteRecord(quoteId, include = QUOTE_DETAIL_INCLUDE) {
-  const quote = await prisma.quote.findUnique({
+async function requireQuoteRecord(quoteId, query = QUOTE_DETAIL_QUERY) {
+  const quote = await db.query.quote.findFirst({
+    ...(query ?? {}),
     where: { id: quoteId },
-    ...(include ? { include } : {}),
   });
   if (!quote) throwQuoteNotFound(quoteId);
   return quote;
@@ -238,9 +251,9 @@ async function hydrateQuoteLineSnapshots(lines) {
   for (const line of hydrated) {
     if (line.titleSnapshot) continue;
 
-    const variant = await prisma.productVariant.findUnique({
+    const variant = await db.query.productVariant.findFirst({
       where: { id: line.variantId },
-      include: { product: true },
+      with: { product: true },
     });
 
     if (!variant) {
@@ -276,9 +289,8 @@ export async function listQuotes(options = {}) {
   const {
     page: safePage,
     limit: safeLimit,
-    skip,
-    take,
-  } = buildPrismaPagination({
+    offset,
+  } = buildPagination({
     page: params.page,
     limit: params.limit,
     defaultLimit: DEFAULT_QUOTE_LIST_LIMIT,
@@ -287,18 +299,20 @@ export async function listQuotes(options = {}) {
   const where = buildQuoteWhere(params);
 
   const [items, total] = await Promise.all([
-    prisma.quote.findMany({
+    db.query.quote.findMany({
+      ...QUOTE_LIST_QUERY,
       where,
-      include: QUOTE_LIST_INCLUDE,
       orderBy: { createdAt: 'desc' },
-      skip,
-      take,
+      offset,
+      limit: safeLimit,
     }),
-    prisma.quote.count({ where }),
+    countWhere('quote', where),
   ]);
 
   return {
-    quotes: items.map(serializeQuote),
+    quotes: items.map(({ lineCount, ...quote }) =>
+      serializeQuote({ ...quote, _count: { lines: Number(lineCount) } })
+    ),
     ...buildPaginationMeta({ page: safePage, limit: safeLimit, total }),
   };
 }
@@ -318,14 +332,12 @@ export async function createQuote(input) {
   const { companyId, customerId, currency, notes, expiresAt, lines } =
     parseCreateQuoteInput(input);
 
-  await requireCompanyRecord(companyId, {
-    _count: { select: { quotes: true } },
-  });
+  await requireCompanyRecord(companyId, null);
 
   if (customerId) {
-    const customer = await prisma.customer.findUnique({
+    const customer = await db.query.customer.findFirst({
       where: { id: customerId },
-      select: { id: true },
+      columns: { id: true },
     });
     if (!customer) {
       throw Object.assign(new Error('Customer not found.'), {
@@ -338,9 +350,10 @@ export async function createQuote(input) {
   const hydratedLines = await hydrateQuoteLineSnapshots(lines);
   let subtotalCents = 0;
 
-  const quote = await prisma.$transaction(async (tx) => {
-    const created = await tx.quote.create({
-      data: {
+  const quote = await db.transaction(async (tx) => {
+    const [created] = await tx
+      .insert(Quote)
+      .values({
         quoteNumber: nextQuoteNumber(),
         companyId,
         customerId,
@@ -348,28 +361,28 @@ export async function createQuote(input) {
         notes,
         expiresAt,
         status: 'draft',
-      },
-    });
+      })
+      .returning();
 
     for (const line of hydratedLines) {
       const lineTotal = line.priceCents * line.quantity;
       subtotalCents += lineTotal;
 
-      await tx.quoteLine.create({
-        data: {
-          quoteId: created.id,
-          variantId: line.variantId,
-          quantity: line.quantity,
-          priceCents: line.priceCents,
-          titleSnapshot: line.titleSnapshot,
-        },
+      await tx.insert(QuoteLine).values({
+        quoteId: created.id,
+        variantId: line.variantId,
+        quantity: line.quantity,
+        priceCents: line.priceCents,
+        titleSnapshot: line.titleSnapshot,
       });
     }
 
-    return tx.quote.update({
-      where: { id: created.id },
-      data: { subtotalCents, totalCents: subtotalCents },
-    });
+    return updateById(
+      Quote,
+      created.id,
+      { subtotalCents, totalCents: subtotalCents },
+      { client: tx }
+    );
   });
 
   return getQuote(quote.id);
@@ -383,16 +396,9 @@ export async function updateQuoteStatus(id, input) {
   const { status, orderId } = parseUpdateQuoteStatusInput(input);
   await requireQuoteRecord(id, null);
 
-  const quote = await prisma.quote.update({
-    where: { id },
-    data: {
-      status,
-      ...(orderId ? { orderId } : {}),
-    },
-    include: QUOTE_DETAIL_INCLUDE,
-  });
+  await updateById(Quote, id, { status, ...(orderId ? { orderId } : {}) });
 
-  return serializeQuote(quote);
+  return serializeQuote(await requireQuoteRecord(id));
 }
 
 /**
@@ -416,10 +422,10 @@ export async function acceptQuote(id, orderId) {
  * @param {{ limit?: number }} [options]
  */
 export async function listVariantsForQuoteForm({ limit = 30 } = {}) {
-  return prisma.productVariant.findMany({
-    take: limit,
+  return db.query.productVariant.findMany({
+    limit,
     orderBy: { updatedAt: 'desc' },
-    include: { product: true, prices: true },
+    with: { product: true, prices: true },
   });
 }
 

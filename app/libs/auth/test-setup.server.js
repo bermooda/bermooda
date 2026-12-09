@@ -30,8 +30,8 @@ await mockModule('better-auth', {
   }),
 });
 
-await mockModule('better-auth/adapters/prisma', {
-  prismaAdapter: fn(() => ({})),
+await mockModule('better-auth/adapters/drizzle', {
+  drizzleAdapter: fn(() => ({})),
 });
 
 await mockModule('better-auth/plugins', {
@@ -41,14 +41,6 @@ await mockModule('better-auth/plugins', {
 
 await mockModule('better-auth/api', {
   createAuthMiddleware: fn((fn) => fn),
-});
-
-await mockModule('#/libs/prisma.server.js', {
-  default: {
-    user: { findFirst: fn() },
-    session: { findFirst: fn() },
-    account: { findFirst: fn() },
-  },
 });
 
 await mockModule('#/libs/rate-limit.server.js', {

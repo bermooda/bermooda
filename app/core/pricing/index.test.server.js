@@ -4,17 +4,22 @@ import { beforeEach, describe, it } from 'node:test';
 
 import { expect } from 'remix/assert';
 
+import {
+  ChannelPriceOverride,
+  PriceList,
+  PriceListEntry,
+  SalesChannel,
+  VariantPrice,
+} from '#/libs/db/schema/index.server.js';
+
+import { db, resetDatabase } from '#/test/helpers/db.js';
 import { expectEqual } from '#/test/helpers/expect.js';
 import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
-
-await mockModule('#/libs/prisma.server.js', {
-  default: {
-    variantPrice: { findUnique: fn(), findMany: fn() },
-    priceList: { findMany: fn(), findUnique: fn() },
-    customerGroupMember: { findMany: fn() },
-    channelPriceOverride: { findMany: fn() },
-  },
-});
+import {
+  insertCustomer,
+  insertRow,
+  insertVariant,
+} from '#/test/helpers/rows.js';
 
 await mockModule('#/core/channels/index.server.js', {
   getChannelPriceOverride: fn(),
@@ -24,13 +29,20 @@ await mockModule('#/core/catalog/translations.server.js', {
   loadProductTitleMap: fn(),
 });
 
-const { default: prisma } = await import('#/libs/prisma.server.js');
 const { loadProductTitleMap } =
   await import('#/core/catalog/translations.server.js');
 const { getChannelPriceOverride } =
   await import('#/core/channels/index.server.js');
 const {
+  addCustomerToGroup,
   applyPriceListToCartLines,
+  createCustomerGroup,
+  createPriceList,
+  getCustomerGroup,
+  listCustomerGroups,
+  listPriceLists,
+  removeCustomerFromGroup,
+  upsertPriceListEntry,
   buildPriceListGroupWhere,
   getCustomerGroupIds,
   getPriceList,
@@ -41,12 +53,31 @@ const {
   resolveVariantPrices,
 } = await import('#/core/pricing/index.server.js');
 
-beforeEach(() => {
+beforeEach(async () => {
+  await resetDatabase();
   clearAllMocks();
-  prisma.variantPrice.findMany.mockResolvedValue([]);
-  prisma.channelPriceOverride.findMany.mockResolvedValue([]);
-  prisma.priceList.findMany.mockResolvedValue([]);
+  getChannelPriceOverride.mockResolvedValue(null);
 });
+
+/**
+ * A variant with a USD base price.
+ *
+ * @param {number} priceCents
+ */
+async function pricedVariant(priceCents) {
+  const variant = await insertVariant();
+  await insertRow(VariantPrice, {
+    variantId: variant.id,
+    currency: 'USD',
+    priceCents,
+  });
+  return variant;
+}
+
+/** @param {string} [handle] */
+function insertGroup(handle = 'wholesale') {
+  return createCustomerGroup({ name: handle, handle });
+}
 
 describe('isPriceListActive', () => {
   it('returns false when inactive or outside schedule window', () => {
@@ -80,9 +111,11 @@ describe('isPriceListActive', () => {
 
 describe('buildPriceListGroupWhere', () => {
   it('includes global lists and optional group filters', () => {
-    expect(buildPriceListGroupWhere([])).toEqual([{ customerGroupId: null }]);
+    expect(buildPriceListGroupWhere([])).toEqual([
+      { customerGroupId: { isNull: true } },
+    ]);
     expect(buildPriceListGroupWhere(['g1', 'g2'])).toEqual([
-      { customerGroupId: null },
+      { customerGroupId: { isNull: true } },
       { customerGroupId: { in: ['g1', 'g2'] } },
     ]);
   });
@@ -134,12 +167,10 @@ describe('pickBestVariantPrice', () => {
 
 describe('resolveVariantPrice', () => {
   it('returns base price when no price lists apply', async () => {
-    prisma.variantPrice.findUnique.mockResolvedValue({ priceCents: 1000 });
-    getChannelPriceOverride.mockResolvedValue(null);
-    prisma.priceList.findMany.mockResolvedValue([]);
+    const variant = await pricedVariant(1000);
 
     const result = await resolveVariantPrice({
-      variantId: 'v1',
+      variantId: variant.id,
       currency: 'USD',
       quantity: 1,
     });
@@ -147,45 +178,64 @@ describe('resolveVariantPrice', () => {
     expectEqual(result, { priceCents: 1000, source: 'base' });
   });
 
-  it('uses lower price list entry for matching customer group', async () => {
-    prisma.variantPrice.findUnique.mockResolvedValue({ priceCents: 1000 });
-    getChannelPriceOverride.mockResolvedValue(null);
-    prisma.priceList.findMany.mockResolvedValue([
-      {
-        id: 'pl1',
-        active: true,
-        startsAt: null,
-        expiresAt: null,
-        entries: [{ variantId: 'v1', minQuantity: 1, priceCents: 800 }],
-      },
-    ]);
+  it('uses the lower entry of an active list for the customer group or everyone', async () => {
+    const variant = await pricedVariant(1000);
+    const group = await insertGroup();
+    const other = await insertGroup('vip');
+    const groupList = await createPriceList({
+      name: 'Wholesale',
+      currency: 'USD',
+      customerGroupId: group.id,
+    });
+    const vipList = await createPriceList({
+      name: 'VIP',
+      currency: 'USD',
+      customerGroupId: other.id,
+    });
+    await upsertPriceListEntry({
+      priceListId: groupList.id,
+      variantId: variant.id,
+      priceCents: 800,
+    });
+    await upsertPriceListEntry({
+      priceListId: vipList.id,
+      variantId: variant.id,
+      priceCents: 100,
+    });
 
     const result = await resolveVariantPrice({
-      variantId: 'v1',
+      variantId: variant.id,
       currency: 'USD',
       quantity: 2,
-      customerGroupIds: ['g1'],
+      customerGroupIds: [group.id],
     });
 
     expectEqual(result, {
       priceCents: 800,
       source: 'price_list',
-      priceListId: 'pl1',
+      priceListId: groupList.id,
     });
+    expectEqual(
+      await resolveVariantPrice({ variantId: variant.id, currency: 'USD' }),
+      { priceCents: 1000, source: 'base' }
+    );
   });
 
   it('uses channel override via channels helper', async () => {
-    prisma.variantPrice.findUnique.mockResolvedValue({ priceCents: 1000 });
+    const variant = await pricedVariant(1000);
     getChannelPriceOverride.mockResolvedValue({ priceCents: 850 });
-    prisma.priceList.findMany.mockResolvedValue([]);
 
     const result = await resolveVariantPrice({
-      variantId: 'v1',
+      variantId: variant.id,
       currency: 'USD',
       salesChannelId: 'ch_1',
     });
 
-    expect(getChannelPriceOverride).toHaveBeenCalledWith('ch_1', 'v1', 'USD');
+    expect(getChannelPriceOverride).toHaveBeenCalledWith(
+      'ch_1',
+      variant.id,
+      'USD'
+    );
     expectEqual(result, {
       priceCents: 850,
       source: 'channel',
@@ -195,38 +245,41 @@ describe('resolveVariantPrice', () => {
 });
 
 describe('resolveVariantPrices', () => {
-  it('batch-resolves prices for multiple lines', async () => {
-    prisma.variantPrice.findMany.mockResolvedValue([
-      { variantId: 'v1', priceCents: 1000 },
-      { variantId: 'v2', priceCents: 500 },
-    ]);
-    prisma.priceList.findMany.mockResolvedValue([]);
+  it('batch-resolves prices for multiple lines with channel overrides', async () => {
+    const v1 = await pricedVariant(1000);
+    const v2 = await pricedVariant(500);
+    const channel = await insertRow(SalesChannel, { name: 'EU', handle: 'eu' });
+    await insertRow(ChannelPriceOverride, {
+      channelId: channel.id,
+      variantId: v2.id,
+      currency: 'USD',
+      priceCents: 450,
+    });
 
     const result = await resolveVariantPrices(
       [
-        { variantId: 'v1', quantity: 1 },
-        { variantId: 'v2', quantity: 3 },
+        { variantId: v1.id, quantity: 1 },
+        { variantId: v2.id, quantity: 3 },
       ],
-      { currency: 'USD' }
+      { currency: 'USD', salesChannelId: channel.id }
     );
 
-    expectEqual(result.get('v1:1'), { priceCents: 1000, source: 'base' });
-    expectEqual(result.get('v2:3'), { priceCents: 500, source: 'base' });
-    expect(prisma.variantPrice.findMany).toHaveBeenCalledTimes(1);
-    expect(prisma.priceList.findMany).toHaveBeenCalledTimes(1);
+    expectEqual(result.get(`${v1.id}:1`), { priceCents: 1000, source: 'base' });
+    expectEqual(result.get(`${v2.id}:3`), {
+      priceCents: 450,
+      source: 'channel',
+      channelId: channel.id,
+    });
   });
 });
 
 describe('applyPriceListToCartLines', () => {
   it('updates line snapshots from batched pricing', async () => {
-    prisma.variantPrice.findMany.mockResolvedValue([
-      { variantId: 'v1', priceCents: 900 },
-    ]);
-    prisma.priceList.findMany.mockResolvedValue([]);
+    const variant = await pricedVariant(900);
 
     const cart = {
       currency: 'USD',
-      lines: [{ variantId: 'v1', quantity: 2, priceCentsSnapshot: 1000 }],
+      lines: [{ variantId: variant.id, quantity: 2, priceCentsSnapshot: 1000 }],
     };
 
     const priced = await applyPriceListToCartLines(cart, {
@@ -237,80 +290,119 @@ describe('applyPriceListToCartLines', () => {
   });
 });
 
-describe('getCustomerGroupIds', () => {
-  it('returns empty array without customerId', async () => {
+describe('customer groups', () => {
+  it('getCustomerGroupIds returns empty array without customerId', async () => {
     expect(await getCustomerGroupIds()).toEqual([]);
   });
 
-  it('returns group ids for a customer', async () => {
-    prisma.customerGroupMember.findMany.mockResolvedValue([
-      { customerGroupId: 'g1' },
-      { customerGroupId: 'g2' },
-    ]);
+  it('adds, lists, counts and removes members', async () => {
+    const customer = await insertCustomer();
+    const wholesale = await insertGroup('wholesale');
+    const vip = await insertGroup('vip');
+    await addCustomerToGroup(wholesale.id, customer.id);
+    await addCustomerToGroup(wholesale.id, customer.id);
+    await addCustomerToGroup(vip.id, customer.id);
+    await createPriceList({
+      name: 'W',
+      currency: 'USD',
+      customerGroupId: wholesale.id,
+    });
 
-    expect(await getCustomerGroupIds('cust-1')).toEqual(['g1', 'g2']);
+    expect((await getCustomerGroupIds(customer.id)).sort()).toEqual(
+      [wholesale.id, vip.id].sort()
+    );
+    const groups = await listCustomerGroups();
+    expect(groups.map((g) => [g.handle, g._count])).toEqual([
+      ['vip', { members: 1, priceLists: 0 }],
+      ['wholesale', { members: 1, priceLists: 1 }],
+    ]);
+    const detail = await getCustomerGroup(wholesale.id);
+    expect(detail?.members[0].customer.id).toBe(customer.id);
+
+    await removeCustomerFromGroup(vip.id, customer.id);
+    expect(await getCustomerGroupIds(customer.id)).toEqual([wholesale.id]);
+    await expect(
+      removeCustomerFromGroup(vip.id, customer.id)
+    ).rejects.toMatchObject({ code: 'DB_RECORD_NOT_FOUND' });
+    expect(await getCustomerGroup('missing')).toBeNull();
   });
-});
 
-describe('resolveCustomerGroupIds', () => {
-  it('prefers explicit ids over customer lookup', async () => {
-    prisma.customerGroupMember.findMany.mockResolvedValue([
-      { customerGroupId: 'g-from-db' },
-    ]);
+  it('resolveCustomerGroupIds prefers explicit ids over customer lookup', async () => {
+    const customer = await insertCustomer();
+    const group = await insertGroup();
+    await addCustomerToGroup(group.id, customer.id);
 
     await expect(
       resolveCustomerGroupIds({
-        customerId: 'cust-1',
+        customerId: customer.id,
         customerGroupId: 'g-single',
         customerGroupIds: ['g-explicit'],
       })
     ).resolves.toEqual(['g-explicit']);
-  });
-
-  it('falls back to customer groups when no explicit ids provided', async () => {
-    prisma.customerGroupMember.findMany.mockResolvedValue([
-      { customerGroupId: 'g1' },
-    ]);
-
     await expect(
-      resolveCustomerGroupIds({ customerId: 'cust-1' })
-    ).resolves.toEqual(['g1']);
+      resolveCustomerGroupIds({ customerId: customer.id })
+    ).resolves.toEqual([group.id]);
   });
 });
 
-describe('getPriceList', () => {
-  it('returns null when the price list is missing', async () => {
-    prisma.priceList.findUnique.mockResolvedValue(null);
-
+describe('price lists', () => {
+  it('getPriceList returns null when the price list is missing', async () => {
     await expect(getPriceList('missing')).resolves.toBeNull();
     expect(loadProductTitleMap).not.toHaveBeenCalled();
   });
 
-  it('attaches translated product titles to entries', async () => {
-    prisma.priceList.findUnique.mockResolvedValue({
-      id: 'pl1',
-      name: 'Wholesale',
-      entries: [
-        {
-          id: 'e1',
-          variant: {
-            id: 'v1',
-            sku: 'SKU-1',
-            product: { id: 'p1' },
-          },
-        },
-      ],
-      _count: { entries: 1 },
-      customerGroup: null,
+  it('lists price lists by priority with entry counts', async () => {
+    const variant = await insertVariant();
+    const low = await createPriceList({
+      name: 'Low',
+      currency: 'USD',
+      priority: 1,
     });
-    loadProductTitleMap.mockResolvedValue(new Map([['p1', 'Blue Shirt']]));
+    await createPriceList({ name: 'High', currency: 'USD', priority: 5 });
+    await upsertPriceListEntry({
+      priceListId: low.id,
+      variantId: variant.id,
+      priceCents: 100,
+    });
+    await upsertPriceListEntry({
+      priceListId: low.id,
+      variantId: variant.id,
+      priceCents: 90,
+    });
 
-    const result = await getPriceList('pl1');
+    const lists = await listPriceLists();
 
-    expect(loadProductTitleMap).toHaveBeenCalledWith(['p1'], 'en');
-    expect(result.entries[0].variant.product).toEqual({
-      id: 'p1',
-      title: 'Blue Shirt',
+    expect(lists.map((list) => [list.name, list._count.entries])).toEqual([
+      ['High', 0],
+      ['Low', 1],
+    ]);
+    expect(await db.$count(PriceListEntry)).toBe(1);
+  });
+
+  it('attaches translated product titles to entries', async () => {
+    const variant = await insertVariant({ sku: 'SKU-1' });
+    const list = await insertRow(PriceList, {
+      name: 'Wholesale',
+      currency: 'USD',
+    });
+    await upsertPriceListEntry({
+      priceListId: list.id,
+      variantId: variant.id,
+      priceCents: 500,
+    });
+    loadProductTitleMap.mockResolvedValue(
+      new Map([[variant.productId, 'Blue Shirt']])
+    );
+
+    const result = await getPriceList(list.id);
+
+    expect(loadProductTitleMap).toHaveBeenCalledWith([variant.productId], 'en');
+    expect(result._count).toEqual({ entries: 1 });
+    expect(result.customerGroup).toBeNull();
+    expect(result.entries[0].variant).toEqual({
+      id: variant.id,
+      sku: 'SKU-1',
+      product: { id: variant.productId, title: 'Blue Shirt' },
     });
   });
 });

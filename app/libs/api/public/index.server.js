@@ -1,5 +1,7 @@
 // Shared helpers for unauthenticated public REST API routes (/api/v1/*).
 
+import { publicError } from '#/libs/db/errors/index.server.js';
+
 /**
  * Parse a JSON request body.
  *
@@ -30,8 +32,9 @@ export async function parseJsonBody(
  * @returns {Response}
  */
 export function jsonDomainError(err, { defaultStatus = 422 } = {}) {
+  const { message, code } = publicError(err);
   return Response.json(
-    { error: err.message, code: err.code },
+    { error: message, code },
     { status: err.status ?? defaultStatus }
   );
 }

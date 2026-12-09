@@ -1,7 +1,7 @@
 // app/emails/locale.server.js
 // Resolve locale for auth emails (settings + optional customer preference).
 
-import prisma from '#/libs/prisma.server.js';
+import db from '#/libs/db/index.server.js';
 import { isValidLocaleTag } from '#/core/i18n/index.js';
 import {
   get as settingsGet,
@@ -22,9 +22,9 @@ export async function resolveAuthEmailLocale({
   preferCustomerLocale = false,
 } = {}) {
   if (preferCustomerLocale && typeof email === 'string' && email) {
-    const customer = await prisma.customer.findUnique({
+    const customer = await db.query.customer.findFirst({
       where: { email },
-      select: { preferredLocale: true },
+      columns: { preferredLocale: true },
     });
     const preferred = customer?.preferredLocale;
     if (preferred && isValidLocaleTag(preferred)) {

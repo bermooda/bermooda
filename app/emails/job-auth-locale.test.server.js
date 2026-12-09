@@ -2,6 +2,7 @@ import { beforeEach, describe, it } from 'node:test';
 
 import { expect } from 'remix/assert';
 
+import { resetDatabase } from '#/test/helpers/db.js';
 import { expectCalledWith, match } from '#/test/helpers/expect.js';
 import {
   clearAllMocks,
@@ -9,6 +10,7 @@ import {
   importFresh,
   mockModule,
 } from '#/test/helpers/mock.js';
+import { insertCustomer, insertOrder } from '#/test/helpers/rows.js';
 
 const jobState = {
   /** @type {Record<string, { add: ReturnType<typeof fn>, process: Function }>} */
@@ -30,12 +32,6 @@ await mockModule('#/utils/logger.server.js', {
 
 await mockModule('#/libs/config/index.js', {
   default: { baseUrl: 'http://localhost:3000' },
-});
-
-await mockModule('#/libs/prisma.server.js', {
-  default: {
-    order: { findUnique: fn() },
-  },
 });
 
 await mockModule('#/core/events/index.server.js', {
@@ -163,6 +159,43 @@ describe('auth email queue locale preference', () => {
     expect(jobState.resolveAuthEmailLocale).toHaveBeenCalledWith({
       email: 'cust@example.com',
       preferCustomerLocale: true,
+    });
+  });
+});
+
+describe('order lifecycle emails', () => {
+  beforeEach(async () => {
+    await resetDatabase();
+    clearAllMocks();
+    jobState.jobs = {};
+  });
+
+  it('queues the shipped email in the customer locale', async () => {
+    const { on } = await import('#/core/events/index.server.js');
+    await importFresh('#/emails/job.server.js');
+    const handler = on.mock.calls.find(
+      (call) => call.arguments[0] === 'shipment.shipped'
+    ).arguments[1];
+    const customer = await insertCustomer({ preferredLocale: 'de' });
+    const order = await insertOrder({
+      orderNumber: 'ORD-9',
+      email: 'buyer@example.com',
+      customerId: customer.id,
+    });
+
+    await handler({ orderId: order.id, carrier: 'UPS' });
+    await handler({ orderId: 'missing' });
+
+    const queued = Object.values(jobState.jobs).flatMap((job) =>
+      job.add.mock.calls.map((call) => call.arguments[0])
+    );
+    expect(queued).toHaveLength(1);
+    expect(queued[0]).toMatchObject({
+      email: 'buyer@example.com',
+      locale: 'de',
+      orderNumber: 'ORD-9',
+      orderUrl: `http://localhost:3000/account/orders/${order.id}`,
+      carrier: 'UPS',
     });
   });
 });

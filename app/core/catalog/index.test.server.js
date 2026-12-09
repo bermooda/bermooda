@@ -4,59 +4,25 @@ import { beforeEach, describe, it } from 'node:test';
 
 import { expect } from 'remix/assert';
 
-import { expectCalledWith, match } from '#/test/helpers/expect.js';
-import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+import { invalidateCachePrefix } from '#/utils/cache/index.server.js';
+import {
+  Category,
+  Media,
+  Product,
+  ProductCategory,
+  ProductMedia,
+  Slug,
+  Translation,
+  VariantPrice,
+} from '#/libs/db/schema/index.server.js';
 
-await mockModule('#/libs/prisma.server.js', {
-  default: {
-    $transaction: fn(async (ops) => {
-      // Support both array-of-promises and callback forms.
-      if (typeof ops === 'function') return ops(mockTx);
-      return Promise.all(ops);
-    }),
-    translation: {
-      upsert: fn(),
-      findMany: fn(),
-    },
-    slug: {
-      findUnique: fn(),
-      findFirst: fn(),
-      findMany: fn(),
-      upsert: fn(),
-      updateMany: fn(),
-    },
-    product: {
-      findMany: fn(),
-      findUnique: fn(),
-      count: fn(),
-      create: fn(),
-      update: fn(),
-      delete: fn(),
-    },
-    productVariant: {
-      create: fn(),
-      update: fn(),
-      delete: fn(),
-    },
-    variantPrice: {
-      upsert: fn(),
-    },
-    category: {
-      findMany: fn(),
-      findUnique: fn(),
-      create: fn(),
-      update: fn(),
-      delete: fn(),
-    },
-    productMedia: {
-      upsert: fn(),
-      delete: fn(),
-      update: fn(),
-      findFirst: fn(),
-      count: fn(),
-    },
-  },
-});
+import { db, resetDatabase } from '#/test/helpers/db.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+import {
+  insertProduct,
+  insertRow,
+  insertVariant,
+} from '#/test/helpers/rows.js';
 
 await mockModule('#/utils/logger.server.js', {
   default: { info: fn(), error: fn() },
@@ -71,7 +37,6 @@ await mockModule('#/core/storage/index.server.js', {
   deleteMedia: fn(),
 });
 
-const { default: prisma } = await import('#/libs/prisma.server.js');
 const { queueEmit } = await import('#/core/events/job.server.js');
 const { deleteMedia, uploadAndCreateMedia } =
   await import('#/core/storage/index.server.js');
@@ -100,46 +65,81 @@ const {
   deleteCategory,
 } = await import('#/core/catalog/index.server.js');
 
-// Build a transaction mock that delegates to the same mock fns.
-const mockTx = {
-  slug: {
-    updateMany: (...args) => prisma.slug.updateMany(...args),
-    upsert: (...args) => prisma.slug.upsert(...args),
-  },
-};
-
-beforeEach(() => {
+beforeEach(async () => {
+  await resetDatabase();
+  invalidateCachePrefix('catalog:');
   clearAllMocks();
 });
 
 // ---------------------------------------------------------------------------
-// resolveSlug
+// Helpers
+// ---------------------------------------------------------------------------
+
+/**
+ * @param {string} entityType
+ * @param {string} entityId
+ * @param {Record<string, string>} fields
+ * @param {string} [locale]
+ */
+async function translate(entityType, entityId, fields, locale = 'en') {
+  for (const [field, value] of Object.entries(fields)) {
+    await insertRow(Translation, {
+      entityType,
+      entityId,
+      locale,
+      field,
+      value,
+    });
+  }
+}
+
+/**
+ * @param {string} entityType
+ * @param {string} entityId
+ * @param {string} slug
+ * @param {string} [locale]
+ */
+function slugFor(entityType, entityId, slug, locale = 'en') {
+  return insertRow(Slug, {
+    entityType,
+    entityId,
+    locale,
+    slug,
+    canonical: true,
+  });
+}
+
+/** @param {string} [storageKey] */
+function insertMedia(storageKey = crypto.randomUUID()) {
+  return insertRow(Media, {
+    storageKey,
+    url: `https://cdn.example.com/${storageKey}`,
+    mimeType: 'image/jpeg',
+  });
+}
+
+/** @param {string} productId */
+async function mediaPositions(productId) {
+  const rows = await db.query.productMedia.findMany({
+    where: { productId },
+    orderBy: { position: 'asc' },
+  });
+  return rows.map((row) => [row.mediaId, row.position]);
+}
+
+// ---------------------------------------------------------------------------
+// Slugs and translations
 // ---------------------------------------------------------------------------
 
 describe('resolveSlug', () => {
   it('returns null when slug does not exist', async () => {
-    prisma.slug.findUnique.mockResolvedValue(null);
-
-    const result = await resolveSlug('no-such-slug');
-
-    expect(result).toBeNull();
-    expect(prisma.slug.findUnique).toHaveBeenCalledWith({
-      where: { slug: 'no-such-slug' },
-    });
+    expect(await resolveSlug('no-such-slug')).toBeNull();
   });
 
   it('returns entityType, entityId, locale when slug exists', async () => {
-    prisma.slug.findUnique.mockResolvedValue({
-      entityType: 'product',
-      entityId: 'prod_1',
-      locale: 'en',
-      slug: 'cool-shirt',
-      canonical: true,
-    });
+    await slugFor('product', 'prod_1', 'cool-shirt');
 
-    const result = await resolveSlug('cool-shirt');
-
-    expect(result).toEqual({
+    expect(await resolveSlug('cool-shirt')).toEqual({
       entityType: 'product',
       entityId: 'prod_1',
       locale: 'en',
@@ -147,127 +147,54 @@ describe('resolveSlug', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// setSlug
-// ---------------------------------------------------------------------------
-
 describe('setSlug', () => {
-  it('upserts slug by compound (entityType, entityId, locale) key', async () => {
-    prisma.slug.findUnique.mockResolvedValue(null);
-    prisma.slug.upsert.mockResolvedValue({});
-
+  it('keeps one canonical slug per (entityType, entityId, locale)', async () => {
+    await setSlug('product', 'prod_1', 'en', 'old-slug');
     await setSlug('product', 'prod_1', 'en', 'new-slug');
+    await setSlug('product', 'prod_1', 'de', 'neuer-slug');
 
-    expect(prisma.slug.findUnique).toHaveBeenCalledWith({
-      where: { slug: 'new-slug' },
+    const rows = await db.query.slug.findMany({
+      where: { entityId: 'prod_1' },
+      orderBy: { locale: 'asc' },
     });
-    expect(prisma.slug.upsert).toHaveBeenCalledWith({
-      where: {
-        entityType_entityId_locale: {
-          entityType: 'product',
-          entityId: 'prod_1',
-          locale: 'en',
-        },
-      },
-      create: {
-        entityType: 'product',
-        entityId: 'prod_1',
-        locale: 'en',
-        slug: 'new-slug',
-        canonical: true,
-      },
-      update: { slug: 'new-slug', canonical: true },
-    });
+    expect(rows.map((row) => [row.locale, row.slug, row.canonical])).toEqual([
+      ['de', 'neuer-slug', true],
+      ['en', 'new-slug', true],
+    ]);
   });
 
   it('throws when the slug belongs to a different entity', async () => {
-    prisma.slug.findUnique.mockResolvedValue({
-      entityType: 'category',
-      entityId: 'cat_99',
-      locale: 'en',
-      slug: 'new-slug',
-      canonical: true,
-    });
+    await slugFor('category', 'cat_99', 'new-slug');
 
     await expect(
       setSlug('product', 'prod_1', 'en', 'new-slug')
     ).rejects.toThrow('Slug already taken');
-    expect(prisma.slug.upsert).not.toHaveBeenCalled();
   });
 
   it('does not throw when the slug already belongs to the same entity', async () => {
-    prisma.slug.findUnique.mockResolvedValue({
-      entityType: 'product',
-      entityId: 'prod_1',
-      locale: 'en',
-      slug: 'new-slug',
-      canonical: true,
-    });
-    prisma.slug.upsert.mockResolvedValue({});
+    await slugFor('product', 'prod_1', 'new-slug');
 
     await expect(
       setSlug('product', 'prod_1', 'en', 'new-slug')
     ).resolves.toBeUndefined();
-    expect(prisma.slug.upsert).toHaveBeenCalled();
   });
 });
 
-// ---------------------------------------------------------------------------
-// setTranslation
-// ---------------------------------------------------------------------------
-
-describe('setTranslation', () => {
-  it('calls prisma.translation.upsert with correct composite key', async () => {
-    prisma.translation.upsert.mockResolvedValue({});
-
+describe('setTranslation / getTranslations', () => {
+  it('stores and replaces one value per field', async () => {
     await setTranslation('product', 'prod_1', 'en', 'title', 'Cool Shirt');
+    await setTranslation('product', 'prod_1', 'en', 'title', 'Cooler Shirt');
+    await setTranslation('product', 'prod_1', 'en', 'description', 'Cool.');
+    await setTranslation('product', 'prod_1', 'de', 'title', 'Hemd');
 
-    expect(prisma.translation.upsert).toHaveBeenCalledWith({
-      where: {
-        entityType_entityId_locale_field: {
-          entityType: 'product',
-          entityId: 'prod_1',
-          locale: 'en',
-          field: 'title',
-        },
-      },
-      create: {
-        entityType: 'product',
-        entityId: 'prod_1',
-        locale: 'en',
-        field: 'title',
-        value: 'Cool Shirt',
-      },
-      update: { value: 'Cool Shirt' },
-    });
-  });
-});
-
-// ---------------------------------------------------------------------------
-// getTranslations
-// ---------------------------------------------------------------------------
-
-describe('getTranslations', () => {
-  it('returns a field-to-value map from translation rows', async () => {
-    prisma.translation.findMany.mockResolvedValue([
-      { field: 'title', value: 'Cool Shirt' },
-      { field: 'description', value: 'A very cool shirt.' },
-    ]);
-
-    const result = await getTranslations('product', 'prod_1', 'en');
-
-    expect(result).toEqual({
-      title: 'Cool Shirt',
-      description: 'A very cool shirt.',
+    expect(await getTranslations('product', 'prod_1', 'en')).toEqual({
+      title: 'Cooler Shirt',
+      description: 'Cool.',
     });
   });
 
   it('returns empty object when no translations exist', async () => {
-    prisma.translation.findMany.mockResolvedValue([]);
-
-    const result = await getTranslations('product', 'missing_id', 'fr');
-
-    expect(result).toEqual({});
+    expect(await getTranslations('product', 'missing_id', 'fr')).toEqual({});
   });
 });
 
@@ -276,55 +203,79 @@ describe('getTranslations', () => {
 // ---------------------------------------------------------------------------
 
 describe('listProducts', () => {
-  it('applies published=true filter (publishedAt not null)', async () => {
-    prisma.product.findMany.mockResolvedValue([]);
+  it('filters by published state', async () => {
+    const published = await insertProduct({ publishedAt: new Date() });
+    const draft = await insertProduct();
 
-    await listProducts({ published: true });
+    const onlyPublished = await listProducts({ published: true });
+    const onlyDrafts = await listProducts({ published: false });
 
-    expectCalledWith(
-      prisma.product.findMany,
-      match.objectContaining({
-        where: { publishedAt: { not: null } },
-      })
-    );
+    expect(onlyPublished.products.map((p) => p.id)).toEqual([published.id]);
+    expect(onlyPublished.total).toBe(1);
+    expect(onlyDrafts.products.map((p) => p.id)).toEqual([draft.id]);
   });
 
-  it('applies published=false filter (publishedAt null)', async () => {
-    prisma.product.findMany.mockResolvedValue([]);
+  it('filters by category', async () => {
+    const category = await insertRow(Category, {});
+    const inCategory = await insertProduct();
+    await insertProduct();
+    await insertRow(ProductCategory, {
+      productId: inCategory.id,
+      categoryId: category.id,
+    });
 
-    await listProducts({ published: false });
+    const { products, total } = await listProducts({
+      categoryId: category.id,
+    });
 
-    expectCalledWith(
-      prisma.product.findMany,
-      match.objectContaining({
-        where: { publishedAt: null },
-      })
-    );
+    expect(products.map((p) => p.id)).toEqual([inCategory.id]);
+    expect(total).toBe(1);
   });
 
-  it('uses page and limit for pagination', async () => {
-    prisma.product.findMany.mockResolvedValue([]);
+  it('pages by position, newest first, with the first variant and media', async () => {
+    const products = [];
+    for (let position = 0; position < 3; position += 1) {
+      products.push(await insertProduct({ position }));
+    }
+    const second = products[1];
+    await insertVariant({ productId: second.id, position: 1, sku: 'B' });
+    const first = await insertVariant({
+      productId: second.id,
+      position: 0,
+      sku: 'A',
+    });
+    await insertRow(VariantPrice, {
+      variantId: first.id,
+      currency: 'USD',
+      priceCents: 1000,
+    });
+    await insertRow(VariantPrice, {
+      variantId: first.id,
+      currency: 'EUR',
+      priceCents: 900,
+    });
+    const media = await insertMedia();
+    await insertRow(ProductMedia, {
+      productId: second.id,
+      mediaId: media.id,
+    });
 
-    await listProducts({ page: 3, limit: 10 });
+    const page = await listProducts({ page: 2, limit: 1, currency: 'EUR' });
 
-    expectCalledWith(
-      prisma.product.findMany,
-      match.objectContaining({ skip: 20, take: 10 })
-    );
+    expect(page.total).toBe(3);
+    expect(page.products.map((p) => p.id)).toEqual([second.id]);
+    expect(page.products[0].variants).toHaveLength(1);
+    expect(page.products[0].variants[0]).toMatchObject({
+      sku: 'A',
+      prices: [{ currency: 'EUR', priceCents: 900 }],
+    });
+    expect(page.products[0].media[0].media.id).toBe(media.id);
   });
 
   it('returns products with translations when locale is provided', async () => {
-    const product = {
-      id: 'prod_1',
-      publishedAt: new Date(),
-      variants: [],
-      media: [],
-    };
-    prisma.product.findMany.mockResolvedValue([product]);
-    prisma.translation.findMany.mockResolvedValue([
-      { field: 'title', value: 'Localised Title' },
-    ]);
-    prisma.slug.findFirst.mockResolvedValue({ slug: 'localised-title' });
+    const product = await insertProduct({ publishedAt: new Date() });
+    await translate('product', product.id, { title: 'Localised Title' });
+    await slugFor('product', product.id, 'localised-title');
 
     const { products } = await listProducts({ locale: 'en' });
 
@@ -334,280 +285,41 @@ describe('listProducts', () => {
 });
 
 // ---------------------------------------------------------------------------
-// publishProduct / unpublishProduct
+// Product CRUD
 // ---------------------------------------------------------------------------
 
-describe('publishProduct', () => {
-  it('sets publishedAt to a Date', async () => {
-    prisma.product.update.mockResolvedValue({
-      id: 'prod_1',
-      publishedAt: new Date(),
-    });
+describe('publishProduct / unpublishProduct', () => {
+  it('sets and clears publishedAt', async () => {
+    const product = await insertProduct();
 
-    await publishProduct('prod_1');
-
-    const call = prisma.product.update.mock.calls[0].arguments[0];
-    expect(call.where).toEqual({ id: 'prod_1' });
-    expect(call.data.publishedAt).toBeInstanceOf(Date);
+    expect((await publishProduct(product.id)).publishedAt).toBeInstanceOf(Date);
+    expect((await unpublishProduct(product.id)).publishedAt).toBeNull();
   });
-});
 
-describe('unpublishProduct', () => {
-  it('sets publishedAt to null', async () => {
-    prisma.product.update.mockResolvedValue({
-      id: 'prod_1',
-      publishedAt: null,
-    });
-
-    await unpublishProduct('prod_1');
-
-    expect(prisma.product.update).toHaveBeenCalledWith({
-      where: { id: 'prod_1' },
-      data: { publishedAt: null },
+  it('fails for unknown products', async () => {
+    await expect(publishProduct('missing')).rejects.toMatchObject({
+      code: 'DB_RECORD_NOT_FOUND',
     });
   });
 });
-
-// ---------------------------------------------------------------------------
-// Media
-// ---------------------------------------------------------------------------
-
-describe('attachMedia', () => {
-  it('upserts productMedia with given position', async () => {
-    prisma.productMedia.upsert.mockResolvedValue({});
-
-    await attachMedia('prod_1', 'media_1', 2);
-
-    expect(prisma.productMedia.upsert).toHaveBeenCalledWith({
-      where: { productId_mediaId: { productId: 'prod_1', mediaId: 'media_1' } },
-      create: { productId: 'prod_1', mediaId: 'media_1', position: 2 },
-      update: { position: 2 },
-    });
-  });
-});
-
-describe('reorderMedia', () => {
-  it('updates position for each mediaId in order via $transaction', async () => {
-    prisma.productMedia.update.mockResolvedValue({});
-    // $transaction receives an array; mock resolves each element.
-    prisma.$transaction.mockImplementation((ops) => Promise.all(ops));
-
-    await reorderMedia('prod_1', ['media_a', 'media_b', 'media_c']);
-
-    expect(prisma.$transaction).toHaveBeenCalled();
-    expect(prisma.productMedia.update).toHaveBeenCalledTimes(3);
-    expect(prisma.productMedia.update).toHaveBeenCalledWith({
-      where: { productId_mediaId: { productId: 'prod_1', mediaId: 'media_a' } },
-      data: { position: 0 },
-    });
-    expect(prisma.productMedia.update).toHaveBeenCalledWith({
-      where: { productId_mediaId: { productId: 'prod_1', mediaId: 'media_c' } },
-      data: { position: 2 },
-    });
-  });
-});
-
-describe('detachMedia', () => {
-  it('deletes productMedia by compound key', async () => {
-    prisma.productMedia.delete.mockResolvedValue({});
-    prisma.productMedia.count.mockResolvedValue(1);
-
-    await detachMedia('prod_1', 'media_1');
-
-    expect(prisma.productMedia.delete).toHaveBeenCalledWith({
-      where: { productId_mediaId: { productId: 'prod_1', mediaId: 'media_1' } },
-    });
-    expect(deleteMedia).not.toHaveBeenCalled();
-  });
-
-  it('deletes orphaned media from storage when no references remain', async () => {
-    prisma.productMedia.delete.mockResolvedValue({});
-    prisma.productMedia.count.mockResolvedValue(0);
-
-    await detachMedia('prod_1', 'media_1');
-
-    expect(deleteMedia).toHaveBeenCalledWith('media_1');
-  });
-});
-
-describe('uploadProductMedia', () => {
-  it('uploads media, attaches it, and uses the next position', async () => {
-    uploadAndCreateMedia.mockResolvedValue({ id: 'media_1' });
-    prisma.productMedia.findFirst.mockResolvedValue({ position: 2 });
-    prisma.productMedia.upsert.mockResolvedValue({});
-
-    const file = { name: 'photo.jpg', type: 'image/jpeg' };
-    const result = await uploadProductMedia('prod_1', file);
-
-    expect(uploadAndCreateMedia).toHaveBeenCalledWith(file);
-    expect(prisma.productMedia.upsert).toHaveBeenCalledWith({
-      where: { productId_mediaId: { productId: 'prod_1', mediaId: 'media_1' } },
-      create: { productId: 'prod_1', mediaId: 'media_1', position: 3 },
-      update: { position: 3 },
-    });
-    expect(result).toEqual({ id: 'media_1' });
-  });
-});
-
-// ---------------------------------------------------------------------------
-// getProduct
-// ---------------------------------------------------------------------------
-
-describe('getProduct', () => {
-  it('returns null when product not found', async () => {
-    prisma.product.findUnique.mockResolvedValue(null);
-
-    const result = await getProduct('prod_missing');
-
-    expect(result).toBeNull();
-  });
-
-  it('returns product without translations when no locale provided', async () => {
-    const product = {
-      id: 'prod_1',
-      publishedAt: null,
-      variants: [],
-      media: [],
-      categories: [],
-      options: [],
-    };
-    prisma.product.findUnique.mockResolvedValue(product);
-
-    const result = await getProduct('prod_1');
-
-    expect(result).toEqual(product);
-    expect(prisma.translation.findMany).not.toHaveBeenCalled();
-  });
-
-  it('merges translations when locale provided', async () => {
-    const product = {
-      id: 'prod_1',
-      publishedAt: null,
-      variants: [],
-      media: [],
-      options: [],
-      categories: [],
-    };
-    prisma.product.findUnique.mockResolvedValue(product);
-    prisma.translation.findMany.mockResolvedValue([
-      { field: 'title', value: 'Product Title' },
-    ]);
-    prisma.slug.findFirst.mockResolvedValue({ slug: 'product-title' });
-
-    const result = await getProduct('prod_1', { locale: 'en' });
-
-    expect(result.title).toBe('Product Title');
-    expect(result.slug).toBe('product-title');
-  });
-
-  it('localizes category titles and slugs when locale provided', async () => {
-    prisma.product.findUnique.mockResolvedValue({
-      id: 'prod_1',
-      publishedAt: null,
-      variants: [],
-      media: [],
-      options: [],
-      categories: [
-        { productId: 'prod_1', categoryId: 'cat_1', category: { id: 'cat_1' } },
-      ],
-    });
-    prisma.translation.findMany.mockImplementation(({ where }) =>
-      Promise.resolve(
-        where.entityType === 'category'
-          ? [{ field: 'title', value: 'Ceramics' }]
-          : [{ field: 'title', value: 'Glazed bud vase' }]
-      )
-    );
-    prisma.slug.findFirst.mockImplementation(({ where }) =>
-      Promise.resolve({
-        slug: where.entityType === 'category' ? 'ceramics' : 'glazed-bud-vase',
-      })
-    );
-
-    const result = await getProduct('prod_1', { locale: 'en' });
-
-    expect(result.title).toBe('Glazed bud vase');
-    expect(result.categories[0].category).toMatchObject({
-      id: 'cat_1',
-      title: 'Ceramics',
-      slug: 'ceramics',
-    });
-  });
-});
-
-// ---------------------------------------------------------------------------
-// getProductBySlug
-// ---------------------------------------------------------------------------
-
-describe('getProductBySlug', () => {
-  it('returns null when slug does not resolve', async () => {
-    prisma.slug.findUnique.mockResolvedValue(null);
-
-    const result = await getProductBySlug('no-such-slug');
-
-    expect(result).toBeNull();
-  });
-
-  it('returns null when slug resolves to a category, not a product', async () => {
-    prisma.slug.findUnique.mockResolvedValue({
-      entityType: 'category',
-      entityId: 'cat_1',
-      locale: 'en',
-      slug: 'a-cat',
-    });
-
-    const result = await getProductBySlug('a-cat');
-
-    expect(result).toBeNull();
-  });
-
-  it('returns product when slug resolves to a product', async () => {
-    prisma.slug.findUnique.mockResolvedValue({
-      entityType: 'product',
-      entityId: 'prod_1',
-      locale: 'en',
-      slug: 'cool-shirt',
-    });
-    const product = {
-      id: 'prod_1',
-      variants: [],
-      media: [],
-      categories: [],
-      options: [],
-    };
-    prisma.product.findUnique.mockResolvedValue(product);
-
-    const result = await getProductBySlug('cool-shirt');
-
-    expect(result).toEqual(product);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// createProduct
-// ---------------------------------------------------------------------------
 
 describe('createProduct', () => {
-  it('creates a product and stores title translation when locale provided', async () => {
-    prisma.product.create.mockResolvedValue({ id: 'prod_new' });
-    prisma.translation.upsert.mockResolvedValue({});
+  it('creates a product, stores its title and emits product.created', async () => {
+    const result = await createProduct({
+      locale: 'en',
+      title: 'New Shirt',
+      description: 'Soft.',
+      productType: 'physical',
+    });
 
-    const result = await createProduct({ locale: 'en', title: 'New Shirt' });
-
-    expect(prisma.product.create).toHaveBeenCalled();
-    expectCalledWith(
-      prisma.translation.upsert,
-      match.objectContaining({
-        create: match.objectContaining({
-          entityType: 'product',
-          entityId: 'prod_new',
-          locale: 'en',
-          field: 'title',
-          value: 'New Shirt',
-        }),
-      })
-    );
-    expect(result.id).toBe('prod_new');
+    expect(result.productType).toBe('physical');
+    expect(await getTranslations('product', result.id, 'en')).toEqual({
+      title: 'New Shirt',
+      description: 'Soft.',
+    });
+    expect(queueEmit).toHaveBeenCalledWith('product.created', {
+      productId: result.id,
+    });
   });
 
   for (const [input] of [
@@ -621,7 +333,7 @@ describe('createProduct', () => {
         code: 'PRODUCT_INVALID',
         status: 400,
       });
-      expect(prisma.product.create).not.toHaveBeenCalled();
+      expect(await db.$count(Product)).toBe(0);
     });
   }
 
@@ -630,306 +342,381 @@ describe('createProduct', () => {
       createProduct({ prices: [{ currency: 'USD', priceCents: 1000 }] })
     ).rejects.toThrow(/prices must be set per-variant/);
   });
-
-  it('emits product.created after creating a product', async () => {
-    prisma.product.create.mockResolvedValue({ id: 'prod_new' });
-
-    await createProduct({ locale: 'en', title: 'New Shirt' });
-
-    expect(queueEmit).toHaveBeenCalledWith('product.created', {
-      productId: 'prod_new',
-    });
-  });
 });
-
-// ---------------------------------------------------------------------------
-// updateProduct
-// ---------------------------------------------------------------------------
 
 describe('updateProduct', () => {
-  it('updates product fields and title translation when locale provided', async () => {
-    prisma.product.update.mockResolvedValue({ id: 'prod_1' });
-    prisma.translation.upsert.mockResolvedValue({});
+  it('updates the title translation alone', async () => {
+    const product = await insertProduct();
 
-    await updateProduct('prod_1', { locale: 'en', title: 'Updated Shirt' });
-
-    expect(prisma.product.update).toHaveBeenCalledWith({
-      where: { id: 'prod_1' },
-      data: {},
+    const result = await updateProduct(product.id, {
+      locale: 'en',
+      title: 'Updated Shirt',
     });
-    expectCalledWith(
-      prisma.translation.upsert,
-      match.objectContaining({
-        create: match.objectContaining({
-          field: 'title',
-          value: 'Updated Shirt',
-        }),
-      })
-    );
-  });
 
-  it('does not update translations when no locale provided', async () => {
-    prisma.product.update.mockResolvedValue({ id: 'prod_1' });
-
-    await updateProduct('prod_1', { position: 2 });
-
-    expect(prisma.translation.upsert).not.toHaveBeenCalled();
-  });
-
-  it('emits product.updated after updating a product', async () => {
-    prisma.product.update.mockResolvedValue({ id: 'prod_1' });
-
-    await updateProduct('prod_1', { position: 2 });
-
+    expect(result.id).toBe(product.id);
+    expect(await getTranslations('product', product.id, 'en')).toEqual({
+      title: 'Updated Shirt',
+    });
     expect(queueEmit).toHaveBeenCalledWith('product.updated', {
-      productId: 'prod_1',
+      productId: product.id,
     });
+  });
+
+  it('updates fields without translations when no locale provided', async () => {
+    const product = await insertProduct();
+
+    const result = await updateProduct(product.id, {
+      position: 2,
+      title: 'Ignored',
+    });
+
+    expect(result.position).toBe(2);
+    expect(await db.$count(Translation)).toBe(0);
+  });
+
+  it('fails for unknown products', async () => {
+    await expect(
+      updateProduct('missing', { position: 1 })
+    ).rejects.toMatchObject({ code: 'DB_RECORD_NOT_FOUND' });
   });
 });
-
-// ---------------------------------------------------------------------------
-// deleteProduct
-// ---------------------------------------------------------------------------
 
 describe('deleteProduct', () => {
-  it('calls prisma.product.delete', async () => {
-    prisma.product.delete.mockResolvedValue({});
+  it('deletes the product and emits product.deleted', async () => {
+    const product = await insertProduct();
 
-    await deleteProduct('prod_1');
+    await deleteProduct(product.id);
 
-    expect(prisma.product.delete).toHaveBeenCalledWith({
-      where: { id: 'prod_1' },
-    });
-  });
-
-  it('emits product.deleted after deleting a product', async () => {
-    prisma.product.delete.mockResolvedValue({});
-
-    await deleteProduct('prod_1');
-
+    expect(await db.$count(Product)).toBe(0);
     expect(queueEmit).toHaveBeenCalledWith('product.deleted', {
-      productId: 'prod_1',
+      productId: product.id,
     });
   });
-});
 
-// ---------------------------------------------------------------------------
-// listCategories
-// ---------------------------------------------------------------------------
-
-describe('listCategories', () => {
-  it('returns categories without translations when no locale', async () => {
-    const cats = [{ id: 'cat_1', children: [] }];
-    prisma.category.findMany.mockResolvedValue(cats);
-
-    const result = await listCategories();
-
-    expect(result).toEqual(cats);
-    expect(prisma.translation.findMany).not.toHaveBeenCalled();
-  });
-
-  it('merges translations and slugs when locale provided', async () => {
-    const cats = [{ id: 'cat_1', children: [{ id: 'cat_2' }] }];
-    prisma.category.findMany.mockResolvedValue(cats);
-    prisma.translation.findMany.mockResolvedValue([
-      { entityId: 'cat_1', field: 'name', value: 'Category One' },
-    ]);
-    prisma.slug.findMany.mockResolvedValue([
-      { entityId: 'cat_1', slug: 'category-one' },
-    ]);
-
-    const result = await listCategories({ locale: 'en' });
-
-    expect(result[0].name).toBe('Category One');
-    expect(result[0].slug).toBe('category-one');
+  it('fails for unknown products', async () => {
+    await expect(deleteProduct('missing')).rejects.toMatchObject({
+      code: 'DB_RECORD_NOT_FOUND',
+    });
+    expect(queueEmit).not.toHaveBeenCalled();
   });
 });
 
 // ---------------------------------------------------------------------------
-// getCategory
+// Media
 // ---------------------------------------------------------------------------
 
-describe('getCategory', () => {
-  it('returns null when category not found', async () => {
-    prisma.category.findUnique.mockResolvedValue(null);
+describe('attachMedia', () => {
+  it('attaches media once, updating its position', async () => {
+    const product = await insertProduct();
+    const media = await insertMedia();
 
-    const result = await getCategory('cat_missing');
+    await attachMedia(product.id, media.id, 2);
+    await attachMedia(product.id, media.id, 5);
 
-    expect(result).toBeNull();
+    expect(await mediaPositions(product.id)).toEqual([[media.id, 5]]);
+  });
+});
+
+describe('reorderMedia', () => {
+  it('sets each position from the given order', async () => {
+    const product = await insertProduct();
+    const [a, b, c] = [
+      await insertMedia(),
+      await insertMedia(),
+      await insertMedia(),
+    ];
+    for (const media of [a, b, c]) await attachMedia(product.id, media.id);
+
+    await reorderMedia(product.id, [c.id, a.id, b.id]);
+
+    expect(await mediaPositions(product.id)).toEqual([
+      [c.id, 0],
+      [a.id, 1],
+      [b.id, 2],
+    ]);
   });
 
-  it('returns category without translations when no locale', async () => {
-    const cat = { id: 'cat_1', children: [], products: [] };
-    prisma.category.findUnique.mockResolvedValue(cat);
+  it('changes nothing when a media item is not attached', async () => {
+    const product = await insertProduct();
+    const a = await insertMedia();
+    await attachMedia(product.id, a.id, 3);
 
-    const result = await getCategory('cat_1');
+    await expect(
+      reorderMedia(product.id, [a.id, 'missing'])
+    ).rejects.toMatchObject({ code: 'DB_RECORD_NOT_FOUND' });
+    expect(await mediaPositions(product.id)).toEqual([[a.id, 3]]);
+  });
+});
 
-    expect(result).toEqual(cat);
+describe('detachMedia', () => {
+  it('keeps media other products still use', async () => {
+    const [first, second] = [await insertProduct(), await insertProduct()];
+    const media = await insertMedia();
+    await attachMedia(first.id, media.id);
+    await attachMedia(second.id, media.id);
+
+    await detachMedia(first.id, media.id);
+
+    expect(await mediaPositions(first.id)).toEqual([]);
+    expect(deleteMedia).not.toHaveBeenCalled();
+  });
+
+  it('deletes orphaned media from storage when no references remain', async () => {
+    const product = await insertProduct();
+    const media = await insertMedia();
+    await attachMedia(product.id, media.id);
+
+    await detachMedia(product.id, media.id);
+
+    expect(deleteMedia).toHaveBeenCalledWith(media.id);
+  });
+});
+
+describe('uploadProductMedia', () => {
+  it('uploads media, attaches it, and uses the next position', async () => {
+    const product = await insertProduct();
+    const existing = await insertMedia();
+    await attachMedia(product.id, existing.id, 2);
+    const uploaded = await insertMedia();
+    uploadAndCreateMedia.mockResolvedValue(uploaded);
+
+    const file = { name: 'photo.jpg', type: 'image/jpeg' };
+    const result = await uploadProductMedia(product.id, file);
+
+    expect(uploadAndCreateMedia).toHaveBeenCalledWith(file);
+    expect(result).toBe(uploaded);
+    expect(await mediaPositions(product.id)).toEqual([
+      [existing.id, 2],
+      [uploaded.id, 3],
+    ]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// getProduct / getProductBySlug
+// ---------------------------------------------------------------------------
+
+describe('getProduct', () => {
+  it('returns null when product not found', async () => {
+    expect(await getProduct('prod_missing')).toBeNull();
+  });
+
+  it('returns product with its relations when no locale provided', async () => {
+    const product = await insertProduct();
+    await insertVariant({ productId: product.id, position: 1, sku: 'B' });
+    await insertVariant({ productId: product.id, position: 0, sku: 'A' });
+
+    const result = await getProduct(product.id);
+
+    expect(result).toMatchObject({
+      id: product.id,
+      media: [],
+      categories: [],
+      options: [],
+    });
+    expect(result.variants.map((v) => v.sku)).toEqual(['A', 'B']);
+    expect(result.title).toBeUndefined();
   });
 
   it('merges translations when locale provided', async () => {
-    const cat = { id: 'cat_1', children: [], products: [] };
-    prisma.category.findUnique.mockResolvedValue(cat);
-    prisma.translation.findMany.mockResolvedValue([
-      { field: 'name', value: 'Shirts' },
-    ]);
-    prisma.slug.findFirst.mockResolvedValue({ slug: 'shirts' });
+    const product = await insertProduct();
+    await translate('product', product.id, { title: 'Product Title' });
+    await slugFor('product', product.id, 'product-title');
 
-    const result = await getCategory('cat_1', { locale: 'en' });
+    const result = await getProduct(product.id, { locale: 'en' });
 
-    expect(result.name).toBe('Shirts');
-    expect(result.slug).toBe('shirts');
+    expect(result.title).toBe('Product Title');
+    expect(result.slug).toBe('product-title');
+  });
+
+  it('localizes category titles and slugs when locale provided', async () => {
+    const product = await insertProduct();
+    const category = await insertRow(Category, {});
+    await insertRow(ProductCategory, {
+      productId: product.id,
+      categoryId: category.id,
+    });
+    await translate('product', product.id, { title: 'Glazed bud vase' });
+    await translate('category', category.id, { title: 'Ceramics' });
+    await slugFor('category', category.id, 'ceramics');
+
+    const result = await getProduct(product.id, { locale: 'en' });
+
+    expect(result.title).toBe('Glazed bud vase');
+    expect(result.categories[0].category).toMatchObject({
+      id: category.id,
+      title: 'Ceramics',
+      slug: 'ceramics',
+    });
+  });
+});
+
+describe('getProductBySlug', () => {
+  it('returns null when slug does not resolve', async () => {
+    expect(await getProductBySlug('no-such-slug')).toBeNull();
+  });
+
+  it('returns null when slug resolves to a category, not a product', async () => {
+    const category = await insertRow(Category, {});
+    await slugFor('category', category.id, 'shoes');
+
+    expect(await getProductBySlug('shoes')).toBeNull();
+  });
+
+  it('returns product when slug resolves to a product', async () => {
+    const product = await insertProduct();
+    await slugFor('product', product.id, 'cool-shirt');
+    await translate('product', product.id, { title: 'Cool Shirt' });
+
+    const result = await getProductBySlug('cool-shirt', { locale: 'en' });
+
+    expect(result.id).toBe(product.id);
+    expect(result.title).toBe('Cool Shirt');
   });
 });
 
 // ---------------------------------------------------------------------------
-// getCategoryBySlug
+// Categories
 // ---------------------------------------------------------------------------
 
-describe('getCategoryBySlug', () => {
-  it('returns null when slug does not resolve', async () => {
-    prisma.slug.findUnique.mockResolvedValue(null);
-
-    const result = await getCategoryBySlug('no-slug');
-
-    expect(result).toBeNull();
-  });
-
-  it('returns null when slug resolves to a product', async () => {
-    prisma.slug.findUnique.mockResolvedValue({
-      entityType: 'product',
-      entityId: 'prod_1',
-      locale: 'en',
-      slug: 'a-product',
+describe('listCategories', () => {
+  it('returns root categories with their children by position', async () => {
+    const second = await insertRow(Category, { position: 1 });
+    const first = await insertRow(Category, { position: 0 });
+    const childB = await insertRow(Category, {
+      parentId: first.id,
+      position: 1,
+    });
+    const childA = await insertRow(Category, {
+      parentId: first.id,
+      position: 0,
     });
 
-    const result = await getCategoryBySlug('a-product');
+    const categories = await listCategories();
 
-    expect(result).toBeNull();
+    expect(categories.map((c) => c.id)).toEqual([first.id, second.id]);
+    expect(categories[0].children.map((c) => c.id)).toEqual([
+      childA.id,
+      childB.id,
+    ]);
   });
 
-  it('returns category when slug resolves to a category', async () => {
-    prisma.slug.findUnique.mockResolvedValue({
-      entityType: 'category',
-      entityId: 'cat_1',
-      locale: 'en',
+  it('merges translations and slugs when locale provided', async () => {
+    const parent = await insertRow(Category, {});
+    const child = await insertRow(Category, { parentId: parent.id });
+    await translate('category', parent.id, { title: 'Clothing' });
+    await translate('category', child.id, { title: 'Shirts' });
+    await translate('category', child.id, { title: 'Hemden' }, 'de');
+    await slugFor('category', parent.id, 'clothing');
+    await slugFor('category', child.id, 'shirts');
+
+    const [category] = await listCategories({ locale: 'en' });
+
+    expect(category).toMatchObject({ title: 'Clothing', slug: 'clothing' });
+    expect(category.children[0]).toMatchObject({
+      title: 'Shirts',
       slug: 'shirts',
     });
-    const cat = { id: 'cat_1', children: [], products: [] };
-    prisma.category.findUnique.mockResolvedValue(cat);
-
-    const result = await getCategoryBySlug('shirts');
-
-    expect(result).toEqual(cat);
   });
 });
 
-// ---------------------------------------------------------------------------
-// createCategory
-// ---------------------------------------------------------------------------
+describe('getCategory / getCategoryBySlug', () => {
+  it('returns null when category not found', async () => {
+    expect(await getCategory('missing')).toBeNull();
+    expect(await getCategoryBySlug('no-such-slug')).toBeNull();
+  });
+
+  it('returns category with children and products', async () => {
+    const category = await insertRow(Category, {});
+    await insertRow(Category, { parentId: category.id });
+    const product = await insertProduct();
+    await insertRow(ProductCategory, {
+      productId: product.id,
+      categoryId: category.id,
+    });
+
+    const result = await getCategory(category.id);
+
+    expect(result.children).toHaveLength(1);
+    expect(result.products[0].product.id).toBe(product.id);
+  });
+
+  it('resolves a category slug with translations, but not a product slug', async () => {
+    const category = await insertRow(Category, {});
+    await slugFor('category', category.id, 'shoes');
+    await translate('category', category.id, { title: 'Shoes' });
+    const product = await insertProduct();
+    await slugFor('product', product.id, 'boot');
+
+    const result = await getCategoryBySlug('shoes', { locale: 'en' });
+
+    expect(result).toMatchObject({ id: category.id, title: 'Shoes' });
+    expect(await getCategoryBySlug('boot')).toBeNull();
+  });
+});
 
 describe('createCategory', () => {
   it('creates a category with title translation and slug', async () => {
-    prisma.category.create.mockResolvedValue({ id: 'cat_new' });
-    prisma.translation.upsert.mockResolvedValue({});
-    prisma.slug.findUnique.mockResolvedValue(null);
-    prisma.slug.upsert.mockResolvedValue({});
-
-    await createCategory({
+    const category = await createCategory({
       locale: 'en',
       title: 'Electronics',
       slug: 'electronics',
+      position: 3,
     });
 
-    expect(prisma.category.create).toHaveBeenCalled();
-    expectCalledWith(
-      prisma.translation.upsert,
-      match.objectContaining({
-        create: match.objectContaining({
-          entityId: 'cat_new',
-          field: 'title',
-          value: 'Electronics',
-        }),
-      })
-    );
-    expect(prisma.slug.upsert).toHaveBeenCalled();
+    expect(category.position).toBe(3);
+    expect(await getTranslations('category', category.id, 'en')).toEqual({
+      title: 'Electronics',
+    });
+    expect(await resolveSlug('electronics')).toMatchObject({
+      entityId: category.id,
+    });
   });
 
   it('accepts name as an alias for title', async () => {
-    prisma.category.create.mockResolvedValue({ id: 'cat_new' });
-    prisma.translation.upsert.mockResolvedValue({});
+    const category = await createCategory({ locale: 'en', name: 'Gadgets' });
 
-    await createCategory({
-      locale: 'en',
-      name: 'Electronics',
+    expect(await getTranslations('category', category.id, 'en')).toEqual({
+      title: 'Gadgets',
     });
-
-    expectCalledWith(
-      prisma.translation.upsert,
-      match.objectContaining({
-        create: match.objectContaining({
-          field: 'title',
-          value: 'Electronics',
-        }),
-      })
-    );
   });
 
   it('creates a category without translation when no locale', async () => {
-    prisma.category.create.mockResolvedValue({ id: 'cat_new' });
+    await createCategory({ title: 'Ignored' });
 
-    await createCategory({});
-
-    expect(prisma.translation.upsert).not.toHaveBeenCalled();
+    expect(await db.$count(Category)).toBe(1);
+    expect(await db.$count(Translation)).toBe(0);
   });
 });
 
-// ---------------------------------------------------------------------------
-// updateCategory
-// ---------------------------------------------------------------------------
-
 describe('updateCategory', () => {
-  it('updates category and translation when locale provided', async () => {
-    prisma.category.update.mockResolvedValue({ id: 'cat_1' });
-    prisma.translation.upsert.mockResolvedValue({});
+  it('updates the translation and slug when locale provided', async () => {
+    const category = await insertRow(Category, {});
 
-    await updateCategory('cat_1', { locale: 'en', name: 'Updated Category' });
-
-    expect(prisma.category.update).toHaveBeenCalledWith({
-      where: { id: 'cat_1' },
-      data: {},
-    });
-    expect(prisma.translation.upsert).toHaveBeenCalled();
-  });
-
-  it('updates slug when locale and slug provided', async () => {
-    prisma.category.update.mockResolvedValue({ id: 'cat_1' });
-    prisma.translation.upsert.mockResolvedValue({});
-    prisma.slug.findUnique.mockResolvedValue(null);
-    prisma.slug.upsert.mockResolvedValue({});
-
-    await updateCategory('cat_1', {
+    await updateCategory(category.id, {
       locale: 'en',
-      name: 'Name',
+      name: 'Updated Category',
       slug: 'new-slug',
     });
 
-    expect(prisma.slug.upsert).toHaveBeenCalled();
+    expect(await getTranslations('category', category.id, 'en')).toEqual({
+      title: 'Updated Category',
+    });
+    expect(await resolveSlug('new-slug')).toMatchObject({
+      entityId: category.id,
+    });
   });
 });
 
-// ---------------------------------------------------------------------------
-// deleteCategory
-// ---------------------------------------------------------------------------
-
 describe('deleteCategory', () => {
-  it('calls prisma.category.delete', async () => {
-    prisma.category.delete.mockResolvedValue({});
+  it('deletes the category', async () => {
+    const category = await insertRow(Category, {});
 
-    await deleteCategory('cat_1');
+    await deleteCategory(category.id);
 
-    expect(prisma.category.delete).toHaveBeenCalledWith({
-      where: { id: 'cat_1' },
+    expect(await getCategory(category.id)).toBeNull();
+    await expect(deleteCategory(category.id)).rejects.toMatchObject({
+      code: 'DB_RECORD_NOT_FOUND',
     });
   });
 });

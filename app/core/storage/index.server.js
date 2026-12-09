@@ -4,10 +4,12 @@
 // Re-exports the low-level primitives and adds uploadMedia() for
 // handling Web API File objects from browser form uploads.
 
+import { eq } from 'drizzle-orm';
 import sharp from 'sharp';
 
 import logger from '#/utils/logger.server.js';
-import prisma from '#/libs/prisma.server.js';
+import db from '#/libs/db/index.server.js';
+import { Media } from '#/libs/db/schema/index.server.js';
 import * as client from '#/core/storage/client/index.server.js';
 import {
   collectStorageKeys,
@@ -204,16 +206,17 @@ export async function deleteStoredObjects(media) {
  * @param {Awaited<ReturnType<typeof uploadMedia>>} uploadResult
  */
 export async function createMediaRecord(uploadResult) {
-  const media = await prisma.media.create({
-    data: {
+  const [media] = await db
+    .insert(Media)
+    .values({
       storageKey: uploadResult.storageKey,
       url: uploadResult.url,
       mimeType: uploadResult.mimeType,
       width: uploadResult.width,
       height: uploadResult.height,
       variantsJson: uploadResult.variantsJson,
-    },
-  });
+    })
+    .returning();
 
   return serializeMediaRecord(media);
 }
@@ -234,7 +237,7 @@ export async function uploadAndCreateMedia(file) {
  * @param {string} mediaId
  */
 export async function getMedia(mediaId) {
-  const media = await prisma.media.findUnique({ where: { id: mediaId } });
+  const media = await db.query.media.findFirst({ where: { id: mediaId } });
   if (!media) {
     throw Object.assign(new Error('Media not found.'), { code: 'NOT_FOUND' });
   }
@@ -247,13 +250,13 @@ export async function getMedia(mediaId) {
  * @param {string} mediaId
  */
 export async function deleteMedia(mediaId) {
-  const media = await prisma.media.findUnique({ where: { id: mediaId } });
+  const media = await db.query.media.findFirst({ where: { id: mediaId } });
   if (!media) {
     throw Object.assign(new Error('Media not found.'), { code: 'NOT_FOUND' });
   }
 
   await deleteStoredObjects(media);
-  await prisma.media.delete({ where: { id: mediaId } });
+  await db.delete(Media).where(eq(Media.id, mediaId));
 }
 
 /**
