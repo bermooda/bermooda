@@ -1,8 +1,11 @@
 // app/core/exports/scheduled.server.js
 // Scheduled export CRUD and run orchestration.
 
-import prisma from '#/libs/prisma.server.js';
+import { eq } from 'drizzle-orm';
+
+import db from '#/libs/db/index.server.js';
 import { buildPagination } from '#/libs/db/pagination/index.server.js';
+import { ExportRun, ScheduledExport } from '#/libs/db/schema/index.server.js';
 import {
   parseCreateScheduledExportInput,
   serializeScheduledExport,
@@ -12,6 +15,10 @@ import { generateExport } from '#/core/exports/generators.server.js';
 const DEFAULT_LIST_LIMIT = 50;
 const RECENT_RUNS_LIMIT = 3;
 
+const recentRuns = /** @type {const} */ ({
+  runs: { orderBy: { createdAt: 'desc' }, limit: RECENT_RUNS_LIMIT },
+});
+
 /**
  * Create a scheduled export definition.
  */
@@ -19,16 +26,17 @@ export async function createScheduledExport(input) {
   const { label, exportType, schedule, filters, recipientEmail } =
     parseCreateScheduledExportInput(input);
 
-  const created = await prisma.scheduledExport.create({
-    data: {
+  const [created] = await db
+    .insert(ScheduledExport)
+    .values({
       label,
       exportType,
       schedule,
       filtersJson: filters ? JSON.stringify(filters) : null,
       recipientEmail,
       active: true,
-    },
-  });
+    })
+    .returning();
 
   return serializeScheduledExport(created);
 }
@@ -46,8 +54,7 @@ export async function listScheduledExports({
   const {
     page: safePage,
     limit: safeLimit,
-    skip,
-    take,
+    offset,
   } = buildPagination({
     page,
     limit,
@@ -55,18 +62,13 @@ export async function listScheduledExports({
   });
 
   const [items, total] = await Promise.all([
-    prisma.scheduledExport.findMany({
+    db.query.scheduledExport.findMany({
       orderBy: { createdAt: 'desc' },
-      skip,
-      take,
-      include: {
-        runs: {
-          orderBy: { createdAt: 'desc' },
-          take: RECENT_RUNS_LIMIT,
-        },
-      },
+      offset,
+      limit: safeLimit,
+      with: recentRuns,
     }),
-    prisma.scheduledExport.count(),
+    db.$count(ScheduledExport),
   ]);
 
   return {
@@ -83,14 +85,9 @@ export async function listScheduledExports({
  * @param {string} id
  */
 export async function getScheduledExport(id) {
-  const scheduledExport = await prisma.scheduledExport.findUnique({
+  const scheduledExport = await db.query.scheduledExport.findFirst({
     where: { id },
-    include: {
-      runs: {
-        orderBy: { createdAt: 'desc' },
-        take: RECENT_RUNS_LIMIT,
-      },
-    },
+    with: recentRuns,
   });
 
   if (!scheduledExport) {
@@ -109,7 +106,7 @@ export async function getScheduledExport(id) {
  * @param {string} id
  */
 export async function deleteScheduledExport(id) {
-  const existing = await prisma.scheduledExport.findUnique({ where: { id } });
+  const existing = await db.query.scheduledExport.findFirst({ where: { id } });
   if (!existing) {
     throw Object.assign(new Error('Scheduled export not found'), {
       code: 'NOT_FOUND',
@@ -117,7 +114,7 @@ export async function deleteScheduledExport(id) {
     });
   }
 
-  await prisma.scheduledExport.delete({ where: { id } });
+  await db.delete(ScheduledExport).where(eq(ScheduledExport.id, id));
   return { deleted: true };
 }
 
@@ -127,7 +124,7 @@ export async function deleteScheduledExport(id) {
  * @param {string} scheduledExportId
  */
 export async function runScheduledExport(scheduledExportId) {
-  const scheduled = await prisma.scheduledExport.findUnique({
+  const scheduled = await db.query.scheduledExport.findFirst({
     where: { id: scheduledExportId },
   });
   if (!scheduled || !scheduled.active) {
@@ -136,13 +133,14 @@ export async function runScheduledExport(scheduledExportId) {
     });
   }
 
-  const run = await prisma.exportRun.create({
-    data: {
+  const [run] = await db
+    .insert(ExportRun)
+    .values({
       scheduledExportId,
       exportType: scheduled.exportType,
       status: 'pending',
-    },
-  });
+    })
+    .returning();
 
   try {
     const filters = scheduled.filtersJson
@@ -153,32 +151,28 @@ export async function runScheduledExport(scheduledExportId) {
       filters
     );
 
-    await prisma.$transaction([
-      prisma.exportRun.update({
-        where: { id: run.id },
-        data: {
+    await db.transaction(async (tx) => {
+      await tx
+        .update(ExportRun)
+        .set({
           status: 'completed',
           rowCount,
           fileContent: csv,
           completedAt: new Date(),
-        },
-      }),
-      prisma.scheduledExport.update({
-        where: { id: scheduledExportId },
-        data: { lastRunAt: new Date() },
-      }),
-    ]);
+        })
+        .where(eq(ExportRun.id, run.id));
+      await tx
+        .update(ScheduledExport)
+        .set({ lastRunAt: new Date() })
+        .where(eq(ScheduledExport.id, scheduledExportId));
+    });
 
     return { runId: run.id, rowCount };
   } catch (err) {
-    await prisma.exportRun.update({
-      where: { id: run.id },
-      data: {
-        status: 'failed',
-        error: err.message,
-        completedAt: new Date(),
-      },
-    });
+    await db
+      .update(ExportRun)
+      .set({ status: 'failed', error: err.message, completedAt: new Date() })
+      .where(eq(ExportRun.id, run.id));
     throw err;
   }
 }
