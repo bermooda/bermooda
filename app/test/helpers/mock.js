@@ -31,31 +31,49 @@ const created = new Set();
  * }} MockFn
  */
 
+/** Counts calls across every `fn()` mock, for `mock.invocationCallOrder`. */
+let callSequence = 0;
+
 /**
  * A `node:test` mock function (`mock.calls[i].arguments`, works with the
- * `toHaveBeenCalled*` matchers of `remix/assert`) with shortcuts to set what it
- * returns. `*Once` values queue up for the next calls, in order.
+ * `toHaveBeenCalled*` matchers of `remix/assert`) with Vitest's shortcuts to
+ * set what it returns. `*Once` implementations queue up for the next calls, in
+ * order; `mock.invocationCallOrder` numbers its calls among all `fn()` calls.
  *
  * @param {(...args: any[]) => any} [implementation] - default: returns `undefined`
  * @returns {MockFn}
  */
 export function fn(implementation = () => undefined) {
+  let current = implementation;
+  /** @type {Array<(...args: any[]) => any>} */
+  let queue = [];
+  /** @type {number[]} */
+  const callOrder = [];
+
   const spy = /** @type {MockFn} */ (
-    /** @type {unknown} */ (mock.fn(implementation))
+    /** @type {unknown} */ (
+      mock.fn(function (/** @type {any[]} */ ...args) {
+        callSequence += 1;
+        callOrder.push(callSequence);
+        const impl = queue.shift() ?? current;
+        return new.target
+          ? Reflect.construct(impl, args, new.target)
+          : impl.apply(this, args);
+      })
+    )
   );
-  // The call index the next `*Once` override is for.
-  let nextOnce = 0;
+  Object.defineProperty(spy.mock, 'invocationCallOrder', {
+    get: () => callOrder,
+  });
 
   /** @param {(...args: any[]) => any} impl */
   const always = (impl) => {
-    spy.mock.mockImplementation(impl);
+    current = impl;
     return spy;
   };
   /** @param {(...args: any[]) => any} impl */
   const once = (impl) => {
-    const index = Math.max(spy.mock.callCount(), nextOnce);
-    spy.mock.mockImplementationOnce(impl, index);
-    nextOnce = index + 1;
+    queue.push(impl);
     return spy;
   };
 
@@ -76,14 +94,16 @@ export function fn(implementation = () => undefined) {
       once(async () => {
         throw error;
       }),
+    // Like Vitest: clearing keeps the implementations, queued ones included.
     mockClear: () => {
       spy.mock.resetCalls();
-      nextOnce = 0;
+      callOrder.length = 0;
       return spy;
     },
     mockReset: () => {
       spy.mock.resetCalls();
-      nextOnce = 0;
+      callOrder.length = 0;
+      queue = [];
       return always(implementation);
     },
   });
