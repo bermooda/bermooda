@@ -44,7 +44,7 @@ jobs:
       - name: Ensure npm supports trusted publishing
         run: npm install -g npm@latest
 
-      - run: npm ci --legacy-peer-deps
+      - run: npm ci
       - run: npm run prisma:generate
         env:
           DATABASE_URL: file:./sqlite.db

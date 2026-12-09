@@ -1,6 +1,6 @@
 // app/core/i18n/translate.js
-// Message lookup and interpolation, shared by React, Remix components, emails
-// and plugins. No framework imports.
+// Message lookup and interpolation, shared by components (server and
+// islands), emails and plugins. No framework imports.
 
 /**
  * Resolves a dot-notation key against a nested messages object.

@@ -10,7 +10,7 @@
         "isDefault": true
       },
       "problemMatcher": [],
-      "detail": "react-router dev",
+      "detail": "op run -- npm run dev:server",
       "presentation": {
         "reveal": "always",
         "panel": "new",

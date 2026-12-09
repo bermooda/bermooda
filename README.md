@@ -29,7 +29,7 @@ If you want a full shop you can fork, understand, and grow—welcome.
 | Payments      | Stripe                                                                                   |
 | Email         | Nodemailer (SMTP) by default, provider plugins (Resend, …); `remix/component` templates  |
 | Deploy        | Plain Node / Docker                                                                      |
-| Quality       | Vitest, oxlint, oxfmt                                                                    |
+| Quality       | Node test runner (`node --test`), oxlint, oxfmt                                          |
 
 ## Quick start (recommended)
 
@@ -144,7 +144,7 @@ Deeper reading:
 - [docs/plugins.md](docs/plugins.md) — plugin system
 - [docs/api.md](docs/api.md) — public & admin REST API
 - [docs/auth.md](docs/auth.md) — dual admin / customer auth
-- [docs/testing.md](docs/testing.md) — Vitest setup
+- [docs/testing.md](docs/testing.md) — tests on Node's test runner
 
 ## Configuration
 

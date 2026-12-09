@@ -16,7 +16,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: npm ci --legacy-peer-deps
+      - run: npm ci
       - run: npm run prisma:generate
       - run: npm run lint
       - run: npm run check:i18n
@@ -30,7 +30,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: npm ci --legacy-peer-deps
+      - run: npm ci
       - run: npm run prisma:generate
       - run: npm run build
       # Rebuild with a fixture theme that has its own locked nested deps, and
@@ -72,7 +72,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: npm ci --legacy-peer-deps
+      - run: npm ci
       - run: node scripts/sync-prisma-provider.js
       - run: npm run prisma:generate
       - run: npx prisma db push

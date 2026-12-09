@@ -1,8 +1,7 @@
 // app/core/plugins/html.server.js
-// Plugin UI (`remix/component`, contract 2) rendered to static HTML: for the
-// admin pages still on React, which cannot render it (no islands: the HTML
-// gets no behavior), and as the Remix admin's check that a plugin page or
-// block renders before the page includes it.
+// Plugin UI (`remix/component`, contract 2) rendered to static HTML: the
+// admin's check that a plugin page or block renders before the page includes
+// it (the page then renders the component itself, islands included).
 
 import { jsx } from 'remix/component/jsx-runtime';
 import { renderToString } from 'remix/component/server';
@@ -28,7 +27,8 @@ export async function renderPluginHtml(Component, props, pluginId) {
 }
 
 /**
- * Renders slot blocks to HTML for the React admin's `SlotBlocks`.
+ * Renders slot blocks to HTML, to find those that throw or render nothing
+ * (`#/core/admin/slots/index.server.js`).
  *
  * @param {{ pluginId: string, component: Function }[]} blocks
  * @param {Record<string, unknown>} slotProps

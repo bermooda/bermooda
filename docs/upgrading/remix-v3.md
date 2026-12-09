@@ -489,6 +489,7 @@ The tests run on Node's test runner (`node --test`) with `expect` from `remix/as
 ### Shop owners
 
 - **Signed-in admin pages have their own rate limit.** Since Phase 5, each signed-in admin page counted toward the sign-in `auth` limit: 20 requests a minute per client IP and path. Staff sharing one IP, or repeated saves of one page, got a `429` JSON response. They now count toward a separate `admin` limit of 300 a minute per IP and path, the same budget as the admin API. Sign-in, password reset and the security page's form keep the `auth` limit.
+- **The Docker image builds and starts again.** Since Phase 6, `docker build` stopped at `npm ci` (the lockfile has no `react`, which `prisma`'s Studio asks for as a peer), and an image built anyway crashed at startup, because `tsconfig.json`, which names the JSX runtime (`remix/component`), was not copied into it. The repository now has an `.npmrc` with `legacy-peer-deps=true`, the Dockerfile copies `.npmrc` and `tsconfig.json`, and the npm package includes `tsconfig.json`. If your shop has its own Dockerfile, copy `tsconfig.json` into the final image next to `server.js`, and run `npm ci --legacy-peer-deps` (or add the same `.npmrc`). Without `tsconfig.json`, `npm start` fails with `Cannot find package 'react'`.
 
 ### Custom code
 
