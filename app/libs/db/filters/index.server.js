@@ -2,6 +2,8 @@
 // Filters for Drizzle's relational queries (`db.query.<table>.findMany({
 // where })`) that behave the same on SQLite and Postgres.
 
+import { ilike, like } from 'drizzle-orm';
+
 import { isPostgres } from '#/libs/db/provider/index.server.js';
 
 /** Operators whose value is an operand, not a nested filter. */
@@ -119,4 +121,15 @@ export function startsWithFilter(value) {
  */
 export function equalsFilter(value) {
   return isPostgres() ? { ilike: escapeLike(value) } : { eq: value };
+}
+
+/**
+ * `containsFilter` as an SQL condition, for the query builder and `$count`.
+ *
+ * @param {import('drizzle-orm').Column} column
+ * @param {string} value
+ */
+export function containsCondition(column, value) {
+  const pattern = `%${escapeLike(value)}%`;
+  return isPostgres() ? ilike(column, pattern) : like(column, pattern);
 }

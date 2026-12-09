@@ -1,7 +1,16 @@
 // app/core/orders/fulfillment.server.js
 // Shipment creation and fulfillment status sync.
 
-import prisma from '#/libs/prisma.server.js';
+import { eq, sql } from 'drizzle-orm';
+
+import { oneRow } from '#/libs/db/errors/index.server.js';
+import db from '#/libs/db/index.server.js';
+import {
+  Order,
+  OrderLine,
+  Shipment,
+  ShipmentLine,
+} from '#/libs/db/schema/index.server.js';
 import { emitBefore } from '#/core/events/index.server.js';
 import { queueEmit } from '#/core/events/job.server.js';
 import { updateOrderStatus } from '#/core/orders/admin.server.js';
@@ -28,14 +37,14 @@ export function deriveFulfillmentStatus(lines) {
 /**
  * Sync order status from fulfillment state.
  * @param {string} orderId
- * @param {import('@prisma/client').Prisma.TransactionClient} [tx]
+ * @param {import('#/libs/db/client.server.js').Transaction} [tx]
  * @returns {Promise<void>}
  */
 export async function syncOrderFulfillmentStatus(orderId, tx) {
-  const client = tx ?? prisma;
-  const order = await client.order.findUnique({
+  const client = tx ?? db;
+  const order = await client.query.order.findFirst({
     where: { id: orderId },
-    include: { lines: true },
+    with: { lines: true },
   });
 
   if (!order) return;
@@ -47,10 +56,10 @@ export async function syncOrderFulfillmentStatus(orderId, tx) {
     ['paid', 'confirmed'].includes(order.status)
   ) {
     if (tx) {
-      await client.order.update({
-        where: { id: orderId },
-        data: { status: 'fulfilled' },
-      });
+      await client
+        .update(Order)
+        .set({ status: 'fulfilled' })
+        .where(eq(Order.id, orderId));
       await queueEmit('order.updated', {
         orderId,
         previousStatus: order.status,
@@ -100,9 +109,9 @@ function validateShipmentLines(orderLines, requestedLines) {
  * @returns {Promise<object>} created Shipment
  */
 export async function addShipment(orderId, data = {}) {
-  const order = await prisma.order.findUnique({
+  const order = await db.query.order.findFirst({
     where: { id: orderId },
-    include: { lines: true },
+    with: { lines: true },
   });
 
   if (!order) {
@@ -117,29 +126,28 @@ export async function addShipment(orderId, data = {}) {
 
   await emitBefore('shipment.create', { orderId, order, data });
 
-  const shipment = await prisma.$transaction(async (tx) => {
-    const created = await tx.shipment.create({
-      data: {
+  const shipment = await db.transaction(async (tx) => {
+    const [created] = await tx
+      .insert(Shipment)
+      .values({
         orderId,
         carrier: data.carrier ?? null,
         trackingNumber: data.trackingNumber ?? null,
         trackingUrl: data.trackingUrl ?? null,
-      },
-    });
+      })
+      .returning();
 
     for (const line of shipmentLines) {
-      await tx.shipmentLine.create({
-        data: {
-          shipmentId: created.id,
-          orderLineId: line.orderLineId,
-          quantity: line.quantity,
-        },
+      await tx.insert(ShipmentLine).values({
+        shipmentId: created.id,
+        orderLineId: line.orderLineId,
+        quantity: line.quantity,
       });
     }
 
-    return tx.shipment.findUnique({
+    return tx.query.shipment.findFirst({
       where: { id: created.id },
-      include: { lines: { include: { orderLine: true } } },
+      with: { lines: { with: { orderLine: true } } },
     });
   });
 
@@ -158,9 +166,9 @@ export async function markShipped(
   shipmentId,
   { carrier, trackingNumber, trackingUrl } = {}
 ) {
-  const shipment = await prisma.shipment.findUnique({
+  const shipment = await db.query.shipment.findFirst({
     where: { id: shipmentId },
-    include: { lines: true, order: { include: { lines: true } } },
+    with: { lines: true, order: { with: { lines: true } } },
   });
 
   if (!shipment) {
@@ -184,12 +192,19 @@ export async function markShipped(
   if (trackingNumber !== undefined) updateData.trackingNumber = trackingNumber;
   if (trackingUrl !== undefined) updateData.trackingUrl = trackingUrl;
 
-  const updated = await prisma.$transaction(async (tx) => {
-    const result = await tx.shipment.update({
-      where: { id: shipmentId },
-      data: updateData,
-      include: { lines: true },
-    });
+  const updated = await db.transaction(async (tx) => {
+    const row = oneRow(
+      await tx
+        .update(Shipment)
+        .set(updateData)
+        .where(eq(Shipment.id, shipmentId))
+        .returning(),
+      'Shipment not found'
+    );
+    const result = {
+      ...row,
+      lines: await tx.query.shipmentLine.findMany({ where: { shipmentId } }),
+    };
 
     const linesToFulfill =
       result.lines.length > 0
@@ -202,20 +217,18 @@ export async function markShipped(
     for (const line of linesToFulfill) {
       if (line.quantity <= 0) continue;
 
-      await tx.orderLine.update({
-        where: { id: line.orderLineId },
-        data: {
-          fulfilledQuantity: { increment: line.quantity },
-        },
-      });
+      await tx
+        .update(OrderLine)
+        .set({
+          fulfilledQuantity: sql`${OrderLine.fulfilledQuantity} + ${line.quantity}`,
+        })
+        .where(eq(OrderLine.id, line.orderLineId));
 
       if (result.lines.length === 0) {
-        await tx.shipmentLine.create({
-          data: {
-            shipmentId,
-            orderLineId: line.orderLineId,
-            quantity: line.quantity,
-          },
+        await tx.insert(ShipmentLine).values({
+          shipmentId,
+          orderLineId: line.orderLineId,
+          quantity: line.quantity,
         });
       }
     }
@@ -242,7 +255,7 @@ export async function markShipped(
  * @returns {Promise<object>} updated Shipment
  */
 export async function markDelivered(shipmentId) {
-  const existing = await prisma.shipment.findUnique({
+  const existing = await db.query.shipment.findFirst({
     where: { id: shipmentId },
   });
 
@@ -256,13 +269,11 @@ export async function markDelivered(shipmentId) {
     shipment: existing,
   });
 
-  const shipment = await prisma.shipment.update({
-    where: { id: shipmentId },
-    data: {
-      status: 'delivered',
-      deliveredAt: new Date(),
-    },
-  });
+  const [shipment] = await db
+    .update(Shipment)
+    .set({ status: 'delivered', deliveredAt: new Date() })
+    .where(eq(Shipment.id, shipmentId))
+    .returning();
 
   await queueEmit('shipment.delivered', {
     shipmentId,

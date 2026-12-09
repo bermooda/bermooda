@@ -1,12 +1,17 @@
 // app/core/orders/admin.server.js
 // Admin order list/load/serialize/status/notes/cancel helpers.
 
+import { and, eq, inArray, or, sql } from 'drizzle-orm';
+
 import logger from '#/utils/logger.server.js';
-import prisma from '#/libs/prisma.server.js';
+import { oneRow } from '#/libs/db/errors/index.server.js';
+import { containsCondition } from '#/libs/db/filters/index.server.js';
+import db from '#/libs/db/index.server.js';
 import {
   buildPaginationMeta,
   buildPagination,
 } from '#/libs/db/pagination/index.server.js';
+import { Order } from '#/libs/db/schema/index.server.js';
 import { emitBefore } from '#/core/events/index.server.js';
 import { queueEmit } from '#/core/events/job.server.js';
 import { incrementInventory } from '#/core/inventory/index.server.js';
@@ -33,19 +38,19 @@ const ORDER_STATUS_TRANSITIONS = {
   fulfilled: ['cancelled', 'refunded'],
 };
 
-const ORDER_ADMIN_DETAIL_INCLUDE = {
+const ORDER_ADMIN_DETAIL_WITH = /** @type {const} */ ({
   lines: { orderBy: { createdAt: 'asc' } },
   shipments: {
     orderBy: { createdAt: 'asc' },
-    include: { lines: { include: { orderLine: true } } },
+    with: { lines: { with: { orderLine: true } } },
   },
   refunds: { orderBy: { createdAt: 'asc' } },
   returns: {
     orderBy: { createdAt: 'asc' },
-    include: { lines: { include: { orderLine: true } } },
+    with: { lines: { with: { orderLine: true } } },
   },
-  customer: { select: { email: true, name: true } },
-};
+  customer: { columns: { email: true, name: true } },
+});
 
 const ORDER_ADMIN_LIST_SELECT = {
   id: true,
@@ -61,20 +66,23 @@ const ORDER_ADMIN_LIST_SELECT = {
  * @param {string} [q]
  * @param {string} [status]
  * @param {string} [customerId]
- * @returns {object}
+ * @returns {(order?: typeof Order) => import('drizzle-orm').SQL} the
+ *   condition, for the Order table or its relational-query alias (`RAW`)
  */
 function buildOrderListWhere({ q, status, customerId } = {}) {
-  const where = {};
-  if (customerId) where.customerId = customerId;
-  if (status && status !== 'all') where.status = status;
   const query = q?.toString().trim();
-  if (query) {
-    where.OR = [
-      { orderNumber: { contains: query } },
-      { email: { contains: query } },
-    ];
-  }
-  return where;
+  /** @param {typeof Order} order the Order table, or its query alias */
+  return (order = Order) =>
+    and(
+      customerId ? eq(order.customerId, customerId) : undefined,
+      status && status !== 'all' ? eq(order.status, status) : undefined,
+      query
+        ? or(
+            containsCondition(order.orderNumber, query),
+            containsCondition(order.email, query)
+          )
+        : undefined
+    ) ?? sql`1 = 1`;
 }
 
 /**
@@ -165,10 +173,11 @@ export function serializeOrderAdminDetail(order) {
  * @returns {Promise<object|null>}
  */
 export async function getOrder(id) {
-  return prisma.order.findUnique({
+  const order = await db.query.order.findFirst({
     where: { id },
-    include: ORDER_ADMIN_DETAIL_INCLUDE,
+    with: ORDER_ADMIN_DETAIL_WITH,
   });
+  return order ?? null;
 }
 
 /**
@@ -181,10 +190,11 @@ export async function getOrderByOrderNumber(orderNumber) {
   const normalized = orderNumber?.toString().trim();
   if (!normalized) return null;
 
-  return prisma.order.findFirst({
+  const order = await db.query.order.findFirst({
     where: { orderNumber: normalized },
-    include: { lines: true },
+    with: { lines: true },
   });
+  return order ?? null;
 }
 
 /**
@@ -208,8 +218,7 @@ export async function listOrders({
   const {
     page: safePage,
     limit: safeLimit,
-    skip,
-    take,
+    offset,
   } = buildPagination({
     page,
     limit,
@@ -219,14 +228,14 @@ export async function listOrders({
   const where = buildOrderListWhere({ customerId, status, q });
 
   const [orders, total] = await Promise.all([
-    prisma.order.findMany({
-      where,
-      include: { lines: true },
+    db.query.order.findMany({
+      where: { RAW: where },
+      with: { lines: true },
       orderBy: { createdAt: 'desc' },
-      skip,
-      take,
+      offset,
+      limit: safeLimit,
     }),
-    prisma.order.count({ where }),
+    db.$count(Order, where()),
   ]);
 
   return {
@@ -254,21 +263,19 @@ export async function loadOrdersAdminIndexData(
 
   const [total, pendingCount, paidCount, fulfilledCount, orders] =
     await Promise.all([
-      prisma.order.count({ where }),
-      prisma.order.count({
-        where: {
-          ...where,
-          status: { in: ['pending', 'pending_payment'] },
-        },
-      }),
-      prisma.order.count({ where: { ...where, status: 'paid' } }),
-      prisma.order.count({ where: { ...where, status: 'fulfilled' } }),
-      prisma.order.findMany({
-        where,
+      db.$count(Order, where()),
+      db.$count(
+        Order,
+        and(where(), inArray(Order.status, ['pending', 'pending_payment']))
+      ),
+      db.$count(Order, and(where(), eq(Order.status, 'paid'))),
+      db.$count(Order, and(where(), eq(Order.status, 'fulfilled'))),
+      db.query.order.findMany({
+        where: { RAW: where },
         orderBy: { createdAt: 'desc' },
-        skip: (page - 1) * pageSize,
-        take: pageSize,
-        select: ORDER_ADMIN_LIST_SELECT,
+        offset: (page - 1) * pageSize,
+        limit: pageSize,
+        columns: ORDER_ADMIN_LIST_SELECT,
       }),
     ]);
 
@@ -317,15 +324,15 @@ export async function updateOrderStatus(id, status) {
     throw new Error('INVALID_ORDER_STATUS');
   }
 
-  const current = await prisma.order.findUnique({
+  const current = await db.query.order.findFirst({
     where: { id },
-    select: { status: true },
+    columns: { status: true },
   });
 
-  const updated = await prisma.order.update({
-    where: { id },
-    data: { status },
-  });
+  const updated = oneRow(
+    await db.update(Order).set({ status }).where(eq(Order.id, id)).returning(),
+    'Order not found'
+  );
 
   if (current && current.status !== status) {
     await queueEmit('order.updated', {
@@ -346,9 +353,9 @@ export async function updateOrderStatus(id, status) {
  * @returns {Promise<object>}
  */
 export async function transitionOrderStatus(id, status) {
-  const current = await prisma.order.findUnique({
+  const current = await db.query.order.findFirst({
     where: { id },
-    select: { status: true },
+    columns: { status: true },
   });
   if (!current) {
     throw Object.assign(new Error('Order not found.'), {
@@ -375,10 +382,14 @@ export async function transitionOrderStatus(id, status) {
  * @returns {Promise<object>}
  */
 export async function updateOrderNotes(id, notes) {
-  return prisma.order.update({
-    where: { id },
-    data: { notes: notes?.toString() ?? '' },
-  });
+  return oneRow(
+    await db
+      .update(Order)
+      .set({ notes: notes?.toString() ?? '' })
+      .where(eq(Order.id, id))
+      .returning(),
+    'Order not found'
+  );
 }
 
 /**
@@ -389,9 +400,9 @@ export async function updateOrderNotes(id, notes) {
  * @returns {Promise<object>} updated Order
  */
 export async function cancelOrder(orderId) {
-  const order = await prisma.order.findUnique({
+  const order = await db.query.order.findFirst({
     where: { id: orderId },
-    include: { lines: true },
+    with: { lines: true },
   });
 
   if (!order) {

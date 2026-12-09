@@ -5,58 +5,38 @@ import { beforeEach, describe, it } from 'node:test';
 import { expect } from 'remix/assert';
 
 import {
+  Cart,
+  CartLine,
+  CheckoutSession,
+  OrderLine,
+  Refund,
+  Return,
+  ReturnLine,
+  SalesChannel,
+  Shipment,
+  ShipmentLine,
+} from '#/libs/db/schema/index.server.js';
+
+import { db, resetDatabase } from '#/test/helpers/db.js';
+import {
   expectCalledWith,
   expectNotCalledWith,
   expectNthCalledWith,
   match,
 } from '#/test/helpers/expect.js';
 import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+import {
+  insertCustomer,
+  insertOrder,
+  insertRow,
+  insertRows,
+  insertVariant,
+} from '#/test/helpers/rows.js';
 
 // ---------------------------------------------------------------------------
-// Mocks — must be declared before imports
+// Mocks — collaborators of the order workflows, declared before imports
 // ---------------------------------------------------------------------------
 
-await mockModule('#/libs/prisma.server.js', {
-  default: {
-    checkoutSession: {
-      findUnique: fn(),
-      update: fn(),
-    },
-    order: {
-      create: fn(),
-      findUnique: fn(),
-      findFirst: fn(),
-      findMany: fn(),
-      count: fn(),
-      update: fn(),
-    },
-    shipment: {
-      create: fn(),
-      update: fn(),
-      findUnique: fn(),
-    },
-    shipmentLine: {
-      create: fn(),
-    },
-    orderLine: {
-      create: fn(),
-      update: fn(),
-    },
-    cartLine: {
-      deleteMany: fn(),
-    },
-    cart: {
-      update: fn(),
-    },
-    discount: {
-      update: fn(),
-    },
-    refund: {
-      create: fn(),
-    },
-    $transaction: fn(),
-  },
-});
 await mockModule('#/core/catalog/types/index.server.js', {
   expandBundleInventoryItems: fn(),
 });
@@ -105,14 +85,14 @@ await mockModule('#/core/checkout/totals.server.js', {
   computeTotals: fn(),
 });
 
-const { default: prisma } = await import('#/libs/prisma.server.js');
 const { expandBundleInventoryItems } =
   await import('#/core/catalog/types/index.server.js');
 const { CHECKOUT_STEP } = await import('#/core/checkout/session.js');
 const { computeTotals } = await import('#/core/checkout/totals.server.js');
 const { persistOrderDiscounts } =
   await import('#/core/discounts/index.server.js');
-const { emitBefore } = await import('#/core/events/index.server.js');
+const { emitBefore, HookAbortError } =
+  await import('#/core/events/index.server.js');
 const { queueEmit } = await import('#/core/events/job.server.js');
 const { decrementInventory, incrementInventory } =
   await import('#/core/inventory/index.server.js');
@@ -121,6 +101,8 @@ const {
   getOrder,
   getOrderByOrderNumber,
   listOrders,
+  loadOrdersAdminIndexData,
+  loadOrderAdminDetailData,
   updateOrderStatus,
   transitionOrderStatus,
   updateOrderNotes,
@@ -136,41 +118,42 @@ const {
 const { getProvider } = await import('#/core/payments/index.server.js');
 
 // ---------------------------------------------------------------------------
-// Imports (after mocks)
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
-function makeCheckoutSession(overrides = {}) {
-  return {
-    id: 'sess_1',
-    cartId: 'cart_1',
-    customerId: 'cust_1',
+/**
+ * A checkout session (saved checkout form) for a customer, on a USD cart with
+ * one line: 2 × T-Shirt at 1000.
+ *
+ * @param {Partial<typeof CheckoutSession.$inferInsert>} [values]
+ * @param {{ currency?: string }} [cartValues]
+ */
+async function insertCheckout(values = {}, { currency = 'USD' } = {}) {
+  const customer = await insertCustomer({ email: 'test@example.com' });
+  const variant = await insertVariant({ sku: 'TS-001' });
+  const cart = await insertRow(Cart, {
+    token: crypto.randomUUID(),
+    currency,
+    lockedAt: new Date(),
+  });
+  await insertRow(CartLine, {
+    cartId: cart.id,
+    variantId: variant.id,
+    quantity: 2,
+    priceCentsSnapshot: 1000,
+    titleSnapshot: 'T-Shirt',
+  });
+  const session = await insertRow(CheckoutSession, {
+    cartId: cart.id,
+    customerId: customer.id,
     email: 'test@example.com',
     // The step `updateCheckoutSession` writes when the checkout form is saved.
     step: CHECKOUT_STEP,
-    couponCode: null,
     shippingAddressJson: '{"country":"US"}',
-    billingAddressJson: null,
     shippingOptionJson: '{"id":"flat","priceCents":500}',
-    cart: {
-      id: 'cart_1',
-      currency: 'USD',
-      lines: [
-        {
-          id: 'line_1',
-          variantId: 'var_1',
-          quantity: 2,
-          priceCentsSnapshot: 1000,
-          titleSnapshot: 'T-Shirt',
-          variant: { sku: 'TS-001' },
-        },
-      ],
-    },
-    ...overrides,
-  };
+    ...values,
+  });
+  return { session, cart, customer, variant };
 }
 
 function defaultTotals(overrides = {}) {
@@ -190,40 +173,37 @@ function defaultTotals(overrides = {}) {
   };
 }
 
-function makeOrder(overrides = {}) {
-  return {
-    id: 'order_1',
-    orderNumber: 'ORD-123',
-    customerId: 'cust_1',
-    email: 'test@example.com',
-    totalCents: 2000,
-    currency: 'USD',
-    status: 'pending',
-    ...overrides,
-  };
-}
-
 /**
- * Set up $transaction to execute the callback with a tx client that mirrors
- * the relevant prisma mocks, plus captures the tx reference.
+ * An order with lines.
+ *
+ * @param {Partial<typeof import('#/libs/db/schema/index.server.js').Order.$inferInsert>} [values]
+ * @param {Array<Partial<typeof OrderLine.$inferInsert>>} [lines]
  */
-function setupTransaction(capturedTx = {}) {
-  prisma.$transaction.mockImplementation(async (fn) => {
-    // Build a tx client that proxies to the same mocks
-    const tx = {
-      checkoutSession: prisma.checkoutSession,
-      order: prisma.order,
-      orderLine: prisma.orderLine,
-      cartLine: prisma.cartLine,
-      cart: prisma.cart,
-      discount: prisma.discount,
-    };
-    Object.assign(capturedTx, tx);
-    return fn(tx);
-  });
+async function insertOrderWithLines(values = {}, lines = [{}]) {
+  const order = await insertOrder(values);
+  const rows = [];
+  for (const line of lines) {
+    rows.push(
+      await insertRow(OrderLine, {
+        orderId: order.id,
+        title: 'T-Shirt',
+        quantity: 1,
+        priceCents: 1000,
+        totalCents: 1000,
+        ...line,
+      })
+    );
+  }
+  return { order, lines: rows };
 }
 
-beforeEach(() => {
+/** @param {string} id */
+function findOrder(id) {
+  return db.query.order.findFirst({ where: { id }, with: { lines: true } });
+}
+
+beforeEach(async () => {
+  await resetDatabase();
   clearAllMocks();
   emitBefore.mockResolvedValue(undefined);
   computeTotals.mockResolvedValue(defaultTotals());
@@ -231,152 +211,124 @@ beforeEach(() => {
     Promise.resolve(items)
   );
   incrementInventory.mockResolvedValue(undefined);
+  decrementInventory.mockResolvedValue(undefined);
   persistOrderDiscounts.mockResolvedValue(undefined);
+  queueEmit.mockResolvedValue(undefined);
 });
 
 // ---------------------------------------------------------------------------
-// placeOrder — happy path (decrementInventory receives tx)
+// placeOrder
 // ---------------------------------------------------------------------------
 
 describe('placeOrder', () => {
   it('refuses carts in a currency the shop no longer accepts', async () => {
-    const session = makeCheckoutSession();
-    prisma.checkoutSession.findUnique.mockResolvedValue({
-      ...session,
-      cart: { ...session.cart, currency: 'JPY' },
-    });
+    const { session } = await insertCheckout({}, { currency: 'JPY' });
 
-    await expect(placeOrder('sess_1')).rejects.toThrow(
+    await expect(placeOrder(session.id)).rejects.toThrow(
       'CART_CURRENCY_DISABLED'
     );
-    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(await db.query.order.findMany()).toEqual([]);
   });
 
-  it('calls decrementInventory with the tx client', async () => {
-    const session = makeCheckoutSession();
-    const order = makeOrder();
-    const capturedTx = {};
+  it('creates the order and its lines, clears the cart and completes the session', async () => {
+    const { session, cart, customer, variant } = await insertCheckout();
 
-    setupTransaction(capturedTx);
-
-    prisma.checkoutSession.findUnique.mockResolvedValue(session);
-    prisma.order.create.mockResolvedValue(order);
-    prisma.orderLine.create.mockResolvedValue({});
-    prisma.cartLine.deleteMany.mockResolvedValue({ count: 1 });
-    prisma.cart.update.mockResolvedValue({});
-    prisma.checkoutSession.update.mockResolvedValue({});
-    decrementInventory.mockResolvedValue(undefined);
-    queueEmit.mockResolvedValue(undefined);
-
-    await placeOrder('sess_1', {
+    const order = await placeOrder(session.id, {
       paymentProvider: 'stripe',
       paymentIntentId: 'pi_123',
     });
 
+    expect(await findOrder(order.id)).toMatchObject({
+      customerId: customer.id,
+      email: 'test@example.com',
+      status: 'pending',
+      currency: 'USD',
+      subtotalCents: 2000,
+      shippingCents: 500,
+      totalCents: 2500,
+      shippingAddressJson: '{"country":"US"}',
+      paymentProvider: 'stripe',
+      paymentIntentId: 'pi_123',
+      lines: [
+        {
+          variantId: variant.id,
+          title: 'T-Shirt',
+          sku: 'TS-001',
+          quantity: 2,
+          priceCents: 1000,
+          totalCents: 2000,
+        },
+      ],
+    });
+    expect(
+      await db.query.cartLine.findMany({ where: { cartId: cart.id } })
+    ).toEqual([]);
+    const after = await db.query.cart.findFirst({ where: { id: cart.id } });
+    expect(after?.lockedAt).toBeNull();
+    expect(after?.expiresAt).toBeInstanceOf(Date);
+    const completed = await db.query.checkoutSession.findFirst({
+      where: { id: session.id },
+    });
+    expect(completed?.step).toBe('completed');
+  });
+
+  it('starts manual payments as pending_payment', async () => {
+    const { session } = await insertCheckout({ paymentProvider: 'manual' });
+
+    const order = await placeOrder(session.id);
+
+    expect(order.status).toBe('pending_payment');
+  });
+
+  it('calls decrementInventory with the transaction', async () => {
+    const { session, variant } = await insertCheckout();
+
+    await placeOrder(session.id, { paymentProvider: 'stripe' });
+
     expect(decrementInventory).toHaveBeenCalledTimes(1);
-    // Verify tx was passed — second argument must be the tx client (not undefined)
-    const [, txArg] = decrementInventory.mock.calls[0].arguments;
+    const [items, txArg] = decrementInventory.mock.calls[0].arguments;
+    expect(items).toEqual([{ variantId: variant.id, quantity: 2 }]);
     expect(txArg).toBeDefined();
-    // txArg must be the tx client, not undefined or the global prisma client
-    // Verify it carries the same mock references as our captured tx
-    expect(txArg.order).toBe(capturedTx.order);
-    expect(txArg.checkoutSession).toBe(capturedTx.checkoutSession);
+    expect(txArg).not.toBe(db);
+    expect(typeof txArg.insert).toBe('function');
   });
 
   it('copies salesChannelId from checkout session onto the order', async () => {
-    const session = makeCheckoutSession({ salesChannelId: 'ch_1' });
-    const order = makeOrder({ salesChannelId: 'ch_1' });
-
-    setupTransaction();
-
-    prisma.checkoutSession.findUnique.mockResolvedValue(session);
-    prisma.order.create.mockResolvedValue(order);
-    prisma.orderLine.create.mockResolvedValue({});
-    prisma.cartLine.deleteMany.mockResolvedValue({});
-    prisma.cart.update.mockResolvedValue({});
-    prisma.checkoutSession.update.mockResolvedValue({});
-    decrementInventory.mockResolvedValue(undefined);
-    queueEmit.mockResolvedValue(undefined);
-
-    await placeOrder('sess_1', {});
-
-    expectCalledWith(prisma.order.create, {
-      data: match.objectContaining({ salesChannelId: 'ch_1' }),
+    const channel = await insertRow(SalesChannel, {
+      name: 'Web',
+      handle: 'web',
     });
+    const { session } = await insertCheckout({ salesChannelId: channel.id });
+
+    const order = await placeOrder(session.id, {});
+
+    expect(order.salesChannelId).toBe(channel.id);
   });
 
-  it('emits order.created after the transaction commits', async () => {
-    const session = makeCheckoutSession();
-    const order = makeOrder();
-    const emitCallOrder = [];
-
-    setupTransaction();
-
-    prisma.checkoutSession.findUnique.mockResolvedValue(session);
-    prisma.order.create.mockResolvedValue(order);
-    prisma.orderLine.create.mockResolvedValue({});
-    prisma.cartLine.deleteMany.mockResolvedValue({});
-    prisma.cart.update.mockResolvedValue({});
-    prisma.checkoutSession.update.mockResolvedValue({});
-    decrementInventory.mockResolvedValue(undefined);
-
-    // Track call order: $transaction vs queueEmit
-    prisma.$transaction.mockImplementation(async (fn) => {
-      const tx = {
-        checkoutSession: prisma.checkoutSession,
-        order: prisma.order,
-        orderLine: prisma.orderLine,
-        cartLine: prisma.cartLine,
-        cart: prisma.cart,
-        discount: prisma.discount,
-      };
-      emitCallOrder.push('transaction');
-      const result = await fn(tx);
-      return result;
+  it('emits order.created and checkout.completed after the transaction commits', async () => {
+    const { session } = await insertCheckout();
+    /** @type {Array<[string, boolean]>} */
+    const seen = [];
+    queueEmit.mockImplementation(async (event, payload) => {
+      const committed = await db.query.order.findFirst({
+        where: { id: payload.orderId },
+      });
+      seen.push([event, Boolean(committed)]);
     });
 
-    queueEmit.mockImplementation(async () => {
-      emitCallOrder.push('queueEmit');
-    });
+    const order = await placeOrder(session.id, {});
 
-    await placeOrder('sess_1', {});
-
-    expectCalledWith(
-      queueEmit,
-      'order.created',
-      match.objectContaining({
-        orderId: order.id,
-        orderNumber: order.orderNumber,
-      })
-    );
-    // both post-order events must fire only after the transaction commits
-    expect(emitCallOrder).toEqual(['transaction', 'queueEmit', 'queueEmit']);
-  });
-
-  it('emits checkout.completed after placing the order', async () => {
-    const session = makeCheckoutSession();
-    const order = makeOrder();
-
-    setupTransaction();
-
-    prisma.checkoutSession.findUnique.mockResolvedValue(session);
-    prisma.order.create.mockResolvedValue(order);
-    prisma.orderLine.create.mockResolvedValue({});
-    prisma.cartLine.deleteMany.mockResolvedValue({});
-    prisma.cart.update.mockResolvedValue({});
-    prisma.checkoutSession.update.mockResolvedValue({});
-    decrementInventory.mockResolvedValue(undefined);
-    queueEmit.mockResolvedValue(undefined);
-
-    await placeOrder('sess_1', {});
-
+    expect(seen).toEqual([
+      ['order.created', true],
+      ['checkout.completed', true],
+    ]);
     expectNthCalledWith(
       queueEmit,
       1,
       'order.created',
       match.objectContaining({
-        orderId: 'order_1',
-        orderNumber: 'ORD-123',
+        orderId: order.id,
+        orderNumber: order.orderNumber,
       })
     );
     expectNthCalledWith(
@@ -384,20 +336,16 @@ describe('placeOrder', () => {
       2,
       'checkout.completed',
       match.objectContaining({
-        checkoutSessionId: 'sess_1',
-        orderId: 'order_1',
-        orderNumber: 'ORD-123',
+        checkoutSessionId: session.id,
+        orderId: order.id,
       })
     );
   });
 
   it('throws CHECKOUT_SESSION_NOT_AT_REVIEW before the checkout form was saved', async () => {
-    setupTransaction();
-    prisma.checkoutSession.findUnique.mockResolvedValue(
-      makeCheckoutSession({ step: 'address' })
-    );
+    const { session } = await insertCheckout({ step: 'address' });
 
-    await expect(placeOrder('sess_1', {})).rejects.toThrow(
+    await expect(placeOrder(session.id, {})).rejects.toThrow(
       'CHECKOUT_SESSION_NOT_AT_REVIEW'
     );
     expect(decrementInventory).not.toHaveBeenCalled();
@@ -405,18 +353,28 @@ describe('placeOrder', () => {
   });
 
   it('throws CHECKOUT_SESSION_NOT_FOUND when session does not exist', async () => {
-    setupTransaction();
-    prisma.checkoutSession.findUnique.mockResolvedValue(null);
-
     await expect(placeOrder('nonexistent', {})).rejects.toThrow(
       'CHECKOUT_SESSION_NOT_FOUND'
     );
     expect(queueEmit).not.toHaveBeenCalled();
   });
 
+  it('rolls back every write when a step inside the transaction fails', async () => {
+    const { session, cart } = await insertCheckout();
+    decrementInventory.mockRejectedValue(new Error('INSUFFICIENT_INVENTORY'));
+
+    await expect(placeOrder(session.id, {})).rejects.toThrow(
+      'INSUFFICIENT_INVENTORY'
+    );
+
+    expect(await db.query.order.findMany()).toEqual([]);
+    expect(
+      await db.query.cartLine.findMany({ where: { cartId: cart.id } })
+    ).toHaveLength(1);
+  });
+
   it('persists order discounts inside the transaction when promotions apply', async () => {
-    const session = makeCheckoutSession({ couponCode: 'SAVE10' });
-    const order = makeOrder();
+    const { session } = await insertCheckout({ couponCode: 'SAVE10' });
     const applied = [
       {
         discountId: 'disc_1',
@@ -426,15 +384,6 @@ describe('placeOrder', () => {
         discountCents: 200,
       },
     ];
-
-    setupTransaction();
-
-    prisma.checkoutSession.findUnique.mockResolvedValue(session);
-    prisma.order.create.mockResolvedValue(order);
-    prisma.orderLine.create.mockResolvedValue({});
-    prisma.cartLine.deleteMany.mockResolvedValue({});
-    prisma.cart.update.mockResolvedValue({});
-    prisma.checkoutSession.update.mockResolvedValue({});
     computeTotals.mockResolvedValue(
       defaultTotals({
         discountCents: 200,
@@ -443,616 +392,264 @@ describe('placeOrder', () => {
         totalCents: 2300,
       })
     );
-    decrementInventory.mockResolvedValue(undefined);
-    queueEmit.mockResolvedValue(undefined);
 
-    await placeOrder('sess_1', {});
+    const order = await placeOrder(session.id, {});
 
     expectCalledWith(
       computeTotals,
       match.objectContaining({ couponCode: 'SAVE10' })
     );
-    expectCalledWith(
-      persistOrderDiscounts,
-      order.id,
-      applied,
-      match.any(Object)
-    );
+    expect(persistOrderDiscounts).toHaveBeenCalledTimes(1);
+    const [orderId, discounts, txArg] =
+      persistOrderDiscounts.mock.calls[0].arguments;
+    expect(orderId).toBe(order.id);
+    expect(discounts).toEqual(applied);
+    expect(txArg).not.toBe(db);
+    expect(order).toMatchObject({
+      couponCode: 'SAVE10',
+      discountCents: 200,
+      totalCents: 2300,
+    });
   });
 
-  it('creates order with correct subtotal from cart line snapshots', async () => {
-    const session = makeCheckoutSession();
-    // line: quantity=2, priceCentsSnapshot=1000 → subtotal=2000; shippingCents=500 → total=2500
-    const order = makeOrder({ subtotalCents: 2000, totalCents: 2500 });
+  it('uses totals from computeTotals including taxCents', async () => {
+    const { session, customer } = await insertCheckout({
+      shippingAddressJson: '{"country":"AU"}',
+    });
+    computeTotals.mockResolvedValue(
+      defaultTotals({ taxCents: 200, totalCents: 2700 })
+    );
 
-    setupTransaction();
-    prisma.checkoutSession.findUnique.mockResolvedValue(session);
-    prisma.order.create.mockResolvedValue(order);
-    prisma.orderLine.create.mockResolvedValue({});
-    prisma.cartLine.deleteMany.mockResolvedValue({});
-    prisma.cart.update.mockResolvedValue({});
-    prisma.checkoutSession.update.mockResolvedValue({});
-    decrementInventory.mockResolvedValue(undefined);
-    queueEmit.mockResolvedValue(undefined);
-
-    await placeOrder('sess_1', {});
+    const order = await placeOrder(session.id, {});
 
     expectCalledWith(
-      prisma.order.create,
+      computeTotals,
       match.objectContaining({
-        data: match.objectContaining({
-          subtotalCents: 2000,
-          shippingCents: 500,
-          currency: 'USD',
-        }),
+        shippingAddress: { country: 'AU' },
+        customerId: customer.id,
       })
     );
+    expect(order.taxCents).toBe(200);
+    expect(order.totalCents).toBe(2700);
+  });
+
+  it('stores an empty shipping address when the session has none', async () => {
+    const { session } = await insertCheckout({
+      shippingAddressJson: null,
+      shippingOptionJson: null,
+    });
+    computeTotals.mockResolvedValue(
+      defaultTotals({ shippingCents: 0, taxCents: 0 })
+    );
+
+    const order = await placeOrder(session.id, {});
+
+    expect(order).toMatchObject({
+      shippingAddressJson: '{}',
+      shippingCents: 0,
+      taxCents: 0,
+    });
   });
 });
 
 // ---------------------------------------------------------------------------
-// getOrder
+// Reads
 // ---------------------------------------------------------------------------
 
 describe('getOrder', () => {
-  it('fetches order by id with admin detail relations', async () => {
-    const order = { ...makeOrder(), lines: [], shipments: [], refunds: [] };
-    prisma.order.findUnique.mockResolvedValue(order);
-
-    const result = await getOrder('order_1');
-
-    expect(prisma.order.findUnique).toHaveBeenCalledWith({
-      where: { id: 'order_1' },
-      include: {
-        lines: { orderBy: { createdAt: 'asc' } },
-        shipments: {
-          orderBy: { createdAt: 'asc' },
-          include: { lines: { include: { orderLine: true } } },
-        },
-        refunds: { orderBy: { createdAt: 'asc' } },
-        returns: {
-          orderBy: { createdAt: 'asc' },
-          include: { lines: { include: { orderLine: true } } },
-        },
-        customer: { select: { email: true, name: true } },
-      },
+  it('loads the order with lines, shipments, refunds, returns and customer', async () => {
+    const customer = await insertCustomer({
+      email: 'buyer@example.com',
+      name: 'Buyer',
     });
-    expect(result).toEqual(order);
+    const {
+      order,
+      lines: [line],
+    } = await insertOrderWithLines({ customerId: customer.id });
+    const shipment = await insertRow(Shipment, { orderId: order.id });
+    await insertRow(ShipmentLine, {
+      shipmentId: shipment.id,
+      orderLineId: line.id,
+      quantity: 1,
+    });
+    await insertRow(Refund, { orderId: order.id, amountCents: 100 });
+    const ret = await insertRow(Return, { orderId: order.id });
+    await insertRow(ReturnLine, {
+      returnId: ret.id,
+      orderLineId: line.id,
+      quantity: 1,
+    });
+
+    const result = await getOrder(order.id);
+
+    expect(result).toMatchObject({
+      id: order.id,
+      customer: { email: 'buyer@example.com', name: 'Buyer' },
+      lines: [{ id: line.id }],
+      shipments: [{ id: shipment.id, lines: [{ orderLine: { id: line.id } }] }],
+      refunds: [{ amountCents: 100 }],
+      returns: [{ id: ret.id, lines: [{ orderLine: { title: 'T-Shirt' } }] }],
+    });
+
+    const detail = await loadOrderAdminDetailData(order.id);
+    expect(detail?.returns[0].lines[0].title).toBe('T-Shirt');
+    expect(detail?.shipments).toHaveLength(1);
+  });
+
+  it('returns null for unknown orders', async () => {
+    expect(await getOrder('missing')).toBeNull();
+    expect(await loadOrderAdminDetailData('missing')).toBeNull();
   });
 });
 
-// ---------------------------------------------------------------------------
-// listOrders
-// ---------------------------------------------------------------------------
-
 describe('listOrders', () => {
   it('lists orders with lines, newest first, filtered by customerId', async () => {
-    prisma.order.findMany.mockResolvedValue([]);
-    prisma.order.count.mockResolvedValue(0);
+    const customer = await insertCustomer();
+    const { order: older } = await insertOrderWithLines({
+      customerId: customer.id,
+      createdAt: new Date('2026-01-01'),
+    });
+    const { order: newer } = await insertOrderWithLines({
+      customerId: customer.id,
+      createdAt: new Date('2026-01-02'),
+    });
+    await insertOrder();
 
     const result = await listOrders({
-      customerId: 'cust_1',
+      customerId: customer.id,
       page: 1,
-      limit: 10,
+      limit: 1,
     });
 
-    expect(result).toEqual({
-      orders: [],
-      total: 0,
+    expect(result).toMatchObject({
+      total: 2,
       page: 1,
-      limit: 10,
-      totalPages: 1,
+      limit: 1,
+      totalPages: 2,
     });
-    expectCalledWith(
-      prisma.order.findMany,
-      match.objectContaining({
-        where: { customerId: 'cust_1' },
-        include: { lines: true },
-        orderBy: { createdAt: 'desc' },
-        skip: 0,
-        take: 10,
-      })
+    expect(result.orders.map((order) => order.id)).toEqual([newer.id]);
+    expect(result.orders[0].lines).toHaveLength(1);
+
+    const next = await listOrders({
+      customerId: customer.id,
+      page: 2,
+      limit: 1,
+    });
+    expect(next.orders.map((order) => order.id)).toEqual([older.id]);
+  });
+
+  it('filters by status and searches order number and email', async () => {
+    await insertOrder({ orderNumber: 'ORD-1', status: 'paid' });
+    await insertOrder({
+      orderNumber: 'ORD-2',
+      email: 'Anna@Example.com',
+      status: 'paid',
+    });
+    await insertOrder({ orderNumber: 'ORD-3', status: 'pending' });
+
+    const paid = await listOrders({ status: 'paid' });
+    const search = await listOrders({ q: 'anna@example' });
+    const all = await listOrders({ status: 'all', q: 'ORD-' });
+
+    expect(paid.total).toBe(2);
+    expect(search.orders.map((order) => order.orderNumber)).toEqual(['ORD-2']);
+    expect(all.total).toBe(3);
+  });
+});
+
+describe('loadOrdersAdminIndexData', () => {
+  it('returns rows and status counts for the filters', async () => {
+    await insertOrder({ orderNumber: 'A-1', status: 'pending' });
+    await insertOrder({ orderNumber: 'A-2', status: 'pending_payment' });
+    await insertOrder({ orderNumber: 'A-3', status: 'paid' });
+    await insertOrder({ orderNumber: 'A-4', status: 'fulfilled' });
+    await insertOrder({ orderNumber: 'B-1', status: 'paid' });
+
+    const data = await loadOrdersAdminIndexData(
+      new Request('http://shop.test/admin/orders?q=A-'),
+      { pageSize: 3 }
     );
-    expect(prisma.order.count).toHaveBeenCalledWith({
-      where: { customerId: 'cust_1' },
+
+    expect(data).toMatchObject({
+      total: 4,
+      pendingCount: 2,
+      paidCount: 1,
+      fulfilledCount: 1,
+      page: 1,
+      pageSize: 3,
+      totalPages: 2,
+      q: 'A-',
+      status: 'all',
     });
+    expect(data.rows).toHaveLength(3);
+    expect(typeof data.rows[0].createdAt).toBe('string');
   });
 });
 
 describe('getOrderByOrderNumber', () => {
   it('loads order with lines by public order number', async () => {
-    prisma.order.findFirst.mockResolvedValue({ id: 'ord_1', lines: [] });
+    const { order } = await insertOrderWithLines({ orderNumber: 'ORD-123' });
 
-    const order = await getOrderByOrderNumber('ORD-123');
+    const found = await getOrderByOrderNumber(' ORD-123 ');
 
-    expect(prisma.order.findFirst).toHaveBeenCalledWith({
-      where: { orderNumber: 'ORD-123' },
-      include: { lines: true },
-    });
-    expect(order.id).toBe('ord_1');
+    expect(found?.id).toBe(order.id);
+    expect(found?.lines).toHaveLength(1);
+    expect(await getOrderByOrderNumber('ORD-999')).toBeNull();
   });
 
   it('returns null for blank order number', async () => {
     expect(await getOrderByOrderNumber('')).toBeNull();
-    expect(prisma.order.findFirst).not.toHaveBeenCalled();
   });
 });
 
 // ---------------------------------------------------------------------------
-// updateOrderStatus
+// Status and notes
 // ---------------------------------------------------------------------------
 
 describe('updateOrderStatus', () => {
   it('throws INVALID_ORDER_STATUS for unknown status values', async () => {
-    await expect(updateOrderStatus('order_1', 'shipped')).rejects.toThrow(
+    const order = await insertOrder({ status: 'pending' });
+
+    await expect(updateOrderStatus(order.id, 'shipped')).rejects.toThrow(
       'INVALID_ORDER_STATUS'
     );
-    await expect(updateOrderStatus('order_1', 'unknown')).rejects.toThrow(
+    await expect(updateOrderStatus(order.id, 'unknown')).rejects.toThrow(
       'INVALID_ORDER_STATUS'
     );
-    expect(prisma.order.update).not.toHaveBeenCalled();
+    expect((await findOrder(order.id))?.status).toBe('pending');
   });
 
-  it('updates order status for valid values', async () => {
-    prisma.order.findUnique.mockResolvedValue(makeOrder({ status: 'pending' }));
-    prisma.order.update.mockResolvedValue(makeOrder({ status: 'confirmed' }));
+  it('updates the status and emits order.updated when it changes', async () => {
+    const order = await insertOrder({ status: 'pending' });
 
-    await updateOrderStatus('order_1', 'confirmed');
+    const updated = await updateOrderStatus(order.id, 'confirmed');
 
-    expect(prisma.order.update).toHaveBeenCalledWith({
-      where: { id: 'order_1' },
-      data: { status: 'confirmed' },
-    });
-  });
-
-  it('emits order.updated when the status changes', async () => {
-    prisma.order.findUnique.mockResolvedValue(makeOrder({ status: 'pending' }));
-    prisma.order.update.mockResolvedValue(makeOrder({ status: 'confirmed' }));
-    queueEmit.mockResolvedValue(undefined);
-
-    await updateOrderStatus('order_1', 'confirmed');
-
+    expect(updated.status).toBe('confirmed');
+    expect((await findOrder(order.id))?.status).toBe('confirmed');
     expect(queueEmit).toHaveBeenCalledWith('order.updated', {
-      orderId: 'order_1',
+      orderId: order.id,
       previousStatus: 'pending',
       status: 'confirmed',
     });
   });
 
   it('does not emit order.updated when the status is unchanged', async () => {
-    prisma.order.findUnique.mockResolvedValue(
-      makeOrder({ status: 'confirmed' })
-    );
-    prisma.order.update.mockResolvedValue(makeOrder({ status: 'confirmed' }));
-    queueEmit.mockResolvedValue(undefined);
+    const order = await insertOrder({ status: 'confirmed' });
 
-    await updateOrderStatus('order_1', 'confirmed');
+    await updateOrderStatus(order.id, 'confirmed');
 
     expectNotCalledWith(queueEmit, 'order.updated', match.anything());
   });
 
-  for (const status of ['pending', 'confirmed', 'cancelled', 'refunded']) {
-    it(`accepts valid status: ${status}`, async () => {
-      prisma.order.update.mockResolvedValue(makeOrder({ status }));
-      await updateOrderStatus('order_1', status);
-    });
-  }
-});
-
-describe('transitionOrderStatus', () => {
-  it('rejects disallowed transitions', async () => {
-    prisma.order.findUnique.mockResolvedValue(makeOrder({ status: 'pending' }));
-
-    await expect(transitionOrderStatus('order_1', 'fulfilled')).rejects.toThrow(
-      'Invalid status transition.'
-    );
-    expect(prisma.order.update).not.toHaveBeenCalled();
-  });
-
-  it('applies allowed admin transitions via updateOrderStatus', async () => {
-    prisma.order.findUnique
-      .mockResolvedValueOnce(makeOrder({ status: 'pending' }))
-      .mockResolvedValueOnce(makeOrder({ status: 'pending' }));
-    prisma.order.update.mockResolvedValue(makeOrder({ status: 'paid' }));
-
-    await transitionOrderStatus('order_1', 'paid');
-
-    expect(prisma.order.update).toHaveBeenCalledWith({
-      where: { id: 'order_1' },
-      data: { status: 'paid' },
-    });
-  });
-});
-
-describe('updateOrderNotes', () => {
-  it('persists notes on the order', async () => {
-    prisma.order.update.mockResolvedValue(makeOrder({ notes: 'Rush' }));
-
-    await updateOrderNotes('order_1', 'Rush');
-
-    expect(prisma.order.update).toHaveBeenCalledWith({
-      where: { id: 'order_1' },
-      data: { notes: 'Rush' },
-    });
-  });
-});
-
-// ---------------------------------------------------------------------------
-// addShipment
-// ---------------------------------------------------------------------------
-
-describe('addShipment', () => {
-  beforeEach(() => {
-    emitBefore.mockResolvedValue(undefined);
-  });
-
-  it('calls emitBefore before creating the shipment', async () => {
-    const order = {
-      id: 'order_1',
-      lines: [{ id: 'line_1', quantity: 1, fulfilledQuantity: 0 }],
-    };
-    prisma.order.findUnique.mockResolvedValue(order);
-    prisma.$transaction.mockImplementation(async (fn) => fn(prisma));
-    prisma.shipment.create.mockResolvedValue({
-      id: 'ship_1',
-      orderId: 'order_1',
-    });
-    prisma.shipment.findUnique.mockResolvedValue({
-      id: 'ship_1',
-      orderId: 'order_1',
-      lines: [],
-    });
-    queueEmit.mockResolvedValue(undefined);
-
-    const data = { carrier: 'USPS', trackingNumber: 'TRK123' };
-    await addShipment('order_1', data);
-
-    expect(emitBefore).toHaveBeenCalledWith('shipment.create', {
-      orderId: 'order_1',
-      order,
-      data,
-    });
-    expect(emitBefore.mock.invocationCallOrder[0]).toBeLessThan(
-      prisma.$transaction.mock.invocationCallOrder[0]
-    );
-  });
-
-  it('emits shipment.created after creating the shipment', async () => {
-    const shipment = { id: 'ship_1', orderId: 'order_1', status: 'pending' };
-    prisma.order.findUnique.mockResolvedValue({
-      id: 'order_1',
-      lines: [{ id: 'line_1', quantity: 1, fulfilledQuantity: 0 }],
-    });
-    prisma.$transaction.mockImplementation(async (fn) => fn(prisma));
-    prisma.shipment.create.mockResolvedValue(shipment);
-    prisma.shipment.findUnique.mockResolvedValue({
-      ...shipment,
-      lines: [],
-    });
-    queueEmit.mockResolvedValue(undefined);
-
-    await addShipment('order_1', { carrier: 'USPS', trackingNumber: 'TRK123' });
-
-    expectCalledWith(prisma.shipment.create, {
-      data: match.objectContaining({
-        orderId: 'order_1',
-        carrier: 'USPS',
-        trackingNumber: 'TRK123',
-      }),
-    });
-    expect(queueEmit).toHaveBeenCalledWith('shipment.created', {
-      shipmentId: 'ship_1',
-      orderId: 'order_1',
+  it('fails for unknown orders', async () => {
+    await expect(updateOrderStatus('missing', 'paid')).rejects.toMatchObject({
+      code: 'DB_RECORD_NOT_FOUND',
     });
   });
 
-  it('does not write shipment rows when a before-hook vetoes', async () => {
-    const { HookAbortError } = await import('#/core/events/index.server.js');
-    prisma.order.findUnique.mockResolvedValue({
-      id: 'order_1',
-      lines: [{ id: 'line_1', quantity: 1, fulfilledQuantity: 0 }],
-    });
-    emitBefore.mockRejectedValue(
-      new HookAbortError('Blocked', { code: 'FRAUD_HOLD' })
-    );
-
-    await expect(
-      addShipment('order_1', { carrier: 'USPS' })
-    ).rejects.toBeInstanceOf(HookAbortError);
-
-    expect(prisma.$transaction).not.toHaveBeenCalled();
-    expect(prisma.shipment.create).not.toHaveBeenCalled();
-    expect(queueEmit).not.toHaveBeenCalled();
-  });
-});
-
-// ---------------------------------------------------------------------------
-// markShipped
-// ---------------------------------------------------------------------------
-
-describe('markShipped', () => {
-  beforeEach(() => {
-    emitBefore.mockResolvedValue(undefined);
-  });
-
-  it('sets status to shipped and emits shipment.shipped', async () => {
-    const shipment = {
-      id: 'ship_1',
-      orderId: 'order_1',
-      status: 'shipped',
-      shippedAt: new Date(),
-      lines: [],
-      order: {
-        id: 'order_1',
-        lines: [{ id: 'line_1', quantity: 1, fulfilledQuantity: 0 }],
-      },
-    };
-    prisma.shipment.findUnique.mockResolvedValue(shipment);
-    prisma.$transaction.mockImplementation(async (fn) => fn(prisma));
-    prisma.shipment.update.mockResolvedValue({
-      ...shipment,
-      carrier: 'FedEx',
-      trackingNumber: 'TRK456',
-    });
-    queueEmit.mockResolvedValue(undefined);
-
-    await markShipped('ship_1', { carrier: 'FedEx', trackingNumber: 'TRK456' });
-
-    expectCalledWith(
-      prisma.shipment.update,
-      match.objectContaining({
-        where: { id: 'ship_1' },
-        data: match.objectContaining({
-          status: 'shipped',
-          shippedAt: match.any(Date),
-        }),
-      })
-    );
-    expectCalledWith(
-      queueEmit,
-      'shipment.shipped',
-      match.objectContaining({
-        shipmentId: 'ship_1',
-      })
-    );
-  });
-
-  it('does not update shipment rows when a before-hook vetoes', async () => {
-    const { HookAbortError } = await import('#/core/events/index.server.js');
-    prisma.shipment.findUnique.mockResolvedValue({
-      id: 'ship_1',
-      orderId: 'order_1',
-      lines: [],
-      order: {
-        id: 'order_1',
-        lines: [{ id: 'line_1', quantity: 1, fulfilledQuantity: 0 }],
-      },
-    });
-    emitBefore.mockRejectedValue(
-      new HookAbortError('Blocked', { code: 'FRAUD_HOLD' })
-    );
-
-    await expect(
-      markShipped('ship_1', { carrier: 'FedEx' })
-    ).rejects.toBeInstanceOf(HookAbortError);
-
-    expect(prisma.$transaction).not.toHaveBeenCalled();
-    expect(prisma.shipment.update).not.toHaveBeenCalled();
-    expect(queueEmit).not.toHaveBeenCalled();
-  });
-});
-
-// ---------------------------------------------------------------------------
-// markDelivered
-// ---------------------------------------------------------------------------
-
-describe('markDelivered', () => {
-  beforeEach(() => {
-    emitBefore.mockResolvedValue(undefined);
-  });
-
-  it('sets status to delivered and emits shipment.delivered', async () => {
-    const shipment = {
-      id: 'ship_1',
-      orderId: 'order_1',
-      status: 'delivered',
-      deliveredAt: new Date(),
-    };
-    prisma.shipment.findUnique.mockResolvedValue({
-      id: 'ship_1',
-      orderId: 'order_1',
-      status: 'shipped',
-    });
-    prisma.shipment.update.mockResolvedValue(shipment);
-    queueEmit.mockResolvedValue(undefined);
-
-    await markDelivered('ship_1');
-
-    expectCalledWith(prisma.shipment.update, {
-      where: { id: 'ship_1' },
-      data: match.objectContaining({
-        status: 'delivered',
-        deliveredAt: match.any(Date),
-      }),
-    });
-    expectCalledWith(
-      queueEmit,
-      'shipment.delivered',
-      match.objectContaining({
-        shipmentId: 'ship_1',
-      })
-    );
-  });
-});
-
-// ---------------------------------------------------------------------------
-// createRefund
-// ---------------------------------------------------------------------------
-
-describe('createRefund', () => {
-  beforeEach(() => {
-    emitBefore.mockResolvedValue(undefined);
-    getProvider.mockReset();
-  });
-
-  it('emits payment.refunded after creating the refund', async () => {
-    const refund = {
-      id: 'ref_1',
-      orderId: 'order_1',
-      amountCents: 500,
-      status: 'pending',
-    };
-    prisma.order.findUnique.mockResolvedValue({
-      id: 'order_1',
-      lines: [],
-    });
-    prisma.refund.create.mockResolvedValue(refund);
-    queueEmit.mockResolvedValue(undefined);
-
-    await createRefund('order_1', {
-      amountCents: 500,
-      reason: 'Customer request',
-    });
-
-    expectCalledWith(prisma.refund.create, {
-      data: match.objectContaining({
-        orderId: 'order_1',
-        amountCents: 500,
-        reason: 'Customer request',
-      }),
-    });
-    expect(queueEmit).toHaveBeenCalledWith('payment.refunded', {
-      refundId: 'ref_1',
-      orderId: 'order_1',
-      amountCents: 500,
-    });
-  });
-
-  it('calls the payment provider when paymentIntentId is present', async () => {
-    const refund = {
-      id: 'ref_1',
-      orderId: 'order_1',
-      amountCents: 500,
-      status: 'pending',
-    };
-    const createRefundFn = fn().mockResolvedValue({
-      refundId: 're_psp_1',
-      status: 'succeeded',
-    });
-
-    prisma.order.findUnique.mockResolvedValue({
-      id: 'order_1',
-      paymentProvider: 'stripe',
-      paymentIntentId: 'pi_123',
-      currency: 'USD',
-      lines: [],
-    });
-    getProvider.mockReturnValue({ createRefund: createRefundFn });
-    prisma.refund.create.mockResolvedValue(refund);
-    queueEmit.mockResolvedValue(undefined);
-
-    await createRefund('order_1', { amountCents: 500, reason: 'Return' });
-
-    expect(createRefundFn).toHaveBeenCalledWith({
-      paymentIntentId: 'pi_123',
-      amountCents: 500,
-      reason: 'Return',
-      currency: 'USD',
-    });
-    expectCalledWith(prisma.refund.create, {
-      data: match.objectContaining({
-        providerRefundId: 're_psp_1',
-      }),
-    });
-  });
-});
-
-// ---------------------------------------------------------------------------
-// placeOrder — W0-2: tax is computed from shipping address, not hardcoded to 0
-// ---------------------------------------------------------------------------
-
-describe('placeOrder — tax computation (W0-2)', () => {
-  it('uses totals from computeTotals including taxCents', async () => {
-    const session = makeCheckoutSession({
-      shippingAddressJson: '{"country":"AU"}',
-      shippingOptionJson: '{"id":"flat","priceCents":500}',
-    });
-    const order = makeOrder({
-      subtotalCents: 2000,
-      shippingCents: 500,
-      taxCents: 200,
-      totalCents: 2700,
-    });
-    const capturedTx = {};
-
-    setupTransaction(capturedTx);
-    prisma.checkoutSession.findUnique.mockResolvedValue(session);
-    prisma.order.create.mockResolvedValue(order);
-    prisma.orderLine.create.mockResolvedValue({});
-    prisma.cartLine.deleteMany.mockResolvedValue({});
-    prisma.cart.update.mockResolvedValue({});
-    prisma.checkoutSession.update.mockResolvedValue({});
-    decrementInventory.mockResolvedValue(undefined);
-    queueEmit.mockResolvedValue(undefined);
-    computeTotals.mockResolvedValue(
-      defaultTotals({ taxCents: 200, totalCents: 2700 })
-    );
-
-    await placeOrder('sess_1', {});
-
-    expectCalledWith(
-      computeTotals,
-      match.objectContaining({
-        shippingAddress: { country: 'AU' },
-        customerId: 'cust_1',
-      })
-    );
-
-    expectCalledWith(
-      prisma.order.create,
-      match.objectContaining({
-        data: match.objectContaining({ taxCents: 200 }),
-      })
-    );
-  });
-
-  it('uses taxCents=0 when shippingAddress is absent', async () => {
-    const session = makeCheckoutSession({
-      shippingAddressJson: null,
-      shippingOptionJson: null,
-    });
-    const order = makeOrder({ taxCents: 0 });
-    setupTransaction();
-    prisma.checkoutSession.findUnique.mockResolvedValue(session);
-    prisma.order.create.mockResolvedValue(order);
-    prisma.orderLine.create.mockResolvedValue({});
-    prisma.cartLine.deleteMany.mockResolvedValue({});
-    prisma.cart.update.mockResolvedValue({});
-    prisma.checkoutSession.update.mockResolvedValue({});
-    decrementInventory.mockResolvedValue(undefined);
-    queueEmit.mockResolvedValue(undefined);
-    computeTotals.mockResolvedValue(
-      defaultTotals({ shippingCents: 0, taxCents: 0 })
-    );
-
-    await placeOrder('sess_1', {});
-
-    expectCalledWith(
-      prisma.order.create,
-      match.objectContaining({
-        data: match.objectContaining({ taxCents: 0 }),
-      })
-    );
-  });
-});
-
-// ---------------------------------------------------------------------------
-// updateOrderStatus — W0-4: paid and fulfilled are now valid
-// ---------------------------------------------------------------------------
-
-describe('updateOrderStatus — extended valid statuses (W0-4)', () => {
   for (const status of [
     'pending',
+    'pending_payment',
     'confirmed',
     'paid',
     'fulfilled',
@@ -1060,186 +657,390 @@ describe('updateOrderStatus — extended valid statuses (W0-4)', () => {
     'refunded',
   ]) {
     it(`accepts valid status: ${status}`, async () => {
-      prisma.order.update.mockResolvedValue(makeOrder({ status }));
-      await updateOrderStatus('order_1', status);
+      const order = await insertOrder({ status: 'pending' });
+      await updateOrderStatus(order.id, status);
+      expect((await findOrder(order.id))?.status).toBe(status);
     });
   }
 });
 
-// ---------------------------------------------------------------------------
-// createRefund — W0-5: restores inventory after refund
-// ---------------------------------------------------------------------------
+describe('transitionOrderStatus', () => {
+  it('rejects disallowed transitions', async () => {
+    const order = await insertOrder({ status: 'pending' });
 
-describe('createRefund — inventory restore (W0-5)', () => {
-  it('calls incrementInventory with order lines after creating refund', async () => {
-    const refund = {
-      id: 'ref_1',
-      orderId: 'order_1',
-      amountCents: 500,
-      status: 'pending',
-    };
-    const order = {
-      id: 'order_1',
-      lines: [
-        { id: 'line_1', variantId: 'var_1', quantity: 2 },
-        { id: 'line_2', variantId: 'var_2', quantity: 1 },
-      ],
-    };
-
-    prisma.refund.create.mockResolvedValue(refund);
-    prisma.order.findUnique.mockResolvedValue(order);
-    queueEmit.mockResolvedValue(undefined);
-
-    await createRefund('order_1', { amountCents: 500 });
-
-    expect(incrementInventory).toHaveBeenCalledWith([
-      { variantId: 'var_1', quantity: 2 },
-      { variantId: 'var_2', quantity: 1 },
-    ]);
+    await expect(transitionOrderStatus(order.id, 'fulfilled')).rejects.toThrow(
+      'Invalid status transition.'
+    );
+    expect((await findOrder(order.id))?.status).toBe('pending');
   });
 
-  it('skips incrementInventory when order has no lines with variantId', async () => {
-    const refund = {
-      id: 'ref_1',
-      orderId: 'order_1',
-      amountCents: 500,
-      status: 'pending',
-    };
-    const order = {
-      id: 'order_1',
-      lines: [{ id: 'line_1', variantId: null, quantity: 1 }],
-    };
+  it('applies allowed admin transitions', async () => {
+    const order = await insertOrder({ status: 'pending' });
 
-    prisma.refund.create.mockResolvedValue(refund);
-    prisma.order.findUnique.mockResolvedValue(order);
-    queueEmit.mockResolvedValue(undefined);
+    await transitionOrderStatus(order.id, 'paid');
 
-    await createRefund('order_1', { amountCents: 500 });
+    expect((await findOrder(order.id))?.status).toBe('paid');
+  });
 
-    expect(incrementInventory).not.toHaveBeenCalled();
+  it('answers NOT_FOUND for unknown orders', async () => {
+    await expect(
+      transitionOrderStatus('missing', 'paid')
+    ).rejects.toMatchObject({ code: 'NOT_FOUND', status: 404 });
+  });
+});
+
+describe('updateOrderNotes', () => {
+  it('persists notes on the order', async () => {
+    const order = await insertOrder();
+
+    const updated = await updateOrderNotes(order.id, 'Rush');
+
+    expect(updated.notes).toBe('Rush');
+    expect((await findOrder(order.id))?.notes).toBe('Rush');
   });
 });
 
 // ---------------------------------------------------------------------------
-// cancelOrder — W0-5: restores inventory + sets status to cancelled
+// Shipments
 // ---------------------------------------------------------------------------
 
-describe('cancelOrder (W0-5)', () => {
-  it('restores inventory and marks order cancelled', async () => {
-    const order = {
-      id: 'order_1',
-      orderNumber: 'ORD-123',
-      status: 'pending',
-      lines: [{ id: 'line_1', variantId: 'var_1', quantity: 3 }],
-      shipments: [],
-      refunds: [],
+describe('addShipment', () => {
+  it('calls emitBefore, then creates the shipment with its lines', async () => {
+    const {
+      order,
+      lines: [line],
+    } = await insertOrderWithLines({}, [{ quantity: 2 }]);
+    emitBefore.mockImplementation(async () => {
+      expect(await db.$count(Shipment)).toBe(0);
+    });
+    const data = {
+      carrier: 'USPS',
+      trackingNumber: 'TRK123',
+      lines: [{ orderLineId: line.id, quantity: 1 }],
     };
 
-    prisma.order.findUnique.mockResolvedValue(order);
-    prisma.order.update.mockResolvedValue({ ...order, status: 'cancelled' });
-    queueEmit.mockResolvedValue(undefined);
+    const shipment = await addShipment(order.id, data);
 
-    await cancelOrder('order_1');
-
-    expect(incrementInventory).toHaveBeenCalledWith([
-      { variantId: 'var_1', quantity: 3 },
-    ]);
-    expect(prisma.order.update).toHaveBeenCalledWith({
-      where: { id: 'order_1' },
-      data: { status: 'cancelled' },
+    expectCalledWith(
+      emitBefore,
+      'shipment.create',
+      match.objectContaining({ orderId: order.id, data })
+    );
+    expect(shipment).toMatchObject({
+      orderId: order.id,
+      carrier: 'USPS',
+      trackingNumber: 'TRK123',
+      lines: [{ quantity: 1, orderLine: { id: line.id } }],
     });
+    expect(queueEmit).toHaveBeenCalledWith('shipment.created', {
+      shipmentId: shipment.id,
+      orderId: order.id,
+    });
+  });
+
+  it('rejects quantities beyond what remains unfulfilled', async () => {
+    const {
+      order,
+      lines: [line],
+    } = await insertOrderWithLines({}, [{ quantity: 2, fulfilledQuantity: 1 }]);
+
+    await expect(
+      addShipment(order.id, { lines: [{ orderLineId: line.id, quantity: 2 }] })
+    ).rejects.toThrow('INVALID_SHIPMENT_QUANTITY');
+    await expect(
+      addShipment(order.id, { lines: [{ orderLineId: 'other', quantity: 1 }] })
+    ).rejects.toThrow('INVALID_ORDER_LINE');
+    expect(await db.$count(Shipment)).toBe(0);
+  });
+
+  it('does not write shipment rows when a before-hook vetoes', async () => {
+    const { order } = await insertOrderWithLines();
+    emitBefore.mockRejectedValue(
+      new HookAbortError('Blocked', { code: 'FRAUD_HOLD' })
+    );
+
+    await expect(
+      addShipment(order.id, { carrier: 'USPS' })
+    ).rejects.toBeInstanceOf(HookAbortError);
+
+    expect(await db.$count(Shipment)).toBe(0);
+    expect(queueEmit).not.toHaveBeenCalled();
+  });
+});
+
+describe('markShipped', () => {
+  it('ships every unfulfilled line of a shipment without lines, then fulfills the order', async () => {
+    const {
+      order,
+      lines: [a, b],
+    } = await insertOrderWithLines({ status: 'paid' }, [
+      { quantity: 2 },
+      { quantity: 1 },
+    ]);
+    const shipment = await insertRow(Shipment, { orderId: order.id });
+
+    const updated = await markShipped(shipment.id, {
+      carrier: 'FedEx',
+      trackingNumber: 'TRK456',
+    });
+
+    expect(updated).toMatchObject({
+      status: 'shipped',
+      carrier: 'FedEx',
+      trackingNumber: 'TRK456',
+    });
+    expect(updated.shippedAt).toBeInstanceOf(Date);
+    const after = await findOrder(order.id);
+    expect(after?.status).toBe('fulfilled');
+    expect(
+      Object.fromEntries(
+        (after?.lines ?? []).map((l) => [l.id, l.fulfilledQuantity])
+      )
+    ).toEqual({ [a.id]: 2, [b.id]: 1 });
+    expect(
+      await db.query.shipmentLine.findMany({
+        where: { shipmentId: shipment.id },
+      })
+    ).toHaveLength(2);
     expectCalledWith(
       queueEmit,
-      'order.cancelled',
+      'shipment.shipped',
       match.objectContaining({
-        orderId: 'order_1',
+        shipmentId: shipment.id,
+        orderId: order.id,
+        carrier: 'FedEx',
       })
     );
+    expect(queueEmit).toHaveBeenCalledWith('order.fulfilled', {
+      orderId: order.id,
+      status: 'fulfilled',
+    });
+  });
+
+  it('ships only the lines of the shipment', async () => {
+    const {
+      order,
+      lines: [a, b],
+    } = await insertOrderWithLines({ status: 'paid' }, [
+      { quantity: 2 },
+      { quantity: 1 },
+    ]);
+    const shipment = await insertRow(Shipment, { orderId: order.id });
+    await insertRow(ShipmentLine, {
+      shipmentId: shipment.id,
+      orderLineId: a.id,
+      quantity: 1,
+    });
+
+    await markShipped(shipment.id);
+
+    const after = await findOrder(order.id);
+    expect(after?.status).toBe('paid');
+    expect(
+      Object.fromEntries(
+        (after?.lines ?? []).map((l) => [l.id, l.fulfilledQuantity])
+      )
+    ).toEqual({ [a.id]: 1, [b.id]: 0 });
+  });
+
+  it('does not update shipment rows when a before-hook vetoes', async () => {
+    const { order } = await insertOrderWithLines();
+    const shipment = await insertRow(Shipment, { orderId: order.id });
+    emitBefore.mockRejectedValue(
+      new HookAbortError('Blocked', { code: 'FRAUD_HOLD' })
+    );
+
+    await expect(
+      markShipped(shipment.id, { carrier: 'FedEx' })
+    ).rejects.toBeInstanceOf(HookAbortError);
+
+    const unchanged = await db.query.shipment.findFirst({
+      where: { id: shipment.id },
+    });
+    expect(unchanged?.status).toBe('pending');
+    expect(queueEmit).not.toHaveBeenCalled();
+  });
+
+  it('throws SHIPMENT_NOT_FOUND for unknown shipments', async () => {
+    await expect(markShipped('missing')).rejects.toThrow('SHIPMENT_NOT_FOUND');
+  });
+});
+
+describe('markDelivered', () => {
+  it('sets status to delivered and emits shipment.delivered', async () => {
+    const order = await insertOrder();
+    const shipment = await insertRow(Shipment, {
+      orderId: order.id,
+      status: 'shipped',
+    });
+
+    const updated = await markDelivered(shipment.id);
+
+    expect(updated.status).toBe('delivered');
+    expect(updated.deliveredAt).toBeInstanceOf(Date);
+    expect(queueEmit).toHaveBeenCalledWith('shipment.delivered', {
+      shipmentId: shipment.id,
+      orderId: order.id,
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Refunds
+// ---------------------------------------------------------------------------
+
+describe('createRefund', () => {
+  beforeEach(() => {
+    getProvider.mockReset();
+  });
+
+  it('creates the refund, restores inventory and emits payment.refunded', async () => {
+    const [v1, v2] = [await insertVariant(), await insertVariant()];
+    const { order } = await insertOrderWithLines({}, [
+      { variantId: v1.id, quantity: 2 },
+      { variantId: v2.id, quantity: 1 },
+    ]);
+
+    const refund = await createRefund(order.id, {
+      amountCents: 500,
+      reason: 'Customer request',
+    });
+
+    expect(refund).toMatchObject({
+      orderId: order.id,
+      amountCents: 500,
+      reason: 'Customer request',
+      providerRefundId: null,
+    });
+    expect(incrementInventory).toHaveBeenCalledWith([
+      { variantId: v1.id, quantity: 2 },
+      { variantId: v2.id, quantity: 1 },
+    ]);
+    expect(queueEmit).toHaveBeenCalledWith('payment.refunded', {
+      refundId: refund.id,
+      orderId: order.id,
+      amountCents: 500,
+    });
+  });
+
+  it('skips incrementInventory when order has no lines with variantId', async () => {
+    const { order } = await insertOrderWithLines({}, [{ variantId: null }]);
+
+    await createRefund(order.id, { amountCents: 500 });
+
+    expect(incrementInventory).not.toHaveBeenCalled();
+  });
+
+  it('calls the payment provider when paymentIntentId is present', async () => {
+    const order = await insertOrder({
+      paymentProvider: 'stripe',
+      paymentIntentId: 'pi_123',
+    });
+    const createRefundFn = fn().mockResolvedValue({
+      refundId: 're_psp_1',
+      status: 'succeeded',
+    });
+    getProvider.mockReturnValue({ createRefund: createRefundFn });
+
+    const refund = await createRefund(order.id, {
+      amountCents: 500,
+      reason: 'Return',
+    });
+
+    expect(createRefundFn).toHaveBeenCalledWith({
+      paymentIntentId: 'pi_123',
+      amountCents: 500,
+      reason: 'Return',
+      currency: 'USD',
+    });
+    expect(refund.providerRefundId).toBe('re_psp_1');
+  });
+
+  it('throws ORDER_NOT_FOUND for unknown orders', async () => {
+    await expect(createRefund('missing', { amountCents: 1 })).rejects.toThrow(
+      'ORDER_NOT_FOUND'
+    );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Cancellation and payment events
+// ---------------------------------------------------------------------------
+
+describe('cancelOrder', () => {
+  it('restores inventory and marks order cancelled', async () => {
+    const variant = await insertVariant();
+    const { order } = await insertOrderWithLines(
+      { orderNumber: 'ORD-123', status: 'pending' },
+      [{ variantId: variant.id, quantity: 3 }]
+    );
+
+    const updated = await cancelOrder(order.id);
+
+    expect(incrementInventory).toHaveBeenCalledWith([
+      { variantId: variant.id, quantity: 3 },
+    ]);
+    expect(updated.status).toBe('cancelled');
+    expect(queueEmit).toHaveBeenCalledWith('order.cancelled', {
+      orderId: order.id,
+      orderNumber: 'ORD-123',
+    });
   });
 
   it('throws ORDER_NOT_FOUND when order does not exist', async () => {
-    prisma.order.findUnique.mockResolvedValue(null);
-
     await expect(cancelOrder('nonexistent')).rejects.toThrow('ORDER_NOT_FOUND');
     expect(incrementInventory).not.toHaveBeenCalled();
   });
 });
 
-// ---------------------------------------------------------------------------
-// registerPaymentEventHandlers — W0-4: event subscribers
-// ---------------------------------------------------------------------------
-
-describe('registerPaymentEventHandlers (W0-4)', () => {
-  it('registers a payment.succeeded handler that confirms the order', async () => {
+describe('registerPaymentEventHandlers', () => {
+  /** @returns {Record<string, Function>} */
+  function register() {
     const handlers = {};
     const on = fn((event, handler) => {
       handlers[event] = handler;
     });
-
     registerPaymentEventHandlers({ on });
-
     expectCalledWith(on, 'payment.succeeded', match.any(Function));
     expectCalledWith(on, 'payment.failed', match.any(Function));
+    return handlers;
+  }
 
-    // Simulate payment.succeeded event
-    prisma.order.update.mockResolvedValue(makeOrder({ status: 'confirmed' }));
-    queueEmit.mockResolvedValue(undefined);
+  it('payment.succeeded confirms the order', async () => {
+    const order = await insertOrder({ status: 'pending' });
 
-    await handlers['payment.succeeded']({ orderId: 'order_1' });
+    await register()['payment.succeeded']({ orderId: order.id });
 
-    expect(prisma.order.update).toHaveBeenCalledWith({
-      where: { id: 'order_1' },
-      data: { status: 'confirmed' },
-    });
+    expect((await findOrder(order.id))?.status).toBe('confirmed');
     expectCalledWith(
       queueEmit,
       'order.confirmed',
-      match.objectContaining({ orderId: 'order_1' })
+      match.objectContaining({ orderId: order.id })
     );
   });
 
-  it('payment.succeeded handler is a no-op when orderId is missing', async () => {
-    const handlers = {};
-    const on = fn((event, handler) => {
-      handlers[event] = handler;
-    });
+  it('payment.succeeded is a no-op when orderId is missing', async () => {
+    await register()['payment.succeeded']({});
 
-    registerPaymentEventHandlers({ on });
-
-    await handlers['payment.succeeded']({});
-
-    expect(prisma.order.update).not.toHaveBeenCalled();
+    expect(queueEmit).not.toHaveBeenCalled();
   });
 
-  it('payment.failed handler cancels the order (restores inventory)', async () => {
-    const order = {
-      id: 'order_1',
-      orderNumber: 'ORD-123',
-      status: 'pending',
-      lines: [{ id: 'line_1', variantId: 'var_1', quantity: 1 }],
-      shipments: [],
-      refunds: [],
-    };
+  it('payment.failed cancels the order (restores inventory)', async () => {
+    const variant = await insertVariant();
+    const { order } = await insertOrderWithLines({ status: 'pending' }, [
+      { variantId: variant.id },
+    ]);
 
-    const handlers = {};
-    const on = fn((event, handler) => {
-      handlers[event] = handler;
-    });
-    registerPaymentEventHandlers({ on });
-
-    prisma.order.findUnique.mockResolvedValue(order);
-    prisma.order.update.mockResolvedValue({ ...order, status: 'cancelled' });
-    queueEmit.mockResolvedValue(undefined);
-
-    await handlers['payment.failed']({ orderId: 'order_1' });
+    await register()['payment.failed']({ orderId: order.id });
 
     expect(incrementInventory).toHaveBeenCalled();
-    expect(prisma.order.update).toHaveBeenCalledWith({
-      where: { id: 'order_1' },
-      data: { status: 'cancelled' },
-    });
+    expect((await findOrder(order.id))?.status).toBe('cancelled');
   });
 });
+
+// ---------------------------------------------------------------------------
+// Fulfillment status
+// ---------------------------------------------------------------------------
 
 describe('deriveFulfillmentStatus', () => {
   it('returns unfulfilled when nothing shipped', () => {
@@ -1262,25 +1063,28 @@ describe('deriveFulfillmentStatus', () => {
 });
 
 describe('syncOrderFulfillmentStatus', () => {
-  it('emits order.fulfilled when the order transitions to fulfilled', async () => {
-    prisma.order.findUnique.mockResolvedValue(
-      makeOrder({
-        status: 'confirmed',
-        lines: [{ quantity: 2, fulfilledQuantity: 2 }],
-      })
-    );
-    prisma.order.update.mockResolvedValue(makeOrder({ status: 'fulfilled' }));
-    queueEmit.mockResolvedValue(undefined);
+  it('fulfills a confirmed order whose lines all shipped', async () => {
+    const { order } = await insertOrderWithLines({ status: 'confirmed' }, [
+      { quantity: 2, fulfilledQuantity: 2 },
+    ]);
 
-    await syncOrderFulfillmentStatus('order_1');
+    await syncOrderFulfillmentStatus(order.id);
 
-    expect(prisma.order.update).toHaveBeenCalledWith({
-      where: { id: 'order_1' },
-      data: { status: 'fulfilled' },
-    });
+    expect((await findOrder(order.id))?.status).toBe('fulfilled');
     expect(queueEmit).toHaveBeenCalledWith('order.fulfilled', {
-      orderId: 'order_1',
+      orderId: order.id,
       status: 'fulfilled',
     });
+  });
+
+  it('leaves partially shipped orders alone', async () => {
+    const { order } = await insertOrderWithLines({ status: 'paid' }, [
+      { quantity: 2, fulfilledQuantity: 1 },
+    ]);
+
+    await syncOrderFulfillmentStatus(order.id);
+
+    expect((await findOrder(order.id))?.status).toBe('paid');
+    expect(queueEmit).not.toHaveBeenCalled();
   });
 });
