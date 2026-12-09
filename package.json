@@ -71,7 +71,7 @@
     "@types/semver": "^7.8.0",
     "drizzle-kit": "^1.0.0-rc.6",
     "heroicons": "^2.2.0",
-    "oxc-parser": "^0.121.0",
+    "oxc-parser": "^0.161.0",
     "oxfmt": "^0.62.0",
     "oxlint": "^1.77.0"
   },
