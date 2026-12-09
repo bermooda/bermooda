@@ -308,7 +308,7 @@ Progress: PR 1 merged (#255, with theme-default #10). PR 2 (#256) moved every st
   - [x] Admin "incompatible theme" notice (PR 1): theme discovery records what it skips (`listSkippedThemes()`), and Admin → Themes lists them with the reason.
   - [x] Contract v2 sections and the porting guide (PR 3).
 - [x] A test loads `@bermooda/plugin-resend` under the Node loader and runtime discovery, enables it the admin's way and from the persisted setting, and calls its provider (`app/core/plugins/plugin-resend.test.server.js`).
-- [ ] Storefront end-to-end checks (all but Stripe pass on PR 3, see findings): browse, add to cart, currency switch, checkout with Stripe test mode and manual payment, register, login, reset password, return request, wishlist, and a plugin `/apps` page with a slot block.
+- [ ] Storefront end-to-end checks (all but Stripe pass on PR 3, see findings; Stripe is still blocked on test keys, see the close-out): browse, add to cart, currency switch, checkout with Stripe test mode and manual payment, register, login, reset password, return request, wishlist, and a plugin `/apps` page with a slot block.
 
 Cleanup (§1.2):
 
@@ -361,14 +361,14 @@ Progress: 5.1 merged (#258), 5.2 merged (#259). 5.3 merged (#261). 5.4a merged (
 
 Each group PR:
 
-- [ ] Keeps markup and class strings verbatim. `className` works in `remix/component`, so class strings copy unchanged.
-- [ ] Passes the visual baseline diff (light and dark, desktop and mobile; baseline and candidate captured in the same job) and keyboard and focus behavior checks on menus, dialogs, and comboboxes. Diffs that fix existing bugs (e.g. the React drawer's sticky-header stacking) get an explicit reviewer sign-off.
-- [ ] Removes its entries from the React Router `app/routes.js` and adds them to the Remix map.
+- [x] Keeps markup and class strings verbatim. `className` works in `remix/component`, so class strings copy unchanged.
+- [x] Passes the visual baseline diff (light and dark, desktop and mobile; baseline and candidate captured in the same job) and keyboard and focus behavior checks on menus, dialogs, and comboboxes. Diffs that fix existing bugs (e.g. the React drawer's sticky-header stacking) get an explicit reviewer sign-off. (Checked at close-out: every group's findings record it. The drawer sign-off is the one still missing, see the cleanup box below.)
+- [x] Removes its entries from the React Router `app/routes.js` and adds them to the Remix map.
 
 Cleanup (§1.2):
 
 - [ ] Replace per-row `onClick`/`onKeyDown` navigation on `tr[role="link"]` (dashboard, orders, customers, companies, quotes, …) with one delegated handler plus a real link in each row. Same visuals, better accessibility (Spike C pattern). (5.3: the dashboard's recent orders use `data-href` and the delegated handler in `#/ui/public/entry`. 5.4a: also customers, customer groups, companies, price lists and discounts. 5.4b: collections, pages and channels.)
-- [ ] Fix the mobile-drawer stacking bug (sticky table header painted above the backdrop) by using the native `<dialog>`. Sign off its visual diff. (5.2: the drawer is a native `<dialog>`. 5.3: on `/admin/audit-log`, scrolled, on a phone, `master` paints the sticky table header above the drawer's backdrop and the Remix drawer does not; the before/after screenshot is in the 5.3 PR for sign-off.)
+- [ ] Fix the mobile-drawer stacking bug (sticky table header painted above the backdrop) by using the native `<dialog>`. Sign off its visual diff. (5.2: the drawer is a native `<dialog>`. 5.3: on `/admin/audit-log`, scrolled, on a phone, `master` paints the sticky table header above the drawer's backdrop and the Remix drawer does not; the before/after screenshot is in the 5.3 PR for sign-off. Close-out: no sign-off is recorded on #261; still open.)
 - [x] Replace `console.error` in `routes/admin/reset-password.jsx` with proper error handling (5.1: `handleError`; an unknown token is a user error, not an alert).
 - [ ] Merge the editor components' repeated form/pending/error patterns into the shared form islands. (5.4a: the six ported editors share `EditorActions` (Cancel + `PendingButton` bar), `BackLink`, `NewLink` and the `ErrorAlert`/`SuccessAlert` islands. 5.4b: the category, collection, page and channel editors too. 5.4c: the alerts render a hidden placeholder without a message, so they are rendered unconditionally.)
 - [ ] Decide the rate limit of signed-in admin pages. `adminAuthMiddleware` applies the `auth` policy (20 requests a minute per IP and path, meant for sign-in) to every Remix admin page; the React layouts did not rate limit. Staff behind one IP, or repeated saves on `/admin/settings`, get a `429` JSON response. Probably a separate, higher `admin` policy (5.4c finding).
@@ -504,7 +504,7 @@ Phase 5 findings:
 4. **6.4 Dependencies:** the §6 removals, oxlint rules that block `react`/`react-router` imports, a dead-code sweep over `app/hooks` and `app/components`, and the UI kit fidelity check (`scripts/ui-kit-visual.mjs` renders React components).
 5. **6.5 Docs:** CLAUDE.md, AGENTS.md and `.cursor/rules/ecommerce-architecture.mdc`.
 
-Progress: 6.1 merged (#270). 6.2 merged (#271). 6.3 merged (#272). 6.4 merged (#273). 6.5 on branch `claude/sleepy-lovelace-02yq0h`.
+Progress: 6.1 merged (#270). 6.2 merged (#271). 6.3 merged (#272). 6.4 merged (#273). 6.5 merged (#274).
 
 - [x] Delete the fallback, `react-router.config.js`, `vite.config.js`, `app/entry.server.jsx`, `app/root.jsx`, and the Vite-only code (`import.meta.env.SSR` branches, the lazy theme globs). (6.1: everything but `vite.config.js`; 6.2: `vite.config.js`. No `import.meta.env` or `import.meta.glob` is left in `app/`; the Node loader's `import.meta.env` rewrite goes with the loader in 6.3.)
 - [x] _(Phase 0)_ Codemod imports to explicit file extensions and map `#/*` through `package.json` `"imports"`, then delete the Node loader hooks. Update the CLAUDE.md "no file extensions" rule. Move the root `tsconfig`/`jsconfig` to `"jsxImportSource": "remix/component"` and drop the per-folder ones. (6.3: the codemod, `"imports"`, the CLAUDE.md rule and an `import/extensions` lint rule; the loader hooks shrink to extension code, see the 6.3 finding. 6.4: one root `tsconfig.json`; `jsconfig.json`, `app/ui/tsconfig.json` and `app/emails/tsconfig.json` are gone. The loader hooks stay for extension code.)
@@ -569,7 +569,7 @@ Phase 6 findings:
 
 **Other repositories.** `theme-default` and `plugin-resend` have no tests (plugin-resend's compatibility test is `app/core/plugins/plugin-resend.test.server.js` here). `bermooda/cli` (Vitest, 23 files in `test/`) and `bermooda/mcp` (Vitest, 2 files) test Node CLIs, not Remix code, so this phase does not move them.
 
-Progress: 7.1 merged (#275). 7.2 merged (#276). 7.3 merged (#277). 7.4 merged (#278). 7.5 merged (#279). 7.5½ (runner fix) merged (#280). 7.6 merged (#281). 7.7 merged (#282). 7.8 merged (#283). 7.9 on branch `claude/hopeful-galileo-btsgs1`.
+Progress: 7.1 merged (#275). 7.2 merged (#276). 7.3 merged (#277). 7.4 merged (#278). 7.5 merged (#279). 7.5½ (runner fix) merged (#280). 7.6 merged (#281). 7.7 merged (#282). 7.8 merged (#283). 7.9 merged (#284).
 
 - **7.1 (spike).** Gates: lint, 177 files / 1952 tests (Vitest 173 / 1944, `node:test` 4 / 8), build; CI ran both parts.
 - **7.2 (`unit` project, happy-dom).** A codemod (not committed) does the mechanical part: the `vitest` import, `vi.mock` to `mockModule` with the imports after it made dynamic, `vi.fn`, `vi.hoisted`, the renamed matchers, `mock.calls[i][j]`. Hand work is what it flags.
@@ -616,6 +616,46 @@ Progress: 7.1 merged (#275). 7.2 merged (#276). 7.3 merged (#277). 7.4 merged (#
   - **Coverage of mocked modules.** Node loads a module that `mock.module` replaces as `file:///…?node-test-mock=N`, and its coverage skips such URLs, but only after the include globs: with `--test-coverage-include=app/core/**` it reported the generated mock modules as the real files and merged them in (`#/core/cart/index.server.js` at 22 % instead of 96.5 %; 32.6 % lines overall). `scripts/test.mjs` excludes everything outside `app/core` instead of including it.
   - **Numbers:** lines 80.6 %, branches 75.2 %, functions 78.4 % (Vitest on `master` before Phase 7: lines 73.6 %, branches 63.3 %, functions 76.5 %, statements 72.3 %). They don't compare one to one: Node reports only the files some test loads (Vitest listed every `app/core` file) and has no statements metric. `npm run test:coverage` keeps the 80 % thresholds on lines, branches and functions, so it fails on branches and functions, as it failed on all four before; CI runs `npm run test`, not coverage.
   - **Gates:** lint, 177 files / 1952 tests, build; `npm run test:coverage` as above.
+
+### Close-out (2026-12-09)
+
+Phases 0–7 are merged. What is left are the open boxes of Phases 4 and 5 and the coverage gate.
+
+**Inventory (spike).**
+
+1. **Stale progress lines:** Phase 7 said 7.9 was on a branch, Phase 6 said the same of 6.5 (merged in #284 and #274), and AGENTS.md said Phase 7 was still open. Fixed in C1.
+2. **Admin rate limit (Phase 5 cleanup):** `adminAuthMiddleware` counts every signed-in admin request against the `auth` policy: 20 requests a minute per client IP and path, meant for sign-in. `customerAuthMiddleware` does the same, but no route uses it (the account group has its own middleware). Proposal: a separate `admin` policy of 300 requests a minute per IP and path (the `api-admin` budget), used by `adminAuthMiddleware`. The sign-in, forgot/reset password, security and Better Auth routes keep `auth`.
+3. **Delegated row navigation:** done. All 14 tables that navigated per row in React (dashboard recent orders, orders, customers, customer groups, companies, price lists, discounts, collections, pages, channels, products, quotes, returns, subscriptions) render `role="link"` + `data-href` and a real `<a>` in each row, and `#/ui/public/entry.js` follows them. The other admin tables (audit log, reviews, back-in-stock, wishlists, gift cards, the inventory grid, API keys and webhooks, staff, order lines, reports) never navigated per row: they have no detail page or are edit grids.
+   **Shared form islands:** what is left is four hand-written copies of the `EditorActions` bar (the staff invite on `/admin/settings/users/new`, the plugin settings form, `/admin/reports/schedules/new`, and `CreateActions` of `/admin/api-settings/keys/new` and `webhooks/new`) and two copies of the "New …" link at the card-header size (marketing's `CtaLink`, the reports page's "Schedule export"). `EditorActions` needs an optional submit button and a cancel label for them. The created-key box on `/admin/api-settings/keys/new` wraps a `SuccessAlert` with the key and a copy button; it is not a copy of the alert and stays.
+4. **Per-PR checkboxes:** they hold. Every group PR (5.1–5.6b) recorded `visual:admin` at 272/272 within 0.10 %, extra captures of the states the baseline cannot reach, and Playwright keyboard and focus checks (findings above). Each group moved its URLs to the Remix map; the React Router config was deleted in 6.1. **The drawer-stacking sign-off is missing:** the 5.3 PR (#261) asked for it, but no review or comment records it. The "after" state was captured again on `master` for the sign-off (see C3).
+5. **Stripe test mode (Phase 4):** still blocked. The session asked for a test secret key for `api.stripe.com`, and the request was declined. The checkout island's Payment Element also needs a `pk_test_` publishable key in the browser, which a proxy cannot inject.
+6. **Coverage:** `npm run test:coverage` gives lines 80.57 %, branches 75.16 % (3,153/4,195) and functions 78.38 % (1,131/1,443). Reaching 80 % takes 203 more branches and 24 more functions. Lines already pass. Four modules that tests re-import with `importFresh` (`bootstrap` and `storage/client` 8×, `events/job` 5×, `payments/paypal` 3×) are counted once per copy, because Node keys coverage by URL and `?fresh=n` makes a new one. The modules with the most uncovered branches and functions are `returns`, `discounts`, `wishlists`, `subscriptions`, `channels`, `content/pages`, `collections` (+ `rules`), `back-in-stock`, `b2b/quotes`, `b2b/companies`, `reviews`, `settings`, `pricing`, `seo`, `content/menus` and `inventory/locations`.
+
+**PR split.** One at a time, each from `origin/master`:
+
+- **C1 (docs):** this record, the progress lines, AGENTS.md, and the checkbox state.
+- **C2 (`fix`):** the `admin` rate-limit policy, its tests, the upgrade note.
+- **C3 (`refactor`):** the last hand-written action bars and "New …" links use `EditorActions` and `NewLink`. Same markup, so `visual:admin` must stay at 0 px. Ticks the two Phase 5 cleanup boxes.
+- **C4 (`test`):** tests for the modules above until `npm run test:coverage` passes. Coverage goes into CI only if the requester agrees (a separate commit or PR).
+
+**Replacing better-auth and Prisma with Remix packages (evaluated, not planned).** Based on `remix` 3.3.0's own docs (`src/auth`, `src/auth-middleware`, `src/session`, `src/data-table*`, guides 08 and 10, which say the auth guide is unfinished):
+
+- **`remix/auth` + `remix/middleware/auth` + `remix/session` instead of better-auth: no.** Remix gives primitives: `verifyCredentials()` with a provider you write (password hashing included), OAuth/OIDC login (Google is built in), session rotation (`completeAuth()`), and request-time schemes (session, bearer, API key). bermooda uses more than that from better-auth, and all of it would have to be rebuilt:
+  - two-factor sign-in by emailed OTP, with its sign-in cookie, attempt counting and lockout (`twoFactor` plugin);
+  - password reset and staff invite tokens, email verification and change-email (the `Verification` table);
+  - database sessions that can be listed and revoked (`Session` table). Remix's session storages are cookie, filesystem, memory, Redis and Memcache, so a database store would be custom;
+  - two separate instances (admin and customer) with their own cookies, tables and field mapping;
+  - the `/admin/auth/*` and `/account/auth/*` endpoints. The HTTP contract records them, and the 2FA island calls them.
+
+  Password hashes would carry over, since they are bcrypt (`bcryptjs`, set in `createEmailPasswordConfig`). The rest is a rewrite of the security-critical code, plus a migration of the auth tables, for no feature gain. §2.3's decision stands. Worth revisiting only if better-auth becomes a problem (it pulls in `react` as a peer, see 6.4).
+
+- **`remix/data-table` instead of Prisma: no.** data-table has typed queries, relations (`hasMany`, `belongsTo`, `hasManyThrough`, eager loading), transactions, upserts, raw SQL and SQL-file migrations for SQLite, PostgreSQL and MySQL. Moving to it means:
+  - rewriting about 1,600 Prisma calls in 78 modules (`findUnique` 393, `findMany` 276, `create` 210, `update` 201, 71 `$transaction`, plus `include`/`select` trees, `_count`, `aggregate` and `groupBy`);
+  - redefining the 90 models as tables;
+  - replacing the generated Prisma migrations (SQLite and Postgres, chosen by `scripts/sync-prisma-provider.js`) with hand-written SQL per dialect;
+  - giving better-auth a different database adapter (it uses `prismaAdapter`).
+
+  Prisma Studio and `prisma migrate dev` diffing would also go. data-table has no schema-to-migration generator. It is a good fit for new, small apps. Here it would be a second migration as large as this one, and the domain code would not get simpler.
 
 ---
 

@@ -37,7 +37,7 @@ Conventional Commits. See
 
 bermooda is an open-source ecommerce platform built with Prisma 7 with SQLite and served by a Remix v3 server (`server.js`, `remix/router`, UI in `remix/component`). It is a single-service monolith — no Docker, no external database server needed for development. One app serves the themed storefront, merchant admin, and REST API. Requires Node ≥ 24.3.
 
-**Remix v3:** there is no React, React Router or Vite ([migration plan](docs/superpowers/plans/2026-12-03-remix-v3-migration.md); only the optional Phase 7, tests on `remix/test`, is open). Read the installed version's docs in `node_modules/remix/INDEX.md` and `node_modules/remix/guides/`. Shop-facing changes get a note in [docs/upgrading/remix-v3.md](docs/upgrading/remix-v3.md). See [CLAUDE.md](CLAUDE.md#remix-v3).
+**Remix v3:** there is no React, React Router or Vite ([migration plan](docs/superpowers/plans/2026-12-03-remix-v3-migration.md); Phases 0–7 are done, its close-out lists what is left). Read the installed version's docs in `node_modules/remix/INDEX.md` and `node_modules/remix/guides/`. Shop-facing changes get a note in [docs/upgrading/remix-v3.md](docs/upgrading/remix-v3.md). See [CLAUDE.md](CLAUDE.md#remix-v3).
 
 ### Cloud Agent environment
 
