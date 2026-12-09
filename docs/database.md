@@ -36,7 +36,7 @@ await db.update(Product).set({ position: 2 }).where(eq(Product.id, id));
 ```
 
 - A relational `where` rejects `undefined` and `null` values: build optional filters with `whereOf()` from `#/libs/db/filters/index.server.js`, which drops `undefined` and turns `null` into `IS NULL`.
-- Text search that behaves the same on both databases: `containsFilter()`, `startsWithFilter()`, `equalsFilter()` (and `containsCondition()` for the query builder).
+- Text search with Prisma's semantics on both databases: `containsFilter()`, `equalsFilter()` (and `containsCondition()` for the query builder). They are case-insensitive by default (`ILIKE` on Postgres, `LIKE` on SQLite); `{ mode: 'default' }` is a plain Prisma `contains`, case-sensitive on Postgres. As with Prisma, `%` and `_` in the value are wildcards.
 - `countWhere('product', where)` from `#/libs/db/count/index.server.js` counts the rows a relational `where` matches, relation filters included.
 - `updateById(Table, id, values)` from `#/libs/db/update/index.server.js` updates one row and fails with `DB_RECORD_NOT_FOUND` when it is missing; `oneRow(rows)` from `#/libs/db/errors/index.server.js` does the same for a `.returning()` result.
 - `databaseErrorCode(error)` maps driver errors to `DB_UNIQUE_VIOLATION`, `DB_FOREIGN_KEY_VIOLATION` and `DB_RECORD_NOT_FOUND`.

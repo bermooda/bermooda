@@ -5,7 +5,6 @@ import { expect } from 'remix/assert';
 import {
   containsFilter,
   equalsFilter,
-  startsWithFilter,
   whereOf,
 } from '#/libs/db/filters/index.server.js';
 import { isPostgres } from '#/libs/db/provider/index.server.js';
@@ -23,14 +22,23 @@ describe('text filters', () => {
   it('uses LIKE on sqlite', () => {
     process.env.DATABASE_PROVIDER = 'sqlite';
     expect(containsFilter('Summer')).toEqual({ like: '%Summer%' });
-    expect(startsWithFilter('Su')).toEqual({ like: 'Su%' });
     expect(equalsFilter('SAVE10')).toEqual({ eq: 'SAVE10' });
   });
 
-  it('uses ILIKE with escaped wildcards on postgres', () => {
+  it('uses ILIKE on postgres, and LIKE in the default mode', () => {
     process.env.DATABASE_PROVIDER = 'postgresql';
-    expect(containsFilter('50%_off')).toEqual({ ilike: '%50\\%\\_off%' });
+    expect(containsFilter('Summer')).toEqual({ ilike: '%Summer%' });
+    expect(containsFilter('Summer', { mode: 'default' })).toEqual({
+      like: '%Summer%',
+    });
     expect(equalsFilter('SAVE10')).toEqual({ ilike: 'SAVE10' });
+  });
+
+  it('leaves % and _ as wildcards, as Prisma did', () => {
+    process.env.DATABASE_PROVIDER = 'postgresql';
+    expect(containsFilter('50%_off')).toEqual({ ilike: '%50%_off%' });
+    process.env.DATABASE_PROVIDER = 'sqlite';
+    expect(containsFilter('50%_off')).toEqual({ like: '%50%_off%' });
   });
 });
 

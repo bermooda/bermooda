@@ -84,33 +84,33 @@ export function whereOf(where) {
 }
 
 /**
- * `%` and `_` match themselves (Postgres; SQLite has no default escape).
+ * Prisma's string filters, which these replace, put the value into the `LIKE`
+ * pattern as it is: `%` and `_` in a search act as wildcards, and Postgres
+ * reads `\` as its escape character. The helpers keep that, so searches find
+ * what they found before.
  *
- * @param {string} value
+ * `mode: 'insensitive'` (the default) matches Prisma's `mode: 'insensitive'`:
+ * `ILIKE` on Postgres. `mode: 'default'` matches a plain Prisma `contains`:
+ * `LIKE`, case-sensitive on Postgres. SQLite's `LIKE` ignores ASCII case in
+ * both modes, as Prisma's did.
+ *
+ * @typedef {{ mode?: 'insensitive' | 'default' }} MatchOptions
  */
-function escapeLike(value) {
-  return isPostgres() ? value.replace(/[\\%_]/g, '\\$&') : value;
+
+/** @param {MatchOptions} [options] */
+function insensitive({ mode = 'insensitive' } = {}) {
+  return isPostgres() && mode === 'insensitive';
 }
 
 /**
- * A case-insensitive "contains" filter for a text column: `ILIKE` on
- * Postgres, `LIKE` on SQLite (case-insensitive for ASCII).
+ * A "contains" filter for a text column.
  *
  * @param {string} value
+ * @param {MatchOptions} [options]
  */
-export function containsFilter(value) {
-  const pattern = `%${escapeLike(value)}%`;
-  return isPostgres() ? { ilike: pattern } : { like: pattern };
-}
-
-/**
- * A case-insensitive "starts with" filter for a text column.
- *
- * @param {string} value
- */
-export function startsWithFilter(value) {
-  const pattern = `${escapeLike(value)}%`;
-  return isPostgres() ? { ilike: pattern } : { like: pattern };
+export function containsFilter(value, options) {
+  const pattern = `%${value}%`;
+  return insensitive(options) ? { ilike: pattern } : { like: pattern };
 }
 
 /**
@@ -120,7 +120,7 @@ export function startsWithFilter(value) {
  * @param {string} value
  */
 export function equalsFilter(value) {
-  return isPostgres() ? { ilike: escapeLike(value) } : { eq: value };
+  return isPostgres() ? { ilike: value } : { eq: value };
 }
 
 /**
@@ -128,8 +128,9 @@ export function equalsFilter(value) {
  *
  * @param {import('drizzle-orm').Column} column
  * @param {string} value
+ * @param {MatchOptions} [options]
  */
-export function containsCondition(column, value) {
-  const pattern = `%${escapeLike(value)}%`;
-  return isPostgres() ? ilike(column, pattern) : like(column, pattern);
+export function containsCondition(column, value, options) {
+  const pattern = `%${value}%`;
+  return insensitive(options) ? ilike(column, pattern) : like(column, pattern);
 }
