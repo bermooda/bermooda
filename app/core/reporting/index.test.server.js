@@ -1,72 +1,81 @@
 // app/core/reporting/index.test.server.js
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/libs/prisma.server.js', () => ({
+import { expect } from 'remix/assert';
+
+import { expectEqual, match } from '#/test/helpers/expect.js';
+import { fn, mockModule, resetAllMocks } from '#/test/helpers/mock.js';
+
+await mockModule('#/libs/prisma.server.js', {
   default: {
     order: {
-      aggregate: vi.fn(),
-      count: vi.fn(),
-      findMany: vi.fn(),
+      aggregate: fn(),
+      count: fn(),
+      findMany: fn(),
     },
     refund: {
-      aggregate: vi.fn(),
+      aggregate: fn(),
     },
     checkoutSession: {
-      count: vi.fn(),
+      count: fn(),
     },
     productVariant: {
-      count: vi.fn(),
-      findMany: vi.fn(),
+      count: fn(),
+      findMany: fn(),
     },
     orderLine: {
-      findMany: vi.fn(),
+      findMany: fn(),
     },
     translation: {
-      findMany: vi.fn(),
+      findMany: fn(),
     },
     customer: {
-      count: vi.fn(),
-      findMany: vi.fn(),
+      count: fn(),
+      findMany: fn(),
     },
     inventoryLevel: {
-      findMany: vi.fn(),
+      findMany: fn(),
     },
     location: {
-      findMany: vi.fn(),
+      findMany: fn(),
     },
     variantPrice: {
-      findMany: vi.fn(),
+      findMany: fn(),
     },
     scheduledExport: {
-      groupBy: vi.fn(),
-      count: vi.fn(),
+      groupBy: fn(),
+      count: fn(),
     },
     exportRun: {
-      findMany: vi.fn(),
-      count: vi.fn(),
-      groupBy: vi.fn(),
+      findMany: fn(),
+      count: fn(),
+      groupBy: fn(),
     },
   },
-}));
-
-vi.mock('#/core/catalog/translations.server.js', async (importOriginal) => {
-  const actual = await importOriginal();
-  return {
-    ...actual,
-    loadProductTitleMap: vi.fn(
-      async () =>
-        new Map([
-          ['p1', 'Hat'],
-          ['p2', 'Cap'],
-        ])
-    ),
-  };
 });
 
-import prisma from '#/libs/prisma.server.js';
-import { loadProductTitleMap } from '#/core/catalog/translations.server.js';
-import {
+await mockModule(
+  '#/core/catalog/translations.server.js',
+  await (async (importOriginal) => {
+    const actual = await importOriginal();
+    return {
+      ...actual,
+      loadProductTitleMap: fn(
+        async () =>
+          new Map([
+            ['p1', 'Hat'],
+            ['p2', 'Cap'],
+          ])
+      ),
+    };
+  })(() => import('#/core/catalog/translations.server.js'))
+);
+
+const { default: prisma } = await import('#/libs/prisma.server.js');
+const { loadProductTitleMap } =
+  await import('#/core/catalog/translations.server.js');
+const {
   parseDateRange,
   parseReportParams,
   getOverviewMetrics,
@@ -79,11 +88,11 @@ import {
   getCustomerMetrics,
   getInventoryMetrics,
   getExportMetrics,
-} from '#/core/reporting/index.server.js';
+} = await import('#/core/reporting/index.server.js');
 
 describe('reporting', () => {
   beforeEach(() => {
-    vi.resetAllMocks();
+    resetAllMocks();
   });
 
   it('parseDateRange defaults to last 30 days', () => {
@@ -256,19 +265,20 @@ describe('reporting', () => {
 
     const rows = await getSalesByCategory({ limit: 10, locale: 'en' });
 
-    expect(rows).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
+    expectEqual(
+      rows,
+      match.arrayContaining([
+        match.objectContaining({
           categoryId: 'c1',
           title: 'Shirts',
           revenueCents: 1500,
         }),
-        expect.objectContaining({
+        match.objectContaining({
           categoryId: 'c2',
           title: 'Sale',
           revenueCents: 1500,
         }),
-        expect.objectContaining({
+        match.objectContaining({
           categoryId: 'uncategorized',
           title: 'Uncategorized',
           revenueCents: 1000,
@@ -306,14 +316,14 @@ describe('reporting', () => {
       endDate: '2026-01-31',
     });
 
-    expect(report).toEqual({
-      overview: expect.objectContaining({ revenueCents: 1000 }),
+    expectEqual(report, {
+      overview: match.objectContaining({ revenueCents: 1000 }),
       salesOverTime: [],
       salesByProduct: [],
       salesByCategory: [],
-      ops: expect.objectContaining({
+      ops: match.objectContaining({
         abandonedCheckouts: 0,
-        lowStock: expect.objectContaining({ count: 0, threshold: 5 }),
+        lowStock: match.objectContaining({ count: 0, threshold: 5 }),
       }),
     });
   });
@@ -349,17 +359,17 @@ describe('reporting', () => {
     });
 
     expect(ops.abandonedCheckouts).toBe(4);
-    expect(ops.recentOrders).toEqual([
-      expect.objectContaining({
+    expectEqual(ops.recentOrders, [
+      match.objectContaining({
         id: 'ord_1',
         createdAt: '2026-01-15T12:00:00.000Z',
       }),
     ]);
-    expect(ops.lowStock).toEqual({
+    expectEqual(ops.lowStock, {
       threshold: 5,
       count: 2,
       variants: [
-        expect.objectContaining({
+        match.objectContaining({
           id: 'var_1',
           sku: 'SKU-1',
           inventoryCount: 1,
@@ -371,7 +381,8 @@ describe('reporting', () => {
     expect(ops.range.end).toBe('2026-01-31T23:59:59.999Z');
     expect(typeof ops.asOf).toBe('string');
 
-    const abandonedWhere = prisma.checkoutSession.count.mock.calls[0][0].where;
+    const abandonedWhere =
+      prisma.checkoutSession.count.mock.calls[0].arguments[0].where;
     expect(abandonedWhere.step).toEqual({ not: 'complete' });
     expect(abandonedWhere.createdAt.gte.toISOString()).toBe(
       '2026-01-01T00:00:00.000Z'
@@ -381,19 +392,20 @@ describe('reporting', () => {
     );
     expect(abandonedWhere.createdAt.lt).toBeInstanceOf(Date);
 
-    const recentArgs = prisma.order.findMany.mock.calls[0][0];
+    const recentArgs = prisma.order.findMany.mock.calls[0].arguments[0];
     expect(recentArgs.take).toBe(10);
-    expect(recentArgs.where.createdAt).toEqual({
-      gte: expect.any(Date),
-      lte: expect.any(Date),
+    expectEqual(recentArgs.where.createdAt, {
+      gte: match.any(Date),
+      lte: match.any(Date),
     });
 
-    const lowStockWhere = prisma.productVariant.count.mock.calls[0][0].where;
+    const lowStockWhere =
+      prisma.productVariant.count.mock.calls[0].arguments[0].where;
     expect(lowStockWhere).toEqual({
       inventoryTracked: true,
       inventoryCount: { lt: 5 },
     });
-    expect(prisma.productVariant.findMany.mock.calls[0][0]).toEqual(
+    expect(prisma.productVariant.findMany.mock.calls[0].arguments[0]).toEqual(
       expect.objectContaining({
         where: lowStockWhere,
         select: {
@@ -503,7 +515,7 @@ describe('reporting', () => {
     ]);
 
     const inv = await getInventoryMetrics({ currency: 'USD', limit: 10 });
-    expect(inv.asOf).toEqual(expect.any(String));
+    expectEqual(inv.asOf, match.any(String));
     expect(inv.lowStock.count).toBe(1);
     expect(inv.outOfStock.count).toBe(1);
     expect(inv.stockValueCents).toBe(2000);
@@ -543,8 +555,8 @@ describe('reporting', () => {
       limit: 5,
     });
 
-    expect(result.schedules).toEqual([
-      expect.objectContaining({
+    expectEqual(result.schedules, [
+      match.objectContaining({
         exportType: 'orders',
         schedule: 'weekly',
         count: 2,
@@ -586,13 +598,13 @@ describe('reporting', () => {
 
     const data = await loadAdminDashboardData();
 
-    expect(data).toEqual({
+    expectEqual(data, {
       totalOrders: 12,
       totalRevenueCents: 45000,
       abandonedCheckouts: 3,
       lowStockCount: 2,
       recentOrders: [
-        expect.objectContaining({
+        match.objectContaining({
           id: 'ord_1',
           orderNumber: 1001,
           createdAt: '2026-01-15T12:00:00.000Z',

@@ -1,30 +1,35 @@
 // app/core/reviews/index.test.server.js
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/libs/prisma.server.js', () => ({
+import { expect } from 'remix/assert';
+
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+await mockModule('#/libs/prisma.server.js', {
   default: {
     review: {
-      findMany: vi.fn(),
-      findUnique: vi.fn(),
-      count: vi.fn(),
-      create: vi.fn(),
-      update: vi.fn(),
-      delete: vi.fn(),
-      aggregate: vi.fn(),
-      groupBy: vi.fn(),
+      findMany: fn(),
+      findUnique: fn(),
+      count: fn(),
+      create: fn(),
+      update: fn(),
+      delete: fn(),
+      aggregate: fn(),
+      groupBy: fn(),
     },
-    order: { findFirst: vi.fn() },
-    translation: { findMany: vi.fn() },
+    order: { findFirst: fn() },
+    translation: { findMany: fn() },
   },
-}));
+});
 
-vi.mock('#/utils/logger.server.js', () => ({
-  default: { info: vi.fn(), error: vi.fn() },
-}));
+await mockModule('#/utils/logger.server.js', {
+  default: { info: fn(), error: fn() },
+});
 
-import prisma from '#/libs/prisma.server.js';
-import {
+const { default: prisma } = await import('#/libs/prisma.server.js');
+const {
   buildReviewWhere,
   createReview,
   deleteReview,
@@ -41,10 +46,10 @@ import {
   resolveReviewErrorStatus,
   REVIEW_STATUSES,
   serializeReview,
-} from '#/core/reviews/index.server.js';
+} = await import('#/core/reviews/index.server.js');
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  clearAllMocks();
 });
 
 describe('parseReviewListParams', () => {
@@ -269,9 +274,10 @@ describe('createReview', () => {
       body: 'Love it',
     });
 
-    expect(prisma.review.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
+    expectCalledWith(
+      prisma.review.create,
+      match.objectContaining({
+        data: match.objectContaining({
           status: 'pending',
           verifiedPurchase: true,
           rating: 5,

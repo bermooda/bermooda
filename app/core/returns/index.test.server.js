@@ -1,42 +1,46 @@
 // app/core/returns/index.test.server.js
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/libs/prisma.server.js', () => ({
+import { expect } from 'remix/assert';
+
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+await mockModule('#/libs/prisma.server.js', {
   default: {
-    order: { findUnique: vi.fn() },
+    order: { findUnique: fn() },
     return: {
-      create: vi.fn(),
-      update: vi.fn(),
-      findUnique: vi.fn(),
-      findMany: vi.fn(),
-      count: vi.fn(),
+      create: fn(),
+      update: fn(),
+      findUnique: fn(),
+      findMany: fn(),
+      count: fn(),
     },
-    returnLine: { create: vi.fn(), update: vi.fn() },
-    orderLine: { update: vi.fn() },
-    $transaction: vi.fn((fn) => fn(prisma)),
+    returnLine: { create: fn(), update: fn() },
+    orderLine: { update: fn() },
+    $transaction: fn((fn) => fn(prisma)),
   },
-}));
+});
+await mockModule('#/utils/logger.server.js', {
+  default: { info: fn(), error: fn(), warn: fn() },
+});
+await mockModule('#/core/events/job.server.js', { queueEmit: fn() });
+await mockModule('#/core/inventory/index.server.js', {
+  incrementInventory: fn(),
+});
+await mockModule('#/core/orders/refunds.server.js', {
+  createRefund: fn(),
+});
+await mockModule('#/core/store-credit/index.server.js', {
+  issueStoreCredit: fn(),
+});
 
-vi.mock('#/core/events/job.server.js', () => ({ queueEmit: vi.fn() }));
-vi.mock('#/core/inventory/index.server.js', () => ({
-  incrementInventory: vi.fn(),
-}));
-vi.mock('#/core/orders/refunds.server.js', () => ({
-  createRefund: vi.fn(),
-}));
-vi.mock('#/core/store-credit/index.server.js', () => ({
-  issueStoreCredit: vi.fn(),
-}));
-vi.mock('#/utils/logger.server.js', () => ({
-  default: { info: vi.fn(), error: vi.fn(), warn: vi.fn() },
-}));
-
-import prisma from '#/libs/prisma.server.js';
-import { queueEmit } from '#/core/events/job.server.js';
-import { incrementInventory } from '#/core/inventory/index.server.js';
-import { createRefund } from '#/core/orders/refunds.server.js';
-import {
+const { default: prisma } = await import('#/libs/prisma.server.js');
+const { queueEmit } = await import('#/core/events/job.server.js');
+const { incrementInventory } = await import('#/core/inventory/index.server.js');
+const { createRefund } = await import('#/core/orders/refunds.server.js');
+const {
   approveReturn,
   buildReturnWhere,
   cancelReturn,
@@ -52,8 +56,9 @@ import {
   receiveReturn,
   requestReturn,
   serializeReturn,
-} from '#/core/returns/index.server.js';
-import { issueStoreCredit } from '#/core/store-credit/index.server.js';
+} = await import('#/core/returns/index.server.js');
+const { issueStoreCredit } =
+  await import('#/core/store-credit/index.server.js');
 
 const ORDER = {
   id: 'order-1',
@@ -188,7 +193,7 @@ describe('returns helpers', () => {
 
 describe('returns workflows', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
   });
 
   it('requestReturn creates return with lines', async () => {
@@ -203,10 +208,7 @@ describe('returns workflows', () => {
     });
 
     expect(result.id).toBe('ret-1');
-    expect(queueEmit).toHaveBeenCalledWith(
-      'return.requested',
-      expect.any(Object)
-    );
+    expectCalledWith(queueEmit, 'return.requested', match.any(Object));
   });
 
   it('requestReturn rejects invalid quantity', async () => {
@@ -238,8 +240,9 @@ describe('returns workflows', () => {
     expect(result.returns).toHaveLength(1);
     expect(result.total).toBe(1);
     expect(result.totalPages).toBe(1);
-    expect(prisma.return.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
+    expectCalledWith(
+      prisma.return.findMany,
+      match.objectContaining({
         where: { status: 'requested' },
       })
     );
@@ -255,10 +258,7 @@ describe('returns workflows', () => {
 
     const result = await approveReturn('ret-1', { resolution: 'refund' });
     expect(result.status).toBe('approved');
-    expect(queueEmit).toHaveBeenCalledWith(
-      'return.approved',
-      expect.any(Object)
-    );
+    expectCalledWith(queueEmit, 'return.approved', match.any(Object));
   });
 
   it('receiveReturn restocks inventory', async () => {
@@ -278,14 +278,8 @@ describe('returns workflows', () => {
       [{ variantId: 'var-1', quantity: 1 }],
       prisma
     );
-    expect(queueEmit).toHaveBeenCalledWith(
-      'return.received',
-      expect.any(Object)
-    );
-    expect(queueEmit).toHaveBeenCalledWith(
-      'order.returned',
-      expect.any(Object)
-    );
+    expectCalledWith(queueEmit, 'return.received', match.any(Object));
+    expectCalledWith(queueEmit, 'order.returned', match.any(Object));
   });
 
   it('completeReturn issues refund without inventory restore', async () => {
@@ -338,9 +332,10 @@ describe('returns workflows', () => {
 
     await completeReturn('ret-1', { resolution: 'store_credit' });
 
-    expect(issueStoreCredit).toHaveBeenCalledWith(
+    expectCalledWith(
+      issueStoreCredit,
       'cust-1',
-      expect.objectContaining({ amountCents: 500, referenceType: 'return' }),
+      match.objectContaining({ amountCents: 500, referenceType: 'return' }),
       prisma
     );
   });

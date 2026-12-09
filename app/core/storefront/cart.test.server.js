@@ -1,49 +1,47 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/core/cart/index.server.js', () => ({
-  createCart: vi.fn(),
-  getCart: vi.fn(),
-  addLine: vi.fn(),
-  removeLine: vi.fn(),
-  setCartCurrency: vi.fn(),
-  updateQuantity: vi.fn(),
-}));
+import { expect } from 'remix/assert';
 
-vi.mock('#/core/channels/index.server.js', () => ({
-  resolveChannelFromRequest: vi.fn(),
-}));
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
 
-vi.mock('#/core/currency/index.server.js', () => ({
-  getRequestCurrency: vi.fn().mockResolvedValue('USD'),
-}));
+await mockModule('#/core/channels/index.server.js', {
+  resolveChannelFromRequest: fn(),
+});
+await mockModule('#/core/cart/index.server.js', {
+  createCart: fn(),
+  getCart: fn(),
+  addLine: fn(),
+  removeLine: fn(),
+  setCartCurrency: fn(),
+  updateQuantity: fn(),
+});
+await mockModule('#/core/currency/index.server.js', {
+  getRequestCurrency: fn().mockResolvedValue('USD'),
+});
+await mockModule('#/libs/auth/customer/index.server.js', {
+  getCustomerSession: fn().mockResolvedValue(null),
+});
+await mockModule('#/core/themes/index.server.js', {
+  preloadStorefrontTheme: fn().mockResolvedValue('default'),
+  getSlotBlocksMap: fn().mockResolvedValue({}),
+  getRegisteredTheme: fn().mockReturnValue(null),
+  loadThemeSettings: fn().mockResolvedValue({}),
+});
+await mockModule('#/core/i18n/index.server.js', {
+  getRequestLocale: fn().mockResolvedValue('en'),
+});
 
-vi.mock('#/core/i18n/index.server.js', () => ({
-  getRequestLocale: vi.fn().mockResolvedValue('en'),
-}));
-
-vi.mock('#/libs/auth/customer/index.server.js', () => ({
-  getCustomerSession: vi.fn().mockResolvedValue(null),
-}));
-
-vi.mock('#/core/themes/index.server.js', () => ({
-  preloadStorefrontTheme: vi.fn().mockResolvedValue('default'),
-  getSlotBlocksMap: vi.fn().mockResolvedValue({}),
-  getRegisteredTheme: vi.fn().mockReturnValue(null),
-  loadThemeSettings: vi.fn().mockResolvedValue({}),
-}));
-
-import {
-  addLine,
-  createCart,
-  getCart,
-  setCartCurrency,
-} from '#/core/cart/index.server.js';
-import { resolveChannelFromRequest } from '#/core/channels/index.server.js';
-import { cartPageAction, loadCartPage } from '#/core/storefront/cart.server.js';
+const { addLine, createCart, getCart, setCartCurrency } =
+  await import('#/core/cart/index.server.js');
+const { resolveChannelFromRequest } =
+  await import('#/core/channels/index.server.js');
+const { cartPageAction, loadCartPage } =
+  await import('#/core/storefront/cart.server.js');
 
 describe('cartPageAction', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
     resolveChannelFromRequest.mockResolvedValue({ id: 'ch_1' });
   });
 
@@ -70,11 +68,12 @@ describe('cartPageAction', () => {
       customerId: undefined,
       salesChannelId: 'ch_1',
     });
-    expect(addLine).toHaveBeenCalledWith(
+    expectCalledWith(
+      addLine,
       'cart_1',
       'var_1',
       2,
-      expect.objectContaining({ currency: 'USD', locale: 'en' })
+      match.objectContaining({ currency: 'USD', locale: 'en' })
     );
     expect(response.headers.get('Set-Cookie')).toContain('cart_token=tok_new');
   });
@@ -102,11 +101,12 @@ describe('cartPageAction', () => {
     const response = await cartPageAction({ request: addRequest() });
 
     expect(setCartCurrency).toHaveBeenCalledWith('cart_1', 'USD');
-    expect(addLine).toHaveBeenCalledWith(
+    expectCalledWith(
+      addLine,
       'cart_1',
       'var_1',
       1,
-      expect.objectContaining({ currency: 'USD' })
+      match.objectContaining({ currency: 'USD' })
     );
     expect(response.status).toBe(302);
   });

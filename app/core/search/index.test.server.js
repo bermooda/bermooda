@@ -1,32 +1,35 @@
 // app/core/search/index.test.server.js
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
+
+import { expect } from 'remix/assert';
+
+import {
+  expectEqual,
+  expectMatchObject,
+  match,
+} from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
 
 // ---------------------------------------------------------------------------
 // Mocks — hoisted so factories can reference them.
 // ---------------------------------------------------------------------------
 
-const { mockPrisma } = vi.hoisted(() => ({
-  mockPrisma: {
-    translation: { findMany: vi.fn() },
-    productVariant: { findMany: vi.fn() },
-    variantPrice: { findMany: vi.fn() },
-    product: { findMany: vi.fn(), count: vi.fn() },
-    slug: { findFirst: vi.fn() },
-    channelPriceOverride: { findMany: vi.fn().mockResolvedValue([]) },
-  },
-}));
+const mockPrisma = {
+  translation: { findMany: fn() },
+  productVariant: { findMany: fn() },
+  variantPrice: { findMany: fn() },
+  product: { findMany: fn(), count: fn() },
+  slug: { findFirst: fn() },
+  channelPriceOverride: { findMany: fn().mockResolvedValue([]) },
+};
 
-vi.mock('#/libs/prisma.server.js', () => ({ default: mockPrisma }));
-vi.mock('#/utils/logger.server.js', () => ({
-  default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
-}));
+await mockModule('#/libs/prisma.server.js', { default: mockPrisma });
+await mockModule('#/utils/logger.server.js', {
+  default: { info: fn(), warn: fn(), error: fn(), debug: fn() },
+});
 
-// ---------------------------------------------------------------------------
-// Import module under test after mocks are registered.
-// ---------------------------------------------------------------------------
-
-import {
+const {
   __resetRegistry,
   _registry,
   dbProvider,
@@ -34,14 +37,18 @@ import {
   registerProvider,
   search,
   setDefaultProvider,
-} from '#/core/search/index.server.js';
+} = await import('#/core/search/index.server.js');
+
+// ---------------------------------------------------------------------------
+// Import module under test after mocks are registered.
+// ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
 function makeProvider(name = 'test') {
-  return { name, search: vi.fn() };
+  return { name, search: fn() };
 }
 
 // ---------------------------------------------------------------------------
@@ -51,7 +58,7 @@ function makeProvider(name = 'test') {
 describe('search registry', () => {
   beforeEach(() => {
     __resetRegistry();
-    vi.clearAllMocks();
+    clearAllMocks();
   });
 
   it('registerProvider + getProvider returns the same object', () => {
@@ -84,7 +91,7 @@ describe('search registry', () => {
     registerProvider('first', p);
     registerProvider('second', makeProvider());
     search({});
-    expect(p.search).toHaveBeenCalledOnce();
+    expect(p.search).toHaveBeenCalledTimes(1);
   });
 
   it('setDefaultProvider switches the default', () => {
@@ -95,7 +102,7 @@ describe('search registry', () => {
     registerProvider('p2', p2);
     setDefaultProvider('p2');
     search({});
-    expect(p2.search).toHaveBeenCalledOnce();
+    expect(p2.search).toHaveBeenCalledTimes(1);
     expect(p1.search).not.toHaveBeenCalled();
   });
 
@@ -137,7 +144,7 @@ describe('search registry', () => {
 
 describe('dbProvider.search', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
 
     // Default stub responses so every call has safe fallbacks.
     mockPrisma.translation.findMany.mockResolvedValue([]);
@@ -157,7 +164,8 @@ describe('dbProvider.search', () => {
   it('passes no id filter when query is empty (all products)', async () => {
     await dbProvider.search({ query: '' });
 
-    const productFindCall = mockPrisma.product.findMany.mock.calls[0][0];
+    const productFindCall =
+      mockPrisma.product.findMany.mock.calls[0].arguments[0];
     expect(productFindCall.where.id).toBeUndefined();
   });
 
@@ -169,9 +177,10 @@ describe('dbProvider.search', () => {
 
     await dbProvider.search({ query: 'shirt', locale: 'en' });
 
-    const productFindCall = mockPrisma.product.findMany.mock.calls[0][0];
-    expect(productFindCall.where.id).toMatchObject({
-      in: expect.arrayContaining(['p1', 'p2']),
+    const productFindCall =
+      mockPrisma.product.findMany.mock.calls[0].arguments[0];
+    expectMatchObject(productFindCall.where.id, {
+      in: match.arrayContaining(['p1', 'p2']),
     });
   });
 
@@ -180,9 +189,10 @@ describe('dbProvider.search', () => {
 
     await dbProvider.search({ query: 'SKU123' });
 
-    const productFindCall = mockPrisma.product.findMany.mock.calls[0][0];
-    expect(productFindCall.where.id).toMatchObject({
-      in: expect.arrayContaining(['p3']),
+    const productFindCall =
+      mockPrisma.product.findMany.mock.calls[0].arguments[0];
+    expectMatchObject(productFindCall.where.id, {
+      in: match.arrayContaining(['p3']),
     });
   });
 
@@ -202,7 +212,8 @@ describe('dbProvider.search', () => {
       filters: { priceMin: 1000, priceMax: 5000 },
     });
 
-    const productFindCall = mockPrisma.product.findMany.mock.calls[0][0];
+    const productFindCall =
+      mockPrisma.product.findMany.mock.calls[0].arguments[0];
     expect(productFindCall.where.id).toMatchObject({ in: ['p2'] });
   });
 
@@ -212,7 +223,8 @@ describe('dbProvider.search', () => {
       filters: { categoryId: 'cat_1' },
     });
 
-    const productFindCall = mockPrisma.product.findMany.mock.calls[0][0];
+    const productFindCall =
+      mockPrisma.product.findMany.mock.calls[0].arguments[0];
     expect(productFindCall.where.categories).toMatchObject({
       some: { categoryId: 'cat_1' },
     });
@@ -224,12 +236,14 @@ describe('dbProvider.search', () => {
       filters: { channelId: 'ch_1' },
     });
 
-    const productFindCall = mockPrisma.product.findMany.mock.calls[0][0];
-    expect(productFindCall.where.AND).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          OR: expect.arrayContaining([
-            expect.objectContaining({
+    const productFindCall =
+      mockPrisma.product.findMany.mock.calls[0].arguments[0];
+    expectEqual(
+      productFindCall.where.AND,
+      match.arrayContaining([
+        match.objectContaining({
+          OR: match.arrayContaining([
+            match.objectContaining({
               channelProducts: { some: { channelId: 'ch_1', published: true } },
             }),
           ]),
@@ -244,10 +258,12 @@ describe('dbProvider.search', () => {
       filters: { inStock: true },
     });
 
-    const productFindCall = mockPrisma.product.findMany.mock.calls[0][0];
-    expect(productFindCall.where.AND).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ variants: expect.any(Object) }),
+    const productFindCall =
+      mockPrisma.product.findMany.mock.calls[0].arguments[0];
+    expectEqual(
+      productFindCall.where.AND,
+      match.arrayContaining([
+        match.objectContaining({ variants: match.any(Object) }),
       ])
     );
   });
@@ -258,11 +274,13 @@ describe('dbProvider.search', () => {
       filters: { attributes: { Color: ['Red', 'Blue'] } },
     });
 
-    const productFindCall = mockPrisma.product.findMany.mock.calls[0][0];
+    const productFindCall =
+      mockPrisma.product.findMany.mock.calls[0].arguments[0];
     const and = productFindCall.where.AND;
-    expect(and).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ attributes: expect.any(Object) }),
+    expectEqual(
+      and,
+      match.arrayContaining([
+        match.objectContaining({ attributes: match.any(Object) }),
       ])
     );
   });
@@ -270,7 +288,8 @@ describe('dbProvider.search', () => {
   it('paginates correctly (skip/take)', async () => {
     await dbProvider.search({ query: '', page: 3, limit: 10 });
 
-    const productFindCall = mockPrisma.product.findMany.mock.calls[0][0];
+    const productFindCall =
+      mockPrisma.product.findMany.mock.calls[0].arguments[0];
     expect(productFindCall.skip).toBe(20);
     expect(productFindCall.take).toBe(10);
   });
@@ -278,7 +297,8 @@ describe('dbProvider.search', () => {
   it('uses newest orderBy when sort is newest', async () => {
     await dbProvider.search({ sort: 'newest' });
 
-    const productFindCall = mockPrisma.product.findMany.mock.calls[0][0];
+    const productFindCall =
+      mockPrisma.product.findMany.mock.calls[0].arguments[0];
     expect(productFindCall.orderBy).toEqual([{ createdAt: 'desc' }]);
   });
 
@@ -359,13 +379,14 @@ describe('dbProvider.search', () => {
 
     const { facets } = await dbProvider.search({ query: '' });
 
-    expect(facets.attributes).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
+    expectEqual(
+      facets.attributes,
+      match.arrayContaining([
+        match.objectContaining({
           name: 'Color',
-          values: expect.arrayContaining([
-            expect.objectContaining({ value: 'Red', count: 1 }),
-            expect.objectContaining({ value: 'Blue', count: 1 }),
+          values: match.arrayContaining([
+            match.objectContaining({ value: 'Red', count: 1 }),
+            match.objectContaining({ value: 'Blue', count: 1 }),
           ]),
         }),
       ])

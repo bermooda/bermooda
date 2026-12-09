@@ -1,34 +1,31 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/core/currency/index.server.js', () => ({
-  getRequestCurrency: vi.fn().mockResolvedValue('USD'),
-}));
+import { expect } from 'remix/assert';
 
-vi.mock('#/core/i18n/index.server.js', () => ({
-  getRequestLocale: vi.fn().mockResolvedValue('en'),
-}));
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
 
-vi.mock('#/core/themes/index.server.js', () => ({
-  preloadStorefrontTheme: vi.fn().mockResolvedValue('default'),
-  getRegisteredTheme: vi.fn().mockReturnValue(null),
-  loadThemeSettings: vi.fn().mockResolvedValue({}),
-}));
+await mockModule('#/core/currency/index.server.js', {
+  getRequestCurrency: fn().mockResolvedValue('USD'),
+});
+await mockModule('#/core/themes/index.server.js', {
+  preloadStorefrontTheme: fn().mockResolvedValue('default'),
+  getRegisteredTheme: fn().mockReturnValue(null),
+  loadThemeSettings: fn().mockResolvedValue({}),
+});
+await mockModule('#/core/i18n/index.server.js', {
+  getRequestLocale: fn().mockResolvedValue('en'),
+});
 
-import { getRequestCurrency } from '#/core/currency/index.server.js';
-import { getRequestLocale } from '#/core/i18n/index.server.js';
-import {
-  loadStorefrontPageContext,
-  parseReturnTo,
-} from '#/core/storefront/page-context.server.js';
-import {
-  getRegisteredTheme,
-  loadThemeSettings,
-  preloadStorefrontTheme,
-} from '#/core/themes/index.server.js';
+const { getRequestCurrency } = await import('#/core/currency/index.server.js');
+const { getRequestLocale } = await import('#/core/i18n/index.server.js');
+const { loadStorefrontPageContext, parseReturnTo } =
+  await import('#/core/storefront/page-context.server.js');
+const { getRegisteredTheme, loadThemeSettings, preloadStorefrontTheme } =
+  await import('#/core/themes/index.server.js');
 
 describe('storefront page context', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
     preloadStorefrontTheme.mockResolvedValue('default');
     getRegisteredTheme.mockReturnValue(null);
     loadThemeSettings.mockResolvedValue({});
@@ -44,7 +41,7 @@ describe('storefront page context', () => {
       currency: 'USD',
       themeSettings: {},
     });
-    expect(preloadStorefrontTheme).toHaveBeenCalledOnce();
+    expect(preloadStorefrontTheme).toHaveBeenCalledTimes(1);
     expect(getRequestLocale).toHaveBeenCalledWith(request);
     expect(getRequestCurrency).toHaveBeenCalledWith(request);
   });
@@ -79,16 +76,18 @@ describe('storefront page context', () => {
     expect(parseReturnTo(formData)).toBe('/');
   });
 
-  it.each([
+  for (const [value] of [
     ['//evil.example/phish'],
     ['/\\evil.example/phish'],
     ['/\t/evil.example'],
     ['/\n/evil.example'],
-  ])('parseReturnTo rejects %j, which browsers resolve off-site', (value) => {
-    const formData = new FormData();
-    formData.set('returnTo', value);
-    expect(parseReturnTo(formData)).toBe('/');
-  });
+  ]) {
+    it(`parseReturnTo rejects ${JSON.stringify(value)}, which browsers resolve off-site`, () => {
+      const formData = new FormData();
+      formData.set('returnTo', value);
+      expect(parseReturnTo(formData)).toBe('/');
+    });
+  }
 
   it('parseReturnTo keeps query and hash', () => {
     const formData = new FormData();

@@ -1,43 +1,44 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/core/catalog/index.server.js', () => ({
-  listProducts: vi.fn(),
-  listCategories: vi.fn(),
-}));
+import { expect } from 'remix/assert';
 
-vi.mock('#/core/storefront/page-context.server.js', () => ({
-  loadStorefrontPageContext: vi.fn().mockResolvedValue({
+import { expectEqual, match } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+await mockModule('#/core/catalog/index.server.js', {
+  listProducts: fn(),
+  listCategories: fn(),
+});
+await mockModule('#/core/reviews/index.server.js', {
+  attachReviewSummaries: fn(async (products) => products),
+});
+await mockModule('#/core/seo/index.server.js', {
+  buildOrganizationJsonLd: fn().mockResolvedValue({ '@type': 'Organization' }),
+  buildSiteMeta: fn().mockResolvedValue([{ title: 'bermooda' }]),
+  buildWebSiteJsonLd: fn().mockResolvedValue({ '@type': 'WebSite' }),
+});
+await mockModule('#/core/themes/index.server.js', {
+  getSlotBlocksMap: fn(),
+});
+await mockModule('#/core/storefront/page-context.server.js', {
+  loadStorefrontPageContext: fn().mockResolvedValue({
     themeId: 'default',
     locale: 'en',
     currency: 'USD',
     themeSettings: {},
   }),
-}));
+});
 
-vi.mock('#/core/reviews/index.server.js', () => ({
-  attachReviewSummaries: vi.fn(async (products) => products),
-}));
-
-vi.mock('#/core/seo/index.server.js', () => ({
-  buildOrganizationJsonLd: vi
-    .fn()
-    .mockResolvedValue({ '@type': 'Organization' }),
-  buildSiteMeta: vi.fn().mockResolvedValue([{ title: 'bermooda' }]),
-  buildWebSiteJsonLd: vi.fn().mockResolvedValue({ '@type': 'WebSite' }),
-}));
-
-vi.mock('#/core/themes/index.server.js', () => ({
-  getSlotBlocksMap: vi.fn(),
-}));
-
-import { listCategories, listProducts } from '#/core/catalog/index.server.js';
-import { loadHomePage } from '#/core/storefront/home.server.js';
-import { loadStorefrontPageContext } from '#/core/storefront/page-context.server.js';
-import { getSlotBlocksMap } from '#/core/themes/index.server.js';
+const { listCategories, listProducts } =
+  await import('#/core/catalog/index.server.js');
+const { loadHomePage } = await import('#/core/storefront/home.server.js');
+const { loadStorefrontPageContext } =
+  await import('#/core/storefront/page-context.server.js');
+const { getSlotBlocksMap } = await import('#/core/themes/index.server.js');
 
 describe('loadHomePage', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
     loadStorefrontPageContext.mockResolvedValue({
       themeId: 'default',
       locale: 'en',
@@ -62,12 +63,12 @@ describe('loadHomePage', () => {
       'home.hero',
       'home.featured',
     ]);
-    expect(data.slotBlocks).toEqual({
+    expectEqual(data.slotBlocks, {
       'home.hero': [
-        { pluginId: 'hero-plugin', component: expect.any(Function) },
+        { pluginId: 'hero-plugin', component: match.any(Function) },
       ],
       'home.featured': [
-        { pluginId: 'featured-plugin', component: expect.any(Function) },
+        { pluginId: 'featured-plugin', component: match.any(Function) },
       ],
     });
     expect(data.themeSettings).toEqual({});

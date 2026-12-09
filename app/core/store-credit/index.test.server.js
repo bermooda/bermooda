@@ -1,24 +1,29 @@
 // app/core/store-credit/index.test.server.js
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/libs/prisma.server.js', () => ({
+import { expect } from 'remix/assert';
+
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+await mockModule('#/libs/prisma.server.js', {
   default: {
     storeCreditLedger: {
-      findFirst: vi.fn(),
-      findMany: vi.fn(),
-      count: vi.fn(),
-      create: vi.fn(),
+      findFirst: fn(),
+      findMany: fn(),
+      count: fn(),
+      create: fn(),
     },
   },
-}));
+});
 
-vi.mock('#/utils/logger.server.js', () => ({
-  default: { info: vi.fn(), error: vi.fn(), warn: vi.fn() },
-}));
+await mockModule('#/utils/logger.server.js', {
+  default: { info: fn(), error: fn(), warn: fn() },
+});
 
-import prisma from '#/libs/prisma.server.js';
-import {
+const { default: prisma } = await import('#/libs/prisma.server.js');
+const {
   getCustomerStoreCreditSummary,
   getStoreCreditBalance,
   issueStoreCredit,
@@ -26,11 +31,11 @@ import {
   parseIssueStoreCreditInput,
   redeemStoreCredit,
   resolveStoreCreditRedemption,
-} from '#/core/store-credit/index.server.js';
+} = await import('#/core/store-credit/index.server.js');
 
 describe('store-credit', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
   });
 
   describe('parseIssueStoreCreditInput', () => {
@@ -100,8 +105,8 @@ describe('store-credit', () => {
     });
 
     expect(entry.balanceAfterCents).toBe(1000);
-    expect(prisma.storeCreditLedger.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
+    expectCalledWith(prisma.storeCreditLedger.create, {
+      data: match.objectContaining({
         customerId: 'cust-1',
         amountCents: 1000,
         balanceAfterCents: 1000,
@@ -126,8 +131,8 @@ describe('store-credit', () => {
 
     const entry = await redeemStoreCredit('cust-1', { amountCents: 500 });
     expect(entry.balanceAfterCents).toBe(1500);
-    expect(prisma.storeCreditLedger.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
+    expectCalledWith(prisma.storeCreditLedger.create, {
+      data: match.objectContaining({
         amountCents: -500,
         balanceAfterCents: 1500,
       }),

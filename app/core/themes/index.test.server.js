@@ -1,53 +1,73 @@
 // app/core/themes/index.test.server.js
 // Server-environment tests for the theme loader (runs in Node, not happy-dom).
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-import { REQUIRED_COMPONENTS, SLOT_NAMES } from '#/core/themes/manifest.js';
+import { expect } from 'remix/assert';
+
+import {
+  expectCalledWith,
+  expectEqual,
+  expectNotCalledWith,
+  match,
+} from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
 
 // ---------------------------------------------------------------------------
 // Mocks — must be declared before any imports that use the mocked modules.
 // ---------------------------------------------------------------------------
 
-vi.mock('#/utils/logger.server.js', () => ({
+await mockModule('#/utils/logger.server.js', {
   default: {
-    child: vi.fn(() => ({
-      info: vi.fn(),
-      error: vi.fn(),
-      debug: vi.fn(),
-      warn: vi.fn(),
+    child: fn(() => ({
+      info: fn(),
+      error: fn(),
+      debug: fn(),
+      warn: fn(),
     })),
-    info: vi.fn(),
-    error: vi.fn(),
+    info: fn(),
+    error: fn(),
   },
-}));
+});
 
-vi.mock('#/libs/prisma.server.js', () => ({
+await mockModule('#/libs/prisma.server.js', {
   default: {
     setting: {
-      findUnique: vi.fn(),
+      findUnique: fn(),
     },
   },
-}));
+});
 
-vi.mock('#/utils/cache/index.server.js', () => ({
-  getCachedResult: vi.fn(async (_key, callback) => callback()),
-  invalidateCacheKey: vi.fn(),
-  invalidateCachePrefix: vi.fn(),
-}));
+await mockModule('#/utils/cache/index.server.js', {
+  getCachedResult: fn(async (_key, callback) => callback()),
+  invalidateCacheKey: fn(),
+  invalidateCachePrefix: fn(),
+});
 
-vi.mock('#/core/settings/index.server.js', () => ({
-  get: vi.fn(),
-  set: vi.fn(),
-}));
+await mockModule('#/core/settings/index.server.js', {
+  get: fn(),
+  set: fn(),
+});
 
-vi.mock('#/core/plugins/index.server.js', () => ({
-  getPluginBlocksForSlot: vi.fn(async () => []),
-}));
+await mockModule('#/core/plugins/index.server.js', {
+  getPluginBlocksForSlot: fn(async () => []),
+});
 
-vi.mock('#/core/themes/storefront-components/index.js', () => ({
-  registerStorefrontTheme: vi.fn(),
-}));
+await mockModule('#/core/themes/storefront-components/index.js', {
+  registerStorefrontTheme: fn(),
+});
+
+const { REQUIRED_COMPONENTS, SLOT_NAMES } =
+  await import('#/core/themes/manifest.js');
+const { invalidateCacheKey, invalidateCachePrefix } =
+  await import('#/utils/cache/index.server.js');
+const { default: logger } = await import('#/utils/logger.server.js');
+const { default: prisma } = await import('#/libs/prisma.server.js');
+const { getPluginBlocksForSlot } =
+  await import('#/core/plugins/index.server.js');
+const { get, set } = await import('#/core/settings/index.server.js');
+const { registerStorefrontTheme } =
+  await import('#/core/themes/storefront-components/index.js');
 
 // ---------------------------------------------------------------------------
 // Import modules AFTER mocks are registered.
@@ -72,16 +92,6 @@ const {
   listSkippedThemes,
   __resetRegistry,
 } = await import('#/core/themes/index.server.js');
-
-import {
-  invalidateCacheKey,
-  invalidateCachePrefix,
-} from '#/utils/cache/index.server.js';
-import logger from '#/utils/logger.server.js';
-import prisma from '#/libs/prisma.server.js';
-import { getPluginBlocksForSlot } from '#/core/plugins/index.server.js';
-import { get, set } from '#/core/settings/index.server.js';
-import { registerStorefrontTheme } from '#/core/themes/storefront-components/index.js';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -149,7 +159,7 @@ describe('defineTheme — required component presence', () => {
 describe('registerTheme + registry helpers', () => {
   beforeEach(() => {
     __resetRegistry();
-    vi.clearAllMocks();
+    clearAllMocks();
   });
 
   it('registers the theme in server and client registries', () => {
@@ -179,7 +189,7 @@ describe('registerTheme + registry helpers', () => {
 describe('registerTheme + resolveActiveTheme', () => {
   beforeEach(() => {
     __resetRegistry();
-    vi.clearAllMocks();
+    clearAllMocks();
   });
 
   it('returns the registered theme when DB returns its id', async () => {
@@ -237,7 +247,7 @@ describe('registerTheme + resolveActiveTheme', () => {
 describe('preloadStorefrontTheme', () => {
   beforeEach(() => {
     __resetRegistry();
-    vi.clearAllMocks();
+    clearAllMocks();
   });
 
   it('returns the active theme id and falls back to default', async () => {
@@ -298,7 +308,7 @@ describe('preloadStorefrontTheme', () => {
 
 describe('loadThemeSettings', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
   });
 
   it('returns an empty object when the manifest has no settings', async () => {
@@ -337,7 +347,7 @@ describe('parseThemeSettingValue', () => {
 
 describe('saveThemeSettings + setActiveTheme', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
   });
 
   it('persists theme settings from form data', async () => {
@@ -383,7 +393,7 @@ describe('SLOT_NAMES', () => {
 
 describe('getSlotBlocks', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
   });
 
   it('delegates to plugin block resolution', async () => {
@@ -391,8 +401,8 @@ describe('getSlotBlocks', () => {
       { pluginId: 'hero', component: () => null },
     ]);
 
-    await expect(getSlotBlocks('home.hero')).resolves.toEqual([
-      { pluginId: 'hero', component: expect.any(Function) },
+    expectEqual(await getSlotBlocks('home.hero'), [
+      { pluginId: 'hero', component: match.any(Function) },
     ]);
     expect(getPluginBlocksForSlot).toHaveBeenCalledWith('home.hero');
   });
@@ -400,7 +410,7 @@ describe('getSlotBlocks', () => {
 
 describe('getSlotBlocksMap', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
   });
 
   it('returns a slot-keyed map for every requested slot', async () => {
@@ -411,10 +421,10 @@ describe('getSlotBlocksMap', () => {
     const slotBlocks = await getSlotBlocksMap(['home.hero', 'home.featured']);
 
     expect(getPluginBlocksForSlot).toHaveBeenCalledTimes(2);
-    expect(slotBlocks).toEqual({
-      'home.hero': [{ pluginId: 'hero', component: expect.any(Function) }],
+    expectEqual(slotBlocks, {
+      'home.hero': [{ pluginId: 'hero', component: match.any(Function) }],
       'home.featured': [
-        { pluginId: 'featured', component: expect.any(Function) },
+        { pluginId: 'featured', component: match.any(Function) },
       ],
     });
   });
@@ -466,7 +476,7 @@ describe('discoverThemes soft-skip behavior', () => {
 
   beforeEach(() => {
     __resetRegistry();
-    vi.clearAllMocks();
+    clearAllMocks();
   });
 
   it('registers a valid theme', async () => {
@@ -476,8 +486,9 @@ describe('discoverThemes soft-skip behavior', () => {
       id: '@bermooda/theme-aurora',
       slug: 'aurora',
     });
-    expect(logger.error).not.toHaveBeenCalledWith(
-      expect.anything(),
+    expectNotCalledWith(
+      logger.error,
+      match.anything(),
       'Skipping malformed theme'
     );
   });
@@ -491,8 +502,9 @@ describe('discoverThemes soft-skip behavior', () => {
     expect(listRegisteredThemes()).toHaveLength(1);
     expect(getRegisteredThemeBySlug('good')).toBeTruthy();
     expect(getRegisteredThemeBySlug('broken')).toBeNull();
-    expect(logger.error).toHaveBeenCalledWith(
-      expect.objectContaining({ folder: 'broken', err: expect.any(Error) }),
+    expectCalledWith(
+      logger.error,
+      match.objectContaining({ folder: 'broken', err: match.any(Error) }),
       'Skipping malformed theme'
     );
   });
@@ -501,8 +513,9 @@ describe('discoverThemes soft-skip behavior', () => {
     await __discoverThemesFrom([ext('folder-a', discoveryPkg('other-slug'))]);
 
     expect(listRegisteredThemes()).toEqual([]);
-    expect(logger.error).toHaveBeenCalledWith(
-      expect.objectContaining({ folder: 'folder-a', err: expect.any(Error) }),
+    expectCalledWith(
+      logger.error,
+      match.objectContaining({ folder: 'folder-a', err: match.any(Error) }),
       'Skipping malformed theme'
     );
   });
@@ -518,8 +531,9 @@ describe('discoverThemes soft-skip behavior', () => {
     ]);
 
     expect(listRegisteredThemes()).toEqual([]);
-    expect(logger.error).toHaveBeenCalledWith(
-      expect.objectContaining({ folder: 'nometas', err: expect.any(Error) }),
+    expectCalledWith(
+      logger.error,
+      match.objectContaining({ folder: 'nometas', err: match.any(Error) }),
       'Skipping malformed theme'
     );
   });
@@ -534,8 +548,9 @@ describe('discoverThemes soft-skip behavior', () => {
     ).rejects.toThrow(/Duplicate theme slug "dup"/);
 
     expect(getRegisteredThemeBySlug('dup')).toBeTruthy();
-    expect(logger.error).not.toHaveBeenCalledWith(
-      expect.anything(),
+    expectNotCalledWith(
+      logger.error,
+      match.anything(),
       'Skipping malformed theme'
     );
   });
@@ -552,14 +567,15 @@ describe('discoverThemes soft-skip behavior', () => {
         },
       })
     );
-    future.load = vi.fn(future.load);
+    future.load = fn(future.load);
 
     await __discoverThemesFrom([future]);
 
     expect(future.load).not.toHaveBeenCalled();
     expect(listRegisteredThemes()).toEqual([]);
-    expect(logger.error).toHaveBeenCalledWith(
-      expect.objectContaining({ folder: 'future' }),
+    expectCalledWith(
+      logger.error,
+      match.objectContaining({ folder: 'future' }),
       'Skipping incompatible theme'
     );
   });
@@ -571,7 +587,7 @@ describe('discoverThemes soft-skip behavior', () => {
         bermooda: { title: 'Legacy', slug: 'legacy', engine: '>=0.1.0' },
       })
     );
-    legacy.load = vi.fn(legacy.load);
+    legacy.load = fn(legacy.load);
     const explicit = ext(
       'explicit',
       discoveryPkg('explicit', {
@@ -615,11 +631,11 @@ describe('discoverThemes soft-skip behavior', () => {
       ),
     ]);
 
-    expect(listSkippedThemes()).toEqual([
-      expect.objectContaining({
+    expectEqual(listSkippedThemes(), [
+      match.objectContaining({
         folder: 'odd',
         reason: 'malformed',
-        message: expect.stringMatching(/bermooda\.contract/),
+        message: match.stringMatching(/bermooda\.contract/),
       }),
     ]);
   });
@@ -647,14 +663,14 @@ describe('discoverThemes soft-skip behavior', () => {
       ),
     ]);
 
-    expect(listSkippedThemes()).toEqual([
+    expectEqual(listSkippedThemes(), [
       {
         folder: 'future',
         id: '@bermooda/theme-future',
         title: 'Future',
         version: '1.0.0',
         reason: 'incompatible',
-        message: expect.stringMatching(/requires bermooda >=999\.0\.0/),
+        message: match.stringMatching(/requires bermooda >=999\.0\.0/),
       },
       {
         folder: 'mismatch',
@@ -662,7 +678,7 @@ describe('discoverThemes soft-skip behavior', () => {
         title: 'Theme other-slug',
         version: '1.0.0',
         reason: 'malformed',
-        message: expect.stringMatching(/must match bermooda\.slug/),
+        message: match.stringMatching(/must match bermooda\.slug/),
       },
       {
         folder: 'nometas',
@@ -670,7 +686,7 @@ describe('discoverThemes soft-skip behavior', () => {
         title: null,
         version: '1.0.0',
         reason: 'malformed',
-        message: expect.stringMatching(/bermooda\.title/),
+        message: match.stringMatching(/bermooda\.title/),
       },
       {
         folder: 'react',
@@ -678,7 +694,7 @@ describe('discoverThemes soft-skip behavior', () => {
         title: 'React',
         version: '1.0.0',
         reason: 'contract',
-        message: expect.stringMatching(/extension contract 1/),
+        message: match.stringMatching(/extension contract 1/),
       },
     ]);
   });

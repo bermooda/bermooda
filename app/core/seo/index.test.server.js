@@ -1,39 +1,43 @@
 // app/core/seo/index.test.server.js
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/libs/config/index.js', () => ({
+import { expect } from 'remix/assert';
+
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+await mockModule('#/libs/config/index.js', {
   default: { baseUrl: 'https://shop.example' },
-}));
+});
 
-vi.mock('#/libs/prisma.server.js', () => ({
+await mockModule('#/libs/prisma.server.js', {
   default: {
-    slug: { findMany: vi.fn() },
+    slug: { findMany: fn() },
   },
-}));
+});
 
-vi.mock('#/core/settings/index.server.js', () => ({
-  get: vi.fn(),
-  getMany: vi.fn(),
-}));
+await mockModule('#/core/settings/index.server.js', {
+  get: fn(),
+  getMany: fn(),
+});
 
-vi.mock('#/core/catalog/index.server.js', () => ({
-  listProducts: vi.fn(),
-}));
+await mockModule('#/core/catalog/index.server.js', {
+  listProducts: fn(),
+});
 
-vi.mock('#/core/collections/index.server.js', () => ({
-  listCollections: vi.fn(),
-}));
+await mockModule('#/core/collections/index.server.js', {
+  listCollections: fn(),
+});
 
-vi.mock('#/core/content/index.server.js', () => ({
-  listPublishedPages: vi.fn(),
-}));
+await mockModule('#/core/content/index.server.js', {
+  listPublishedPages: fn(),
+});
 
-import prisma from '#/libs/prisma.server.js';
-import { listProducts } from '#/core/catalog/index.server.js';
-import { listCollections } from '#/core/collections/index.server.js';
-import { listPublishedPages } from '#/core/content/index.server.js';
-import {
+const { default: prisma } = await import('#/libs/prisma.server.js');
+const { listProducts } = await import('#/core/catalog/index.server.js');
+const { listCollections } = await import('#/core/collections/index.server.js');
+const { listPublishedPages } = await import('#/core/content/index.server.js');
+const {
   buildCanonicalUrl,
   buildProductJsonLd,
   buildMeta,
@@ -43,13 +47,11 @@ import {
   formatPageTitle,
   normalizeTwitterHandle,
   resolveRobotsMeta,
-} from '#/core/seo/index.server.js';
-import { serializeJsonLd } from '#/core/seo/input/index.js';
-import {
-  get as settingsGet,
-  getMany as settingsGetMany,
-} from '#/core/settings/index.server.js';
-import { SETTING_KEYS } from '#/core/settings/keys.js';
+} = await import('#/core/seo/index.server.js');
+const { serializeJsonLd } = await import('#/core/seo/input/index.js');
+const { get: settingsGet, getMany: settingsGetMany } =
+  await import('#/core/settings/index.server.js');
+const { SETTING_KEYS } = await import('#/core/settings/keys.js');
 
 const request = new Request('https://shop.example/products/foo');
 
@@ -70,7 +72,7 @@ function mockSeoSettings(overrides = {}) {
 }
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  clearAllMocks();
 });
 
 describe('buildCanonicalUrl', () => {

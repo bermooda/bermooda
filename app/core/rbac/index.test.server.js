@@ -1,49 +1,51 @@
 // app/core/rbac/index.test.server.js
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, it } from 'node:test';
 
-vi.mock('#/libs/prisma.server.js', () => ({
+import { expect } from 'remix/assert';
+
+import { expectCalledWith, match } from '#/test/helpers/expect.js';
+import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+
+await mockModule('#/libs/prisma.server.js', {
   default: {
     rolePermission: {
-      findMany: vi.fn(),
-      count: vi.fn(),
-      createMany: vi.fn(),
+      findMany: fn(),
+      count: fn(),
+      createMany: fn(),
     },
     user: {
-      findMany: vi.fn(),
-      findUnique: vi.fn(),
-      create: vi.fn(),
-      update: vi.fn(),
+      findMany: fn(),
+      findUnique: fn(),
+      create: fn(),
+      update: fn(),
     },
     account: {
-      create: vi.fn(),
-      findFirst: vi.fn(),
+      create: fn(),
+      findFirst: fn(),
     },
   },
-}));
-
-vi.mock('#/libs/auth/admin/index.server.js', () => ({
-  adminAuth: {
-    api: {
-      requestPasswordReset: vi.fn(),
-    },
-  },
-}));
-
-vi.mock('#/libs/config/index.js', () => ({
+});
+await mockModule('#/libs/config/index.js', {
   default: {
     baseUrl: 'http://localhost:3000',
   },
-}));
+});
+await mockModule('#/libs/auth/admin/index.server.js', {
+  adminAuth: {
+    api: {
+      requestPasswordReset: fn(),
+    },
+  },
+});
+await mockModule('#/core/auth/email-ready.server.js', {
+  isAdminEmailReady: fn(() => false),
+});
 
-vi.mock('#/core/auth/email-ready.server.js', () => ({
-  isAdminEmailReady: vi.fn(() => false),
-}));
-
-import { adminAuth } from '#/libs/auth/admin/index.server.js';
-import prisma from '#/libs/prisma.server.js';
-import { isAdminEmailReady } from '#/core/auth/email-ready.server.js';
-import {
+const { adminAuth } = await import('#/libs/auth/admin/index.server.js');
+const { default: prisma } = await import('#/libs/prisma.server.js');
+const { isAdminEmailReady } = await import('#/core/auth/email-ready.server.js');
+const {
   __resetPermissionCache,
   createAdminStaffUser,
   getAdminUser,
@@ -54,11 +56,11 @@ import {
   parseCreateAdminUserInput,
   seedRolePermissions,
   updateAdminUserRole,
-} from '#/core/rbac/index.server.js';
+} = await import('#/core/rbac/index.server.js');
 
 describe('rbac', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    clearAllMocks();
     __resetPermissionCache();
   });
 
@@ -79,7 +81,7 @@ describe('rbac', () => {
 
     await seedRolePermissions();
 
-    expect(prisma.rolePermission.createMany).toHaveBeenCalledOnce();
+    expect(prisma.rolePermission.createMany).toHaveBeenCalledTimes(1);
   });
 
   it('listRolePermissions returns sorted permissions by role', async () => {
@@ -159,9 +161,10 @@ describe('rbac', () => {
     expect(result.inviteEmailSent).toBe(true);
     expect(result.user.role).toBe('staff');
     expect(result.user.emailVerified).toBe(true);
-    expect(prisma.user.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ twoFactorEnabled: false }),
+    expectCalledWith(
+      prisma.user.create,
+      match.objectContaining({
+        data: match.objectContaining({ twoFactorEnabled: false }),
       })
     );
     expect(prisma.account.create).not.toHaveBeenCalled();
@@ -189,9 +192,10 @@ describe('rbac', () => {
 
     await createAdminStaffUser({ email: 'staff2@example.com' });
 
-    expect(prisma.user.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ twoFactorEnabled: true }),
+    expectCalledWith(
+      prisma.user.create,
+      match.objectContaining({
+        data: match.objectContaining({ twoFactorEnabled: true }),
       })
     );
   });
@@ -218,10 +222,10 @@ describe('rbac', () => {
     const user = await updateAdminUserRole('u1', 'admin');
 
     expect(user.role).toBe('admin');
-    expect(prisma.user.update).toHaveBeenCalledWith({
+    expectCalledWith(prisma.user.update, {
       where: { id: 'u1' },
       data: { role: 'admin' },
-      select: expect.any(Object),
+      select: match.any(Object),
     });
   });
 });
