@@ -29,7 +29,6 @@ import {
   insertCustomer,
   insertOrder,
   insertRow,
-  insertRows,
   insertVariant,
 } from '#/test/helpers/rows.js';
 
