@@ -114,5 +114,10 @@
   "homepage": "https://github.com/bermooda/bermooda",
   "description": "Open-source ecommerce platform — themed storefront, merchant admin, and REST API",
   "license": "MIT",
-  "bugs": "https://github.com/bermooda/bermooda/issues"
+  "bugs": "https://github.com/bermooda/bermooda/issues",
+  "overrides": {
+    "drizzle-kit": {
+      "oxc-parser": "$oxc-parser"
+    }
+  }
 }
