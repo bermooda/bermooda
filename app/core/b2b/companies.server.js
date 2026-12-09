@@ -1,14 +1,23 @@
 // app/core/b2b/companies.server.js
 // B2B company accounts: parse/serialize helpers and CRUD.
 
-import prisma from '#/libs/prisma.server.js';
+import { eq } from 'drizzle-orm';
+
+import { countWhere } from '#/libs/db/count/index.server.js';
 import { containsFilter } from '#/libs/db/filters/index.server.js';
+import db from '#/libs/db/index.server.js';
 import {
   buildPaginationMeta,
   buildPagination,
   parseListPagination,
   readQueryParam,
 } from '#/libs/db/pagination/index.server.js';
+import {
+  Company,
+  CompanyMember,
+  Quote,
+  QuoteLine,
+} from '#/libs/db/schema/index.server.js';
 import { serializeQuote } from '#/core/b2b/shared.server.js';
 
 export const COMPANY_MEMBER_ROLES = ['buyer', 'admin'];
@@ -18,25 +27,62 @@ export const MAX_COMPANY_LIST_RESULTS = 100;
 
 const COMPANY_MEMBER_ROLE_SET = new Set(COMPANY_MEMBER_ROLES);
 
-const COMPANY_LIST_INCLUDE = {
-  _count: { select: { members: true, quotes: true } },
+/** Member and quote counts of a company (`_count` once loaded). */
+const COMPANY_COUNTS = {
+  memberCount: (company) =>
+    db.$count(CompanyMember, eq(CompanyMember.companyId, company.id)),
+  quoteCount: (company) => db.$count(Quote, eq(Quote.companyId, company.id)),
 };
 
-const COMPANY_DETAIL_INCLUDE = {
-  members: {
-    include: {
-      customer: { select: { id: true, email: true, name: true } },
+/** Relational-query options for the company list. */
+const COMPANY_LIST_QUERY = { extras: COMPANY_COUNTS };
+
+/** Relational-query options for the company detail. */
+const COMPANY_DETAIL_QUERY = {
+  extras: COMPANY_COUNTS,
+  with: {
+    members: {
+      with: {
+        customer: { columns: { id: true, email: true, name: true } },
+      },
+    },
+    quotes: {
+      orderBy: { createdAt: 'desc' },
+      limit: 20,
+      extras: {
+        lineCount: (quote) =>
+          db.$count(QuoteLine, eq(QuoteLine.quoteId, quote.id)),
+      },
     },
   },
-  quotes: {
-    orderBy: { createdAt: 'desc' },
-    take: 20,
-    include: {
-      _count: { select: { lines: true } },
-    },
-  },
-  _count: { select: { members: true, quotes: true } },
 };
+
+/**
+ * Turn the `*Count` extras of a company (and its quotes) into `_count`.
+ *
+ * @param {Record<string, any>} record
+ */
+function withCompanyCounts({ memberCount, quoteCount, ...record }) {
+  return {
+    ...record,
+    ...(memberCount !== undefined
+      ? {
+          _count: {
+            members: Number(memberCount),
+            quotes: Number(quoteCount),
+          },
+        }
+      : {}),
+    ...(record.quotes
+      ? {
+          quotes: record.quotes.map(({ lineCount, ...quote }) => ({
+            ...quote,
+            _count: { lines: Number(lineCount) },
+          })),
+        }
+      : {}),
+  };
+}
 
 // ---------------------------------------------------------------------------
 // Input parsing
@@ -227,18 +273,19 @@ function throwCompanyNotFound(companyId) {
  * Load a company or throw NOT_FOUND.
  *
  * @param {string} companyId
- * @param {object|null} [include]
+ * @param {object|null} [query] relational-query options (`with`, `extras`);
+ *   null loads the company alone
  */
 export async function requireCompanyRecord(
   companyId,
-  include = COMPANY_DETAIL_INCLUDE
+  query = COMPANY_DETAIL_QUERY
 ) {
-  const company = await prisma.company.findUnique({
+  const company = await db.query.company.findFirst({
+    ...(query ?? {}),
     where: { id: companyId },
-    include,
   });
   if (!company) throwCompanyNotFound(companyId);
-  return company;
+  return withCompanyCounts(company);
 }
 
 // ---------------------------------------------------------------------------
@@ -260,8 +307,7 @@ export async function listCompanies(options = {}) {
   const {
     page: safePage,
     limit: safeLimit,
-    skip,
-    take,
+    offset,
   } = buildPagination({
     page: params.page,
     limit: params.limit,
@@ -271,18 +317,18 @@ export async function listCompanies(options = {}) {
   const where = buildCompanyWhere(params);
 
   const [items, total] = await Promise.all([
-    prisma.company.findMany({
+    db.query.company.findMany({
+      ...COMPANY_LIST_QUERY,
       where,
-      include: COMPANY_LIST_INCLUDE,
       orderBy: { name: 'asc' },
-      skip,
-      take,
+      offset,
+      limit: safeLimit,
     }),
-    prisma.company.count({ where }),
+    countWhere('company', where),
   ]);
 
   return {
-    companies: items.map(serializeCompany),
+    companies: items.map((item) => serializeCompany(withCompanyCounts(item))),
     ...buildPaginationMeta({ page: safePage, limit: safeLimit, total }),
   };
 }
@@ -300,7 +346,7 @@ export async function getCompany(id) {
  */
 export async function createCompany(input) {
   const data = parseCreateCompanyInput(input);
-  const company = await prisma.company.create({ data });
+  const [company] = await db.insert(Company).values(data).returning();
   return serializeCompany(company);
 }
 
@@ -310,13 +356,11 @@ export async function createCompany(input) {
 export async function addCompanyMember(input) {
   const { companyId, customerId, role } = parseAddCompanyMemberInput(input);
 
-  await requireCompanyRecord(companyId, {
-    _count: { select: { members: true } },
-  });
+  await requireCompanyRecord(companyId, null);
 
-  const customer = await prisma.customer.findUnique({
+  const customer = await db.query.customer.findFirst({
     where: { id: customerId },
-    select: { id: true },
+    columns: { id: true },
   });
   if (!customer) {
     throw Object.assign(new Error('Customer not found.'), {
@@ -325,10 +369,8 @@ export async function addCompanyMember(input) {
     });
   }
 
-  const existing = await prisma.companyMember.findUnique({
-    where: {
-      companyId_customerId: { companyId, customerId },
-    },
+  const existing = await db.query.companyMember.findFirst({
+    where: { companyId, customerId },
   });
   if (existing) {
     throw Object.assign(new Error('Customer is already a company member.'), {
@@ -336,11 +378,13 @@ export async function addCompanyMember(input) {
     });
   }
 
-  const member = await prisma.companyMember.create({
-    data: { companyId, customerId, role },
-    include: {
-      customer: { select: { id: true, email: true, name: true } },
-    },
+  const [created] = await db
+    .insert(CompanyMember)
+    .values({ companyId, customerId, role })
+    .returning();
+  const member = await db.query.companyMember.findFirst({
+    where: { id: created.id },
+    with: { customer: { columns: { id: true, email: true, name: true } } },
   });
 
   return {
@@ -361,10 +405,10 @@ export async function addCompanyMember(input) {
  * @param {{ limit?: number }} [options]
  */
 export async function listCustomersForCompanyForm({ limit = 100 } = {}) {
-  return prisma.customer.findMany({
-    take: limit,
+  return db.query.customer.findMany({
+    limit,
     orderBy: { createdAt: 'desc' },
-    select: { id: true, email: true, name: true },
+    columns: { id: true, email: true, name: true },
   });
 }
 
