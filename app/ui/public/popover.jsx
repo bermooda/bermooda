@@ -89,7 +89,8 @@ export function PopoverButton(handle) {
 }
 
 /**
- * The floating panel.
+ * The floating panel, portaled to `<body>` so no clipping or transformed
+ * ancestor cuts it off. @remix-run/ui stacks it (`z-index`).
  *
  * @param {import('remix/component').Handle<{
  *   className?: string,
@@ -102,13 +103,17 @@ export function PopoverPanel(handle) {
     const state = handle.context.get(Popover);
     const { className, children, ...rest } = handle.props;
     return (
-      <div
-        {...rest}
-        className={className}
-        mix={popover.surface({ open: state.open, onHide: state.close })}
-      >
-        {children}
-      </div>
+      <popover.Portal>
+        <popover.SurfaceContext>
+          <div
+            {...rest}
+            className={className}
+            mix={popover.surface({ open: state.open, onHide: state.close })}
+          >
+            {children}
+          </div>
+        </popover.SurfaceContext>
+      </popover.Portal>
     );
   };
 }

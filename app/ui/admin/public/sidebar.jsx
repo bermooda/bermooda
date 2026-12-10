@@ -8,7 +8,8 @@
 // command palette, `admin:sidebar-open` / `admin:sidebar-close` the mobile
 // drawer, `admin:color-mode` follows the color mode toggle.
 
-import { clientEntry, on, ref } from 'remix/component';
+import * as dialog from '@remix-run/ui/dialog';
+import { clientEntry, on } from 'remix/component';
 
 import { isDark, toggleColorMode } from '#/ui/admin/public/color-mode.js';
 import * as outline from '#/ui/public/icons/outline-24.js';
@@ -139,7 +140,7 @@ function AdminUserMenu(handle) {
           />
         </MenuButton>
 
-        <MenuItems className="border-border bg-surface isolate z-30 w-max min-w-56 overflow-y-auto rounded-xl border p-1 shadow-lg">
+        <MenuItems className="border-border bg-surface isolate w-max min-w-56 overflow-y-auto rounded-xl border p-1 shadow-lg">
           <MenuItem
             name="color-mode"
             className={ITEM}
@@ -339,87 +340,67 @@ export const SidebarContent = clientEntry(
 );
 
 /**
- * The slide-in sidebar below `md`, on a native `<dialog>` (focus trap,
- * Escape and the top layer; React used a Headless UI Transition in the page
- * flow). The `data-closed` transition classes are the React ones.
+ * The slide-in sidebar below `md`, on @remix-run/ui's dialog (focus trap,
+ * Escape, outside clicks, scroll lock), portaled to `<body>`. It shares the
+ * layer stack with the user menu inside it, which opens above it.
  *
  * @param {import('remix/component').Handle<SidebarProps>} handle
  */
 export const MobileSidebar = clientEntry(
   import.meta.url,
   function MobileSidebar(handle) {
-    /** @type {HTMLDialogElement | null} */
-    let dialog = null;
-    let closed = true;
-    let timer = 0;
+    let open = false;
 
-    function open() {
-      if (!dialog || dialog.open) return;
-      clearTimeout(timer);
-      dialog.showModal();
-      requestAnimationFrame(() => {
-        closed = false;
-        handle.update();
-      });
-    }
-
-    function close() {
-      if (!dialog?.open || closed) return;
-      closed = true;
+    /** @param {boolean} next */
+    function setOpen(next) {
+      if (next === open) return;
+      open = next;
       handle.update();
-      timer = window.setTimeout(() => dialog?.close(), 300);
     }
 
     if (typeof window !== 'undefined') {
-      window.addEventListener('admin:sidebar-open', open, {
+      window.addEventListener('admin:sidebar-open', () => setOpen(true), {
         signal: handle.signal,
       });
-      window.addEventListener('admin:sidebar-close', close, {
+      window.addEventListener('admin:sidebar-close', () => setOpen(false), {
         signal: handle.signal,
       });
-      handle.signal.addEventListener('abort', () => clearTimeout(timer));
     }
 
-    return () => {
-      const dataClosed = closed ? '' : undefined;
-      return (
-        <dialog
-          className="m-0 h-full max-h-none w-full max-w-none bg-transparent p-0 backdrop:bg-transparent md:hidden"
-          mix={[
-            ref((node) => {
-              dialog = node;
-            }),
-            on('cancel', (event) => {
-              event.preventDefault();
-              close();
-            }),
-          ]}
-        >
-          {/* Backdrop */}
+    return () => (
+      <dialog.Context
+        open={open}
+        onOpenChange={(next) => {
+          if (!next) setOpen(false);
+        }}
+      >
+        <dialog.Portal>
           <div
-            className="fixed inset-0 z-10 bg-black/40 transition duration-300 data-closed:opacity-0"
-            data-closed={dataClosed}
-            mix={on('click', close)}
+            className="bg-black/40 transition duration-300 data-[state=closed]:opacity-0 md:hidden starting:opacity-0"
+            mix={dialog.backdrop()}
           />
-
-          {/* Drawer */}
-          <div
-            className="fixed inset-y-0 left-0 z-20 w-72 p-2 transition duration-300 data-closed:-translate-x-full"
-            data-closed={dataClosed}
-            mix={on('click', (event) => {
-              // Following a link closes the drawer, as React's onClick on
-              // every nav link did.
-              const target = /** @type {Element} */ (event.target);
-              if (target.closest?.('a[href]')) close();
-            })}
-          >
-            <div className="border-border bg-surface flex h-full flex-col overflow-hidden rounded-xl border shadow-lg">
-              <SidebarContent {...handle.props} mobile />
+          <dialog.SurfaceContext>
+            {/* Drawer */}
+            <div
+              className="inset-y-0 left-0 w-72 p-2 transition duration-300 data-[state=closed]:-translate-x-full md:hidden starting:-translate-x-full"
+              mix={[
+                dialog.surface(),
+                on('click', (event) => {
+                  // Following a link closes the drawer, as React's onClick on
+                  // every nav link did.
+                  const target = /** @type {Element} */ (event.target);
+                  if (target.closest?.('a[href]')) setOpen(false);
+                }),
+              ]}
+            >
+              <div className="border-border bg-surface flex h-full flex-col overflow-hidden rounded-xl border shadow-lg">
+                <SidebarContent {...handle.props} mobile />
+              </div>
             </div>
-          </div>
-        </dialog>
-      );
-    };
+          </dialog.SurfaceContext>
+        </dialog.Portal>
+      </dialog.Context>
+    );
   }
 );
 

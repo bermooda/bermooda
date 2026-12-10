@@ -170,10 +170,9 @@ export const CommandPalette = clientEntry(
         <Dialog
           open={open}
           onClose={() => setOpen(false)}
-          className="relative z-50"
-          backdropClassName="fixed inset-0 bg-black/50 backdrop-blur-[1px] transition-opacity data-closed:opacity-0"
-          containerClassName="fixed inset-0 overflow-y-auto p-4 pt-[12vh] sm:p-6 sm:pt-[14vh]"
-          panelClassName="border-border bg-surface mx-auto w-full max-w-xl overflow-hidden rounded-xl border shadow-2xl transition data-closed:scale-95 data-closed:opacity-0"
+          label={labels.ariaLabel}
+          backdropClassName="bg-black/50 backdrop-blur-[1px] transition-opacity starting:opacity-0 data-[state=closed]:opacity-0"
+          panelClassName="border-border bg-surface inset-x-0 top-[12vh] mx-auto w-[calc(100%-2rem)] max-w-xl overflow-hidden rounded-xl border shadow-2xl transition starting:scale-95 starting:opacity-0 data-[state=closed]:scale-95 data-[state=closed]:opacity-0 sm:top-[14vh] sm:w-[calc(100%-3rem)]"
         >
           <div className="border-border flex items-center gap-3 border-b px-4">
             <MagnifyingGlassIcon

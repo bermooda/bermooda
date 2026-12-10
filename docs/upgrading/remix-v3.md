@@ -529,3 +529,19 @@ The database layer moves from Prisma to [Drizzle ORM](https://orm.drizzle.team) 
 - `#/libs/prisma.server.js` is gone. Import `db` from `#/libs/db/index.server.js` and the tables from `#/libs/db/schema/index.server.js`. Prisma's `include` is `with`, `select` is `columns`, `take`/`skip` are `limit`/`offset`; writes use `db.insert`, `db.update` and `db.delete`. Helpers in `#/libs/db/` cover Prisma-style patterns: `updateById`, `oneRow` (throws `DB_RECORD_NOT_FOUND` like Prisma's `P2025`), `isUniqueViolation` (`P2002`), `countWhere`, `whereOf`.
 - Schema changes: edit `app/libs/db/schema/tables.server.js` (and `relations.server.js`), run `npm run db:generate -- --name <name>` for both dialects, then `npm run db:migrate`.
 - Tests run against a real database per test file (`resetDatabase()` from `#/test/helpers/db.js`, row helpers in `#/test/helpers/rows.js`). `makePrismaMock` is removed from `#/test/helpers/mock.js`.
+
+## Remix 3.4 and `@remix-run/ui` 0.15
+
+`remix` is 3.4.0 and `@remix-run/ui` 0.15.0. Run `npm install` after updating.
+
+### Shop owners
+
+- **`npm start` shuts down gracefully.** On `SIGTERM` or `SIGINT` the server stops taking connections, closes idle keep-alive connections at once and lets requests in flight finish, for at most 10 seconds; a second signal cuts them right away. It uses `serve()` from `remix/node-fetch-server`. `PORT` and `HOST` work as before.
+
+### Theme and plugin authors
+
+These matter to code that uses the admin UI kit (`#/ui/public/*`) or `@remix-run/ui` directly.
+
+- **Popups are no longer native popovers.** `@remix-run/ui` 0.15 renders menus, popovers, comboboxes and selects as ordinary `position: fixed` elements and stacks them itself (`z-index: var(--rmx-layer-base) + order`). Each `menu.popover()`, `popover.surface()`, `combobox.popover()` and `select.popover()` must sit in its new `menu.PopoverContext`, `popover.SurfaceContext`, `combobox.PopoverContext` or `select.PopoverContext` (it throws otherwise); wrap that in the matching `*.Portal` to render it at the end of `<body>`. `:popover-open` no longer matches: style or find open popups with `[data-open]` or `[data-state="open"]`. The kit's `MenuItems`, `PopoverPanel` and `Combobox` portal their popups, so drop `z-*` and `m-0` classes you added for the native popover. `app/styles/app.css` sets `--rmx-layer-base: 50`, above the admin's own layers.
+- **`Dialog` (`#/ui/public/dialog.jsx`) is built on `@remix-run/ui/dialog`**, not the native `<dialog>`, so menus and comboboxes inside it open above it. The panel is the dialog surface, `position: fixed`, portaled to `<body>`. `className` and `containerClassName` are gone: place the panel with `panelClassName` (the default centers it with `inset-0 m-auto`). The transition classes change from `data-closed:` to `starting:` (enter) and `data-[state=closed]:` (leave). A new `label` prop names a dialog that has no title. Tests and scripts find an open dialog with `[role="dialog"][data-open]`, not `dialog[open]`.
+- **`css()` mixins** accept bare element selectors (`h2: { … }`), and each style gets its own cascade sublayer, so a nested selector in a parent's style cannot override a property the child's own style sets: put the state selector in the child's style. `remix/component` also exports `Portal`.

@@ -41,7 +41,7 @@ import { CheckIcon, ChevronUpDownIcon } from '#/ui/public/icons/solid-20.js';
 export function Combobox(handle) {
   /** @type {HTMLInputElement | null} */
   let input = null;
-  // @remix-run/ui 0.14 starts the input text at `defaultValue` itself, not at
+  // @remix-run/ui (0.15) starts the input text at `defaultValue` itself, not at
   // its option's label: once mounted, show the label.
   handle.queueTask(() => {
     const { options, defaultValue } = handle.props;
@@ -86,42 +86,46 @@ export function Combobox(handle) {
                 aria-hidden="true"
               />
             </span>
-            <div
-              className="border-border bg-surface z-10 m-0 max-h-60 overflow-auto rounded-md border py-1 text-sm shadow-lg outline-none"
-              mix={combobox.popover()}
-            >
-              <div mix={combobox.list()}>
-                {options.map((option) => (
-                  <div
-                    key={option.value}
-                    className="text-text data-[highlighted=true]:bg-accent data-[highlighted=true]:text-accent-fg group relative cursor-default py-2 pr-9 pl-3 select-none data-[highlighted=true]:outline-hidden"
-                    mix={combobox.option({
-                      value: option.value,
-                      label: option.label,
-                      // The value too: the library matches the input text,
-                      // which starts as the value, against the search values.
-                      searchValue: [
-                        ...[option.searchValue ?? option.label].flat(),
-                        option.value,
-                      ],
-                      disabled: option.disabled,
-                    })}
-                  >
-                    <span className="block truncate group-aria-selected:font-semibold">
-                      {option.label}
-                    </span>
-                    {option.description ? (
-                      <span className="text-text-muted group-data-[highlighted=true]:text-accent-fg/80 block truncate text-xs">
-                        {option.description}
-                      </span>
-                    ) : null}
-                    <span className="text-accent group-data-[highlighted=true]:text-accent-fg absolute inset-y-0 right-0 hidden items-center pr-4 group-aria-selected:flex">
-                      <CheckIcon className="size-5" aria-hidden="true" />
-                    </span>
+            <combobox.Portal>
+              <combobox.PopoverContext>
+                <div
+                  className="border-border bg-surface max-h-60 overflow-auto rounded-md border py-1 text-sm shadow-lg outline-none"
+                  mix={combobox.popover()}
+                >
+                  <div mix={combobox.list()}>
+                    {options.map((option) => (
+                      <div
+                        key={option.value}
+                        className="text-text data-[highlighted=true]:bg-accent data-[highlighted=true]:text-accent-fg group relative cursor-default py-2 pr-9 pl-3 select-none data-[highlighted=true]:outline-hidden"
+                        mix={combobox.option({
+                          value: option.value,
+                          label: option.label,
+                          // The value too: the library matches the input text,
+                          // which starts as the value, against the search values.
+                          searchValue: [
+                            ...[option.searchValue ?? option.label].flat(),
+                            option.value,
+                          ],
+                          disabled: option.disabled,
+                        })}
+                      >
+                        <span className="block truncate group-aria-selected:font-semibold">
+                          {option.label}
+                        </span>
+                        {option.description ? (
+                          <span className="text-text-muted group-data-[highlighted=true]:text-accent-fg/80 block truncate text-xs">
+                            {option.description}
+                          </span>
+                        ) : null}
+                        <span className="text-accent group-data-[highlighted=true]:text-accent-fg absolute inset-y-0 right-0 hidden items-center pr-4 group-aria-selected:flex">
+                          <CheckIcon className="size-5" aria-hidden="true" />
+                        </span>
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
-            </div>
+                </div>
+              </combobox.PopoverContext>
+            </combobox.Portal>
           </div>
           {name ? <input type="hidden" mix={combobox.hiddenInput()} /> : null}
         </combobox.Context>

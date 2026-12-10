@@ -87,7 +87,7 @@ export const MenuDemo = clientEntry(import.meta.url, function MenuDemo(handle) {
           Ada Lovelace
           <ChevronDownIcon className="text-text-muted h-4 w-4" />
         </MenuButton>
-        <MenuItems className="border-border bg-surface isolate z-30 m-0 w-max min-w-56 overflow-y-auto rounded-xl border p-1 shadow-lg">
+        <MenuItems className="border-border bg-surface isolate w-max min-w-56 overflow-y-auto rounded-xl border p-1 shadow-lg">
           <MenuItem
             name="color-mode"
             className={ITEM}
@@ -142,7 +142,7 @@ export const PopoverDemo = clientEntry(import.meta.url, function PopoverDemo() {
         Filters
         <ChevronDownIcon className="text-text-muted h-4 w-4" />
       </PopoverButton>
-      <PopoverPanel className="border-border bg-surface z-30 m-0 w-64 rounded-xl border p-4 shadow-lg">
+      <PopoverPanel className="border-border bg-surface w-64 rounded-xl border p-4 shadow-lg">
         <fieldset className="space-y-3">
           <legend className="text-text text-sm font-semibold">Status</legend>
           {['Active', 'Draft', 'Archived'].map((label) => (

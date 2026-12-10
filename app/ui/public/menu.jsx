@@ -67,7 +67,8 @@ export function MenuButton(handle) {
 }
 
 /**
- * The floating panel with the items.
+ * The floating panel with the items, portaled to `<body>` so no clipping or
+ * transformed ancestor cuts it off. @remix-run/ui stacks it (`z-index`).
  *
  * @param {import('remix/component').Handle<{
  *   className?: string,
@@ -77,14 +78,18 @@ export function MenuButton(handle) {
  */
 export function MenuItems(handle) {
   return () => (
-    <div className={handle.props.className} mix={menu.popover()}>
-      <div
-        className={cx('focus:outline-hidden', handle.props.listClassName)}
-        mix={menu.list()}
-      >
-        {handle.props.children}
-      </div>
-    </div>
+    <menu.Portal>
+      <menu.PopoverContext>
+        <div className={handle.props.className} mix={menu.popover()}>
+          <div
+            className={cx('focus:outline-hidden', handle.props.listClassName)}
+            mix={menu.list()}
+          >
+            {handle.props.children}
+          </div>
+        </div>
+      </menu.PopoverContext>
+    </menu.Portal>
   );
 }
 
