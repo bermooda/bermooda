@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.15.0](https://github.com/bermooda/bermooda/compare/bermooda-v0.14.1...bermooda-v0.15.0) (2026-12-10)
+
+
+### Features
+
+* **router:** cap request body sizes (improvement plan area 3) ([fde325b](https://github.com/bermooda/bermooda/commit/fde325b7bcac89c8ab16953aceb0eb09696bee81))
+* **router:** cap request body sizes (improvement plan area 3) ([f4c3bb0](https://github.com/bermooda/bermooda/commit/f4c3bb0b89039f46e4bee9ff48e177fed013230b))
+* security response headers, admin out of frames (improvement plan 4a) ([a427545](https://github.com/bermooda/bermooda/commit/a42754589b248df72d5cdc8fb3dbb25da1f206ac))
+* send security response headers and keep the admin out of frames ([3098beb](https://github.com/bermooda/bermooda/commit/3098bebf2054de946eb6761e5a913d98074c2da8))
+
 ## [0.14.1](https://github.com/bermooda/bermooda/compare/bermooda-v0.14.0...bermooda-v0.14.1) (2026-12-10)
 
 
