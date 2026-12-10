@@ -1,5 +1,99 @@
 # Changelog
 
+## [0.14.0](https://github.com/bermooda/bermooda/compare/bermooda-v0.13.0...bermooda-v0.14.0) (2026-12-10)
+
+
+### ⚠ BREAKING CHANGES
+
+* before v1.0.
+
+### Features
+
+* add the form islands and the sortable list ([61b84e9](https://github.com/bermooda/bermooda/commit/61b84e98a4050fafa52aaac36793332f30a8ba44))
+* add the Headless UI class-variant codemod ([b8eb1bf](https://github.com/bermooda/bermooda/commit/b8eb1bf220294aecdbdd3f22ea46a31de40a2afa))
+* add the rendering foundation for Remix pages ([5984f05](https://github.com/bermooda/bermooda/commit/5984f05239c7389eb07e8d9a22366bad87da292f))
+* add the UI kit primitives for Remix pages ([7a792de](https://github.com/bermooda/bermooda/commit/7a792de02de5f44095cd741b9d92b14f4da5d921))
+* add UI kit fixture pages and visual tests ([4d81eef](https://github.com/bermooda/bermooda/commit/4d81eefcd6a74450d0ef44e1c12ff06e5e27873e))
+* **admin:** add adminFormErrorMessage for admin form saves ([fcdab25](https://github.com/bermooda/bermooda/commit/fcdab25b0f0531e6b571f685cda136531424666f))
+* **admin:** add the Remix return badge and widen two list helpers ([b4d0467](https://github.com/bermooda/bermooda/commit/b4d046766e9124deeae73693dd3d6978fa2da09a))
+* generate the Heroicons of the Remix UI kit ([84c7fc1](https://github.com/bermooda/bermooda/commit/84c7fc178b59e2310f9d6099dd4a730dae960ee5))
+* read bermooda.contract and list skipped themes (Remix v3 Phase 4, part 1) ([7ab36da](https://github.com/bermooda/bermooda/commit/7ab36da2bcec5f56340fe19dcc7fe29d1d228b81))
+* read the bermooda.contract field of themes and plugins ([cdb6015](https://github.com/bermooda/bermooda/commit/cdb601564ea0f3d911c5c777e13c06567778477d))
+* render plugin UI on the server ([1790b57](https://github.com/bermooda/bermooda/commit/1790b575b1b4031303b833ce4766565998733062))
+* replace Prisma with Drizzle ORM ([#302](https://github.com/bermooda/bermooda/issues/302)) ([4a0e1f8](https://github.com/bermooda/bermooda/commit/4a0e1f8520881a5a3fef4c47901d2c5347c63fb5))
+* serve the admin category, collection, page, menu and channel pages from Remix ([39bcd0b](https://github.com/bermooda/bermooda/commit/39bcd0b6150569aa45a0486dfb5797916e4b2d74))
+* serve the admin category, collection, page, menu and channel pages from Remix ([76991b5](https://github.com/bermooda/bermooda/commit/76991b598607b7b751dfc4d5f72c74d22d9cdec7))
+* serve the admin customer, pricing and discount pages from Remix ([822c719](https://github.com/bermooda/bermooda/commit/822c71998dd81b3067c0d354f2459f87de954cdb))
+* serve the admin customer, pricing and discount pages from Remix ([1e3dd70](https://github.com/bermooda/bermooda/commit/1e3dd7038954565c33847215c9f98169025e33be))
+* serve the admin dashboard, reports and read-only lists from Remix ([1e31f23](https://github.com/bermooda/bermooda/commit/1e31f23c16aa533f032d34dd9539993c40e14e90))
+* serve the admin dashboard, reports and read-only lists from Remix ([5538222](https://github.com/bermooda/bermooda/commit/553822268799f2ce280b9ff88c17ff21bce49854))
+* serve the admin marketing, import and POS pages from Remix ([eb8dc9b](https://github.com/bermooda/bermooda/commit/eb8dc9bb6a17b64a83668f4dfacb799a00c9205a))
+* serve the admin order, return and document pages from Remix ([23e9bbb](https://github.com/bermooda/bermooda/commit/23e9bbb0699d738bb70dfa3ffabd36af1ce381ea))
+* serve the admin order, return and document pages from Remix (5.5a) ([ed360e4](https://github.com/bermooda/bermooda/commit/ed360e407a7fbdf41f2346cce0487d54f1989fd1))
+* serve the admin product pages from Remix ([2265fdc](https://github.com/bermooda/bermooda/commit/2265fdca4b9745644b4a0eeaecc197639fce5d38))
+* serve the admin product pages from Remix (5.6a) ([53ce9ad](https://github.com/bermooda/bermooda/commit/53ce9ada26683a00d32996e2242a9c19968c3c02))
+* serve the admin quote, subscription and inventory pages from Remix ([046cca1](https://github.com/bermooda/bermooda/commit/046cca15c1d8bbf4cb7433b4854b35b55951bf78))
+* serve the admin quote, subscription and inventory pages from Remix (5.5b) ([aa08594](https://github.com/bermooda/bermooda/commit/aa085941c4165289d5663f2252538bd7b5fe92ed))
+* serve the admin settings, API settings and loyalty pages from Remix ([bdbb9aa](https://github.com/bermooda/bermooda/commit/bdbb9aafe4277cb350f58866f96f2864e5537dbf))
+* serve the admin settings, API settings and loyalty pages from Remix ([72b8766](https://github.com/bermooda/bermooda/commit/72b8766ff482a9d9b5b015c26854e15e4dee180d))
+* serve the admin shell and the security page from Remix ([a7bfda2](https://github.com/bermooda/bermooda/commit/a7bfda29c9b3a3e7e66a1f6da639ea53fc2dfcf4))
+* serve the admin shell and the security page from Remix ([c2fead5](https://github.com/bermooda/bermooda/commit/c2fead50a5d6c935ab453c497aed2ffcf0053380))
+* serve the admin sign-in and password pages from Remix ([f148733](https://github.com/bermooda/bermooda/commit/f14873362c584b3d9ffbbf156c4145e4a34cd177))
+* serve the admin sign-in and password pages from Remix handlers ([bcf69c8](https://github.com/bermooda/bermooda/commit/bcf69c81abfc30a94f66d10c824ca2436bda1b6d))
+* serve the admin themes, plugins and plugin pages from Remix ([8721e34](https://github.com/bermooda/bermooda/commit/8721e340554c735f0cd1a8b43d51b7e5aedbaa2d))
+* serve the admin themes, plugins and plugin pages from Remix ([9d4a8d6](https://github.com/bermooda/bermooda/commit/9d4a8d6c9b896491fb64a012ddef8a87fa83ed4b))
+* serve the app from a Remix v3 server with React Router as fallback ([744ee51](https://github.com/bermooda/bermooda/commit/744ee51017e471da7481936fdd9000d8f2770b18))
+* serve the browser packages that extensions declare to their islands ([3a36f54](https://github.com/bermooda/bermooda/commit/3a36f54464c25163b3d65cce1479d6ab42897a58))
+* serve the last admin pages from Remix and remove the React admin shell (5.6b) ([3efe3c1](https://github.com/bermooda/bermooda/commit/3efe3c15b12128cdb8e22c59973b275a3cbde94c))
+* serve the storefront from Remix handlers ([1e8f243](https://github.com/bermooda/bermooda/commit/1e8f2437a40466b4e731df9ab2619e26b004eded))
+* serve the storefront from Remix with contract 2 themes ([89930e5](https://github.com/bermooda/bermooda/commit/89930e5c13be313c3277cb27bcda72371cb876ad))
+* show browsers an HTML error page for unhandled errors ([41820c3](https://github.com/bermooda/bermooda/commit/41820c344e9f616a5bded45808f8d98bf92867c8))
+* show the themes that discovery skipped on the admin Themes page ([057b88c](https://github.com/bermooda/bermooda/commit/057b88c0166e56648e594716583fd0eaf2ae9819))
+* sign customers in, up and out with server form actions ([22e39c2](https://github.com/bermooda/bermooda/commit/22e39c284c56df038a83d922cc2eb5adbc6a614b))
+* skip React (contract 1) themes and plugins with UI in discovery ([90fd71b](https://github.com/bermooda/bermooda/commit/90fd71bd38f5097246752cfc53f87c28f954debf))
+
+
+### Bug Fixes
+
+* add Customer.image and drop the global accountId unique ([345b51e](https://github.com/bermooda/bermooda/commit/345b51e658925f1012e2af6304b9757cfb7d645b))
+* **admin:** answer 404 for an unknown product in the editor ([1594894](https://github.com/bermooda/bermooda/commit/1594894f162a325ada9f2149748f7a0ba7b69d9e))
+* **admin:** draw the discount delete icon inside the confirm island ([7752847](https://github.com/bermooda/bermooda/commit/7752847bf47d4f91b218d6ec13bf4de0a8df027f))
+* **admin:** keep internal errors off the import page, log POS failures ([f6ebc5e](https://github.com/bermooda/bermooda/commit/f6ebc5e7dc88cb5fe01c34e4efdb814a61e6d5d9))
+* **admin:** keep internal errors off the quote, plan and location forms ([79cee52](https://github.com/bermooda/bermooda/commit/79cee52e287d6fe135115d99896306674739024f))
+* **admin:** keep storage errors off the product media grid ([d03953c](https://github.com/bermooda/bermooda/commit/d03953ca1b8b907e0ab2b587b7a3e1d60da054c4))
+* **admin:** keep typed form values when a submission re-renders with an error ([3826d03](https://github.com/bermooda/bermooda/commit/3826d032393376009028100cdaade4f4f57daca5))
+* **admin:** show why a marketing segment, campaign or step was not created ([cb6787a](https://github.com/bermooda/bermooda/commit/cb6787a50851ed46eb5b6b3215d27febd92296c0))
+* answer 404 for an unknown cart line in /api/v1/cart/:token/lines/:lineId ([cb48651](https://github.com/bermooda/bermooda/commit/cb48651a04155b6cfca399509dd1aa6660e153f4))
+* answer 405 with Allow: POST to non-POST requests on /webhooks/:provider ([376fd76](https://github.com/bermooda/bermooda/commit/376fd76983672f8c035155d5018ce4945d50197c))
+* answer wrong methods on the REST APIs with 405 and Allow ([87284ec](https://github.com/bermooda/bermooda/commit/87284ecfb91b93f200c325d5782973c1fecc49c0))
+* **auth:** carry the admin role in the session ([b0c04df](https://github.com/bermooda/bermooda/commit/b0c04df2ba53fbbc81b66923e656f2ac467e436c))
+* clamp invalid page and limit params in /api/v1/catalog and /search ([309f254](https://github.com/bermooda/bermooda/commit/309f25476451415108d0087700f7b6e7e5251f2b))
+* compress with Brotli quality 4 like react-router-serve ([4242f4f](https://github.com/bermooda/bermooda/commit/4242f4ff75b92624f1ed154bf9c9bb88c15aca24))
+* **deps:** let npm install resolve drizzle-kit's oxc-parser peer ([#305](https://github.com/bermooda/bermooda/issues/305)) ([67799a7](https://github.com/bermooda/bermooda/commit/67799a7d93d2d51b3c8323084dafd23b1550cd65))
+* give signed-in admin pages their own rate limit ([#286](https://github.com/bermooda/bermooda/issues/286)) ([44447f4](https://github.com/bermooda/bermooda/commit/44447f4a950cc9d305d0128884680873c3b8d561))
+* key rate limits on the client socket address ([b1899c8](https://github.com/bermooda/bermooda/commit/b1899c8afd66843027b6e864e9dd4981a9ed60b7))
+* listen on HOST like react-router-serve did ([09b23ad](https://github.com/bermooda/bermooda/commit/09b23adee208c380ecf32c8730a3fa5262fc95f1))
+* log /health failures with the logger, not in the response body ([cf041a2](https://github.com/bermooda/bermooda/commit/cf041a216172bd840f47c4bbb8b8382bcf436b22))
+* map customer sessions and accounts to customerId for Better Auth ([387161f](https://github.com/bermooda/bermooda/commit/387161f0e3b639e1f0281206d0ec38597dcfe41e))
+* match the auth schema to better-auth's two-factor plugin ([de036d4](https://github.com/bermooda/bermooda/commit/de036d4b1ad970c550b6f26c04749c1f2b20add5))
+* match the Prisma auth schema to better-auth ([c6b0d3a](https://github.com/bermooda/bermooda/commit/c6b0d3a39dd0833059c3d6fe6d565315af8434af))
+* patch vulnerable dependencies and gate CI on npm audit ([#291](https://github.com/bermooda/bermooda/issues/291)) ([7166834](https://github.com/bermooda/bermooda/commit/7166834c62e3ed6b93a379dcb09c8de7591275cf))
+* place orders from the single-page checkout step ([e9599ef](https://github.com/bermooda/bermooda/commit/e9599efa38900e2b223dd483c283108e61a18fc2))
+* read the order shipping address from shippingAddressJson ([6de9ab6](https://github.com/bermooda/bermooda/commit/6de9ab62632a9b7b4a56440c770e409e419179a5))
+* reject POST /api/admin/v1/products without a title ([364797a](https://github.com/bermooda/bermooda/commit/364797a92585848bc18569d952d512cc894d99dc))
+* repair the Docker image and reject cross-origin form posts ([#290](https://github.com/bermooda/bermooda/issues/290)) ([2be32e9](https://github.com/bermooda/bermooda/commit/2be32e9c5cd9344cc92a0010a7beaf97a9dca3f0))
+* require SETUP_TOKEN on /api/admin/v1/setup/admin once onboarding is closed ([8c09cc0](https://github.com/bermooda/bermooda/commit/8c09cc0e9cf504a13b35808554269f7ae5385aa9))
+* **security:** audit app/utils — forged proxy headers, rate-limit store, cache races, email validation ([#248](https://github.com/bermooda/bermooda/issues/248)) ([573a9e5](https://github.com/bermooda/bermooda/commit/573a9e545c43be4a4a13d9ec09d5ac61de2c4289))
+* show an unknown admin reset token as invalid instead of an error ([ca36459](https://github.com/bermooda/bermooda/commit/ca36459c360bde5d34e437c3bb70ccb3a6f9c678))
+* **ui:** keep a sortable pointer drag going when its row moves ([c99a7bf](https://github.com/bermooda/bermooda/commit/c99a7bf8a046f2b1c3968572b972baf0c6a03da7))
+* **ui:** key the icon paths ([f6855b9](https://github.com/bermooda/bermooda/commit/f6855b97c5bc584d375c65ca9d80798c03ac8580))
+* **ui:** render icon paths as elements so icons survive island props ([022b023](https://github.com/bermooda/bermooda/commit/022b023246643bdc868358cd272ec7890e4601e2))
+
+
+### Continuous Integration
+
+* keep releases below 1.0 (bump-minor-pre-major, no breaking markers) ([a95dfba](https://github.com/bermooda/bermooda/commit/a95dfba2e51000a3cc18b13559a15455b7548b54))
+
 ## [0.13.0](https://github.com/bermooda/bermooda/compare/bermooda-v0.12.0...bermooda-v0.13.0) (2026-10-10)
 
 
