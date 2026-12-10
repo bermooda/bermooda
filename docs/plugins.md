@@ -308,8 +308,9 @@ Use this when you want explicit validation of the entire provider map at declara
 Adds a fully merged manifest to the in-memory plugin registry. Registration validates package identity (`id`, `title`, `version`, `slug`) plus runtime fields and indexes the plugin by both id and slug.
 
 ```js
-import { register } from '#/core/plugins/index.server';
 import { mergeExtensionPackage } from '#/core/extensions/package-meta';
+import { register } from '#/core/plugins/index.server';
+
 import runtime from '#/plugins/my-plugin/index.server';
 import pkg from '#/plugins/my-plugin/package.json';
 

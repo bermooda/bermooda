@@ -320,6 +320,7 @@ Storefront pages are Remix controllers in `app/routes/storefront/**`. `storefron
 import { createController } from 'remix/router';
 
 import { loadHomePage } from '#/core/storefront/catalog.server';
+
 import { routes } from '#/routes';
 import { storefrontPage } from '#/ui/storefront/page.server';
 
@@ -421,6 +422,7 @@ Call this at application startup for every bundled theme after merging `package.
 ```js
 import { mergeExtensionPackage } from '#/core/extensions/package-meta';
 import { registerTheme } from '#/core/themes/index.server';
+
 import runtime from '#/themes/aurora/index';
 import pkg from '#/themes/aurora/package.json';
 
@@ -601,6 +603,7 @@ Import the package metadata and runtime entry, merge them, and call `registerThe
 ```js
 import { mergeExtensionPackage } from '#/core/extensions/package-meta';
 import { registerTheme } from '#/core/themes/index.server';
+
 import auroraRuntime from '#/themes/aurora/index';
 import auroraPkg from '#/themes/aurora/package.json';
 

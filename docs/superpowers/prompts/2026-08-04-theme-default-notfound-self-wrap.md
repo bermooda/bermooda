@@ -49,8 +49,8 @@ export default function PagePage({ page }) {
 ```js
 import { Link } from 'react-router';
 
-import { useT } from '#/core/i18n';
 import config from '#/libs/config';
+import { useT } from '#/core/i18n';
 
 import StorefrontShell from './storefront-chrome';
 

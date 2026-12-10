@@ -79,6 +79,7 @@ App is pre-production with no external consumers — do **not** leave a thin `#/
 
 ```js
 import rootConfig from '#bermooda.config';
+
 import { resolveDevPort } from '#/libs/config/port';
 export { DEFAULT_DEV_PORT, resolveDevPort } from '#/libs/config/port';
 ```
@@ -223,6 +224,7 @@ git commit -m "refactor(auth): inject customer.registered emit from bootstrap"
 ```js
 // app/core/api-keys/middleware.server.js
 import { createContext } from 'react-router';
+
 import {
   apiKeyCanAccessAdminApi,
   apiKeySatisfiesScope,
