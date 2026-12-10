@@ -49,7 +49,9 @@ describe('POST /api/v1/cart', () => {
 
     const response = await fetchApp(request);
     expect(response.status).toBe(201);
-    expect(resolveChannelFromRequest).toHaveBeenCalledWith(request);
+    // The router's body limit hands handlers a copy of the request.
+    const [channelRequest] = resolveChannelFromRequest.mock.calls[0].arguments;
+    expect(channelRequest.url).toBe(request.url);
     expect(createCart).toHaveBeenCalledWith({
       currency: 'EUR',
       customerId: undefined,

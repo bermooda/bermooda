@@ -41,7 +41,7 @@ deploys), then guardrails that stop regressions, then everything else.
 | --- | ----------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1   | Cross-origin request protection (CSRF)    | Security                  | No CSRF defence beyond better-auth's own endpoints and `SameSite=Lax` cookies. Admin, cart, checkout and account forms are server form posts; Remix 3.3 ships `remix/middleware/cop`, which the router did not use.                                                                                          | ✅     | 2026-12-09. `crossOriginProtection()` in `app/router.js` (`cop`, `baseUrl` trusted, `POST /webhooks/{provider}` bypassed, rejections logged). Docs: `auth.md`, `plugins.md`, upgrade note. See the log.                                                                                                     |
 | 2   | Vulnerable dependencies and an audit gate | Security · Automation     | `npm audit --omit=dev`: 16 vulnerabilities (2 critical: `cross-spawn`; 10 high, e.g. `deepmerge-ts`, `effect`, better-auth adapters), all with non-breaking fixes. CI has no audit step, and there is no Dependabot or Renovate config.                                                                      | ✅     | 2026-12-09. `npm audit --omit=dev`: 0 (was 16). `npm audit fix`, plus `nodemailer` 10 and an `effect` override for `@prisma/config` (no non-breaking fix existed); better-auth 1.7 needed a data migration (credential `accountId` = user id). CI `Audit` job, `.github/dependabot.yml`. #291; see the log. |
-| 3   | Request body size limits                  | Security · Reliability    | Every form and upload handler calls `request.formData()` (or `json()`) with no size cap, including unauthenticated storefront posts (`/cart`, `/checkout`, `/account/*`) and `POST /api/admin/v1/media`. Node buffers the whole body.                                                                        | ⬜     | One limit in the router (`Content-Length` and streamed bytes), a larger one for uploads; `remix/form-data-parser` has `maxFileSize`/`maxFiles`. `413` responses, tests.                                                                                                                                     |
+| 3   | Request body size limits                  | Security · Reliability    | Every form and upload handler calls `request.formData()` (or `json()`) with no size cap, including unauthenticated storefront posts (`/cart`, `/checkout`, `/account/*`) and `POST /api/admin/v1/media`. Node buffers the whole body.                                                                        | ✅     | 2026-12-10. `requestBodyLimit()` in `app/router.js` (`bodyLimit`, `#/libs/body-limit.server.js`): 1 MiB, 20 MiB on the upload routes; `Content-Length` checked up front, streamed bytes counted as handlers read; `413`. Upgrade note. See the log.                                                         |
 | 4   | Security response headers and CSP         | Security                  | No `Content-Security-Policy`, `X-Frame-Options`/`frame-ancestors` (admin can be framed: clickjacking), `X-Content-Type-Options`, `Referrer-Policy` or HSTS on any response. `remix/middleware/csp` (nonces) is available.                                                                                    | ⬜     | Start with the static headers for every response and `frame-ancestors 'none'` for `/admin`; CSP for islands, Stripe.js and theme assets as a second step (report-only first).                                                                                                                               |
 | 5   | Docker image build and boot in CI         | Automation · Reliability  | The image was broken on `master` twice over (`npm ci` without `--legacy-peer-deps`, `tsconfig.json` not copied) and nothing noticed, because CI never builds it. Fixed in the 2026-12-09 cleanup.                                                                                                            | ⬜     | CI job: `docker build`, run the image with placeholder env, migrate, expect `GET /admin` `200` and an island script `200`. Consider a `HEALTHCHECK` and a documented migrate step at start.                                                                                                                 |
 | 6   | Boot without optional provider keys       | Reliability               | `app/core/payments/stripe.server.js` calls `new Stripe(process.env.STRIPE_SECRET_KEY)` at import, so a shop without Stripe keys crashes at startup (`Neither apiKey nor config.authenticator provided`). Seen running the production image.                                                                  | ⬜     | Create the client lazily, register the provider only when configured, and check the other providers (PayPal, Klarna, SES, Telegram) the same way. Test that the server boots with an empty env.                                                                                                             |
@@ -62,10 +62,62 @@ deploys), then guardrails that stop regressions, then everything else.
 | 21  | Per-module quality passes                 | Maintainability           | [code-quality-review.md](code-quality-review.md) still has open (⬜) areas.                                                                                                                                                                                                                                  | ⬜     | Work through them with that file's rules; mark this row ✅ when it has none left.                                                                                                                                                                                                                           |
 | 22  | Dev-dependency advisories                 | Security · Automation     | `npm audit` (dev included): 2 critical, `tinypool` <= 2.1.1 (prototype pollution to RCE in worker options) through `oxfmt` 0.62; the fix is `oxfmt` 0.82, which may reformat files. Not covered by the CI gate (`--omit=dev`). Found in area 2.                                                              | ✅     | 2026-12-09. `oxfmt` 0.82 (Dependabot offered 0.81, which still had the advisory). `npm audit` with dev dependencies: 0. The new version reformatted two admin islands and some Markdown; no rule changes. Replaces Dependabot #296.                                                                         |
 | 23  | Data migrations on PostgreSQL             | Reliability · Data        | `prisma/migrations` was SQLite-only; PostgreSQL shops used `prisma db push`, so data migrations (such as `credential_account_id_is_user_id`, area 2) never ran there and had to be applied by hand. Found in area 2.                                                                                         | ✅     | 2026-12-09. Solved by the move from Prisma to Drizzle: `db/migrations/sqlite/` and `db/migrations/postgres/` each have a migration history, and `npm run db:migrate` applies it on both ([database.md](database.md)). Tests run on SQLite and Postgres in CI.                                               |
+| 24  | Feedback for oversized admin uploads      | Usability · Reliability   | Since area 3, an upload over 20 MiB gets `413` from the router. The product media grid then resets without a message (checked with Playwright). The SEO image island follows its upload the same way; the CSV import form was not checked. Found in area 3.                                                  | ⬜     | Check `file.size` in the islands against the limit (pass `MAX_UPLOAD_SIZE` as a prop) and show the error they show for a failed upload; check what the import form shows.                                                                                                                                   |
+| 25  | Flaky gift-card contract                  | Testing                   | `contract:verify` fails on `GET /api/admin/v1/gift-cards` on a freshly seeded database, on `master` too: the seed inserts its gift cards in the same millisecond and the list orders by `createdAt` only, so the first card (and its JSON shape) varies. Found in area 3.                                    | ⬜     | Add a tie-breaker (`id`) to the list's order, or space the seed's `createdAt`; re-record if the shape changes.                                                                                                                                                                                              |
 
 ## Progress log
 
 Newest first. One entry per pass: date, area, PR, what changed, gates.
+
+### 2026-12-10: area 3 (request body size limits)
+
+Evidence re-checked on `origin/master` (7dde78f): about 70 handlers call
+`request.formData()`, `json()` or `text()` with no cap, among them the
+unauthenticated `/cart`, `/checkout`, `/account/*`, `/products/:slug`,
+`/api/set-locale`, the storefront API and better-auth's sign-in endpoints.
+Uploads go to `POST /admin/products/:id` (product images), `/admin/settings`
+(SEO image), `/admin/import` (CSV), `POST /api/admin/v1/media`, and
+`POST /api/admin/v1/imports` takes a CSV inside JSON. Nothing checked any
+file size.
+
+- **`requestBodyLimit()`** in `app/router.js`, after the cross-origin check:
+  1 MiB for every body, 20 MiB for the upload routes above and plugin admin
+  actions (`POST /admin/plugins/:pluginId/*`, which read their own bodies).
+  The generic middleware is `bodyLimit` (`#/libs/body-limit.server.js`). A
+  declared `Content-Length` over the limit gets `413 Content Too Large`
+  (`Connection: close`) before any handler runs. Otherwise the body is
+  counted as a handler reads it: past the limit the read fails with
+  `BodyTooLargeError`, and whatever the handler returns or throws (the admin
+  API's JSON parser turns it into a `400`) becomes the `413`. Bodies nobody
+  reads are not read, so an unauthenticated post to an admin upload route
+  is turned away by the auth middleware without buffering it. Rejections are
+  logged as `Request body too large`.
+- **The request is a copy.** Counting needs a new `Request` with the
+  counting stream. server.js records the client address in a `WeakMap`
+  keyed by the original request (`getSocketAddress`, used for rate limits
+  with `TRUST_PROXY=0`); `bodyLimit` carries it over. One test compared the
+  request by identity and now compares its URL.
+- **Not used: `remix/form-data-parser`.** Its `maxFileSize`, `maxFiles`,
+  `maxParts` and `maxTotalSize` (defaults 2 MiB, 20, 1000, and
+  `maxFiles * maxFileSize + 1 MiB`) only protect handlers that call
+  `parseFormData()`. The router cap covers every reader, JSON, webhooks,
+  better-auth and plugin code included. Every upload form sends one file, so
+  a per-file limit would equal the total.
+- Gates: `npm run lint`; `npm run test` 2103 of 2104 (new:
+  `app/routes/body-limits.test.js` through `fetchApp`, 5 of its 6 fail
+  without the middleware, and `app/libs/body-limit.test.server.js`; the
+  failure is the `plugin-resend` compatibility test, which needs the dev
+  dependency the session cannot download); `npm run build`;
+  `contract:verify` 123/124 on a freshly seeded database, the same on
+  `master` (area 25).
+- Real server (`server.js`): `curl` posts of 2 MB to `/cart`, with
+  `Content-Length` and chunked, get `413` with `connection: close`; a normal
+  cart post works. Playwright, Chromium: add to cart (`302`) and the cart
+  page; admin sign-in, then on a product's media grid a 5 MiB image passes
+  the limit (the handler answers, here `Upload failed.` with no storage
+  configured) and a 21 MiB image gets `413`, with no message (area 24).
+- Found: areas 24 (feedback for oversized admin uploads) and 25 (flaky
+  gift-card contract).
 
 ### 2026-12-09: area 22 (dev-dependency advisories)
 

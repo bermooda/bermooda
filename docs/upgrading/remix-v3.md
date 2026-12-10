@@ -545,3 +545,19 @@ These matter to code that uses the admin UI kit (`#/ui/public/*`) or `@remix-run
 - **Popups are no longer native popovers.** `@remix-run/ui` 0.15 renders menus, popovers, comboboxes and selects as ordinary `position: fixed` elements and stacks them itself (`z-index: var(--rmx-layer-base) + order`). Each `menu.popover()`, `popover.surface()`, `combobox.popover()` and `select.popover()` must sit in its new `menu.PopoverContext`, `popover.SurfaceContext`, `combobox.PopoverContext` or `select.PopoverContext` (it throws otherwise); wrap that in the matching `*.Portal` to render it at the end of `<body>`. `:popover-open` no longer matches: style or find open popups with `[data-open]` or `[data-state="open"]`. The kit's `MenuItems`, `PopoverPanel` and `Combobox` portal their popups, so drop `z-*` and `m-0` classes you added for the native popover. `app/styles/app.css` sets `--rmx-layer-base: 50`, above the admin's own layers.
 - **`Dialog` (`#/ui/public/dialog.jsx`) is built on `@remix-run/ui/dialog`**, not the native `<dialog>`, so menus and comboboxes inside it open above it. The panel is the dialog surface, `position: fixed`, portaled to `<body>`. `className` and `containerClassName` are gone: place the panel with `panelClassName` (the default centers it with `inset-0 m-auto`). The transition classes change from `data-closed:` to `starting:` (enter) and `data-[state=closed]:` (leave). A new `label` prop names a dialog that has no title. Tests and scripts find an open dialog with `[role="dialog"][data-open]`, not `dialog[open]`.
 - **`css()` mixins** accept bare element selectors (`h2: { … }`), and each style gets its own cascade sublayer, so a nested selector in a parent's style cannot override a property the child's own style sets: put the state selector in the child's style. `remix/component` also exports `Portal`.
+
+## Request body limits
+
+### Shop owners
+
+- **Request bodies are capped.** A form post, JSON request or webhook may carry up to 1 MiB; the routes that take files up to 20 MiB: product images and the SEO image in the admin, the CSV import (`/admin/import`), posts to plugin admin pages, and the admin API's `POST /api/admin/v1/media` and `POST /api/admin/v1/imports`. A larger request gets `413 Content Too Large` and is logged as `Request body too large`. Before, there was no cap: Node read whole bodies of any size into memory, including anonymous posts to the cart, checkout and account pages. Images and CSV files over 20 MiB must be made smaller or split. For now the product page shows no message when it rejects an image over 20 MiB.
+- A reverse proxy in front of the shop may have its own, smaller limit: nginx's `client_max_body_size` is 1 MiB unless you set it. Set it to at least `20m` for uploads.
+
+### Plugin authors
+
+- Posts to a plugin's storefront routes (`/apps/<slug>/*`) and webhooks may be up to 1 MiB, posts to its admin pages (`/admin/plugins/<id>/*`) up to 20 MiB. Reading a larger body fails with `BodyTooLargeError`, and the shopper or admin gets `413` whatever the `action` returns.
+
+### Custom code
+
+- `requestBodyLimit()` (`app/router.js`) runs `bodyLimit` from `#/libs/body-limit.server.js` for every request, after the cross-origin check. A new route that takes uploads goes in `UPLOAD_ROUTES` there; `MAX_BODY_SIZE` and `MAX_UPLOAD_SIZE` are exported.
+- Handlers get a copy of the request in `context.request` (same URL, headers and signal; `getSocketAddress` still knows the client address), not the one server.js created. Code that keys a `WeakMap` by the request server.js created, or tests that check a mock was called with the very `Request` they sent through `fetchApp`, compare the URL or headers instead.

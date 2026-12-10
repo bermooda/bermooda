@@ -18,6 +18,7 @@ import { createRouter, RequestMethods } from 'remix/router';
 
 import logger from '#/utils/logger.server.js';
 import { getTrustedOrigins } from '#/libs/auth/shared/index.server.js';
+import { bodyLimit } from '#/libs/body-limit.server.js';
 import { errorMiddleware } from '#/libs/error/middleware.server.js';
 
 import { assets } from '#/assets.server.js';
@@ -94,6 +95,60 @@ export function crossOriginProtection() {
   });
 }
 
+/** Largest request body (forms, JSON, webhooks): 1 MiB. */
+export const MAX_BODY_SIZE = 1024 * 1024;
+
+/** Largest request body of the routes that take file uploads: 20 MiB. */
+export const MAX_UPLOAD_SIZE = 20 * 1024 * 1024;
+
+/**
+ * The routes that take files: product images, the SEO image, CSV imports
+ * (a form upload, or JSON in the admin API), media in the admin API, and
+ * plugin admin pages, whose actions read their own bodies.
+ */
+const UPLOAD_ROUTES = [
+  routes.admin.products.$id.action,
+  routes.admin.settings.action,
+  routes.admin.import.action,
+  routes.admin.plugins.$pluginId.action,
+  routes.api.admin.v1.media.create,
+  routes.api.admin.v1.imports.create,
+];
+
+/**
+ * Answers a request whose body is larger than its route allows with `413`,
+ * before a handler reads more of it than the limit (see `bodyLimit`): Node
+ * would otherwise buffer whole bodies of any size for `request.formData()`
+ * and `request.json()`. The connection is closed, so Node does not read the
+ * rest of the body.
+ *
+ * @returns {import('remix/router').Middleware}
+ */
+export function requestBodyLimit() {
+  return bodyLimit({
+    maxSize: MAX_BODY_SIZE,
+    routes: UPLOAD_ROUTES.map((route) => [route, MAX_UPLOAD_SIZE]),
+    onReject(context, limit) {
+      logger.warn(
+        {
+          method: context.method,
+          path: context.url.pathname,
+          contentLength: context.headers.get('Content-Length'),
+          limit,
+        },
+        'Request body too large'
+      );
+      return new Response('Content Too Large', {
+        status: 413,
+        headers: {
+          'Content-Type': 'text/plain; charset=utf-8',
+          'Connection': 'close',
+        },
+      });
+    },
+  });
+}
+
 /**
  * Creates the app router.
  *
@@ -120,6 +175,7 @@ export function createAppRouter({
     }),
     errorMiddleware({ renderHtml: renderErrorPage }),
     crossOriginProtection(),
+    requestBodyLimit(),
     staticFiles(publicDir, { cacheControl: ONE_HOUR, index: false }),
     // `context.render` for Remix pages, resolving islands (`clientEntry`) to
     // script URLs through the asset server.
