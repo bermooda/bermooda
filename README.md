@@ -132,11 +132,12 @@ app/
   routes/     # Storefront, admin, API, webhooks, auth
   themes/     # Storefront themes (active theme renders the shop)
   plugins/    # Hook-based extensions (blocks, admin pages, providers)
-  components/ # Shared admin / auth / UI primitives
+  ui/         # Page shell, admin pages, UI kit and islands
+  emails/     # Transactional email templates (remix/component)
 ```
 
-- **Routes** stay thin: loaders/actions call `app/core/*`.
-- **Themes** receive data via props/loaders; they do not import server core modules.
+- **Routes** stay thin: handlers parse the request, call `app/core/*`, and render a page or return a response.
+- **Themes** receive data via props; they do not import server core modules.
 - **Plugins** register hooks, providers, and optional admin/storefront UI.
 
 Deeper reading:
@@ -146,6 +147,7 @@ Deeper reading:
 - [docs/api.md](docs/api.md) — public & admin REST API
 - [docs/auth.md](docs/auth.md) — dual admin / customer auth
 - [docs/testing.md](docs/testing.md) — tests on Node's test runner
+- [docs/upgrading/remix-v3.md](docs/upgrading/remix-v3.md) — upgrade notes for the move to Remix v3 and Drizzle
 
 ## Configuration
 
