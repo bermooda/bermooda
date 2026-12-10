@@ -67,6 +67,7 @@ npm install semver --legacy-peer-deps
 
 ```js
 import { describe, expect, it } from 'vitest';
+
 import {
   assertEngineRange,
   isEngineCompatible,
@@ -109,6 +110,7 @@ npm run test -- app/core/extensions/engine.test.js
 
 ```js
 import semver from 'semver';
+
 import appPackage from '../../../package.json';
 
 /**
@@ -219,8 +221,8 @@ EOF
 - [ ] **Step 3: Soft-skip in `discoverPlugins`**
 
 ```js
-import { checkExtensionEngine, getAppVersion } from '#/core/extensions/engine';
 import logger from '#/utils/logger.server'; // use whatever logger path the file already uses
+import { checkExtensionEngine, getAppVersion } from '#/core/extensions/engine';
 
 // inside loop, after reading pkg:
 const shopVersion = getAppVersion();
@@ -231,7 +233,10 @@ const engineCheck = checkExtensionEngine({
   id: typeof pkg?.name === 'string' ? pkg.name : folder,
 });
 if (!engineCheck.ok) {
-  logger.error({ folder, reason: engineCheck.reason }, 'Skipping incompatible plugin');
+  logger.error(
+    { folder, reason: engineCheck.reason },
+    'Skipping incompatible plugin'
+  );
   continue;
 }
 // then mergeExtensionPackage + register as today

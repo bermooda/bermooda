@@ -408,8 +408,8 @@ Define **lowStock** as tracked variants with `0 < inventoryCount < threshold` **
 
 ```js
 import { loadProductTitleMap } from '#/core/catalog/translations.server';
-import { get } from '#/core/settings/index.server';
 import { DEFAULT_CURRENCY } from '#/core/settings/defaults';
+import { get } from '#/core/settings/index.server';
 import { SETTING_KEYS } from '#/core/settings/keys';
 
 /**

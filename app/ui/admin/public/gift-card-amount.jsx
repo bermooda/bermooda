@@ -51,8 +51,9 @@ export const GiftCardAmountFields = clientEntry(
               name="currency"
               defaultValue={currency}
               mix={on('change', (event) => {
-                currency =
-                  /** @type {HTMLSelectElement} */ (event.currentTarget).value;
+                currency = /** @type {HTMLSelectElement} */ (
+                  event.currentTarget
+                ).value;
                 handle.update();
               })}
             >

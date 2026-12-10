@@ -312,8 +312,8 @@ git commit -m "refactor(themes): share theme discovery merge helpers"
 
 ```js
 import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
 
 function installFromNpm(spec) {
   console.log(

@@ -70,6 +70,7 @@ Delete after migration: all `app/plugins/*/manifest.js`, `app/themes/default/man
 ```js
 // app/core/extensions/package-meta.test.js
 import { describe, expect, it } from 'vitest';
+
 import {
   LEGACY_PLUGIN_ID_MAP,
   LEGACY_THEME_ID_MAP,
@@ -622,6 +623,7 @@ Resolution used by this plan:
 ```js
 // app/themes/default/index.js
 import { defineTheme } from '#/core/themes/define';
+
 import Layout from '#/themes/default/components/layout';
 // ... all other component imports from former manifest.js
 
@@ -678,10 +680,11 @@ export const REQUIRED_MANIFEST_FIELDS = [
 Add helper used by bootstrap/storefront:
 
 ```js
+import { mergeExtensionPackage } from '#/core/extensions/package-meta';
+
 // Can live in package-meta usage sites:
 import defaultRuntime from '#/themes/default/index';
 import defaultPkg from '#/themes/default/package.json';
-import { mergeExtensionPackage } from '#/core/extensions/package-meta';
 
 const defaultTheme = mergeExtensionPackage(defaultPkg, defaultRuntime);
 registerTheme(defaultTheme);
@@ -690,9 +693,10 @@ registerTheme(defaultTheme);
 `storefront-components/index.js`:
 
 ```js
+import { mergeExtensionPackage } from '#/core/extensions/package-meta';
+
 import defaultRuntime from '#/themes/default/index';
 import defaultPkg from '#/themes/default/package.json';
-import { mergeExtensionPackage } from '#/core/extensions/package-meta';
 
 const defaultThemeManifest = mergeExtensionPackage(defaultPkg, defaultRuntime);
 
@@ -773,15 +777,15 @@ await upsertSetting('enabledPlugins', ['@bermooda/sample-analytics']);
 
 ```js
 import {
-  getRegisteredPlugin,
-  listRegisteredPlugins,
-} from '#/core/plugins/index.server';
-import { getRegisteredTheme } from '#/core/themes/index.server';
-import {
   LEGACY_PLUGIN_ID_MAP,
   LEGACY_THEME_ID_MAP,
   normalizeLegacyIds,
 } from '#/core/extensions/package-meta';
+import {
+  getRegisteredPlugin,
+  listRegisteredPlugins,
+} from '#/core/plugins/index.server';
+import { getRegisteredTheme } from '#/core/themes/index.server';
 
 // inside loadMessages cache callback:
 const [activeThemeRaw, pluginOrderRaw] = await Promise.all([
