@@ -1,21 +1,23 @@
 // app/ui/public/dialog.jsx
-// A modal dialog on the native <dialog> element (@remix-run/ui has none):
-// showModal() gives the top layer, focus trapping and Escape. The enter and
-// leave transitions use the `data-closed` variant, as Headless UI's
-// Transition did, so its class strings carry over.
+// A modal dialog over @remix-run/ui/dialog: focus trapping and return, Escape,
+// outside clicks, scroll locking and an inert page, portaled to <body>. It
+// shares @remix-run/ui's layer stack with menus, popovers and comboboxes, so
+// those open above it (a native <dialog> would keep them below its top
+// layer).
+//
+// The panel is the dialog surface. Style its enter and leave transitions with
+// `starting:` (the state it enters from) and `data-[state=closed]:` (the
+// state it leaves to): it stays shown until they finish.
 //
 // Use it inside an island: it opens and closes in the browser only.
 
-import { on, ref } from 'remix/component';
+import * as dialog from '@remix-run/ui/dialog';
 
-import { cx } from '#/ui/public/cx.js';
-
-/** Headless UI's default dialog look, for callers that bring none. */
+/** The default dialog look, for callers that bring none. */
 const BACKDROP =
-  'fixed inset-0 bg-black/40 transition duration-300 data-closed:opacity-0';
-const CONTAINER = 'fixed inset-0 flex items-center justify-center p-4';
+  'bg-black/40 transition duration-300 starting:opacity-0 data-[state=closed]:opacity-0';
 const PANEL =
-  'border-border bg-surface w-full max-w-md rounded-xl border p-6 shadow-lg transition duration-300 data-closed:scale-95 data-closed:opacity-0';
+  'border-border bg-surface inset-0 m-auto h-max max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-xl border p-6 shadow-lg transition duration-300 starting:scale-95 starting:opacity-0 data-[state=closed]:scale-95 data-[state=closed]:opacity-0';
 
 /**
  * A controlled modal: render it with `open` and update `open` from
@@ -25,112 +27,47 @@ const PANEL =
  *   open: boolean,
  *   onClose: () => void,
  *   labelledBy?: string,
- *   className?: string,
+ *   label?: string,
  *   backdropClassName?: string,
- *   containerClassName?: string,
  *   panelClassName?: string,
  *   children?: import('remix/component').RemixNode,
- * }>} handle `labelledBy`: the id of the dialog's title
+ * }>} handle `labelledBy`: the id of the dialog's title, or `label`: its
+ *   accessible name when it shows no title. The panel is
+ *   `position: fixed`: `panelClassName` places it (`inset-0 m-auto` centers).
  */
 export function Dialog(handle) {
-  /** @type {HTMLDialogElement | null} */
-  let dialog = null;
-  /** @type {HTMLElement | null} */
-  let panel = null;
-  // `data-closed` is set while the dialog is hidden or animating out.
-  let closed = true;
-  let closeTimer = 0;
-
-  function sync() {
-    if (!dialog) return;
-    if (handle.props.open && !dialog.open) {
-      clearTimeout(closeTimer);
-      dialog.showModal();
-      // One frame with data-closed, so the enter transition runs.
-      requestAnimationFrame(() => {
-        closed = false;
-        handle.update();
-      });
-    } else if (!handle.props.open && dialog.open && !closed) {
-      closed = true;
-      handle.update();
-      closeTimer = window.setTimeout(
-        () => dialog?.close(),
-        transitionMs(panel)
-      );
-    }
-  }
-
-  handle.signal.addEventListener('abort', () => clearTimeout(closeTimer));
-
   return () => {
     const {
+      open,
       onClose,
       labelledBy,
-      className,
+      label,
       backdropClassName = BACKDROP,
-      containerClassName = CONTAINER,
       panelClassName = PANEL,
       children,
     } = handle.props;
-    handle.queueTask(sync);
-    const dataClosed = closed ? '' : undefined;
 
     return (
-      <dialog
-        aria-labelledby={labelledBy}
-        className={cx(
-          'm-0 h-full max-h-none w-full max-w-none bg-transparent p-0 backdrop:bg-transparent',
-          className
-        )}
-        mix={[
-          ref((node) => {
-            dialog = node;
-          }),
-          on('cancel', (event) => {
-            event.preventDefault();
-            onClose();
-          }),
-        ]}
+      <dialog.Context
+        open={open}
+        onOpenChange={(next) => {
+          if (!next) onClose();
+        }}
       >
-        <div className={backdropClassName} data-closed={dataClosed} />
-        <div
-          className={containerClassName}
-          mix={on('click', (event) => {
-            if (event.target === event.currentTarget) onClose();
-          })}
-        >
-          <div
-            className={panelClassName}
-            data-closed={dataClosed}
-            mix={ref((node) => {
-              panel = node;
-            })}
-          >
-            {children}
-          </div>
-        </div>
-      </dialog>
+        <dialog.Portal>
+          <div className={backdropClassName} mix={dialog.backdrop()} />
+          <dialog.SurfaceContext>
+            <div
+              aria-labelledby={labelledBy}
+              aria-label={label}
+              className={panelClassName}
+              mix={dialog.surface()}
+            >
+              {children}
+            </div>
+          </dialog.SurfaceContext>
+        </dialog.Portal>
+      </dialog.Context>
     );
   };
-}
-
-/**
- * The longest transition of `node` in milliseconds (0 when it has none or
- * the user prefers reduced motion).
- *
- * @param {HTMLElement | null} node
- */
-function transitionMs(node) {
-  if (!node) return 0;
-  const style = getComputedStyle(node);
-  const durations = style.transitionDuration.split(',');
-  const delays = style.transitionDelay.split(',');
-  let longest = 0;
-  durations.forEach((duration, i) => {
-    const total =
-      parseFloat(duration) + parseFloat(delays[i % delays.length] ?? '0');
-    if (total > longest) longest = total;
-  });
-  return longest * 1000;
 }

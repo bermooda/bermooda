@@ -49,9 +49,7 @@ export const SHOTS = [
     path: '/dev/ui/dialog',
     act: async (page) => {
       await page.click('[data-demo="open-dialog"]');
-      await page.waitForSelector('dialog[open] [data-closed]', {
-        state: 'detached',
-      });
+      await dialogShown(page);
     },
   },
   {
@@ -111,9 +109,7 @@ export const SHOTS = [
     path: '/dev/ui/forms',
     act: async (page) => {
       await page.click('[data-demo="confirm-submit"]');
-      await page.waitForSelector('dialog[open] [data-closed]', {
-        state: 'detached',
-      });
+      await dialogShown(page);
     },
   },
   { name: 'editor-form', path: '/dev/ui/editor-form' },
@@ -142,9 +138,24 @@ async function open(page, url) {
   return res;
 }
 
+/** An open dialog: @remix-run/ui keeps `data-open` until it has left. */
+const DIALOG = '[role="dialog"][data-open]';
+
+/**
+ * Waits until a dialog is open and its enter transition has finished.
+ *
+ * @param {Page} page
+ */
+async function dialogShown(page) {
+  await page.waitForSelector(DIALOG);
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.playState !== 'running')
+  );
+}
+
 /**
  * Waits until a popover (menu, popover, listbox) is shown, or none is.
- * Playwright's selector engine does not know `:popover-open`.
+ * @remix-run/ui marks a shown one `data-popover data-open`.
  *
  * @param {Page} page
  * @param {boolean} [shown]
@@ -152,7 +163,8 @@ async function open(page, url) {
 async function popoverOpen(page, shown = true) {
   await page
     .waitForFunction(
-      (want) => (document.querySelector(':popover-open') !== null) === want,
+      (want) =>
+        (document.querySelector('[data-popover][data-open]') !== null) === want,
       shown
     )
     .catch(() => {
@@ -324,9 +336,9 @@ const CHECKS = [
     async (page, base) => {
       await open(page, `${base}/dev/ui/dialog`);
       await page.click('[data-demo="open-dialog"]');
-      await page.waitForSelector('dialog[open]');
+      await page.waitForSelector(DIALOG);
       await page.keyboard.press('Escape');
-      await page.waitForSelector('dialog[open]', { state: 'detached' });
+      await page.waitForSelector(DIALOG, { state: 'detached' });
       expectEqual(
         await page.evaluate(() =>
           document.activeElement?.getAttribute('data-demo')
@@ -365,7 +377,6 @@ const CHECKS = [
       await page.keyboard.press('ArrowDown');
       await page.keyboard.press('Enter');
       await popoverOpen(page, false);
-      // The input shows the label once the list's close animation ends.
       await page.waitForFunction(
         () => document.querySelector('#demo-category')?.value === 'Outerwear'
       );
@@ -448,15 +459,15 @@ const CHECKS = [
     async (page, base) => {
       await open(page, `${base}/dev/ui/forms`);
       await page.click('[data-demo="confirm-submit"]');
-      await page.waitForSelector('dialog[open]');
+      await page.waitForSelector(DIALOG);
       await page.getByRole('button', { name: 'Cancel' }).click();
-      await page.waitForSelector('dialog[open]', { state: 'detached' });
+      await page.waitForSelector(DIALOG, { state: 'detached' });
       expectEqual(new URL(page.url()).search, '', 'no submission');
       await page.click('[data-demo="confirm-submit"]');
-      await page.waitForSelector('dialog[open]');
+      await page.waitForSelector(DIALOG);
       await Promise.all([
         page.waitForURL(/done=delete/),
-        page.locator('dialog').getByRole('button', { name: 'Delete' }).click(),
+        page.locator(DIALOG).getByRole('button', { name: 'Delete' }).click(),
       ]);
       await page.waitForSelector('[data-demo="confirm-done"]');
     },

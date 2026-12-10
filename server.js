@@ -7,9 +7,7 @@
 // Run it through the loader that lets Node import `app/` source:
 //   node --import ./scripts/node-loader/register.mjs server.js
 
-import * as http from 'node:http';
-
-import { createRequestListener } from 'remix/node-fetch-server';
+import { serve } from 'remix/node-fetch-server';
 
 import { resolveDevPort } from '#/libs/config/port.js';
 import logger from '#/utils/logger.server.js';
@@ -18,46 +16,52 @@ import { registerBuiltins, whenReady } from '#/core/bootstrap/index.server.js';
 
 import { createAppRouter } from '#/router.js';
 
+/** How long a shutdown waits for in-flight requests before cutting them. */
+const SHUTDOWN_TIMEOUT_MS = 10_000;
+
 // Register providers, themes and event subscribers once per process, and
 // finish async bootstrap (persisted plugins) before taking requests.
 registerBuiltins();
 await whenReady();
 
-const server = http.createServer(toListener(createAppRouter().fetch));
+const router = createAppRouter();
 
-const port = resolveDevPort();
-// HOST picks the interface, default all of them.
-const host = process.env.HOST || undefined;
-server.listen(port, host, () => {
-  logger.info(`bermooda listening on http://${host ?? 'localhost'}:${port}`);
-});
-
-for (const signal of ['SIGTERM', 'SIGINT']) {
-  process.once(signal, () => {
-    logger.info(`${signal} received, closing the server`);
-    server.close((error) => {
-      if (error) logger.error({ err: error }, 'Server close failed');
-      process.exit(error ? 1 : 0);
-    });
-  });
-}
-
-/**
- * Wraps the router for `http.Server`. Each request's socket address is
- * recorded for the rate limiter (`getClientIp`).
- *
- * @param {(request: Request) => Response | Promise<Response>} fetch
- */
-function toListener(fetch) {
-  /** @type {import('remix/node-fetch-server').FetchHandler} */
-  const handler = (request, client) => {
+const server = await serve({
+  port: resolveDevPort(),
+  // HOST picks the interface, default all of them.
+  hostname: process.env.HOST || undefined,
+  fetch(request, client) {
+    // The socket address, for the rate limiter (`getClientIp`).
     setSocketAddress(request, client.address);
-    return fetch(request);
-  };
-  return createRequestListener(handler, {
-    onError(error) {
-      logger.error({ err: error }, 'Unhandled server error');
-      return new Response('Internal Server Error', { status: 500 });
-    },
+    return router.fetch(request);
+  },
+  onError(error) {
+    logger.error({ err: error }, 'Unhandled server error');
+    return new Response('Internal Server Error', { status: 500 });
+  },
+});
+logger.info(`bermooda listening on ${server.url.origin}`);
+
+// The first signal stops taking connections, closes idle keep-alive ones and
+// lets in-flight requests finish; a second signal, or the timeout, cuts them.
+let stopping = false;
+for (const signal of ['SIGTERM', 'SIGINT']) {
+  process.on(signal, () => {
+    if (stopping) {
+      void server.stop(true);
+      return;
+    }
+    stopping = true;
+    logger.info(
+      `${signal} received, closing the server (${server.pendingRequests} requests in flight)`
+    );
+    setTimeout(() => void server.stop(true), SHUTDOWN_TIMEOUT_MS).unref();
+    server.stop().then(
+      () => process.exit(0),
+      (error) => {
+        logger.error({ err: error }, 'Server close failed');
+        process.exit(1);
+      }
+    );
   });
 }
