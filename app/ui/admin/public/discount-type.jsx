@@ -48,8 +48,8 @@ export const DiscountTypeFields = clientEntry(
               required
               defaultValue={type}
               mix={on('change', (event) => {
-                type =
-                  /** @type {HTMLSelectElement} */ (event.currentTarget).value;
+                type = /** @type {HTMLSelectElement} */ (event.currentTarget)
+                  .value;
                 handle.update();
               })}
             >

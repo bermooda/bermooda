@@ -407,8 +407,8 @@ export default {
 ```js
 import logger from '#/utils/logger.server';
 import prisma from '#/libs/prisma.server';
-
 import { defineHooks, definePlugin, deny } from '#/core/plugins/index.server';
+
 import manifest from '#/plugins/fraud-guard/manifest';
 
 const HOLD_KEY = 'holds'; // PluginData: array of orderIds on hold
@@ -498,8 +498,7 @@ the admin action):
 import { enable, disable } from '#/core/plugins/index.server';
 
 // ...after updating the enabledPlugins array + settings.set('enabledPlugins', ...)
-if (intent === 'enable')
-  await enable(pluginId); // registers before.* + post hooks now
+if (intent === 'enable') await enable(pluginId); // registers before.* + post hooks now
 else await disable(pluginId); // off()s them now
 ```
 

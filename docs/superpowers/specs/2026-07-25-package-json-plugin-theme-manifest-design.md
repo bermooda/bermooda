@@ -120,8 +120,8 @@ Do **not** pass `id`, `title`, `version`, `description`, or `slug`. Those come f
 Client-safe module so `#/core/themes/storefront-components` can import components:
 
 ```js
-import Layout from './components/layout';
 import HomePage from './components/home-page';
+import Layout from './components/layout';
 // ...
 
 export default defineTheme({

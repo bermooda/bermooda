@@ -14,6 +14,7 @@ Each test file runs in its own process (`scripts/test.mjs`). A test file looks l
 
 ```js
 import { beforeEach, describe, it } from 'node:test';
+
 import { expect } from 'remix/assert';
 
 import { Cart } from '#/libs/db/schema/index.server.js';
