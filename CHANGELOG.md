@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.14.1](https://github.com/bermooda/bermooda/compare/bermooda-v0.14.0...bermooda-v0.14.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **release:** let npm 12 install the GitHub tarball dependency ([#307](https://github.com/bermooda/bermooda/issues/307)) ([41d446d](https://github.com/bermooda/bermooda/commit/41d446d0f8462da8e6b4ae051cd2565f7c7ff953))
+* **ui:** adopt @remix-run/ui 0.15 popups and dialog, serve() from Remix 3.4 ([6d462bf](https://github.com/bermooda/bermooda/commit/6d462bf99ca3743ac5097d87f999be5ff78f961d))
+
 ## [0.14.0](https://github.com/bermooda/bermooda/compare/bermooda-v0.13.0...bermooda-v0.14.0) (2026-12-10)
 
 
