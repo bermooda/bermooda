@@ -26,7 +26,10 @@ jobs:
 
   publish:
     needs: release-please
-    if: ${{ needs.release-please.outputs.release_created }}
+    # A manual run (workflow_dispatch) publishes the version in package.json:
+    # the retry for a release whose publish failed. release-please reports a
+    # release only once, when its pull request is merged.
+    if: ${{ needs.release-please.outputs.release_created || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
