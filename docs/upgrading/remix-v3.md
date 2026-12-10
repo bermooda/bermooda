@@ -561,3 +561,20 @@ These matter to code that uses the admin UI kit (`#/ui/public/*`) or `@remix-run
 
 - `requestBodyLimit()` (`app/router.js`) runs `bodyLimit` from `#/libs/body-limit.server.js` for every request, after the cross-origin check. A new route that takes uploads goes in `UPLOAD_ROUTES` there; `MAX_BODY_SIZE` and `MAX_UPLOAD_SIZE` are exported.
 - Handlers get a copy of the request in `context.request` (same URL, headers and signal; `getSocketAddress` still knows the client address), not the one server.js created. Code that keys a `WeakMap` by the request server.js created, or tests that check a mock was called with the very `Request` they sent through `fetchApp`, compare the URL or headers instead.
+
+## Security response headers
+
+### Shop owners
+
+- **Every response now carries `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`**: pages, `/_assets`, files in `public/`, the APIs, redirects and error pages. Browsers load scripts and stylesheets only when their `Content-Type` says they are one, and a site a shopper follows a link to sees your origin, not the page's path and query (most browsers' default already).
+- **The admin cannot be framed.** Responses under `/admin` get `X-Frame-Options: DENY`, and admin pages `Content-Security-Policy: frame-ancestors 'none'`: no site, your own included, can show the admin in an `<iframe>` (clickjacking). Storefront pages can still be framed.
+- **HSTS for HTTPS shops.** When `baseUrl` in `bermooda.config.js` is `https://`, or a request reaches the app over TLS, responses carry `Strict-Transport-Security: max-age=31536000`: for a year, browsers that visited the shop use HTTPS for its host, even for links that say `http://`. Subdomains are not included. Serve the shop over HTTPS only before you upgrade, or set `baseUrl` to `http://` if it must stay reachable over plain HTTP. In development (`http://localhost`) nothing changes.
+- A header the app sends is not replaced. If your reverse proxy adds the same headers (nginx `add_header`, a CDN's security headers), browsers see them twice: remove the proxy's copy, or keep it if it is stricter.
+
+### Plugin and theme authors
+
+- A response a route returns keeps the values it sets for these headers; the router only adds the ones it lacks. A plugin admin page that sets its own `Content-Security-Policy` gets `frame-ancestors 'none'` as a second policy next to it.
+
+### Custom code
+
+- `securityHeaders()` and `adminFrameProtection()` (`app/router.js`) run for every request, right after the access log. `SECURITY_HEADERS` and `STRICT_TRANSPORT_SECURITY` are exported; `responseHeaders(getHeaders)` (`#/libs/security-headers.server.js`) is the generic middleware.
