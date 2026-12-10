@@ -11,15 +11,18 @@ import { constants as zlib } from 'node:zlib';
 
 import { compression } from 'remix/middleware/compression';
 import { cop } from 'remix/middleware/cop';
+import { csp } from 'remix/middleware/csp';
 import { logger as accessLog } from 'remix/middleware/logger';
 import { render } from 'remix/middleware/render';
 import { staticFiles } from 'remix/middleware/static';
 import { createRouter, RequestMethods } from 'remix/router';
 
+import config from '#/libs/config/index.js';
 import logger from '#/utils/logger.server.js';
 import { getTrustedOrigins } from '#/libs/auth/shared/index.server.js';
 import { bodyLimit } from '#/libs/body-limit.server.js';
 import { errorMiddleware } from '#/libs/error/middleware.server.js';
+import { responseHeaders } from '#/libs/security-headers.server.js';
 
 import { assets } from '#/assets.server.js';
 import { routes } from '#/routes.js';
@@ -54,6 +57,59 @@ const ONE_HOUR = 'public, max-age=3600';
  * and smaller.
  */
 export const BROTLI_QUALITY = 4;
+
+/** Headers every response gets, unless its handler set its own. */
+export const SECURITY_HEADERS = {
+  // Scripts and styles only run with their declared type.
+  'X-Content-Type-Options': 'nosniff',
+  // Other sites see the origin, never the path and query (tokens, orders).
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+};
+
+/**
+ * HSTS for shops served over HTTPS: browsers use HTTPS for this host for a
+ * year. Subdomains are left out, since they may be other services.
+ */
+export const STRICT_TRANSPORT_SECURITY = 'max-age=31536000';
+
+/**
+ * Adds `SECURITY_HEADERS` to every response: pages, `/_assets`, `public/`,
+ * the APIs, redirects and error pages. `/admin` responses also get
+ * `X-Frame-Options: DENY` (with `adminFrameProtection`, no site can frame the
+ * admin: clickjacking). `Strict-Transport-Security` is sent when the shop is
+ * served over HTTPS: `baseUrl` is `https://` (TLS ends at a proxy, which the
+ * app cannot see), or the request itself came over TLS. Browsers ignore HSTS
+ * on plain-HTTP responses.
+ *
+ * @param {object} [options]
+ * @param {string} [options.baseUrl] the shop's public URL
+ * @returns {import('remix/router').Middleware}
+ */
+export function securityHeaders({ baseUrl = config.baseUrl } = {}) {
+  const httpsShop = URL.parse(baseUrl)?.protocol === 'https:';
+  const hsts = { 'Strict-Transport-Security': STRICT_TRANSPORT_SECURITY };
+  const admin = { 'X-Frame-Options': 'DENY' };
+
+  return responseHeaders(({ url }) => ({
+    ...SECURITY_HEADERS,
+    ...(httpsShop || url.protocol === 'https:' ? hsts : {}),
+    ...(isAdminPath(url.pathname) ? admin : {}),
+  }));
+}
+
+/**
+ * `Content-Security-Policy: frame-ancestors 'none'` on admin pages, so no
+ * site can frame the admin (clickjacking). Remix's `csp` middleware adds it
+ * to HTML responses only (where it applies), next to any policy a page sets
+ * itself.
+ *
+ * @returns {import('remix/router').Middleware}
+ */
+export function adminFrameProtection() {
+  const policy = csp({ policy: { frameAncestors: ["'none'"] } });
+  return (context, next) =>
+    isAdminPath(context.url.pathname) ? policy(context, next) : next();
+}
 
 /**
  * Unsafe requests (POST, PUT, PATCH, DELETE) that skip the cross-origin
@@ -170,6 +226,8 @@ export function createAppRouter({
       colors: false,
       log: (line) => logger.info(line),
     }),
+    securityHeaders(),
+    adminFrameProtection(),
     compression({
       brotli: { params: { [zlib.BROTLI_PARAM_QUALITY]: BROTLI_QUALITY } },
     }),
@@ -215,6 +273,15 @@ export function createAppRouter({
   }
 
   return router;
+}
+
+/**
+ * Whether `pathname` is the admin's (`/admin` and below).
+ *
+ * @param {string} pathname
+ */
+function isAdminPath(pathname) {
+  return pathname === '/admin' || pathname.startsWith('/admin/');
 }
 
 /**
