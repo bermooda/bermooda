@@ -1,5 +1,6 @@
 // app/ui/document.jsx
 // The <html> shell of every page: classes, links and the color-mode script.
+// Its scripts carry the request's CSP nonce (`getNonce`).
 
 import { unsafeHTML } from 'remix/component';
 import { ImportMap } from 'remix/component/server';
@@ -72,7 +73,7 @@ export function Document(handle) {
   return () => {
     const { assets, title, description, head, htmlClass, bodyClass, children } =
       handle.props;
-    const { locale, colorMode } = getAppContext(handle);
+    const { locale, colorMode, nonce } = getAppContext(handle);
     const { scriptEntry, stylesheetHref } = assets;
 
     return (
@@ -97,12 +98,12 @@ export function Document(handle) {
           <link rel="stylesheet" href={INTER} />
           <link rel="stylesheet" href={stylesheetHref} />
           {head}
-          <script innerHTML={unsafeHTML(COLOR_MODE_SCRIPT)} />
+          <script nonce={nonce} innerHTML={unsafeHTML(COLOR_MODE_SCRIPT)} />
           <ImportMap value={scriptEntry.importMap} />
           {scriptEntry.preloads.map((href) => (
-            <link key={href} rel="modulepreload" href={href} />
+            <link key={href} rel="modulepreload" href={href} nonce={nonce} />
           ))}
-          <script type="module" src={scriptEntry.href} />
+          <script type="module" src={scriptEntry.href} nonce={nonce} />
         </head>
         <body className={bodyClass || undefined}>{children}</body>
       </html>

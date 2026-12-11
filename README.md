@@ -202,7 +202,8 @@ Production deployments usually sit behind a TLS-terminating proxy or load balanc
 
 - Set `TRUST_PROXY` to the number of proxies in front of the app (default `1`). Rate limits use the client IP the outermost trusted proxy appended to `X-Forwarded-For`, so clients can't dodge them by sending their own header. Without a proxy, set `TRUST_PROXY=0`: rate limits then key on the socket address.
 - Forward the original `Host` header (for nginx, `proxy_set_header Host $host;`). Sales-channel domains and absolute SEO URLs (canonical, hreflang, sitemap, robots.txt) use it. `X-Forwarded-Host` and `X-Forwarded-Proto` are ignored, and the URL scheme comes from `baseUrl` in `bermooda.config.js`.
-- The app sends its own security headers (`X-Content-Type-Options`, `Referrer-Policy`, and for the admin `X-Frame-Options` and `frame-ancestors`); with an `https://` `baseUrl` it also sends `Strict-Transport-Security` (one year, this host only). Don't add the same headers in the proxy.
+- The app sends its own security headers (`X-Content-Type-Options`, `Referrer-Policy`, a report-only `Content-Security-Policy` on pages, and `X-Frame-Options` and `frame-ancestors` for the admin, account, cart, checkout and order pages); with an `https://` `baseUrl` it also sends `Strict-Transport-Security` (one year, this host only). Don't add the same headers in the proxy.
+- Pages are `Cache-Control: private`: each carries a per-request CSP nonce, so a CDN or proxy cache must not store them for other visitors. Browsers report CSP violations to `POST /csp-reports`; let it through to the app.
 
 See [docs/storage.md](docs/storage.md) and [docs/postgres.md](docs/postgres.md) when you move beyond local SQLite.
 

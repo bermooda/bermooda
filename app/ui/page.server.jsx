@@ -3,6 +3,7 @@
 // response through `context.render` (the `render({ assets })` middleware).
 
 import { renderToString } from 'remix/component/server';
+import { getCspNonce } from 'remix/middleware/csp';
 import { createContextKey } from 'remix/router';
 
 import { getThemeFromRequest } from '#/utils/theme.server.js';
@@ -23,16 +24,19 @@ export const AppContextKey = createContextKey();
 
 /**
  * The `AppContextValue` of a request: the one surface middleware set, or the
- * defaults with the color mode from the `theme` cookie.
+ * defaults with the color mode from the `theme` cookie; with the request's
+ * CSP nonce (`contentSecurityPolicy()` in app/router.js).
  *
  * @param {import('remix/router').RequestContext} context
  * @returns {import('#/ui/app-context.jsx').AppContextValue}
  */
 export function getRequestAppContext(context) {
-  if (context.has(AppContextKey)) return context.get(AppContextKey);
-  return createAppContextValue({
-    colorMode: getThemeFromRequest(context.request),
-  });
+  const value = context.has(AppContextKey)
+    ? context.get(AppContextKey)
+    : createAppContextValue({
+        colorMode: getThemeFromRequest(context.request),
+      });
+  return { ...value, nonce: getCspNonce(context) };
 }
 
 /**
@@ -115,7 +119,8 @@ export async function renderErrorPage(context, error) {
           stack={showError ? error.stack : undefined}
         />
       </Document>
-    </AppContext>
+    </AppContext>,
+    { nonce: getCspNonce(context) }
   );
   return new Response(`<!DOCTYPE html>${html}`, {
     status: 500,

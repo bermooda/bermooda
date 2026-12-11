@@ -578,3 +578,25 @@ These matter to code that uses the admin UI kit (`#/ui/public/*`) or `@remix-run
 ### Custom code
 
 - `securityHeaders()` and `adminFrameProtection()` (`app/router.js`) run for every request, right after the access log. `SECURITY_HEADERS` and `STRICT_TRANSPORT_SECURITY` are exported; `responseHeaders(getHeaders)` (`#/libs/security-headers.server.js`) is the generic middleware.
+
+## Content Security Policy (report-only)
+
+### Shop owners
+
+- **Pages carry a Content Security Policy, reported but not enforced yet.** Every HTML response has a `Content-Security-Policy-Report-Only` header: scripts may run only with a per-request nonce the page stamps on its own scripts (and the scripts those load, such as Stripe.js); styles, fonts, frames and connections may come from the shop, Google Fonts and Stripe; images and media from any `https:` host. Nothing is blocked. Browsers report what the policy would block to `POST /csp-reports`, and the shop logs each report as `Content Security Policy violation` (warn), with URLs cut to their path: watch for them after you install a theme, a plugin or a script snippet. A later release enforces the policy.
+- **Account, cart, checkout and order pages cannot be framed** (`X-Frame-Options: DENY` and an enforced `frame-ancestors 'none'`, as the admin since the previous release): `/account` and below, `/cart`, `/checkout`, `/thank-you/*`. Catalog, content and plugin pages can still be shown in another site's `<iframe>`.
+- **Pages are `Cache-Control: private`.** A page's nonce must not reach another visitor, so CDNs and proxies may no longer cache HTML pages (browsers still may). If your CDN caches HTML on purpose, it now gets `private` and stops; `/_assets`, images and files in `public/` are unchanged.
+- `POST /csp-reports` skips the cross-origin check (it only logs) and takes 30 reports a minute per client (`429` above). If a proxy or WAF in front of the shop blocks unknown POSTs, let it through.
+
+### Theme and plugin authors
+
+- **Inline scripts need the nonce.** Read it with `getNonce(handle)` from `#/core/storefront/sdk` (it works in storefront pages, slot blocks and plugin admin pages) and set it on every inline `<script>`, every `<script src>` your components render, and every inline `<style>`: `<script nonce={getNonce(handle)} innerHTML={…} />`. Without it the script is reported now and blocked once the policy is enforced. JSON-LD and other JSON `<script>` blocks need nothing.
+- Islands (`clientEntry`), `css()` mixins, style attributes (`style={{ … }}`), stylesheets from `/_assets` and Google Fonts, `https:` images and Stripe.js loaded from an island need no change. Inline event handler attributes (`onclick="…"`), `javascript:` URLs and `eval` are reported: move them into an island. A third-party script (analytics, chat, reviews) loads when a nonce'd script or an island inserts it (`'strict-dynamic'`); its own requests and frames go to hosts the policy does not list yet and are reported. Note them for the enforcing release.
+- HTML that merchants enter (product descriptions, CMS pages) is held to the same policy: a `<script>` or `<style>` in it is reported.
+- A page that sets its own `Content-Security-Policy` keeps it as a separate policy; browsers apply both.
+
+### Custom code
+
+- `contentSecurityPolicy()` (`app/router.js`) replaces `adminFrameProtection()`. It runs Remix's `csp()` for every request with `reportOnlyPolicy(nonce)` and `reportingEndpoints: { csp: CSP_REPORT_PATH }`, enforces `frame-ancestors 'none'` under `UNFRAMEABLE_PATHS` (except on the HTML the Remix runtime fetches for a client navigation, `X-Remix-Frame: true`, so it finds the nonce in the report-only header), and makes HTML responses private with `withPrivateCaching` (`#/libs/content-security-policy.server.js`). `securityHeaders()` sends `X-Frame-Options: DENY` under `UNFRAMEABLE_PATHS` too.
+- The nonce is in the page's `AppContext` (`getRequestAppContext(context).nonce`, `getNonce(handle)` in `#/ui/app-context.jsx`); `Document` stamps it on its scripts and module preloads, `render()` on the import map. Code that renders HTML itself passes `getCspNonce(context)` from `remix/middleware/csp` to `renderToString` (`{ nonce }`), as `renderErrorPage` does.
+- `routes.cspReports` (`POST /csp-reports`, `app/routes/csp-reports.js`) reads both report formats (`parseCspReports`); its rate limit is `RATE_LIMITS['csp-reports']`.

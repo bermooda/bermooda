@@ -77,6 +77,22 @@ describe('Document', () => {
     expect(html).toContain('<body></body>');
   });
 
+  it('stamps the CSP nonce of the AppContext on its scripts and preloads', async () => {
+    const html = await renderToString(
+      <AppContext value={{ ...createAppContextValue(), nonce: 'n0nce' }}>
+        <Document assets={assets} />
+      </AppContext>
+    );
+
+    expect(html).toMatch(/<script nonce="n0nce">\s*\(function\(\)/);
+    expect(html).toContain(
+      '<link rel="modulepreload" href="/_assets/npm/x.js" nonce="n0nce" />'
+    );
+    expect(html).toContain(
+      '<script type="module" src="/_assets/app/ui/public/entry.js" nonce="n0nce"></script>'
+    );
+  });
+
   it('inlines the color-mode script', async () => {
     const html = await render(<Document assets={assets} />);
 

@@ -156,7 +156,8 @@ or `fetch` on another site cannot post to the admin, cart, checkout or account
 pages with the visitor's cookies; no CSRF token is needed in forms. Requests
 without those headers (API clients, webhooks, `curl`) pass, and so do posts
 from `baseUrl` (better-auth's trusted origins). `POST /webhooks/:provider`
-skips the check. Rejections are logged as `Cross-origin request rejected`.
+and `POST /csp-reports` (Content Security Policy reports, which are only
+logged) skip the check. Rejections are logged as `Cross-origin request rejected`.
 
 ### Customer account pages
 

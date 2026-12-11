@@ -1,6 +1,6 @@
 // app/ui/app-context.jsx
 // The per-request values every Remix page renders with: translations, locale,
-// currency and color mode. The successor of React's I18nContext, useT,
+// currency, color mode and the CSP nonce. The successor of React's I18nContext, useT,
 // useLocale, useFormatPrice and useColorMode.
 //
 // Server components read them with the get* readers below. Islands
@@ -23,6 +23,8 @@ import { DEFAULT_CURRENCY } from '#/core/settings/defaults.js';
  * @property {(cents: number, currency?: string) => string} formatPrice
  *   `formatPrice` from `#/core/currency/format` in `locale`, defaulting to
  *   `currency`
+ * @property {string} [nonce] the request's Content Security Policy nonce
+ *   (`getCspNonce`), for inline `<script>` and `<style>` elements
  */
 
 /**
@@ -105,6 +107,18 @@ export function getLocale(handle) {
  */
 export function getFormatPrice(handle) {
   return getAppContext(handle).formatPrice;
+}
+
+/**
+ * The request's Content Security Policy nonce: set it as the `nonce` of every
+ * inline `<script>` and `<style>` element and every `<script src>` a page
+ * renders, or the policy blocks them. Undefined outside a page render.
+ *
+ * @param {import('remix/component').Handle<any>} handle
+ * @returns {string | undefined}
+ */
+export function getNonce(handle) {
+  return getAppContext(handle).nonce;
 }
 
 /**
