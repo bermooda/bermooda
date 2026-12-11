@@ -13,11 +13,13 @@ import config from '#/libs/config/index.js';
 // URLs: `routes.storefront.products.$slug.show.href({ slug })`
 export { routes } from '#/routes.js';
 
-// Per-request values (React: useT, useLocale, useFormatPrice, useColorMode)
+// Per-request values (React: useT, useLocale, useFormatPrice, useColorMode),
+// and the CSP nonce for inline scripts and styles
 export {
   getColorMode,
   getFormatPrice,
   getLocale,
+  getNonce,
   getT,
 } from '#/ui/app-context.jsx';
 

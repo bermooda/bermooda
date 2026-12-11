@@ -21,6 +21,10 @@ import config from '#/libs/config/index.js';
 import logger from '#/utils/logger.server.js';
 import { getTrustedOrigins } from '#/libs/auth/shared/index.server.js';
 import { bodyLimit } from '#/libs/body-limit.server.js';
+import {
+  isHtmlResponse,
+  withPrivateCaching,
+} from '#/libs/content-security-policy.server.js';
 import { errorMiddleware } from '#/libs/error/middleware.server.js';
 import { responseHeaders } from '#/libs/security-headers.server.js';
 
@@ -35,6 +39,7 @@ import setupApiKey from '#/routes/api/admin/v1/setup/api-key.js';
 import * as storefrontApi from '#/routes/api/v1/_layout.js';
 import adminAuth from '#/routes/auth/admin/index.js';
 import customerAuth from '#/routes/auth/customer/index.js';
+import cspReports from '#/routes/csp-reports.js';
 import devUi from '#/routes/dev/ui.js';
 import health from '#/routes/health.js';
 import robots from '#/routes/robots.js';
@@ -74,9 +79,9 @@ export const STRICT_TRANSPORT_SECURITY = 'max-age=31536000';
 
 /**
  * Adds `SECURITY_HEADERS` to every response: pages, `/_assets`, `public/`,
- * the APIs, redirects and error pages. `/admin` responses also get
- * `X-Frame-Options: DENY` (with `adminFrameProtection`, no site can frame the
- * admin: clickjacking). `Strict-Transport-Security` is sent when the shop is
+ * the APIs, redirects and error pages. Responses under `UNFRAMEABLE_PATHS`
+ * also get `X-Frame-Options: DENY` (with `contentSecurityPolicy`, no site can
+ * frame them: clickjacking). `Strict-Transport-Security` is sent when the shop is
  * served over HTTPS: `baseUrl` is `https://` (TLS ends at a proxy, which the
  * app cannot see), or the request itself came over TLS. Browsers ignore HSTS
  * on plain-HTTP responses.
@@ -88,35 +93,116 @@ export const STRICT_TRANSPORT_SECURITY = 'max-age=31536000';
 export function securityHeaders({ baseUrl = config.baseUrl } = {}) {
   const httpsShop = URL.parse(baseUrl)?.protocol === 'https:';
   const hsts = { 'Strict-Transport-Security': STRICT_TRANSPORT_SECURITY };
-  const admin = { 'X-Frame-Options': 'DENY' };
+  const noFrames = { 'X-Frame-Options': 'DENY' };
 
   return responseHeaders(({ url }) => ({
     ...SECURITY_HEADERS,
     ...(httpsShop || url.protocol === 'https:' ? hsts : {}),
-    ...(isAdminPath(url.pathname) ? admin : {}),
+    ...(isUnframeable(url.pathname) ? noFrames : {}),
   }));
 }
 
 /**
- * `Content-Security-Policy: frame-ancestors 'none'` on admin pages, so no
- * site can frame the admin (clickjacking). Remix's `csp` middleware adds it
- * to HTML responses only (where it applies), next to any policy a page sets
- * itself.
+ * Pages no site may frame (clickjacking): the admin, and the storefront pages
+ * where a click acts on the shopper's account, cart or order. Each entry
+ * covers itself and the paths below it. Other storefront pages (catalog,
+ * content, plugin pages) can still be framed, for example to embed a product.
+ */
+export const UNFRAMEABLE_PATHS = [
+  '/admin',
+  '/account',
+  '/cart',
+  '/checkout',
+  '/thank-you',
+];
+
+/** Where browsers send CSP violation reports (`app/routes/csp-reports.js`). */
+export const CSP_REPORT_PATH = routes.cspReports.action.href();
+
+/**
+ * The Content Security Policy pages are checked against, reported but not
+ * enforced yet (`Content-Security-Policy-Report-Only`): scripts run only with
+ * the request's nonce (`'strict-dynamic'` lets them load the scripts they
+ * import or insert, such as Stripe.js), and other resources load from the
+ * shop, from `https:` images and media (storage may be a CDN or bucket), from
+ * Google Fonts, and from Stripe for the Payment Element. Style attributes stay
+ * allowed: the UI kit, themes and product descriptions use them. PayPal and
+ * Stripe Checkout redirect, so they need nothing here; `form-action` is left
+ * out because browsers apply it to those redirects.
+ *
+ * @param {string} nonce the request's nonce (`getCspNonce`)
+ * @returns {import('remix/middleware/csp').CspPolicy}
+ */
+export function reportOnlyPolicy(nonce) {
+  return {
+    defaultSrc: ["'self'"],
+    scriptSrc: [`'nonce-${nonce}'`, "'strict-dynamic'"],
+    styleSrc: ["'self'", `'nonce-${nonce}'`, 'https://fonts.googleapis.com'],
+    styleSrcAttr: ["'unsafe-inline'"],
+    imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
+    mediaSrc: ["'self'", 'blob:', 'https:'],
+    fontSrc: ["'self'", 'data:', 'https://fonts.gstatic.com'],
+    connectSrc: ["'self'", 'https://api.stripe.com'],
+    frameSrc: [
+      'https://js.stripe.com',
+      'https://*.js.stripe.com',
+      'https://hooks.stripe.com',
+    ],
+    objectSrc: ["'none'"],
+    baseUri: ["'self'"],
+    reportUri: [CSP_REPORT_PATH],
+    reportTo: 'csp',
+  };
+}
+
+/**
+ * The Content Security Policy of HTML responses, with Remix's `csp`
+ * middleware, which sets a nonce for every request (`render()` stamps it on
+ * import maps and preloads, `Document` on its scripts; themes and plugins read
+ * it with `getNonce(handle)`):
+ *
+ * - `reportOnlyPolicy` on every page, its violations reported to
+ *   `CSP_REPORT_PATH` (`Reporting-Endpoints` and `report-uri`);
+ * - `frame-ancestors 'none'`, enforced, under `UNFRAMEABLE_PATHS`, except
+ *   on the HTML the Remix runtime fetches for a client navigation
+ *   (`X-Remix-Frame: true`, which a page that frames the shop cannot send).
+ *   The runtime moves the new page's nonce to the document's, and it reads
+ *   that nonce from `Content-Security-Policy` when the response has one: a
+ *   nonce-less `frame-ancestors` policy there would hide the report-only
+ *   policy's nonce, and its `<style nonce>` elements would be reported.
+ *   Those responses keep `X-Frame-Options: DENY`.
+ *
+ * A policy a page sets itself is kept as a separate one. The pages also get
+ * `Cache-Control: private` (`withPrivateCaching`): a CDN or proxy must not
+ * serve one visitor's nonce to another.
  *
  * @returns {import('remix/router').Middleware}
  */
-export function adminFrameProtection() {
-  const policy = csp({ policy: { frameAncestors: ["'none'"] } });
-  return (context, next) =>
-    isAdminPath(context.url.pathname) ? policy(context, next) : next();
+export function contentSecurityPolicy() {
+  const policy = csp({
+    policy: ({ context }) =>
+      isUnframeable(context.url.pathname) &&
+      context.headers.get('X-Remix-Frame') !== 'true'
+        ? { frameAncestors: ["'none'"] }
+        : {},
+    reportOnlyPolicy: ({ nonce }) => reportOnlyPolicy(nonce),
+    reportingEndpoints: { csp: CSP_REPORT_PATH },
+  });
+  return async (context, next) => {
+    const response = await policy(context, next);
+    return isHtmlResponse(response) && response.status !== 304
+      ? withPrivateCaching(response)
+      : response;
+  };
 }
 
 /**
  * Unsafe requests (POST, PUT, PATCH, DELETE) that skip the cross-origin
  * check: payment and carrier webhooks, which providers send from their own
- * servers.
+ * servers, and CSP violation reports, which browsers send without the page's
+ * context (the endpoint only logs them).
  */
-const CROSS_ORIGIN_BYPASS = ['POST /webhooks/{provider}'];
+const CROSS_ORIGIN_BYPASS = ['POST /webhooks/{provider}', 'POST /csp-reports'];
 
 /**
  * Rejects unsafe cross-origin browser requests (CSRF) with `403`, before any
@@ -227,7 +313,7 @@ export function createAppRouter({
       log: (line) => logger.info(line),
     }),
     securityHeaders(),
-    adminFrameProtection(),
+    contentSecurityPolicy(),
     compression({
       brotli: { params: { [zlib.BROTLI_PARAM_QUALITY]: BROTLI_QUALITY } },
     }),
@@ -255,6 +341,7 @@ export function createAppRouter({
   mapController(router, routes.health, health);
   mapController(router, routes.robots, robots);
   mapController(router, routes.sitemap, sitemap);
+  mapController(router, routes.cspReports, cspReports);
   mapGroup(router, storefront);
   mapController(router, routes.storefront.api.setLocale, setLocale);
   mapController(router, routes.storefront.api.setCurrency, setCurrency);
@@ -276,12 +363,15 @@ export function createAppRouter({
 }
 
 /**
- * Whether `pathname` is the admin's (`/admin` and below).
+ * Whether `pathname` is under one of `UNFRAMEABLE_PATHS` (`/admin` and
+ * `/admin/…`, not `/administrator`).
  *
  * @param {string} pathname
  */
-function isAdminPath(pathname) {
-  return pathname === '/admin' || pathname.startsWith('/admin/');
+function isUnframeable(pathname) {
+  return UNFRAMEABLE_PATHS.some(
+    (path) => pathname === path || pathname.startsWith(`${path}/`)
+  );
 }
 
 /**

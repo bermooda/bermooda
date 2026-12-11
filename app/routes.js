@@ -17,6 +17,8 @@ export const routes = remixRoute({
   health: { index: get('/health') },
   robots: { index: get('/robots.txt') },
   sitemap: { index: get('/sitemap.xml') },
+  // Content Security Policy violation reports from browsers
+  cspReports: { action: post('/csp-reports') },
 
   // Browser modules and styles of Remix pages (app/assets.server.js)
   assets: get('/_assets/*path'),

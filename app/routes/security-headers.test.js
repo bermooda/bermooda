@@ -1,5 +1,6 @@
-// Security response headers (`securityHeaders` and `adminFrameProtection` in
-// app/router.js), through the whole router.
+// Security response headers (`securityHeaders` and the frame protection of
+// `contentSecurityPolicy` in app/router.js), through the whole router. The
+// policy itself is tested in content-security-policy.test.js.
 
 import { beforeEach, describe, it } from 'node:test';
 
@@ -71,7 +72,7 @@ describe('security headers', () => {
       'public/ file': await fetchApp('/favicon.svg'),
       'storefront API': await fetchApp('/api/v1/catalog/nope'),
       'admin API': await fetchApp('/api/admin/v1/products'),
-      'cross-origin 403': await fetchApp('/cart', {
+      'cross-origin 403': await fetchApp('/products/linen-shirt', {
         method: 'POST',
         headers: { 'Sec-Fetch-Site': 'cross-site' },
       }),
@@ -83,7 +84,8 @@ describe('security headers', () => {
     expect(responses['cross-origin 403'].status).toBe(403);
     for (const [name, response] of Object.entries(responses)) {
       expectSecurityHeaders(response);
-      // Pages outside the admin may be framed, and the CSP is left to them.
+      // Catalog pages may be framed, and responses that are not HTML get no
+      // CSP.
       expect(response.headers.get('X-Frame-Options'), name).toBe(null);
       expect(response.headers.get('Content-Security-Policy'), name).toBe(null);
       expect(response.headers.get('Strict-Transport-Security'), name).toBe(

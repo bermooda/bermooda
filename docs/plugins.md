@@ -794,7 +794,7 @@ The storefront dispatcher (`app/routes/storefront/apps/$pluginId.js`):
 - renders `Component` on the server with `{ loaderData, actionData, params }`: after a POST whose `action` returns data (not a `Response`), the page re-renders with it as `actionData`
 - wraps the rendered page in the active theme `Layout` when available
 
-The page is a storefront page: islands (`clientEntry` modules in a `public/` folder) hydrate, and components can read the request with the storefront SDK (`getStorefront(handle)`, `getT(handle)`, … from `#/core/storefront/sdk`).
+The page is a storefront page: islands (`clientEntry` modules in a `public/` folder) hydrate, and components can read the request with the storefront SDK (`getStorefront(handle)`, `getT(handle)`, … from `#/core/storefront/sdk`). An inline `<script>` or `<style>` needs `nonce={getNonce(handle)}` (the page's Content Security Policy; see [themes.md](themes.md)).
 
 Example routes file (`storefront/routes/index.server.js`):
 
