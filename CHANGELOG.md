@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.0](https://github.com/bermooda/bermooda/compare/bermooda-v0.15.0...bermooda-v0.16.0) (2026-12-11)
+
+
+### Features
+
+* report a nonce-based Content Security Policy and keep checkout out of frames ([#314](https://github.com/bermooda/bermooda/issues/314)) ([3459bbd](https://github.com/bermooda/bermooda/commit/3459bbd1a5cb36b5e43320a4302e484d6df274d5))
+
 ## [0.15.0](https://github.com/bermooda/bermooda/compare/bermooda-v0.14.1...bermooda-v0.15.0) (2026-12-10)
 
 
