@@ -18,7 +18,7 @@ jobs:
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
     steps:
-      - uses: googleapis/release-please-action@v4
+      - uses: googleapis/release-please-action@v5
         id: release
         # Manifest-driven: release-please-config.json + .release-please-manifest.json
         # Default GITHUB_TOKEN is enough when publish runs in this same workflow
