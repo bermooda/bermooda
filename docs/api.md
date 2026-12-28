@@ -536,6 +536,8 @@ Update an admin/staff user's role.
 
 **Body:** `{ "role": "admin" }` or `{ "role": "staff" }`
 
+Responds with `409 LAST_ADMIN` when it would leave the shop without an admin. What each role may do in the admin is in [docs/auth.md](auth.md#staff-permissions).
+
 ---
 
 ### Audit log

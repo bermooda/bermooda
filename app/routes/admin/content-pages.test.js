@@ -136,7 +136,12 @@ const { fetchApp } = await import('#/test/helpers/router.js');
 const { reorderCategoryTree } =
   await import('#/ui/admin/public/category-tree.jsx');
 
-const ADMIN = { id: 'u1', name: 'Ada Lovelace', email: 'ada@example.com' };
+const ADMIN = {
+  id: 'u1',
+  name: 'Ada Lovelace',
+  email: 'ada@example.com',
+  role: 'admin',
+};
 
 /**
  * @param {string} path
