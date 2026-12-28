@@ -79,9 +79,9 @@ export const SeoImageUploader = clientEntry(
       const { imageUrl, labels } = handle.props;
       return (
         <div>
-          <label className="text-text mb-1 block text-sm font-medium">
+          <span className="text-text mb-1 block text-sm font-medium">
             {labels.label}
-          </label>
+          </span>
           <p className="text-text-muted mb-3 text-xs">{labels.help}</p>
 
           {imageUrl ? (
@@ -107,7 +107,7 @@ export const SeoImageUploader = clientEntry(
           ) : (
             <label
               className={cx(
-                'border-border text-text-muted hover:border-accent hover:bg-accent/5 hover:text-accent flex max-w-md cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed px-6 py-10 transition-colors',
+                'has-focus-visible:outline-accent has-focus-visible:outline-2 has-focus-visible:outline-offset-2 border-border text-text-muted hover:border-accent hover:bg-accent/5 hover:text-accent flex max-w-md cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed px-6 py-10 transition-colors',
                 uploading && 'cursor-wait opacity-60'
               )}
             >
@@ -129,7 +129,7 @@ export const SeoImageUploader = clientEntry(
             <div className="mt-3">
               <label
                 className={cx(
-                  'text-accent inline-flex cursor-pointer items-center gap-1 text-sm hover:underline',
+                  'has-focus-visible:outline-accent has-focus-visible:outline-2 has-focus-visible:outline-offset-2 text-accent inline-flex cursor-pointer items-center gap-1 text-sm hover:underline',
                   uploading && 'cursor-wait opacity-60'
                 )}
               >

@@ -130,8 +130,6 @@ export function AdminCompaniesPage(handle) {
                 return (
                   <Tr
                     key={company.id}
-                    role="link"
-                    tabIndex={0}
                     data-href={href}
                     className="group cursor-pointer"
                   >

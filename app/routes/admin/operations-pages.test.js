@@ -220,9 +220,7 @@ describe('the operations pages', () => {
 describe('the quote pages', () => {
   it('list quotes, with "Mark sent" on drafts only', async () => {
     const page = await html('/admin/quotes');
-    expect(page).toMatch(
-      /<tr[^>]*role="link"[^>]*data-href="\/admin\/quotes\/q1"/
-    );
+    expect(page).toMatch(/<tr[^>]*data-href="\/admin\/quotes\/q1"/);
     expect(page.match(/name="intent" value="send-quote"/g)).toHaveLength(1);
     expect(page).toContain('href="/admin/companies"');
   });
@@ -308,9 +306,7 @@ describe('the quote pages', () => {
 describe('the subscription plan pages', () => {
   it('list plans with their status', async () => {
     const page = await html('/admin/subscriptions');
-    expect(page).toMatch(
-      /<tr[^>]*role="link"[^>]*data-href="\/admin\/subscriptions\/sp1"/
-    );
+    expect(page).toMatch(/<tr[^>]*data-href="\/admin\/subscriptions\/sp1"/);
     expect(page).toContain('BEAN-1');
   });
 

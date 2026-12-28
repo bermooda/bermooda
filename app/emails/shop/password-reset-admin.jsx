@@ -22,6 +22,7 @@ export default function PasswordResetAdminEmail(handle) {
 
     return (
       <EmailLayout
+        locale={locale}
         preview={t('passwordResetAdmin.preview', { platformName })}
         heading={t('passwordResetAdmin.heading')}
         subheading={t('passwordResetAdmin.subheading', { name })}

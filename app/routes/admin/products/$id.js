@@ -58,7 +58,12 @@ async function render(context, { actionData, status } = {}) {
       slotBlocks,
       actionData,
     },
-    { status }
+    {
+      heading:
+        editorData.translationMap[editorContext.locales[0]]?.title ||
+        editorData.slugMap[editorContext.locales[0]],
+      status,
+    }
   );
 }
 

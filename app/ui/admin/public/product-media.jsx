@@ -113,7 +113,7 @@ export const ProductMedia = clientEntry(
                   form={DELETE_FORM}
                   name="mediaId"
                   value={item.mediaId}
-                  className="absolute inset-0 flex items-center justify-center bg-black/55 opacity-0 transition-opacity group-hover:opacity-100"
+                  className="absolute inset-0 flex items-center justify-center bg-black/55 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
                   aria-label={labels.deleteImage}
                 >
                   <TrashIcon className="h-5 w-5 text-white" />
@@ -123,7 +123,7 @@ export const ProductMedia = clientEntry(
 
             <label
               className={cx(
-                'border-border text-text-muted hover:border-accent hover:bg-accent/5 hover:text-accent flex aspect-square cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed transition-colors',
+                'has-focus-visible:outline-accent has-focus-visible:outline-2 has-focus-visible:outline-offset-2 border-border text-text-muted hover:border-accent hover:bg-accent/5 hover:text-accent flex aspect-square cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed transition-colors',
                 uploading && 'cursor-wait opacity-60'
               )}
             >

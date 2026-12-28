@@ -59,7 +59,7 @@ async function render(context, { actionData, status } = {}) {
       slotBlocks,
       actionData,
     },
-    { status }
+    { heading: (t) => t('admin.products.index.newButton'), status }
   );
 }
 

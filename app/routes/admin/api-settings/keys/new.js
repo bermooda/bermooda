@@ -25,7 +25,7 @@ function render(context, { actionData, status } = {}) {
     context,
     AdminApiKeyNewPage,
     { actionData },
-    { status }
+    { heading: (t) => t('admin.apiSettings.keysNew.title'), status }
   );
 }
 

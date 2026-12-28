@@ -242,9 +242,7 @@ describe('/admin/dashboard', () => {
     expect(page).toContain('1,234');
     expect(page).toContain('€5,000.00');
     expect(page).toContain('BM-1001');
-    expect(page).toMatch(
-      /<tr[^>]*role="link"[^>]*data-href="\/admin\/orders\/o1"/
-    );
+    expect(page).toMatch(/<tr[^>]*data-href="\/admin\/orders\/o1"/);
     expect(page).toMatch(/<a[^>]*href="\/admin\/orders\/o1"/);
     expect(page).not.toMatch(
       /<a[^>]*href="\/admin\/orders\/o1"[^>]*data-rmx-document/

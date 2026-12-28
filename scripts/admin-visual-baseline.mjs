@@ -170,7 +170,7 @@ async function resolveUrls(page, base, patterns) {
 }
 
 /**
- * Many admin lists navigate from `tr[role="link"]` click handlers instead of
+ * Many admin lists navigate from `tr[data-href]` click handlers instead of
  * anchors. Click the first row of the parent list, then rebuild the pattern
  * with the params of the page it lands on (`/products/:id/merchandising` →
  * `/products/<first id>/merchandising`).
@@ -191,9 +191,7 @@ async function resolveByRowClick(page, base, pattern, clicked) {
   let detail = clicked.get(listPath);
   if (!detail) {
     await page.goto(base + listPath, { waitUntil: 'networkidle' });
-    const row = page
-      .locator('tr[role="link"], [role="link"][tabindex]')
-      .first();
+    const row = page.locator('tr[data-href], [role="link"][tabindex]').first();
     if (!(await row.isVisible().catch(() => false))) return null;
     await Promise.all([
       page.waitForURL((u) => u.pathname !== listPath, { timeout: 10000 }),

@@ -24,6 +24,7 @@ export default function StaffInviteEmail(handle) {
 
     return (
       <EmailLayout
+        locale={locale}
         preview={t('staffInvite.preview', { platformName })}
         heading={t('staffInvite.heading', { platformName })}
         subheading={t('staffInvite.subheading', { name, platformName })}

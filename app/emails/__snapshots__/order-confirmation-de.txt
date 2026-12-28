@@ -1,5 +1,5 @@
 <!DOCTYPE html "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
-<html class="white dark-mode" dir="ltr" lang="en">
+<html class="white dark-mode" dir="ltr" lang="de">
   <head>
     <meta content="text/html; charset=UTF-8" http-equiv="Content-Type">
     <meta name="x-apple-disable-message-reformatting">
@@ -70,10 +70,10 @@
                                 "Bestellung ansehen"
                               <span>
                                 <!--[if mso]><i style="mso-font-width:500%" hidden>  ​</i><![endif]-->
-                    <p class="dark-mode-text" style="font-size:0.875rem;line-height:1.4285714285714286;margin-top:1.5rem;padding-bottom:1rem;padding-top:1rem;color:rgb(49,65,88);margin-bottom:16px">
+                    <p class="dark-mode-text" lang="en" style="font-size:0.875rem;line-height:1.4285714285714286;margin-top:1.5rem;padding-bottom:1rem;padding-top:1rem;color:rgb(49,65,88);margin-bottom:16px">
                       "If the button above doesn't work, you can also use this link: "
                       <a class="dark-mode-link" href="https://shop.example/account/orders" style="color:rgb(79,57,246);text-decoration-line:none" target="_blank">
                         "https://shop.example/account/orders"
                     <hr class="dark-mode-border" style="width:100%;border:none;border-top:1px solid #eaeaea;margin-bottom:1.5rem;margin-top:1.5rem;border-color:rgb(241,245,249)">
-                    <p class="dark-mode-text-secondary" style="font-size:0.875rem;line-height:1.4285714285714286;text-align:center;color:rgb(98,116,142);margin-top:16px;margin-bottom:16px">
+                    <p class="dark-mode-text-secondary" lang="en" style="font-size:0.875rem;line-height:1.4285714285714286;text-align:center;color:rgb(98,116,142);margin-top:16px;margin-bottom:16px">
                       "© 2026 bermooda. All rights reserved."

@@ -14,7 +14,15 @@ import { Pagination } from '#/ui/admin/pagination.jsx';
 import { ErrorAlert, SuccessAlert } from '#/ui/admin/public/alert.jsx';
 import { AutoSubmitSelect } from '#/ui/admin/public/auto-submit-select.jsx';
 import { FormSection } from '#/ui/admin/public/form-section.jsx';
-import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table.jsx';
+import {
+  scrollRegionProps,
+  Table,
+  TBody,
+  Td,
+  Th,
+  THead,
+  Tr,
+} from '#/ui/admin/public/table.jsx';
 import { SearchField } from '#/ui/admin/search-field.jsx';
 import { AdminSlotBlocks } from '#/ui/admin/slot-blocks.jsx';
 import { Stat } from '#/ui/admin/stat.jsx';
@@ -171,8 +179,6 @@ export function AdminOrdersPage(handle) {
                 return (
                   <Tr
                     key={row.id}
-                    role="link"
-                    tabIndex={0}
                     data-href={href}
                     className="group cursor-pointer"
                   >
@@ -464,7 +470,10 @@ export function AdminOrderPage(handle) {
             title={t('admin.orders.detail.lineItems')}
             description={t('admin.orders.detail.lineItemsDesc')}
           >
-            <div className="overflow-x-auto">
+            <div
+              {...scrollRegionProps(t('admin.orders.detail.lineItems'))}
+              className="overflow-x-auto"
+            >
               <table className="divide-border min-w-full divide-y">
                 <thead className="bg-surface-2/50">
                   <tr>
@@ -637,7 +646,10 @@ export function AdminOrderPage(handle) {
             description={t('admin.orders.detail.shipmentsDesc')}
           >
             {order.shipments.length > 0 && (
-              <div className="mb-4 overflow-x-auto">
+              <div
+                {...scrollRegionProps(t('admin.orders.detail.shipments'))}
+                className="mb-4 overflow-x-auto"
+              >
                 <table className="divide-border min-w-full divide-y text-sm">
                   <thead className="bg-surface-2/50">
                     <tr>
@@ -711,6 +723,7 @@ export function AdminOrderPage(handle) {
                         <input
                           type="number"
                           name={`ship-qty-${line.id}`}
+                          aria-label={line.title}
                           min={0}
                           max={remaining}
                           defaultValue={remaining}
@@ -726,10 +739,14 @@ export function AdminOrderPage(handle) {
               </p>
               <div className="grid max-w-2xl gap-3 sm:grid-cols-3">
                 <div>
-                  <label className="text-text-muted mb-1 block text-xs">
+                  <label
+                    className="text-text-muted mb-1 block text-xs"
+                    htmlFor="order-carrier"
+                  >
                     {t('admin.orders.detail.carrier')}
                   </label>
                   <input
+                    id="order-carrier"
                     type="text"
                     name="carrier"
                     placeholder={t('admin.orders.detail.carrierPlaceholder')}
@@ -737,10 +754,14 @@ export function AdminOrderPage(handle) {
                   />
                 </div>
                 <div>
-                  <label className="text-text-muted mb-1 block text-xs">
+                  <label
+                    className="text-text-muted mb-1 block text-xs"
+                    htmlFor="order-tracking-number"
+                  >
                     {t('admin.orders.detail.trackingNumber')}
                   </label>
                   <input
+                    id="order-tracking-number"
                     type="text"
                     name="trackingNumber"
                     placeholder={t(
@@ -750,10 +771,14 @@ export function AdminOrderPage(handle) {
                   />
                 </div>
                 <div>
-                  <label className="text-text-muted mb-1 block text-xs">
+                  <label
+                    className="text-text-muted mb-1 block text-xs"
+                    htmlFor="order-tracking-url"
+                  >
                     {t('admin.orders.detail.trackingUrl')}
                   </label>
                   <input
+                    id="order-tracking-url"
                     type="url"
                     name="trackingUrl"
                     placeholder={t(
@@ -869,7 +894,10 @@ export function AdminOrderPage(handle) {
             description={t('admin.orders.detail.refundsDesc')}
           >
             {order.refunds.length > 0 && (
-              <div className="mb-4 overflow-x-auto">
+              <div
+                {...scrollRegionProps(t('admin.orders.detail.refunds'))}
+                className="mb-4 overflow-x-auto"
+              >
                 <table className="divide-border min-w-full divide-y text-sm">
                   <thead className="bg-surface-2/50">
                     <tr>
@@ -904,10 +932,14 @@ export function AdminOrderPage(handle) {
               </p>
               <div className="grid max-w-2xl gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="text-text-muted mb-1 block text-xs">
+                  <label
+                    className="text-text-muted mb-1 block text-xs"
+                    htmlFor="order-amount-cents"
+                  >
                     {t('admin.orders.detail.amountCents')}
                   </label>
                   <input
+                    id="order-amount-cents"
                     type="number"
                     name="amountCents"
                     min={1}
@@ -918,10 +950,14 @@ export function AdminOrderPage(handle) {
                   />
                 </div>
                 <div>
-                  <label className="text-text-muted mb-1 block text-xs">
+                  <label
+                    className="text-text-muted mb-1 block text-xs"
+                    htmlFor="order-reason"
+                  >
                     {t('admin.orders.detail.reason')}
                   </label>
                   <input
+                    id="order-reason"
                     type="text"
                     name="reason"
                     placeholder={t('admin.orders.detail.reasonPlaceholder')}
@@ -949,6 +985,7 @@ export function AdminOrderPage(handle) {
               <input type="hidden" name="intent" value="update-notes" />
               <textarea
                 name="notes"
+                aria-label={t('admin.orders.detail.notes')}
                 defaultValue={order.notes ?? ''}
                 rows={4}
                 placeholder={t('admin.orders.detail.notesPlaceholder')}

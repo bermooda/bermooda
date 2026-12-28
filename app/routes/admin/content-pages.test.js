@@ -340,7 +340,7 @@ describe('the category pages', () => {
     const props = islandProps(page, 'CategoryTree');
     expect(props.tree.map((node) => node.id)).toEqual(['cat1', 'cat2', 'cat3']);
     expect(props.labels.confirmDeleteWithChildrenOne).toContain('{name}');
-    expect(props.labels.sortable.grip).toBe('Drag to reorder');
+    expect(props.labels.sortable.grip).toBe('Drag, or press Space, to reorder');
     // Server-rendered rows: indented children, links and delete forms.
     expect(page).toContain('padding-left: 40px');
     expect(page).toContain('href="/admin/categories/cat2"');
@@ -416,6 +416,7 @@ describe('the category pages', () => {
     expect(islandProps(page, 'LocaleTabs')).toEqual({
       locales: ['en', 'de'],
       active: 'en',
+      label: 'Content language',
     });
 
     const response = await post('/admin/categories/cat1', {
@@ -542,6 +543,7 @@ describe('the page pages', () => {
       locales: ['en', 'de'],
       active: 'en',
       exclusive: true,
+      label: 'Content language',
     });
   });
 

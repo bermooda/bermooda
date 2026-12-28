@@ -82,8 +82,12 @@ function decode(text) {
   });
 }
 
-/** @param {string} html */
-function parse(html) {
+/**
+ * Parses `html`; `root` holds the document element (see `htmlTree`).
+ *
+ * @param {string} html
+ */
+export function parse(html) {
   /** @type {{ name: string, publicId: string, systemId: string } | null} */
   let doctype = null;
   /** @type {Node & { type: 'element' }} */

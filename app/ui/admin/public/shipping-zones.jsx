@@ -140,6 +140,7 @@ export const ShippingZones = clientEntry(
                     <button
                       type="button"
                       className="text-text-muted hover:text-danger rounded p-1"
+                      aria-label={`${labels.removeZone} ${zone.name}`.trim()}
                       mix={on('click', () => {
                         zones = zones.filter((row) => row.key !== zone.key);
                         handle.update();
@@ -150,10 +151,14 @@ export const ShippingZones = clientEntry(
                   </div>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
-                      <label className="text-text-muted mb-1 block text-xs font-medium">
+                      <label
+                        htmlFor={`${zone.key}-zoneName`}
+                        className="text-text-muted mb-1 block text-xs font-medium"
+                      >
                         {labels.zoneName}
                       </label>
                       <input
+                        id={`${zone.key}-zoneName`}
                         type="text"
                         value={zone.name}
                         placeholder={labels.zoneNamePlaceholder}
@@ -168,10 +173,14 @@ export const ShippingZones = clientEntry(
                       />
                     </div>
                     <div>
-                      <label className="text-text-muted mb-1 block text-xs font-medium">
+                      <label
+                        htmlFor={`${zone.key}-countries`}
+                        className="text-text-muted mb-1 block text-xs font-medium"
+                      >
                         {labels.countries}
                       </label>
                       <input
+                        id={`${zone.key}-countries`}
                         type="text"
                         value={countriesText(zone.countries)}
                         placeholder={labels.countriesPlaceholder}
@@ -186,10 +195,14 @@ export const ShippingZones = clientEntry(
                       />
                     </div>
                     <div>
-                      <label className="text-text-muted mb-1 block text-xs font-medium">
+                      <label
+                        htmlFor={`${zone.key}-rate`}
+                        className="text-text-muted mb-1 block text-xs font-medium"
+                      >
                         {labels.rate}
                       </label>
                       <input
+                        id={`${zone.key}-rate`}
                         type="number"
                         value={zone.rateCents}
                         placeholder={labels.ratePlaceholder}
@@ -205,10 +218,14 @@ export const ShippingZones = clientEntry(
                       />
                     </div>
                     <div>
-                      <label className="text-text-muted mb-1 block text-xs font-medium">
+                      <label
+                        htmlFor={`${zone.key}-freeOver`}
+                        className="text-text-muted mb-1 block text-xs font-medium"
+                      >
                         {labels.freeOver}
                       </label>
                       <input
+                        id={`${zone.key}-freeOver`}
                         type="number"
                         value={zone.freeOverCents ?? ''}
                         placeholder={labels.freeOverPlaceholder}

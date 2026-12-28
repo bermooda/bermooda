@@ -30,6 +30,7 @@ export default function VerifyEmailTemplate(handle) {
 
     return (
       <EmailLayout
+        locale={locale}
         preview={t('authVerify.preview', { platformName })}
         heading={t('authVerify.heading', { platformName })}
         subheading={t('authVerify.subheading', { name })}

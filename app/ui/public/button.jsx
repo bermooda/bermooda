@@ -13,7 +13,7 @@ const VARIANTS = {
   ghost:
     'bg-transparent text-text hover:bg-surface-2 focus-visible:outline-accent',
   danger:
-    'border border-transparent bg-danger text-white hover:opacity-90 focus-visible:outline-danger',
+    'border border-transparent bg-danger text-white dark:text-accent-fg hover:opacity-90 focus-visible:outline-danger',
 };
 
 /**

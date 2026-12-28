@@ -135,8 +135,6 @@ export function AdminCustomersPage(handle) {
                 return (
                   <Tr
                     key={row.id}
-                    role="link"
-                    tabIndex={0}
                     data-href={href}
                     className="group cursor-pointer"
                   >
@@ -450,12 +448,8 @@ export function AdminCustomerPage(handle) {
                 <Field
                   className="sm:col-span-3"
                   label={t('admin.customers.detail.emailReadonly')}
-                  htmlFor="customer-email-readonly"
                 >
-                  <p
-                    id="customer-email-readonly"
-                    className="bg-surface-2 border-border text-text-muted rounded-md border px-3 py-1.5 text-sm"
-                  >
+                  <p className="bg-surface-2 border-border text-text-muted rounded-md border px-3 py-1.5 text-sm">
                     {customer.email}
                   </p>
                 </Field>
@@ -564,8 +558,12 @@ export function AdminCustomerPage(handle) {
                 className="mb-6 grid max-w-2xl gap-4 sm:grid-cols-[1fr_2fr_auto]"
               >
                 <input type="hidden" name="intent" value="issue-store-credit" />
-                <Field label={t('admin.customers.detail.amountCents')}>
+                <Field
+                  label={t('admin.customers.detail.amountCents')}
+                  htmlFor="credit-amount"
+                >
                   <Input
+                    id="credit-amount"
                     type="number"
                     name="amountCents"
                     min="1"
@@ -574,8 +572,12 @@ export function AdminCustomerPage(handle) {
                     required
                   />
                 </Field>
-                <Field label={t('admin.customers.detail.reason')}>
+                <Field
+                  label={t('admin.customers.detail.reason')}
+                  htmlFor="credit-reason"
+                >
                   <Input
+                    id="credit-reason"
                     type="text"
                     name="reason"
                     placeholder={t('admin.customers.detail.reasonPlaceholder')}
@@ -594,7 +596,7 @@ export function AdminCustomerPage(handle) {
                 {t('admin.customers.detail.noLedger')}
               </p>
             ) : (
-              <Table>
+              <Table scrollLabel={t('admin.customers.detail.storeCreditTitle')}>
                 <THead>
                   <tr>
                     <Th>{t('admin.customers.detail.col.date')}</Th>

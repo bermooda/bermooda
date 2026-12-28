@@ -9,6 +9,9 @@
 // live elements: typed values survive an error re-render. Without the
 // placeholder, Remix pairs siblings by position and the form is recreated.
 // Render the alert unconditionally and pass `null` for no message.
+//
+// After a form submission, `#/ui/public/navigation-feedback.js` focuses the
+// error or announces the success message.
 
 /**
  * An error message with an icon. Renders a hidden placeholder without a
@@ -21,7 +24,10 @@ export function ErrorAlert(handle) {
     const { message } = handle.props;
     if (!message) return <div hidden />;
     return (
-      <div className="bg-danger/10 border-danger/30 mb-4 rounded-md border p-4">
+      <div
+        role="alert"
+        className="bg-danger/10 border-danger/30 mb-4 rounded-md border p-4"
+      >
         <div className="flex">
           <div className="shrink-0">
             <svg
@@ -38,7 +44,7 @@ export function ErrorAlert(handle) {
             </svg>
           </div>
           <div className="ml-3">
-            <h3 className="text-danger text-sm/6 font-medium">{message}</h3>
+            <p className="text-danger text-sm/6 font-medium">{message}</p>
           </div>
         </div>
       </div>
@@ -57,7 +63,10 @@ export function SuccessAlert(handle) {
     const { message } = handle.props;
     if (!message) return <div hidden />;
     return (
-      <div className="bg-success/10 border-success/30 mb-4 rounded-md border p-4 shadow-xs">
+      <div
+        role="status"
+        className="bg-success/10 border-success/30 mb-4 rounded-md border p-4 shadow-xs"
+      >
         <div className="flex">
           <div className="shrink-0">
             <svg
@@ -74,7 +83,7 @@ export function SuccessAlert(handle) {
             </svg>
           </div>
           <div className="ml-3">
-            <h3 className="text-success text-sm/6 font-medium">{message}</h3>
+            <p className="text-success text-sm/6 font-medium">{message}</p>
           </div>
         </div>
       </div>

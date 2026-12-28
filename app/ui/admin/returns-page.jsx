@@ -139,8 +139,6 @@ export function AdminReturnsPage(handle) {
                 return (
                   <Tr
                     key={ret.id}
-                    role="link"
-                    tabIndex={0}
                     data-href={href}
                     className="group cursor-pointer"
                   >

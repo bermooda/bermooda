@@ -158,6 +158,7 @@ export const Verify2faForm = clientEntry(
       const code = otp.join('');
       if (code.length !== DIGITS) {
         fail(labels.incompleteCode);
+        inputs[otp.indexOf('')]?.focus();
         return;
       }
       loading = true;
@@ -178,6 +179,8 @@ export const Verify2faForm = clientEntry(
       }
       loading = false;
       otp = Array(DIGITS).fill('');
+      // The fields were disabled while verifying, which drops their focus.
+      handle.queueTask(() => inputs[0]?.focus());
       handle.update();
     }
 
@@ -208,8 +211,9 @@ export const Verify2faForm = clientEntry(
             className="space-y-6"
             mix={on('submit', (event) => verify(event))}
           >
-            <div>
+            <div role="group" aria-labelledby="otp-label">
               <label
+                id="otp-label"
                 htmlFor="otp-0"
                 className="text-text block text-sm/6 font-medium"
               >

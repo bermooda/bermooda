@@ -51,7 +51,7 @@ import {
 /**
  * @typedef {Record<
  *   | 'openCommandPalette' | 'closeSidebar' | 'userMenu' | 'lightMode'
- *   | 'darkMode' | 'viewStorefront' | 'security' | 'logout',
+ *   | 'darkMode' | 'viewStorefront' | 'security' | 'logout' | 'navigation',
  *   string
  * >} SidebarLabels
  */
@@ -257,7 +257,7 @@ export const SidebarContent = clientEntry(
               handle.update();
             })}
           >
-            <nav className="space-y-4 px-3 py-4">
+            <nav aria-label={labels.navigation} className="space-y-4 px-3 py-4">
               {groups.map((group) => {
                 const active = group.items.some((item) =>
                   isActive(pathname, item.href)
@@ -382,6 +382,7 @@ export const MobileSidebar = clientEntry(
           <dialog.SurfaceContext>
             {/* Drawer */}
             <div
+              aria-label={handle.props.labels.navigation}
               className="inset-y-0 left-0 w-72 p-2 transition duration-300 data-[state=closed]:-translate-x-full md:hidden starting:-translate-x-full"
               mix={[
                 dialog.surface(),

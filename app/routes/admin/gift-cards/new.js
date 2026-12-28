@@ -45,7 +45,7 @@ async function render(context, { actionData, status } = {}) {
       ),
       actionData,
     },
-    { status }
+    { heading: (t) => t('admin.giftCards.new.title'), status }
   );
 }
 

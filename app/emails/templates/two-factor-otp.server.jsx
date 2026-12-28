@@ -38,6 +38,7 @@ export default function TwoFactorOtpTemplate(handle) {
 
     return (
       <EmailLayout
+        locale={locale}
         preview={t('authTwoFactor.preview', { platformName, otp })}
         heading={t('authTwoFactor.heading')}
         subheading={t('authTwoFactor.subheading', { name })}

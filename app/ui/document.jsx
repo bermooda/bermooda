@@ -7,6 +7,7 @@ import { ImportMap } from 'remix/component/server';
 
 import { getAppContext } from '#/ui/app-context.jsx';
 import { cx } from '#/ui/public/cx.js';
+import { ANNOUNCER_ID } from '#/ui/public/navigation-feedback.js';
 
 const HTML_CLASS =
   'dark:bg-dark-950 dark:text-dark-300 text-zinc-950 antialiased md:bg-zinc-100';
@@ -105,7 +106,11 @@ export function Document(handle) {
           ))}
           <script type="module" src={scriptEntry.href} nonce={nonce} />
         </head>
-        <body className={bodyClass || undefined}>{children}</body>
+        <body className={bodyClass || undefined}>
+          {children}
+          {/* Filled by navigation-feedback.js after client navigations. */}
+          <div id={ANNOUNCER_ID} aria-live="polite" className="sr-only" />
+        </body>
       </html>
     );
   };

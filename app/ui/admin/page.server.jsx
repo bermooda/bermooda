@@ -14,6 +14,7 @@ import {
   loadMessages,
 } from '#/core/i18n/index.server.js';
 
+import { NAV_GROUPS } from '#/ui/admin/nav-config.js';
 import { AdminShell } from '#/ui/admin/shell.jsx';
 import { createAppContextValue } from '#/ui/app-context.jsx';
 import { AppContextKey, renderPage } from '#/ui/page.server.jsx';
@@ -115,6 +116,26 @@ export function adminMiddleware(context, next) {
 }
 
 /**
+ * The document title of a page whose handler sets none: `<heading> —
+ * <section>`, or `<section> — Admin` for the section's list. The section is
+ * the sidebar item the page belongs to.
+ *
+ * @param {import('remix/router').RequestContext} context
+ * @param {string | ((t: (key: string, params?: Record<string, string | number>) => string) => string)} [heading]
+ */
+export function adminPageTitle(context, heading) {
+  const { t } = context.get(AppContextKey);
+  const { pathname } = context.get(AdminShellKey);
+  const item = NAV_GROUPS.flatMap((group) => group.items).find(
+    ({ href }) => pathname === href || pathname.startsWith(`${href}/`)
+  );
+  const name = typeof heading === 'function' ? heading(t) : heading;
+  return [name, item && t(item.name), name && item ? null : 'Admin']
+    .filter(Boolean)
+    .join(' — ');
+}
+
+/**
  * Renders a signed-in admin page (`Page` with `props`) inside the admin
  * shell.
  *
@@ -123,21 +144,23 @@ export function adminMiddleware(context, next) {
  * @param {Record<string, unknown>} props
  * @param {{
  *   title?: string,
+ *   heading?: Parameters<typeof adminPageTitle>[1],
  *   description?: string,
  *   status?: number,
  *   headers?: HeadersInit,
- * }} [options] `title` and `description` are the React route's `meta`
+ * }} [options] `title`: the whole document title; without it the title is
+ *   built from `heading`, the page's `<h1>` (`adminPageTitle`)
  * @returns {Promise<Response>}
  */
 export function renderAdminPage(context, Page, props, options = {}) {
-  const { title, description, status, headers } = options;
+  const { title, heading, description, status, headers } = options;
   return renderPage(
     context,
     <AdminShell {...context.get(AdminShellKey)}>
       <Page {...props} />
     </AdminShell>,
     {
-      title,
+      title: title ?? adminPageTitle(context, heading),
       description,
       status,
       headers,

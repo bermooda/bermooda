@@ -70,7 +70,7 @@ export const EnabledDefaultTable = clientEntry(
                         type="checkbox"
                         checked={isEnabled}
                         className={CHECKBOX_CLASS}
-                        aria-label={labels.enabled}
+                        aria-label={`${labels.enabled}: ${option}`}
                         mix={on('change', () => {
                           enabled = isEnabled
                             ? enabled.filter((value) => value !== option)
@@ -85,7 +85,7 @@ export const EnabledDefaultTable = clientEntry(
                         checked={defaultValue === option}
                         disabled={!isEnabled}
                         className={cx(RADIO_CLASS, 'disabled:opacity-40')}
-                        aria-label={labels.default}
+                        aria-label={`${labels.default}: ${option}`}
                         mix={on('change', () => {
                           defaultValue = option;
                           handle.update();

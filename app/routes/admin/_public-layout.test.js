@@ -227,7 +227,11 @@ describe('/admin/reset-password', () => {
     });
     const html = await response.text();
     expect(response.status).toBe(400);
-    expect(html).toContain('<p class="text-danger text-sm">');
+    // The field announces its error.
+    expect(html).toMatch(/<p id="password-error" class="text-danger /);
+    expect(html).toMatch(
+      /<input[^>]*id="confirmPassword"[^>]*aria-describedby="password-error"/
+    );
     expect(api.resetPassword).not.toHaveBeenCalled();
   });
 

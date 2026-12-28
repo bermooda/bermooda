@@ -110,8 +110,6 @@ export function AdminChannelsPage(handle) {
                 return (
                   <Tr
                     key={channel.id}
-                    role="link"
-                    tabIndex={0}
                     data-href={href}
                     className="group cursor-pointer"
                   >

@@ -22,7 +22,7 @@ function render(context, { actionData, status } = {}) {
     context,
     AdminMarketingSequencePage,
     { actionData },
-    { status }
+    { heading: (t) => t('admin.marketing.sequencesNew.title'), status }
   );
 }
 

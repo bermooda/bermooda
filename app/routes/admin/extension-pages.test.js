@@ -154,7 +154,7 @@ function islandProps(page, name) {
 /** @param {string} page */
 function panels(page) {
   return Object.fromEntries(
-    [...page.matchAll(/<div data-tab-panel="([^"]+)"( hidden)?/g)].map(
+    [...page.matchAll(/<div[^>]*data-tab-panel="([^"]+)"( hidden)?/g)].map(
       ([, name, hidden]) => [name, Boolean(hidden)]
     )
   );
