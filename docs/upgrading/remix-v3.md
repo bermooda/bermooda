@@ -600,3 +600,25 @@ These matter to code that uses the admin UI kit (`#/ui/public/*`) or `@remix-run
 - `contentSecurityPolicy()` (`app/router.js`) replaces `adminFrameProtection()`. It runs Remix's `csp()` for every request with `reportOnlyPolicy(nonce)` and `reportingEndpoints: { csp: CSP_REPORT_PATH }`, enforces `frame-ancestors 'none'` under `UNFRAMEABLE_PATHS` (except on the HTML the Remix runtime fetches for a client navigation, `X-Remix-Frame: true`, so it finds the nonce in the report-only header), and makes HTML responses private with `withPrivateCaching` (`#/libs/content-security-policy.server.js`). `securityHeaders()` sends `X-Frame-Options: DENY` under `UNFRAMEABLE_PATHS` too.
 - The nonce is in the page's `AppContext` (`getRequestAppContext(context).nonce`, `getNonce(handle)` in `#/ui/app-context.jsx`); `Document` stamps it on its scripts and module preloads, `render()` on the import map. Code that renders HTML itself passes `getCspNonce(context)` from `remix/middleware/csp` to `renderToString` (`{ nonce }`), as `renderErrorPage` does.
 - `routes.cspReports` (`POST /csp-reports`, `app/routes/csp-reports.js`) reads both report formats (`parseCspReports`); its rate limit is `RATE_LIMITS['csp-reports']`.
+
+## Orders and balances under load
+
+### Shop owners
+
+- **Requests that run at the same time can no longer oversell stock or overspend a balance.** Stock, gift cards, store credit, loyalty points and discount usage limits are now checked and changed in one step. The shopper who comes second sees what ran out, instead of a general payment error.
+- **A checkout places one order.** Submitting it again (a double click, a second tab) continues with the order it placed. Submitting an empty cart no longer creates an empty order.
+- **Order and quote numbers end in four random characters**, `ORD-1766912345678-K7QX` instead of `ORD-1766912345678`, since two orders placed in the same millisecond could not both be saved. Existing numbers stay as they are. Check tools that expect only digits after the prefix.
+- Run `npm run db:migrate`: it adds the `Order.checkoutSessionId` column. Existing orders keep it empty.
+
+### API clients
+
+- `POST /api/v1/checkout/:id/update` answers `409` with `code: "CHECKOUT_SESSION_COMPLETED"` for a checkout that has placed its order. It used to reopen it.
+
+### Plugin authors
+
+- `placeOrder` returns the existing order for a completed checkout (it threw `CHECKOUT_SESSION_NOT_AT_REVIEW`), without running `before.order.place` or sending `order.created` again. New errors: `CART_EMPTY`, `CHECKOUT_CHANGED` (the cart kept changing while the order was placed) and `DISCOUNT_MAX_USES_REACHED`.
+
+### Custom code
+
+- Lock rows with `lockRows(tx, Table, ids)` (`#/libs/db/lock/index.server.js`) before a read-check-write step ([database.md](../database.md#querying)).
+- On SQLite, transactions and writes of one process take turns, where they used to fail with `SQLITE_BUSY`. Inside `db.transaction`, use only `tx`: a write through `db` there still fails.

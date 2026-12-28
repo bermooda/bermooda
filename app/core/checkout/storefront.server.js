@@ -216,6 +216,9 @@ export async function persistCheckoutSessionForPlaceOrder(
   );
 }
 
+/** Order statuses that wait for the shopper to pay. */
+const AWAITING_PAYMENT = new Set(['pending', 'pending_payment']);
+
 /**
  * Place order and resolve payment redirect / inline element payload.
  *
@@ -243,7 +246,14 @@ export async function resolveCheckoutPlaceOrderResult({
   const origin = new URL(request.url).origin;
   const providerId = order.paymentProvider ?? 'stripe';
 
-  if (providerId === 'manual' || order.totalCents <= 0) {
+  // A repeated submit gets the order the first one placed. Pay for it only
+  // while it still waits for that.
+  if (order.status === 'cancelled') throw new Error('ORDER_CANCELLED');
+  if (
+    providerId === 'manual' ||
+    order.totalCents <= 0 ||
+    !AWAITING_PAYMENT.has(order.status)
+  ) {
     return {
       type: 'redirect',
       url: `${origin}/thank-you/${order.orderNumber}`,

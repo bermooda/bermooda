@@ -2,6 +2,8 @@
 // Inventory service: atomic decrement/increment and availability.
 
 import db from '#/libs/db/index.server.js';
+import { lockRows } from '#/libs/db/lock/index.server.js';
+import { ProductVariant } from '#/libs/db/schema/index.server.js';
 import { queueEmit } from '#/core/events/job.server.js';
 import {
   decrementLocationLevels,
@@ -9,6 +11,20 @@ import {
   incrementLocationLevels,
 } from '#/core/inventory/locations/index.server.js';
 import { filterTrackedInventoryItems } from '#/core/inventory/tracking/index.server.js';
+
+/**
+ * Stock changes of a variant run one after the other: they lock its row.
+ *
+ * @param {import('#/libs/db/index.server.js').Transaction} tx
+ * @param {Array<{ variantId: string }>} items
+ */
+function lockVariants(tx, items) {
+  return lockRows(
+    tx,
+    ProductVariant,
+    items.map((item) => item.variantId)
+  );
+}
 
 // ---------------------------------------------------------------------------
 // decrementInventory
@@ -24,6 +40,7 @@ export async function decrementInventory(items, tx) {
   const run = async (client) => {
     const trackedItems = await filterTrackedInventoryItems(client, items);
     if (trackedItems.length === 0) return;
+    await lockVariants(client, trackedItems);
 
     const insufficient = [];
 
@@ -64,6 +81,7 @@ export async function decrementInventory(items, tx) {
 export async function incrementInventory(items, tx) {
   const run = async (client) => {
     const trackedItems = await filterTrackedInventoryItems(client, items);
+    await lockVariants(client, trackedItems);
     const restocked = [];
 
     for (const { variantId, quantity } of trackedItems) {

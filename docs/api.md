@@ -247,6 +247,8 @@ Get a checkout session.
 
 Update checkout session fields (address, shipping option, payment provider, tenders, etc.). Pass a full payload with `shippingAddressJson`, `shippingOptionJson`, and `paymentProvider` to validate a complete checkout before order placement.
 
+A checkout that has placed its order takes no more changes: `409` with `code: "CHECKOUT_SESSION_COMPLETED"`. Create a new session for the next order.
+
 ---
 
 ## Admin API (`/api/admin/v1`)
