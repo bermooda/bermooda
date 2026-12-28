@@ -221,6 +221,10 @@ providers: {
 };
 ```
 
+Send the shopper to `successUrl` exactly as given. It has a query string (the
+key that opens the order's confirmation page), so add parameters with
+`new URL(successUrl).searchParams`, not by appending `?…`.
+
 The built-in default transport is **Nodemailer (SMTP)** via `email.smtp` in
 `bermooda.config.js` (Nodemailer defaults when omitted). Custom / ESP transports
 implement `send({ from, to, subject, html, text? })`. First-party ESP plugins

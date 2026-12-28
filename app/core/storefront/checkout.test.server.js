@@ -55,6 +55,8 @@ const { getCheckoutSession } = await import('#/core/checkout/index.server.js');
 const { buildSessionUpdateData, resolveCheckoutPlaceOrderResult } =
   await import('#/core/checkout/storefront.server.js');
 const { getOrderByOrderNumber } = await import('#/core/orders/index.server.js');
+const { appendOrderAccessCookie } =
+  await import('#/core/orders/access.server.js');
 const { checkoutPageAction, loadThankYouPage } =
   await import('#/core/storefront/checkout.server.js');
 
@@ -110,15 +112,16 @@ describe('loadThankYouPage', () => {
   });
 
   it('returns order and clears checkout session cookie', async () => {
-    getOrderByOrderNumber.mockResolvedValue({
-      id: 'ord_1',
-      orderNumber: 'ORD-100',
-      lines: [],
-    });
+    const order = { id: 'ord_1', orderNumber: 'ORD-100', lines: [] };
+    getOrderByOrderNumber.mockResolvedValue(order);
+    const placed = new Headers();
+    appendOrderAccessCookie(placed, order);
 
     const headers = new Headers();
     const data = await loadThankYouPage({
-      request: new Request('http://localhost/thank-you/ORD-100'),
+      request: new Request('http://localhost/thank-you/ORD-100', {
+        headers: { cookie: placed.get('Set-Cookie').split(';')[0] },
+      }),
       params: { orderNumber: 'ORD-100' },
       headers,
     });
@@ -128,6 +131,25 @@ describe('loadThankYouPage', () => {
     expect(headers.get('Set-Cookie')).toContain('Max-Age=0');
     expect(data.order.orderNumber).toBe('ORD-100');
     expect(data.themeId).toBe('default');
+  });
+
+  it('answers a visitor who may not see the order as if it did not exist', async () => {
+    getOrderByOrderNumber.mockResolvedValue({
+      id: 'ord_1',
+      orderNumber: 'ORD-100',
+      customerId: 'cus_1',
+      lines: [],
+    });
+
+    const headers = new Headers();
+    const result = await loadThankYouPage({
+      request: new Request('http://localhost/thank-you/ORD-100'),
+      params: { orderNumber: 'ORD-100' },
+      headers,
+    });
+
+    expect(result.status).toBe(404);
+    expect(headers.get('Set-Cookie')).toBeNull();
   });
 
   it('returns a 404 Response when order is missing', async () => {

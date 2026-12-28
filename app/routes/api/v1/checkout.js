@@ -7,6 +7,7 @@ import {
   parseJsonBody,
 } from '#/libs/api/public/index.server.js';
 import { createCheckoutSessionFromCartToken } from '#/core/checkout/index.server.js';
+import { authorizeApiCustomer } from '#/core/storefront/api-customer.server.js';
 
 import { routes } from '#/routes.js';
 
@@ -21,7 +22,7 @@ async function create({ request }) {
 
   try {
     const session = await createCheckoutSessionFromCartToken(cartToken, {
-      customerId,
+      customerId: await authorizeApiCustomer(request, customerId),
       email,
     });
     return Response.json({ session }, { status: 201 });

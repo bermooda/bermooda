@@ -600,3 +600,23 @@ These matter to code that uses the admin UI kit (`#/ui/public/*`) or `@remix-run
 - `contentSecurityPolicy()` (`app/router.js`) replaces `adminFrameProtection()`. It runs Remix's `csp()` for every request with `reportOnlyPolicy(nonce)` and `reportingEndpoints: { csp: CSP_REPORT_PATH }`, enforces `frame-ancestors 'none'` under `UNFRAMEABLE_PATHS` (except on the HTML the Remix runtime fetches for a client navigation, `X-Remix-Frame: true`, so it finds the nonce in the report-only header), and makes HTML responses private with `withPrivateCaching` (`#/libs/content-security-policy.server.js`). `securityHeaders()` sends `X-Frame-Options: DENY` under `UNFRAMEABLE_PATHS` too.
 - The nonce is in the page's `AppContext` (`getRequestAppContext(context).nonce`, `getNonce(handle)` in `#/ui/app-context.jsx`); `Document` stamps it on its scripts and module preloads, `render()` on the import map. Code that renders HTML itself passes `getCspNonce(context)` from `remix/middleware/csp` to `renderToString` (`{ nonce }`), as `renderErrorPage` does.
 - `routes.cspReports` (`POST /csp-reports`, `app/routes/csp-reports.js`) reads both report formats (`parseCspReports`); its rate limit is `RATE_LIMITS['csp-reports']`.
+
+## Checkout and order privacy
+
+### Shop owners
+
+- **Order confirmation pages are private.** `/thank-you/<order number>` opens for the browser that placed the order (for 30 days), for the link the payment page returns to, and for the signed-in customer the order belongs to. Anyone else gets the 404 page. Confirmation pages of orders placed before the upgrade open only for their signed-in customer. Order emails are unaffected: they link to the account.
+- The keys in those links are signed with `BETTER_AUTH_SECRET`; changing it ends the ones already handed out.
+- **Shoppers cannot mark their own order tax exempt.** The checkout form and the public API ignore `taxExempt`. A VAT ID still works as before, and so does an exemption your own code sets on the checkout session.
+- **Store credit and loyalty points need a signed-in customer** at checkout, also when the checkout session names one.
+
+### API clients
+
+- **`customerId` in `POST /api/v1/cart` and `POST /api/v1/checkout` needs proof**: that customer's session cookie, or an API key with the `orders:write` (or `admin`) scope, sent from your server. Otherwise the answer is `403` `CUSTOMER_NOT_AUTHORIZED`. Guest carts and checkouts need no change.
+- `POST /api/v1/checkout/:id/update` reads only the `id` of `shippingOptionJson` and stores the shop's own quote; it needs a shipping address and answers `422` `SHIPPING_OPTION_UNAVAILABLE` for an option the shop does not offer. `storeCreditCents` and `loyaltyPointsCents` above `0` need the same proof as `customerId`. Address fields that are not JSON objects answer `422` `INVALID_FIELD`.
+
+### Theme and plugin authors
+
+- A `taxExempt` field in a theme's checkout form no longer does anything: ask for a VAT ID (`vatId`), or let a plugin decide on the server with `updateCheckoutSession(id, { taxExempt: true })`.
+- `actionData.paymentElement` has a new `thankYouPath`. Use it as the return URL of an inline payment form. `/thank-you/<orderNumber>` keeps working in the browser that placed the order.
+- Payment providers get a `successUrl` with a query string. Add parameters with `new URL(successUrl).searchParams`; appending `?…` breaks the key.
