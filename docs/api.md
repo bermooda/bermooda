@@ -641,9 +641,11 @@ Create a webhook subscription.
 
 Use `"*"` in the `events` array to receive all domain events.
 
+`url` must be an `http` or `https` URL of a public host ([Where deliveries may go](#where-deliveries-may-go)); otherwise the request fails with `URL_INVALID` or `URL_NOT_ALLOWED`. No response contains the `secret`: keep your copy, or set a new one with `PATCH`.
+
 #### `GET /api/admin/v1/webhook-subscriptions/:id`
 
-Get a subscription plus its recent delivery history.
+Get a subscription plus its recent delivery history. A `pending` delivery is attempted again at `nextRetryAt`. Deliveries are kept for 30 days.
 
 #### `PATCH /api/admin/v1/webhook-subscriptions/:id`
 
@@ -888,33 +890,62 @@ Every delivery is a `POST` with `Content-Type: application/json`:
 
 ### Signature verification
 
-Each request carries an `X-Bermooda-Signature: sha256=<hex>` header. Verify it by computing HMAC-SHA256 of the raw request body using your subscription secret:
+Each request carries two signatures, made with your subscription secret:
+
+| Header                                  | HMAC-SHA256 of                                                                          |
+| --------------------------------------- | --------------------------------------------------------------------------------------- |
+| `X-Bermooda-Signature: sha256=<hex>`    | The raw request body                                                                    |
+| `X-Bermooda-Signature-V2: sha256=<hex>` | `X-Bermooda-Timestamp` (Unix seconds of this attempt), a `.`, then the raw request body |
+
+Verify the second one and refuse old timestamps, so that a captured request cannot be sent to you again later:
 
 ```js
-import { createHmac } from 'crypto';
+import { createHmac, timingSafeEqual } from 'crypto';
 
-function isValid(secret, rawBody, signatureHeader) {
-  const expected =
-    'sha256=' + createHmac('sha256', secret).update(rawBody).digest('hex');
-  return signatureHeader === expected;
+function isValid(secret, rawBody, headers) {
+  const timestamp = headers['x-bermooda-timestamp'];
+  const expected = Buffer.from(
+    'sha256=' +
+      createHmac('sha256', secret)
+        .update(`${timestamp}.${rawBody}`)
+        .digest('hex')
+  );
+  const actual = Buffer.from(headers['x-bermooda-signature-v2'] ?? '');
+  const isRecent = Math.abs(Date.now() / 1000 - Number(timestamp)) < 300;
+  return (
+    isRecent &&
+    actual.length === expected.length &&
+    timingSafeEqual(actual, expected)
+  );
 }
 ```
 
-Additional headers: `X-Bermooda-Event`, `X-Bermooda-Delivery` (delivery id for idempotency).
+Additional headers: `X-Bermooda-Event`, `X-Bermooda-Delivery` (delivery id for idempotency: a delivery can arrive more than once).
 
 ### Retry policy
 
-Failed deliveries are retried with exponential back-off:
+A delivery succeeds when the endpoint answers with a `2xx` status within 30 seconds. Redirects are not followed and count as a failure. Failed deliveries are retried with exponential back-off, also across restarts of the shop:
 
-| Attempt           | Delay      |
-| ----------------- | ---------- |
-| 1st retry         | 30 seconds |
-| 2nd retry         | 2 minutes  |
-| 3rd retry         | 10 minutes |
-| 4th retry         | 30 minutes |
-| 5th retry (final) | 2 hours    |
+| Attempt           | At least this long after the last |
+| ----------------- | --------------------------------- |
+| 1st retry         | 30 seconds                        |
+| 2nd retry         | 2 minutes                         |
+| 3rd retry         | 10 minutes                        |
+| 4th retry         | 30 minutes                        |
+| 5th retry (final) | 2 hours                           |
 
-After 5 failed attempts the delivery is marked `failed` and no further retries are made.
+After the 5th retry (6 attempts) the delivery is marked `failed` and no further retries are made. Pausing a subscription also marks its waiting deliveries `failed` when they come up.
+
+### Where deliveries may go
+
+Deliveries only go to public addresses. `localhost`, private, link-local and other reserved ranges are refused when you save the URL, and again on every attempt for the address the host name resolves to. To deliver to a host on your own network, or to your machine during development, list it in the shop's environment:
+
+```bash
+# Comma-separated host names or IP addresses, without port
+WEBHOOK_ALLOWED_PRIVATE_HOSTS=localhost,erp.internal
+```
+
+Deliveries connect directly. Behind an egress proxy (`NODE_USE_ENV_PROXY`), list the receiving hosts too: listed hosts use Node's own connection settings.
 
 ### Supported events
 

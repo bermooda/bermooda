@@ -1,6 +1,7 @@
 // app/core/webhooks/index.server.js
 // Outbound webhook subscription management and event fan-out.
-// Delivery is handled by the LiteQuu job in webhooks/job.server.js.
+// Deliveries are sent by webhooks/delivery.server.js, scheduled by
+// webhooks/job.server.js.
 
 import { eq } from 'drizzle-orm';
 
@@ -14,6 +15,7 @@ import {
   WebhookDelivery,
   WebhookSubscription,
 } from '#/libs/db/schema/index.server.js';
+import { parseOutboundUrl } from '#/libs/outbound/index.server.js';
 import {
   DOMAIN_EVENT_WILDCARD,
   DOMAIN_EVENTS,
@@ -85,6 +87,7 @@ export function parseCreateSubscriptionInput(input = {}) {
   if (!url) {
     throw Object.assign(new Error('url is required'), { code: 'URL_REQUIRED' });
   }
+  parseOutboundUrl(url);
 
   if (!secret) {
     throw Object.assign(new Error('secret is required'), {
@@ -122,6 +125,7 @@ export function parseUpdateSubscriptionInput(input = {}) {
         code: 'URL_REQUIRED',
       });
     }
+    parseOutboundUrl(url);
     parsed.url = url;
   }
 
@@ -353,6 +357,8 @@ export async function dispatchWebhookEvent(event, payload) {
           event,
           payload: payloadJson,
           status: 'pending',
+          // Due now: the retry timer sends it if the queued job is lost.
+          nextRetryAt: new Date(),
         })
         .returning();
 
@@ -385,7 +391,12 @@ export function registerWebhookSubscribers({ on: busOn }) {
 // Serialization
 // ---------------------------------------------------------------------------
 
-function serializeSubscription(sub) {
+/**
+ * A subscription for the admin and the API, without its signing secret.
+ *
+ * @param {typeof WebhookSubscription.$inferSelect} subscription
+ */
+function serializeSubscription({ secret: _secret, ...sub }) {
   return {
     ...sub,
     events: parseSubscriptionEvents(sub.events),
@@ -400,5 +411,6 @@ function serializeDelivery(d) {
     createdAt: d.createdAt?.toISOString?.() ?? d.createdAt,
     updatedAt: d.updatedAt?.toISOString?.() ?? d.updatedAt,
     lastAttemptAt: d.lastAttemptAt?.toISOString?.() ?? d.lastAttemptAt,
+    nextRetryAt: d.nextRetryAt?.toISOString?.() ?? d.nextRetryAt,
   };
 }

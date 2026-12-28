@@ -600,3 +600,24 @@ These matter to code that uses the admin UI kit (`#/ui/public/*`) or `@remix-run
 - `contentSecurityPolicy()` (`app/router.js`) replaces `adminFrameProtection()`. It runs Remix's `csp()` for every request with `reportOnlyPolicy(nonce)` and `reportingEndpoints: { csp: CSP_REPORT_PATH }`, enforces `frame-ancestors 'none'` under `UNFRAMEABLE_PATHS` (except on the HTML the Remix runtime fetches for a client navigation, `X-Remix-Frame: true`, so it finds the nonce in the report-only header), and makes HTML responses private with `withPrivateCaching` (`#/libs/content-security-policy.server.js`). `securityHeaders()` sends `X-Frame-Options: DENY` under `UNFRAMEABLE_PATHS` too.
 - The nonce is in the page's `AppContext` (`getRequestAppContext(context).nonce`, `getNonce(handle)` in `#/ui/app-context.jsx`); `Document` stamps it on its scripts and module preloads, `render()` on the import map. Code that renders HTML itself passes `getCspNonce(context)` from `remix/middleware/csp` to `renderToString` (`{ nonce }`), as `renderErrorPage` does.
 - `routes.cspReports` (`POST /csp-reports`, `app/routes/csp-reports.js`) reads both report formats (`parseCspReports`); its rate limit is `RATE_LIMITS['csp-reports']`.
+
+## Outbound webhook deliveries
+
+Run `npm run db:migrate`: `WebhookDelivery` gets a `nextRetryAt` column and two indexes.
+
+### Shop owners
+
+- **Webhooks only go to public addresses.** A webhook endpoint on `localhost`, a private network or another reserved range is refused when you save it, and an existing one stops receiving deliveries (its delivery history names the reason). To keep it, list its host in the environment: `WEBHOOK_ALLOWED_PRIVATE_HOSTS=erp.internal,10.0.0.5`. If the shop reaches the internet through an egress proxy (`NODE_USE_ENV_PROXY`), list the receiving hosts as well.
+- **Redirects are not followed.** An endpoint that answers `3xx` counts as failed: enter the final URL.
+- **Retries survive restarts.** They were kept in memory and lost when the shop stopped. There are now five retries, as documented (it was four). Deliveries stuck in `pending` from before the upgrade are not sent any more.
+- Pausing a webhook also stops the retries that were waiting.
+- Deliveries older than 30 days are deleted, the first time when the shop starts after the upgrade.
+
+### API clients and receivers
+
+- `/api/admin/v1/webhook-subscriptions` responses no longer contain the `secret`. Deliveries have a new `nextRetryAt`.
+- Requests carry two more headers, `X-Bermooda-Timestamp` and `X-Bermooda-Signature-V2`, which let a receiver refuse replayed requests ([docs/api.md](../api.md#signature-verification)). `X-Bermooda-Signature` is unchanged.
+
+### Custom code
+
+- `postToPublicUrl` and `parseOutboundUrl` (`#/libs/outbound/index.server.js`) apply the same address check to other requests whose URL a merchant enters.

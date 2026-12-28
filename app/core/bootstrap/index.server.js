@@ -51,6 +51,7 @@ import {
 import { taxJarProvider } from '#/core/tax/taxjar.server.js';
 import { discoverThemes } from '#/core/themes/index.server.js';
 import { registerWebhookSubscribers } from '#/core/webhooks/index.server.js';
+import { startWebhookRetries } from '#/core/webhooks/job.server.js';
 
 let _bootstrapped = false;
 
@@ -173,6 +174,7 @@ export async function initializeAsync() {
     await seedDefaultChannel();
     await seedDefaultAbandonedCartSequences();
     startAbandonedCartSequenceScheduler();
+    startWebhookRetries();
     logger.info('Async bootstrap complete: RBAC seeded, plugins enabled');
   } catch (err) {
     logger.error({ err }, 'Async bootstrap failed');

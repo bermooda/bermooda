@@ -68,6 +68,9 @@ await mockModule('#/core/payments/klarna.server.js', {
 await mockModule('#/core/webhooks/index.server.js', {
   registerWebhookSubscribers: fn(),
 });
+await mockModule('#/core/webhooks/job.server.js', {
+  startWebhookRetries: fn(),
+});
 await mockModule('#/core/audit/index.server.js', {
   registerAuditSubscribers: fn(),
 });

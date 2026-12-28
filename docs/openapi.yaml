@@ -490,7 +490,7 @@ paths:
       security: [{ bearerAuth: [] }]
       responses:
         '200':
-          description: Subscriptions
+          description: Subscriptions (without their signing secrets)
     post:
       summary: Create webhook subscription
       tags: [Admin]
@@ -498,6 +498,8 @@ paths:
       responses:
         '201':
           description: Created
+        '422':
+          description: Invalid input, for example a URL that is not http(s) (`URL_INVALID`) or not public (`URL_NOT_ALLOWED`)
 
   /api/admin/v1/webhook-subscriptions/{id}:
     get:
@@ -518,6 +520,8 @@ paths:
       responses:
         '200':
           description: Updated
+        '422':
+          description: Invalid input (as for creating a subscription)
     delete:
       summary: Delete webhook subscription
       tags: [Admin]
