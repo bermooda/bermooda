@@ -2,8 +2,8 @@
 
 import { createController } from 'remix/router';
 
-import logger from '#/utils/logger.server.js';
 import { jsonPaymentWebhookError } from '#/libs/api/webhooks/index.server.js';
+import { handleError } from '#/libs/error/index.server.js';
 import { rateLimitMiddleware } from '#/libs/rate-limit.server.js';
 import { processPaymentProviderWebhook } from '#/core/payments/inbound/index.server.js';
 
@@ -27,19 +27,22 @@ async function action({ request, params }) {
       return Response.json({ error: 'Unknown provider' }, { status: 404 });
     }
 
-    if (error?.code === 'VERIFICATION_FAILED' || error?.status === 400) {
+    if (
+      error?.code === 'VERIFICATION_FAILED' ||
+      error?.code === 'EVENT_IN_PROGRESS' ||
+      error?.status === 400
+    ) {
       return jsonPaymentWebhookError(error);
     }
 
-    logger.error(
-      { err: error, provider: params.provider },
-      'Webhook processing error'
-    );
-    return jsonPaymentWebhookError(
-      Object.assign(error instanceof Error ? error : new Error(String(error)), {
-        status: 400,
-      })
-    );
+    // Any status but 2xx makes the provider deliver the event again.
+    const { data, init } = handleError(error, {
+      source: 'webhooks.payment',
+      metadata: { provider: params.provider },
+      userMessage: 'Webhook processing failed',
+      status: 500,
+    });
+    return Response.json({ error: data.error }, init);
   }
 }
 

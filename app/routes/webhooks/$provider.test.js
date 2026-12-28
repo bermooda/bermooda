@@ -73,6 +73,32 @@ describe('POST /webhooks/:provider', () => {
     });
   });
 
+  it('returns 500 without the error details when processing fails', async () => {
+    mockProcessPaymentProviderWebhook.mockRejectedValue(
+      new Error('Failed query: insert into "Order"')
+    );
+
+    const res = await deliver();
+
+    expect(res.status).toBe(500);
+    await expect(res.json()).resolves.toEqual({
+      error: 'Webhook processing failed',
+    });
+  });
+
+  it('returns 409 while the event is being processed', async () => {
+    mockProcessPaymentProviderWebhook.mockRejectedValue(
+      Object.assign(new Error('Webhook event is being processed'), {
+        code: 'EVENT_IN_PROGRESS',
+        status: 409,
+      })
+    );
+
+    const res = await deliver();
+
+    expect(res.status).toBe(409);
+  });
+
   it('applies the webhooks rate limit', async () => {
     mockProcessPaymentProviderWebhook.mockResolvedValue({ received: true });
     for (let i = 0; i < RATE_LIMITS.webhooks.limit; i++) await deliver();

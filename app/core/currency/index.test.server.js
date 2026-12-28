@@ -24,6 +24,7 @@ const {
   centsToMajorUnitString,
   centsToMinorUnits,
   currencyFractionDigits,
+  minorUnitsToCents,
   currencyInputStep,
   formatPrice,
   isCentsAtCurrencyPrecision,
@@ -192,6 +193,14 @@ describe('currencyFractionDigits', () => {
     expect(currencyFractionDigits('USD')).toBe(2);
     expect(currencyFractionDigits('JPY')).toBe(0);
     expect(currencyFractionDigits('KWD')).toBe(3);
+  });
+});
+
+describe('minorUnitsToCents', () => {
+  it('converts provider amounts to stored cents', () => {
+    expect(minorUnitsToCents(1999, 'USD')).toBe(1999);
+    expect(minorUnitsToCents(1000, 'JPY')).toBe(100000);
+    expect(minorUnitsToCents(12340, 'KWD')).toBe(1234);
   });
 });
 

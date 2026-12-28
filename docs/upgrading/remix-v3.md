@@ -600,3 +600,24 @@ These matter to code that uses the admin UI kit (`#/ui/public/*`) or `@remix-run
 - `contentSecurityPolicy()` (`app/router.js`) replaces `adminFrameProtection()`. It runs Remix's `csp()` for every request with `reportOnlyPolicy(nonce)` and `reportingEndpoints: { csp: CSP_REPORT_PATH }`, enforces `frame-ancestors 'none'` under `UNFRAMEABLE_PATHS` (except on the HTML the Remix runtime fetches for a client navigation, `X-Remix-Frame: true`, so it finds the nonce in the report-only header), and makes HTML responses private with `withPrivateCaching` (`#/libs/content-security-policy.server.js`). `securityHeaders()` sends `X-Frame-Options: DENY` under `UNFRAMEABLE_PATHS` too.
 - The nonce is in the page's `AppContext` (`getRequestAppContext(context).nonce`, `getNonce(handle)` in `#/ui/app-context.jsx`); `Document` stamps it on its scripts and module preloads, `render()` on the import map. Code that renders HTML itself passes `getCspNonce(context)` from `remix/middleware/csp` to `renderToString` (`{ nonce }`), as `renderErrorPage` does.
 - `routes.cspReports` (`POST /csp-reports`, `app/routes/csp-reports.js`) reads both report formats (`parseCspReports`); its rate limit is `RATE_LIMITS['csp-reports']`.
+
+## Payment webhooks
+
+### Shop owners
+
+- **PayPal needs `PAYPAL_WEBHOOK_ID`.** The shop now checks with PayPal that a webhook really comes from it, and rejects webhooks it cannot check. In the PayPal developer dashboard, create a webhook for `<baseUrl>/webhooks/paypal` with the events `CHECKOUT.ORDER.APPROVED`, `PAYMENT.CAPTURE.COMPLETED`, `PAYMENT.CAPTURE.DECLINED` and `PAYMENT.CAPTURE.DENIED`, and set its id. Without `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` and `PAYPAL_WEBHOOK_ID`, production no longer offers PayPal at checkout.
+- **PayPal payments are now captured.** Before, an order was confirmed when the shopper approved the payment, but the money was never collected. Compare the PayPal orders you confirmed so far with your PayPal account. `PAYPAL_API_BASE` still defaults to the sandbox: set `https://api-m.paypal.com` for a live shop.
+- **Klarna is not offered in production.** The built-in provider is a stub that takes no payment.
+- **Stripe: add two webhook events** if you accept delayed payment methods (bank debits, vouchers): `checkout.session.async_payment_succeeded` and `checkout.session.async_payment_failed`. An order paid with one is confirmed when the money arrives, not when the checkout is completed. Stripe webhooks are rejected while `STRIPE_WEBHOOK_SECRET` is empty.
+- **An order is confirmed only when the paid amount and currency match its total.** A payment that does not match, or that arrives for a cancelled order, is logged and alerted, and its id is stored on the order so you can refund it. A late "payment failed" event no longer cancels a paid order.
+- **Refunds reach Stripe and PayPal** for hosted checkouts too: the payment id is stored on the order when the payment arrives. Orders paid before this release don't have it; refund those in the provider's dashboard.
+
+### Plugin authors
+
+- Payment providers can return `currency` and `paymentIntentId` next to `amount` from `handleWebhookEvent` ([docs/plugins.md](../plugins.md)). Without `currency` the amount is not compared, as before.
+- `payment.succeeded` from Stripe has `amount` in stored cents for every currency (JPY and other zero-decimal currencies carried Stripe's minor units) and now has `currency` and `paymentIntentId`.
+
+### Custom code
+
+- `POST /webhooks/:provider` answers `500` when processing fails (it was `400` with the error's message) and `409` while another delivery of the same event is running. A failed event is processed again when the provider retries; before, the retry was skipped as a duplicate.
+- `WebhookEvent.processedAt` is set after the event was handled, not when it arrived.
