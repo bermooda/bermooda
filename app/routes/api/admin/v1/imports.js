@@ -16,7 +16,7 @@ import {
 import { routes } from '#/routes.js';
 
 const mapImportError = createDomainErrorMapper({
-  badRequest: ['FIELDS_REQUIRED', 'INVALID_IMPORT_TYPE'],
+  badRequest: ['FIELDS_REQUIRED', 'INVALID_CSV', 'INVALID_IMPORT_TYPE'],
 });
 
 async function create({ request }) {

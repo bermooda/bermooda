@@ -236,6 +236,22 @@ describe('imports', () => {
     expect(updateCustomer.mock.calls[1].arguments[0]).toBe(byId.id);
   });
 
+  it('importCustomersCsv leaves an erased customer erased', async () => {
+    const erased = await insertCustomer({ erasedAt: new Date() });
+    const csv = [
+      'id,email,name,phone,preferred_locale,created_at',
+      `${erased.id},before@example.com,Jane Doe,+15551234,en,`,
+    ].join('\n');
+
+    const result = await importCustomersCsv(csv);
+
+    expectEqual(result.errors, [
+      match.objectContaining({ error: 'Customer was erased' }),
+    ]);
+    expect(updateCustomer).not.toHaveBeenCalled();
+    expect(createCustomer).not.toHaveBeenCalled();
+  });
+
   it('runImport dispatches by type', async () => {
     const csv = [
       'variant_id,product_id,title,sku,inventory_count,inventory_tracked,prices',

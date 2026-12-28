@@ -512,11 +512,11 @@ Update stored consent preferences.
 
 #### `GET /api/admin/v1/customers/:id/data-export`
 
-Export all personal data for a customer as a portable JSON bundle.
+Export the personal data the shop stores about a customer as a portable JSON bundle ([what is in it](customer-data.md#export)). Guest orders, checkouts and stock alerts with the same email are included only when the customer has verified it: `includesGuestRecords` tells. Cart and session tokens and full gift card codes are left out.
 
 #### `POST /api/admin/v1/customers/:id/erase`
 
-Anonymize a customer's personal data while preserving order history. Returns `{ customerId, anonymizedEmail }`. Responds with `409` when the customer was already erased.
+Delete or anonymize a customer's personal data, guest orders with the same email included, while preserving order history ([what happens to which data](customer-data.md#what-erasing-does)). Cannot be undone. Returns `{ customerId, anonymizedEmail }`. Responds with `409` when the customer was already erased.
 
 ---
 

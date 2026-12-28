@@ -957,7 +957,7 @@
   "admin.customers.detail.saveConsent": "Enregistrer le consentement",
   "admin.customers.detail.exportData": "Exporter les données client (JSON)",
   "admin.customers.detail.eraseData": "Effacer les données personnelles",
-  "admin.customers.detail.confirmErase": "Effacer définitivement les données personnelles de ce client ? Les commandes seront anonymisées mais conservées.",
+  "admin.customers.detail.confirmErase": "Effacer définitivement les données personnelles de ce client ? Les avis et listes de souhaits seront supprimés ; les commandes seront anonymisées mais conservées.",
   "admin.customers.detail.orderHistoryTitle": "Historique des commandes",
   "admin.customers.detail.orderHistoryDescription": "Commandes récentes passées par ce client.",
   "admin.customers.detail.noOrders": "Aucune commande pour le moment.",
