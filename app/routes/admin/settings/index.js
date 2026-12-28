@@ -29,6 +29,7 @@ import {
   set,
 } from '#/core/settings/index.server.js';
 import {
+  deleteStoredObjects,
   parseUploadFileInput,
   uploadMedia,
 } from '#/core/storage/index.server.js';
@@ -54,7 +55,7 @@ const SECTION_BY_INTENT = {
 /**
  * @param {import('remix/router').RequestContext} context
  * @param {{
- *   actionData?: { ok: boolean, intent?: string, error?: string },
+ *   actionData?: { ok: boolean, intent?: string, error?: string, code?: string },
  *   status?: number,
  * }} [submission]
  */
@@ -104,8 +105,14 @@ async function runIntent(context, intent, formData) {
       return true;
     case 'upload-seo-image': {
       const file = parseUploadFileInput(formData.get('file'));
-      const { url } = await uploadMedia(file);
-      await set('seo.ogImageUrl', url);
+      // Pages link the full-size image only.
+      const image = await uploadMedia(file, { variants: false });
+      try {
+        await set('seo.ogImageUrl', image.url);
+      } catch (err) {
+        await deleteStoredObjects(image);
+        throw err;
+      }
       return true;
     }
     case 'remove-seo-image':
@@ -170,14 +177,14 @@ async function action(context) {
     const error =
       err?.code === 'FORBIDDEN'
         ? 'Forbidden'
-        : err?.code
+        : err?.code && err.code !== 'STORAGE_FAILED'
           ? err.message
           : handleError(err, {
               message: 'Admin settings save failed',
               source: 'admin/settings',
             }).data.error;
     return render(context, {
-      actionData: { ok: false, intent, error },
+      actionData: { ok: false, intent, error, code: err?.code },
       status: 400,
     });
   }

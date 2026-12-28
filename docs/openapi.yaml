@@ -438,7 +438,10 @@ paths:
 
   /api/admin/v1/media:
     post:
-      summary: Upload media
+      summary: Upload an image (JPEG, PNG, WebP, GIF or AVIF)
+      description: >-
+        The file's content decides its type, not its name or Content-Type.
+        Private metadata (EXIF, GPS position) is removed.
       tags: [Admin]
       security: [{ bearerAuth: [] }]
       requestBody:
@@ -453,6 +456,16 @@ paths:
       responses:
         '201':
           description: Media created
+        '400':
+          description: No file (INVALID_BODY, INVALID_FILE, FILE_REQUIRED), or storage is not configured (STORAGE_NOT_CONFIGURED)
+        '413':
+          description: Request body over 20 MiB
+        '415':
+          description: Not a supported image (UNSUPPORTED_FILE_TYPE)
+        '422':
+          description: Damaged image (INVALID_IMAGE) or more than 64 megapixels (IMAGE_TOO_LARGE)
+        '502':
+          description: The storage did not take the file, nothing was saved (STORAGE_FAILED)
 
   /api/admin/v1/media/{id}:
     get:

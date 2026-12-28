@@ -600,3 +600,21 @@ These matter to code that uses the admin UI kit (`#/ui/public/*`) or `@remix-run
 - `contentSecurityPolicy()` (`app/router.js`) replaces `adminFrameProtection()`. It runs Remix's `csp()` for every request with `reportOnlyPolicy(nonce)` and `reportingEndpoints: { csp: CSP_REPORT_PATH }`, enforces `frame-ancestors 'none'` under `UNFRAMEABLE_PATHS` (except on the HTML the Remix runtime fetches for a client navigation, `X-Remix-Frame: true`, so it finds the nonce in the report-only header), and makes HTML responses private with `withPrivateCaching` (`#/libs/content-security-policy.server.js`). `securityHeaders()` sends `X-Frame-Options: DENY` under `UNFRAMEABLE_PATHS` too.
 - The nonce is in the page's `AppContext` (`getRequestAppContext(context).nonce`, `getNonce(handle)` in `#/ui/app-context.jsx`); `Document` stamps it on its scripts and module preloads, `render()` on the import map. Code that renders HTML itself passes `getCspNonce(context)` from `remix/middleware/csp` to `renderToString` (`{ nonce }`), as `renderErrorPage` does.
 - `routes.cspReports` (`POST /csp-reports`, `app/routes/csp-reports.js`) reads both report formats (`parseCspReports`); its rate limit is `RATE_LIMITS['csp-reports']`.
+
+## Media uploads are checked and storage requests signed
+
+### Shop owners
+
+- **Check your `STORAGE_*` settings before you upgrade.** Requests to the storage are now signed (AWS Signature V4); before, the keys were read but never sent, so uploads only worked with a bucket anyone could write to. `STORAGE_ACCESS_KEY` and `STORAGE_SECRET_KEY` must be real keys that may put and delete objects, and `STORAGE_REGION` the bucket's region (on AWS; Cloudflare R2 takes `auto`). Placeholder keys that an open bucket let pass are refused now. Then **turn off anonymous writes** on the bucket; it only has to be readable. An endpoint that redirects (`http://` to `https://`) is no longer followed: set the final URL.
+- **Uploads take JPEG, PNG, WebP, GIF and AVIF images only**, by the file's content. SVG, HEIC, PDF, video and other files are refused, as are damaged images and those over 64 megapixels. Export SVG logos as PNG or WebP. Media you already have, of any type, stays as it is and keeps working.
+- **Photos lose their private metadata.** The GPS position, camera and author data of an uploaded photo used to stay in the public original. New uploads are stored without them, upright and in sRGB. Photos uploaded before still have theirs: upload them again if that matters.
+- The SEO settings now say why a social sharing image could not be uploaded.
+
+### API clients
+
+- `POST /api/admin/v1/media` answers `415 UNSUPPORTED_FILE_TYPE`, `422 INVALID_IMAGE` or `422 IMAGE_TOO_LARGE` for a file it does not take, `400 STORAGE_NOT_CONFIGURED` without storage settings and `502 STORAGE_FAILED` when the storage fails (both were `422` without a code). `media.mimeType` is the detected type, not the one sent.
+
+### Plugin authors and custom code
+
+- `uploadMedia` and `uploadAndCreateMedia` (`#/core/storage/index.server.js`) take images only and throw errors with the codes above. If storing a responsive variant fails, the whole upload fails and leaves nothing behind. Store other files with `putObject`, after checking them; it now stores HTML, SVG and XML with `Content-Disposition: attachment` and encodes special characters of the key in the request URL.
+- `deleteMedia` throws `MEDIA_IN_USE` while a product or the social sharing image uses the media; it used to delete it and its product links.

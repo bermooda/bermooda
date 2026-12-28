@@ -470,6 +470,19 @@ describe('detachMedia', () => {
 
     expect(deleteMedia).toHaveBeenCalledWith(media.id);
   });
+
+  it('keeps media something else still shows', async () => {
+    const product = await insertProduct();
+    const media = await insertMedia();
+    await attachMedia(product.id, media.id);
+    deleteMedia.mockRejectedValueOnce(
+      Object.assign(new Error('in use'), { code: 'MEDIA_IN_USE' })
+    );
+
+    await detachMedia(product.id, media.id);
+
+    expect(await mediaPositions(product.id)).toEqual([]);
+  });
 });
 
 describe('uploadProductMedia', () => {
@@ -489,6 +502,22 @@ describe('uploadProductMedia', () => {
       [existing.id, 2],
       [uploaded.id, 3],
     ]);
+  });
+
+  it('uploads nothing for a product that does not exist', async () => {
+    await expect(uploadProductMedia('missing', {})).rejects.toMatchObject({
+      code: 'DB_RECORD_NOT_FOUND',
+    });
+    expect(uploadAndCreateMedia).not.toHaveBeenCalled();
+  });
+
+  it('removes the media again when it cannot be attached', async () => {
+    const product = await insertProduct();
+    uploadAndCreateMedia.mockResolvedValue({ id: 'no-such-media' });
+    deleteMedia.mockResolvedValue(undefined);
+
+    await expect(uploadProductMedia(product.id, {})).rejects.toThrow();
+    expect(deleteMedia).toHaveBeenCalledWith('no-such-media');
   });
 });
 

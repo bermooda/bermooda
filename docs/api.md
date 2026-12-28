@@ -558,7 +558,11 @@ Get a single audit log entry.
 
 #### `POST /api/admin/v1/media`
 
-Upload a file (`multipart/form-data`, field `file`). Requires `media:write` (or `admin`). Returns `{ media }` (201).
+Upload an image (`multipart/form-data`, field `file`): JPEG, PNG, WebP, GIF or AVIF, up to 20 MiB and 64 megapixels. Requires `media:write` (or `admin`). Returns `{ media }` (201).
+
+The file's content decides its type, not its name or `Content-Type`, so `media.mimeType` can differ from what you sent. Private metadata (EXIF, GPS position) is removed ([storage](storage.md#accepted-files)).
+
+Errors: `400` `INVALID_BODY`, `INVALID_FILE` (no `file` field), `FILE_REQUIRED` (empty file) or `STORAGE_NOT_CONFIGURED`; `415` `UNSUPPORTED_FILE_TYPE`; `422` `INVALID_IMAGE` (damaged) or `IMAGE_TOO_LARGE` (too many pixels); `502` `STORAGE_FAILED` (nothing was saved; try again).
 
 #### `GET /api/admin/v1/media/:id`
 

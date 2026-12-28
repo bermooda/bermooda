@@ -28,6 +28,7 @@ const mocks = {
   updateAdminUserRole: fn(),
   createAdminStaffUser: fn(),
   uploadMedia: fn(),
+  deleteStoredObjects: fn(),
   listApiKeys: fn(),
   revokeApiKey: fn(),
   createApiKey: fn(),
@@ -63,6 +64,7 @@ await mockModule(
   '#/core/storage/index.server.js',
   {
     uploadMedia: mocks.uploadMedia,
+    deleteStoredObjects: mocks.deleteStoredObjects,
   },
   { actual: true }
 );
@@ -421,6 +423,50 @@ describe('/admin/settings', () => {
     });
     expect(remove.status).toBe(200);
     expectLastCalledWith(mocks.set, 'seo.ogImageUrl', '');
+  });
+
+  it('says why an SEO image was refused, next to the image', async () => {
+    const upload = () =>
+      post('/admin/settings', {
+        intent: 'upload-seo-image',
+        file: new File(['<svg/>'], 'logo.svg', { type: 'image/svg+xml' }),
+      });
+    const shownError = async (response) => {
+      expect(response.status).toBe(400);
+      return islandProps(await response.text(), 'SeoImageUploader')[0].error;
+    };
+
+    mocks.uploadMedia.mockRejectedValueOnce(
+      Object.assign(new Error('internal'), { code: 'UNSUPPORTED_FILE_TYPE' })
+    );
+    expect(await shownError(await upload())).toMatch(
+      /^This file type is not supported/
+    );
+    expect(mocks.sendErrorAlert).not.toHaveBeenCalled();
+
+    // A fault of the shop, not of the file, is logged and alerted.
+    mocks.uploadMedia.mockRejectedValueOnce(
+      Object.assign(new Error('Storage PUT failed: 403 Forbidden'), {
+        code: 'STORAGE_FAILED',
+      })
+    );
+    expect(await shownError(await upload())).toBe(
+      'The file could not be stored. Please try again.'
+    );
+    expect(mocks.sendErrorAlert).toHaveBeenCalledTimes(1);
+    expect(mocks.set).not.toHaveBeenCalled();
+  });
+
+  it('removes an SEO image whose setting could not be saved', async () => {
+    const image = { url: '/media/og.png', storageKey: 'media/og.png' };
+    mocks.uploadMedia.mockResolvedValue(image);
+    mocks.set.mockRejectedValueOnce(new Error('db down'));
+    const response = await post('/admin/settings', {
+      intent: 'upload-seo-image',
+      file: new File(['png'], 'og.png', { type: 'image/png' }),
+    });
+    expect(response.status).toBe(400);
+    expect(mocks.deleteStoredObjects).toHaveBeenCalledWith(image);
   });
 
   it('rejects an upload without a file', async () => {
