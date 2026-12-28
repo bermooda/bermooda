@@ -6,6 +6,7 @@ import { expect } from 'remix/assert';
 
 import {
   Category,
+  ChannelPriceOverride,
   ChannelProduct,
   ProductAttribute,
   ProductAttributeValue,
@@ -16,7 +17,7 @@ import {
   VariantPrice,
 } from '#/libs/db/schema/index.server.js';
 
-import { resetDatabase } from '#/test/helpers/db.js';
+import { db, resetDatabase } from '#/test/helpers/db.js';
 import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
 import {
   insertProduct,
@@ -377,5 +378,288 @@ describe('dbProvider.search', () => {
     expect(facets.categories).toEqual([
       { id: category.id, name: category.id, count: 1 },
     ]);
+  });
+
+  it('counts facets over every match, not just the page', async () => {
+    const [big, small] = [
+      await insertRow(Category, {}),
+      await insertRow(Category, {}),
+    ];
+    const made = [];
+    for (const [price, stock, categories, colors] of [
+      [500, 1, [big, small], ['Red', 'Blue']],
+      [900, 0, [big], ['Red']],
+      [4000, 2, [big], ['Red']],
+    ]) {
+      const row = await product({ title: 'Shirt', price, stock });
+      made.push(row);
+      for (const category of categories) {
+        await insertRow(ProductCategory, {
+          productId: row.id,
+          categoryId: category.id,
+        });
+      }
+      const attribute = await insertRow(ProductAttribute, {
+        productId: row.id,
+        name: 'Color',
+      });
+      for (const value of colors) {
+        await insertRow(ProductAttributeValue, {
+          attributeId: attribute.id,
+          value,
+        });
+      }
+    }
+    // More variants of the first product: a dearer one, one in another
+    // currency, and one that is never out of stock.
+    const dear = await insertVariant({ productId: made[0].id, position: 1 });
+    await insertRow(VariantPrice, {
+      variantId: dear.id,
+      currency: 'USD',
+      priceCents: 9000,
+    });
+    await insertRow(VariantPrice, {
+      variantId: dear.id,
+      currency: 'JPY',
+      priceCents: 990000,
+    });
+    await insertVariant({ productId: made[1].id, inventoryTracked: false });
+    const size = await insertRow(ProductAttribute, {
+      productId: made[0].id,
+      name: 'Aspect',
+    });
+    await insertRow(ProductAttributeValue, {
+      attributeId: size.id,
+      value: 'Wide',
+    });
+    // Never counted: an unpublished product and one the query does not match.
+    await product({ title: 'Shirt', price: 1, publishedAt: null });
+    await product({ title: 'Hat', price: 2 });
+
+    const { facets, total, products } = await dbProvider.search({
+      query: 'shirt',
+      locale: 'en',
+      currency: 'USD',
+      limit: 1,
+    });
+
+    expect(products).toHaveLength(1);
+    expect(total).toBe(3);
+    expect(facets).toEqual({
+      categories: [
+        { id: big.id, name: big.id, count: 3 },
+        { id: small.id, name: small.id, count: 1 },
+      ],
+      price: { min: 500, max: 9000 },
+      attributes: [
+        { name: 'Aspect', values: [{ value: 'Wide', count: 1 }] },
+        {
+          name: 'Color',
+          values: [
+            { value: 'Red', count: 3 },
+            { value: 'Blue', count: 1 },
+          ],
+        },
+      ],
+      availability: { inStock: 3, total: 3 },
+    });
+
+    const anyCurrency = await dbProvider.search({ query: 'shirt' });
+    expect(anyCurrency.facets.price).toEqual({ min: 500, max: 990000 });
+  });
+
+  it('answers empty facets when nothing matches', async () => {
+    await product({ title: 'Hat', price: 100 });
+
+    const { facets } = await dbProvider.search({ query: 'xyz' });
+
+    expect(facets).toEqual({
+      categories: [],
+      price: { min: 0, max: 0 },
+      attributes: [],
+      availability: { inStock: 0, total: 0 },
+    });
+  });
+
+  it('names category facets by their title', async () => {
+    const category = await insertRow(Category, {});
+    await insertRow(Translation, {
+      entityType: 'category',
+      entityId: category.id,
+      locale: 'en',
+      field: 'title',
+      value: 'Hats',
+    });
+    const row = await product();
+    await insertRow(ProductCategory, {
+      productId: row.id,
+      categoryId: category.id,
+    });
+
+    const { facets } = await dbProvider.search({ locale: 'en' });
+
+    expect(facets.categories).toEqual([
+      { id: category.id, name: 'Hats', count: 1 },
+    ]);
+  });
+
+  describe('prices', () => {
+    /**
+     * Search page by page, as a shopper does.
+     *
+     * @param {Record<string, any>} params
+     */
+    async function everyPage(params) {
+      const all = [];
+      for (let page = 1; ; page += 1) {
+        const { products } = await dbProvider.search({
+          currency: 'USD',
+          limit: 2,
+          ...params,
+          page,
+        });
+        if (products.length === 0) return all;
+        all.push(...products);
+      }
+    }
+
+    const shownPrices = (products) =>
+      products.map((p) => p.variants[0]?.prices[0]?.priceCents ?? null);
+
+    it('sorts by price across pages, unpriced products last', async () => {
+      for (const price of [900, 100, undefined, 500, 300, 700]) {
+        await product({ price });
+      }
+
+      expect(shownPrices(await everyPage({ sort: 'price_asc' }))).toEqual([
+        100,
+        300,
+        500,
+        700,
+        900,
+        null,
+      ]);
+      expect(shownPrices(await everyPage({ sort: 'price_desc' }))).toEqual([
+        900,
+        700,
+        500,
+        300,
+        100,
+        null,
+      ]);
+    });
+
+    it('sorts by the price it shows: first variant, channel override', async () => {
+      const channel = await insertRow(SalesChannel, {
+        name: 'EU',
+        handle: 'eu',
+      });
+      const filters = { channelId: channel.id };
+      // Cheap only in its second variant, which a listing does not show.
+      const dear = await product({ price: 800 });
+      const second = await insertVariant({ productId: dear.id, position: 1 });
+      await insertRow(VariantPrice, {
+        variantId: second.id,
+        currency: 'USD',
+        priceCents: 1,
+      });
+      const plain = await product({ price: 500 });
+      const reduced = await product({ price: 900 });
+      const channelOnly = await product();
+      for (const [row, priceCents] of [
+        [reduced, 200],
+        [channelOnly, 600],
+      ]) {
+        const variant = await db.query.productVariant.findFirst({
+          where: { productId: row.id },
+        });
+        await insertRow(ChannelPriceOverride, {
+          channelId: channel.id,
+          variantId: variant.id,
+          currency: 'USD',
+          priceCents,
+        });
+      }
+
+      const products = await everyPage({ sort: 'price_asc', filters });
+
+      expect(ids({ products })).toEqual([
+        reduced.id,
+        plain.id,
+        channelOnly.id,
+        dear.id,
+      ]);
+      expect(shownPrices(products)).toEqual([200, 500, 600, 800]);
+
+      const inRange = await dbProvider.search({
+        currency: 'USD',
+        filters: { ...filters, priceMin: 150, priceMax: 250 },
+      });
+      expect(ids(inRange)).toEqual([reduced.id]);
+      expect(inRange.facets.price).toEqual({ min: 200, max: 200 });
+      // The variant's own price is not what this channel charges.
+      expect(
+        (
+          await dbProvider.search({
+            currency: 'USD',
+            filters: { ...filters, priceMin: 850 },
+          })
+        ).total
+      ).toBe(0);
+    });
+
+    it('shows and sorts by the oldest of variants that share a position', async () => {
+      const row = await product();
+      const [older, newer] = ['2026-01-01', '2026-01-02'].map(
+        (date) => new Date(date)
+      );
+      const make = async (createdAt, priceCents) => {
+        const variant = await insertVariant({
+          productId: row.id,
+          position: -1,
+          createdAt,
+        });
+        await insertRow(VariantPrice, {
+          variantId: variant.id,
+          currency: 'USD',
+          priceCents,
+        });
+      };
+      await make(newer, 100);
+      await make(older, 700);
+      await product({ price: 400 });
+
+      expect(shownPrices(await everyPage({ sort: 'price_asc' }))).toEqual([
+        400, 700,
+      ]);
+    });
+  });
+
+  it('keeps products that compare equal in one order across pages', async () => {
+    const createdAt = new Date('2026-01-01');
+    for (const id of ['e', 'c', 'a', 'd', 'b']) {
+      await insertProduct({ id, createdAt, publishedAt: new Date() });
+    }
+
+    for (const sort of ['relevance', 'newest', 'price_asc', 'price_desc']) {
+      const seen = [];
+      for (const page of [1, 2, 3]) {
+        seen.push(...ids(await dbProvider.search({ sort, page, limit: 2 })));
+      }
+      expect(seen).toEqual(['a', 'b', 'c', 'd', 'e']);
+    }
+  });
+
+  it('takes a collection larger than the parameter limit of a statement', async () => {
+    const row = await product();
+    await product();
+    const productIds = Array.from({ length: 70_000 }, (_, i) => `missing-${i}`);
+
+    const result = await dbProvider.search({
+      filters: { productIds: [...productIds, row.id] },
+    });
+
+    expect(ids(result)).toEqual([row.id]);
+    expect(result.total).toBe(1);
   });
 });

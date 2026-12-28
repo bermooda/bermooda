@@ -141,7 +141,9 @@ List all categories.
 
 Search products.
 
-**Query params:** `q`, `page`, `limit` (as for the catalog), `locale`, `currency`, `categoryId`, `sortBy`, `sortDir`
+**Query params:** `q`, `page`, `limit` (as for the catalog), `locale`, `currency`, `categoryId`, `priceMin`, `priceMax` (cents), `inStock` (`1`), `sortBy` (`relevance`, `newest`, `price`), `sortDir` (`asc`, `desc`; for `price`)
+
+`sortBy=price` orders every match, not each page, by the price in the response: the first variant's in `currency`. Products without a price in it come last. `priceMin` and `priceMax` match products with any variant in the range.
 
 ---
 

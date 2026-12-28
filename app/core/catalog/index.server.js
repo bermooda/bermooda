@@ -18,13 +18,17 @@ import {
   Slug,
 } from '#/libs/db/schema/index.server.js';
 import { updateById } from '#/libs/db/update/index.server.js';
-import { localizeEntity } from '#/core/catalog/locale.server.js';
+import {
+  localizeEntities,
+  localizeEntity,
+} from '#/core/catalog/locale.server.js';
 import {
   getTranslations,
   setTranslation,
   toTranslationMap,
   withTranslations,
 } from '#/core/catalog/translations.server.js';
+import { VARIANT_ORDER } from '#/core/catalog/variant-order.js';
 import {
   applyChannelPricesToProducts,
   buildChannelPublishedWhere,
@@ -120,10 +124,11 @@ export async function listProducts({
           where,
           offset: (page - 1) * limit,
           limit,
-          orderBy: { position: 'asc', createdAt: 'desc' },
+          // The id keeps rows that compare equal on one page.
+          orderBy: { position: 'asc', createdAt: 'desc', id: 'asc' },
           with: {
             variants: {
-              orderBy: { position: 'asc' },
+              orderBy: VARIANT_ORDER,
               limit: 1,
               with: {
                 prices: currency ? { where: { currency } } : true,
@@ -148,11 +153,7 @@ export async function listProducts({
         return { products, total };
       }
 
-      const products = await Promise.all(
-        rawProducts.map((product) =>
-          localizeEntity('product', product.id, locale, product)
-        )
-      );
+      const products = await localizeEntities('product', rawProducts, locale);
 
       return {
         products: await applyChannelPricesToProducts(
@@ -172,7 +173,7 @@ export async function getProduct(id, { locale, currency, channelId } = {}) {
     where: { id },
     with: {
       variants: {
-        orderBy: { position: 'asc' },
+        orderBy: VARIANT_ORDER,
         with: {
           prices: currency ? { where: { currency } } : true,
         },
