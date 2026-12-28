@@ -13,6 +13,10 @@ await mockModule('#/utils/logger.server.js', {
   },
 });
 
+await mockModule('#/libs/alerting/index.server.js', {
+  sendErrorAlert: fn(),
+});
+
 await mockModule('#/core/events/job.server.js', {
   queueEmit: fn(),
 });
@@ -29,6 +33,7 @@ const {
   _handlers,
 } = await import('#/core/events/index.server.js');
 const { queueEmit } = await import('#/core/events/job.server.js');
+const { sendErrorAlert } = await import('#/libs/alerting/index.server.js');
 
 /** Flush microtasks so fire-and-forget post-hook handlers can settle. */
 async function flushEmit() {
@@ -72,7 +77,7 @@ describe('event bus', () => {
       expect(() => dispatchHandlers('no.handlers', {})).not.toThrow();
     });
 
-    it('returns immediately without awaiting handlers', async () => {
+    it('does not hold up a caller that does not await it', async () => {
       let resolveHandler;
       const handlerDone = new Promise((resolve) => {
         resolveHandler = resolve;
@@ -88,6 +93,59 @@ describe('event bus', () => {
       expect(elapsed).toBeLessThan(20);
       resolveHandler();
       await flushEmit();
+    });
+  });
+
+  describe('awaiting post-hooks', () => {
+    it('resolves once every handler has settled', async () => {
+      const calls = [];
+      let release;
+      const gate = new Promise((resolve) => {
+        release = resolve;
+      });
+      on('order.created', async () => {
+        await gate;
+        calls.push('handled');
+      });
+
+      const dispatched = dispatchHandlers('order.created', {}).then(() =>
+        calls.push('dispatched')
+      );
+      await flushEmit();
+      expect(calls).toEqual([]);
+
+      release();
+      await dispatched;
+      expect(calls).toEqual(['handled', 'dispatched']);
+    });
+
+    it('resolves when a handler fails, and alerts without the payload', async () => {
+      const boom = new Error('boom');
+      on('order.created', async () => {
+        throw boom;
+      });
+
+      await dispatchHandlers('order.created', { email: 'buyer@example.com' });
+
+      expect(sendErrorAlert).toHaveBeenCalledTimes(1);
+      const [alert] = sendErrorAlert.mock.calls[0].arguments;
+      expect(alert.message).toContain('order.created');
+      expect(alert.stack).toBe(boom.stack);
+      expect(alert.metadata).toEqual({ event: 'order.created' });
+      expect(JSON.stringify(alert)).not.toContain('buyer@example.com');
+    });
+
+    it('stops waiting for a handler that hangs, and alerts', async () => {
+      const other = fn();
+      on('order.created', () => new Promise(() => {}));
+      on('order.created', other);
+
+      await dispatchHandlers('order.created', {}, { timeoutMs: 20 });
+
+      expect(other).toHaveBeenCalledTimes(1);
+      expect(sendErrorAlert).toHaveBeenCalledTimes(1);
+      const [alert] = sendErrorAlert.mock.calls[0].arguments;
+      expect(alert.message).toContain('timeout');
     });
   });
 

@@ -22,6 +22,8 @@ const { default: BackInStockEmail } =
   await import('#/emails/shop/back-in-stock.jsx');
 const { default: CustomerWelcomeEmail } =
   await import('#/emails/shop/customer-welcome.jsx');
+const { default: ExportReadyEmail } =
+  await import('#/emails/shop/export-ready.jsx');
 const { default: OrderConfirmationEmail } =
   await import('#/emails/shop/order-confirmation.jsx');
 const { default: OrderDeliveredEmail } =
@@ -82,6 +84,16 @@ const FIXTURES = [
     { name: 'Ada', shopName: 'Shop', accountUrl: 'https://shop.example/me' },
   ],
   ['customer-welcome-defaults', CustomerWelcomeEmail, {}],
+  [
+    'export-ready',
+    ExportReadyEmail,
+    {
+      brandName: 'Shop',
+      label: 'Weekly orders',
+      rowCount: 42,
+      downloadUrl: 'https://shop.example/admin/reports/export?runId=1',
+    },
+  ],
   [
     'order-confirmation',
     OrderConfirmationEmail,

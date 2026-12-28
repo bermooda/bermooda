@@ -1,6 +1,7 @@
 // app/core/exports/csv.server.js
 // CSV helpers, validation/parse helpers, and serialize helpers for exports.
 
+import { isValidEmail } from '#/utils/email.js';
 import db from '#/libs/db/index.server.js';
 
 export const EXPORT_TYPES = ['orders', 'products', 'customers', 'inventory'];
@@ -174,6 +175,11 @@ export function parseCreateScheduledExportInput(input = {}) {
 
   validateExportType(exportType);
   validateExportSchedule(schedule);
+  if (recipientEmail && !isValidEmail(recipientEmail)) {
+    throw Object.assign(new Error('Invalid recipient email'), {
+      code: 'INVALID_RECIPIENT_EMAIL',
+    });
+  }
 
   let filters = null;
   if (input.filters !== undefined && input.filters !== null) {
@@ -233,6 +239,7 @@ export function serializeScheduledExport(
     recipientEmail: scheduledExport.recipientEmail,
     active: scheduledExport.active,
     lastRunAt: scheduledExport.lastRunAt?.toISOString() ?? null,
+    nextRunAt: scheduledExport.nextRunAt?.toISOString() ?? null,
     createdAt: scheduledExport.createdAt.toISOString(),
     updatedAt: scheduledExport.updatedAt.toISOString(),
     runs: scheduledExport.runs?.map((run) =>

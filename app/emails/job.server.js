@@ -15,6 +15,7 @@ import {
   sendReturnReceivedEmail,
   sendCustomerWelcomeEmail,
   sendAbandonedCartEmail,
+  sendExportReadyEmail,
 } from '#/emails/index.server.jsx';
 import { resolveAuthEmailLocale } from '#/emails/locale.server.js';
 
@@ -250,6 +251,17 @@ const abandonedCartJob = defineQueueJob('abandoned_cart_email', {
   },
 });
 
+const exportReadyJob = defineQueueJob('export_ready_email', {
+  process: async (taskData) => {
+    const locale = await resolveAuthEmailLocale({ email: taskData.email });
+    await sendExportReadyEmail({ ...taskData, locale });
+  },
+  onFailed: {
+    message: 'Export ready email job failed',
+    source: 'emails/job.server exportReadyJob',
+  },
+});
+
 /**
  * Queues an order confirmation email.
  *
@@ -304,6 +316,16 @@ export function queueCustomerWelcome(email, name, locale = 'en', accountUrl) {
 export function queueAbandonedCart(payload) {
   logger.info({ email: payload.email }, 'Queueing abandoned cart email');
   abandonedCartJob.add(payload);
+}
+
+/**
+ * Queues the email that says a scheduled export can be downloaded.
+ *
+ * @param {{ email: string, label: string, runId: string, rowCount: number }} payload
+ */
+export function queueExportReady(payload) {
+  logger.info({ runId: payload.runId }, 'Queueing export ready email');
+  exportReadyJob.add(payload);
 }
 
 // ─── Event bus subscriptions ──────────────────────────────────────────────────

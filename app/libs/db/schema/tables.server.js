@@ -838,6 +838,19 @@ export function defineTables(k) {
     },
     (t) => [uniqueIndex('Setting_key_key').on(t.key)]
   );
+  // One row per job of `app/core/scheduler/jobs.server.js`. The process that
+  // moves `nextRunAt` forward runs the job.
+  const JobSchedule = table(
+    'JobSchedule',
+    {
+      id: k.id(),
+      name: k.text().notNull(),
+      nextRunAt: k.datetime().notNull(),
+      createdAt: createdAt(),
+      updatedAt: updatedAt(),
+    },
+    (t) => [uniqueIndex('JobSchedule_name_key').on(t.name)]
+  );
   const Translation = table(
     'Translation',
     {
@@ -1287,6 +1300,9 @@ export function defineTables(k) {
     schedule: k.text().notNull(),
     recipientEmail: k.text(),
     lastRunAt: k.datetime(),
+    // When the scheduler runs it next; null (a row from before the scheduler)
+    // counts as due.
+    nextRunAt: k.datetime(),
     active: flag(true),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -2384,6 +2400,7 @@ export function defineTables(k) {
     Discount,
     PluginData,
     Setting,
+    JobSchedule,
     Translation,
     Slug,
     ProductAttribute,

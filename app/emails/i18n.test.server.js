@@ -53,7 +53,7 @@ describe('email i18n catalogs', () => {
 
   it('covers every English key in de and fr overlay files', () => {
     const enKeys = Object.keys(enCatalog).sort();
-    expect(enKeys).toHaveLength(105);
+    expect(enKeys).toHaveLength(111);
     expect(Object.keys(deCatalog).sort()).toEqual(enKeys);
     expect(Object.keys(frCatalog).sort()).toEqual(enKeys);
   });

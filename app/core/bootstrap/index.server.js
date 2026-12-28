@@ -21,7 +21,6 @@ import { on } from '#/core/events/index.server.js';
 import { queueEmit } from '#/core/events/job.server.js';
 import { registerLoyaltySubscribers } from '#/core/loyalty/index.server.js';
 import { seedDefaultAbandonedCartSequences } from '#/core/marketing/index.server.js';
-import { queueAbandonedCartSequence } from '#/core/marketing/job.server.js';
 import { registerPaymentEventHandlers } from '#/core/orders/index.server.js';
 import { registerProvider as registerPayment } from '#/core/payments/index.server.js';
 import { klarnaProvider } from '#/core/payments/klarna.server.js';
@@ -134,34 +133,10 @@ async function discoverExtensions() {
   logger.info('Extensions discovered');
 }
 
-/** Interval between abandoned-cart sequence job runs (15 minutes). */
-export const ABANDONED_CART_SEQUENCE_INTERVAL_MS = 15 * 60 * 1000;
-
-/** @type {ReturnType<typeof setInterval> | null} */
-let _abandonedCartSequenceTimer = null;
-
-/**
- * Start the periodic abandoned-cart sequence scheduler.
- * Idempotent. Skipped in test environments.
- */
-export function startAbandonedCartSequenceScheduler() {
-  if (process.env.NODE_ENV === 'test') return;
-  if (_abandonedCartSequenceTimer) return;
-
-  queueAbandonedCartSequence();
-  _abandonedCartSequenceTimer = setInterval(() => {
-    queueAbandonedCartSequence();
-  }, ABANDONED_CART_SEQUENCE_INTERVAL_MS);
-
-  if (typeof _abandonedCartSequenceTimer.unref === 'function') {
-    _abandonedCartSequenceTimer.unref();
-  }
-}
-
 /**
  * Async bootstrap tasks that require DB access (seed defaults, enable
- * persisted plugins, schedulers). Await `whenReady()` / the returned promise
- * before serving traffic so enabled plugins are wired for the first request.
+ * persisted plugins). Await `whenReady()` / the returned promise before
+ * serving traffic so enabled plugins are wired for the first request.
  *
  * @returns {Promise<void>}
  */
@@ -172,7 +147,6 @@ export async function initializeAsync() {
     await enablePersistedPlugins();
     await seedDefaultChannel();
     await seedDefaultAbandonedCartSequences();
-    startAbandonedCartSequenceScheduler();
     logger.info('Async bootstrap complete: RBAC seeded, plugins enabled');
   } catch (err) {
     logger.error({ err }, 'Async bootstrap failed');
@@ -206,8 +180,4 @@ export function __resetBootstrap() {
   _bootstrapped = false;
   _discovery = null;
   _readyPromise = null;
-  if (_abandonedCartSequenceTimer) {
-    clearInterval(_abandonedCartSequenceTimer);
-    _abandonedCartSequenceTimer = null;
-  }
 }

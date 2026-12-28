@@ -202,7 +202,15 @@ beforeEach(() => {
         exportType: 'orders',
         schedule: 'weekly',
         lastRunAt: null,
-        runs: [{ id: 'run1', status: 'completed' }],
+        runs: [{ id: 'run1', status: 'completed', hasFileContent: true }],
+      },
+      {
+        id: 'se2',
+        label: 'Old products',
+        exportType: 'products',
+        schedule: 'monthly',
+        lastRunAt: null,
+        runs: [{ id: 'run2', status: 'completed', hasFileContent: false }],
       },
     ],
   });
@@ -314,6 +322,8 @@ describe('/admin/reports', () => {
     );
     expect(page).toContain('Weekly orders');
     expect(page).toContain('href="/admin/reports/export?runId=run1"');
+    // The file of an old run has been cleared.
+    expect(page).not.toContain('runId=run2');
   });
 
   it('queues a scheduled export and redirects back', async () => {
