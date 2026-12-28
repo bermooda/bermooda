@@ -1,7 +1,7 @@
 // app/core/returns/index.server.js
 // Returns/RMA service: customer and admin flows, restock on receipt.
 
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 
 import logger from '#/utils/logger.server.js';
 import { countWhere } from '#/libs/db/count/index.server.js';
@@ -18,10 +18,15 @@ import {
   ReturnLine,
 } from '#/libs/db/schema/index.server.js';
 import { updateById } from '#/libs/db/update/index.server.js';
+import { expandBundleInventoryItems } from '#/core/catalog/types/index.server.js';
 import { queueEmit } from '#/core/events/job.server.js';
 import { incrementInventory } from '#/core/inventory/index.server.js';
 import { inventoryItemsFromLines } from '#/core/inventory/items/index.js';
-import { createRefund } from '#/core/orders/refunds.server.js';
+import { lockOrder } from '#/core/orders/lock.server.js';
+import {
+  createRefund,
+  limitRefundAmount,
+} from '#/core/orders/refunds.server.js';
 import { issueStoreCredit } from '#/core/store-credit/index.server.js';
 
 export const RETURN_STATUSES = [
@@ -170,15 +175,16 @@ export function parseCompleteReturnInput(input = {}) {
       ? undefined
       : typeof input.refundAmountCents === 'number'
         ? input.refundAmountCents
-        : parseInt(String(input.refundAmountCents), 10);
+        : Number(input.refundAmountCents);
 
   if (
     refundAmountCents != null &&
-    (!Number.isFinite(refundAmountCents) || refundAmountCents < 0)
+    (!Number.isSafeInteger(refundAmountCents) || refundAmountCents <= 0)
   ) {
-    throw Object.assign(new Error('refundAmountCents must be a number.'), {
-      code: 'INVALID_REFUND_AMOUNT',
-    });
+    throw Object.assign(
+      new Error('refundAmountCents must be a positive whole number of cents.'),
+      { code: 'INVALID_REFUND_AMOUNT' }
+    );
   }
 
   if (resolution && !RETURN_RESOLUTION_SET.has(resolution)) {
@@ -393,12 +399,36 @@ export async function approveReturn(returnId, { resolution } = {}) {
   return serializeReturn(updated);
 }
 
+/**
+ * Move a return on from `status`, at the start of the transaction that
+ * restocks or credits it. A second request for the same step fails here, so
+ * neither happens twice.
+ *
+ * @param {import('#/libs/db/index.server.js').Transaction} tx
+ * @param {string} returnId
+ * @param {string} status
+ * @param {Partial<typeof Return.$inferInsert>} values
+ */
+async function claimReturn(tx, returnId, status, values) {
+  const claimed = await tx
+    .update(Return)
+    .set(values)
+    .where(and(eq(Return.id, returnId), eq(Return.status, status)))
+    .returning({ id: Return.id });
+  if (claimed.length === 0) {
+    throw Object.assign(new Error('Invalid return status.'), {
+      code: 'INVALID_RETURN_STATUS',
+    });
+  }
+}
+
 // ---------------------------------------------------------------------------
 // receiveReturn
 // ---------------------------------------------------------------------------
 
 /**
- * Mark return as received and restock inventory.
+ * Mark return as received and restock inventory. Units that cancelling the
+ * order already put back in stock are not restocked again.
  *
  * @param {string} returnId
  */
@@ -410,19 +440,32 @@ export async function receiveReturn(returnId) {
     });
   }
 
-  const inventoryItems = inventoryItemsFromLines(
-    returnRecord.lines.map((line) => ({
-      variantId: line.orderLine?.variantId,
-      quantity: line.quantity,
-    }))
-  );
-
   await db.transaction(async (tx) => {
+    await claimReturn(tx, returnId, 'approved', { status: 'received' });
+
+    await lockOrder(tx, returnRecord.orderId);
+    const orderLines = await tx.query.orderLine.findMany({
+      where: { orderId: returnRecord.orderId },
+    });
+    const restocked = returnRecord.lines.map((line) => {
+      const orderLine = orderLines.find(({ id }) => id === line.orderLineId);
+      const out = orderLine.quantity - orderLine.returnedQuantity;
+      return {
+        ...line,
+        variantId: orderLine.variantId,
+        quantity: Math.max(0, Math.min(line.quantity, out)),
+      };
+    });
+
+    const inventoryItems = await expandBundleInventoryItems(
+      inventoryItemsFromLines(restocked.filter((line) => line.quantity > 0)),
+      tx
+    );
     if (inventoryItems.length > 0) {
       await incrementInventory(inventoryItems, tx);
     }
 
-    for (const line of returnRecord.lines) {
+    for (const line of restocked) {
       await tx
         .update(ReturnLine)
         .set({ restocked: true })
@@ -435,11 +478,6 @@ export async function receiveReturn(returnId) {
         })
         .where(eq(OrderLine.id, line.orderLineId));
     }
-
-    await tx
-      .update(Return)
-      .set({ status: 'received' })
-      .where(eq(Return.id, returnId));
   });
 
   const updated = await requireReturnRecord(returnId);
@@ -461,6 +499,45 @@ export async function receiveReturn(returnId) {
 // ---------------------------------------------------------------------------
 // completeReturn
 // ---------------------------------------------------------------------------
+
+/**
+ * Refund the order's payment for a received return. The return is claimed
+ * first and released when the refund fails, so that it can be tried again.
+ *
+ * @param {object} returnRecord
+ * @param {number | undefined} requestedCents the return's line totals by
+ *   default, or what is left of the payment when that is less
+ * @returns {Promise<number>} the amount refunded
+ */
+async function refundReturn(returnRecord, requestedCents) {
+  const { id, orderId, resolution } = returnRecord;
+  const reason = `Return ${id}`;
+  const amountCents =
+    requestedCents ??
+    (await limitRefundAmount(orderId, {
+      amountCents: computeReturnAmountCents(returnRecord.lines),
+      reason,
+    }));
+
+  await claimReturn(db, id, 'received', {
+    status: 'refunded',
+    resolution: 'refund',
+  });
+  // Free items: nothing to pay back.
+  if (requestedCents === undefined && amountCents === 0) return 0;
+
+  try {
+    await createRefund(orderId, {
+      amountCents,
+      reason,
+      restoreInventory: false,
+    });
+  } catch (err) {
+    await claimReturn(db, id, 'refunded', { status: 'received', resolution });
+    throw err;
+  }
+  return amountCents;
+}
 
 /**
  * Complete a received return with refund or store credit.
@@ -487,20 +564,11 @@ export async function completeReturn(returnId, options = {}) {
     });
   }
 
-  const creditAmount =
+  let creditAmount =
     parsed.refundAmountCents ?? computeReturnAmountCents(returnRecord.lines);
 
   if (effectiveResolution === 'refund') {
-    await createRefund(returnRecord.orderId, {
-      amountCents: creditAmount,
-      reason: `Return ${returnRecord.id}`,
-      restoreInventory: false,
-    });
-
-    await updateById(Return, returnId, {
-      status: 'refunded',
-      resolution: 'refund',
-    });
+    creditAmount = await refundReturn(returnRecord, parsed.refundAmountCents);
   } else if (effectiveResolution === 'store_credit') {
     if (!returnRecord.customerId) {
       throw Object.assign(

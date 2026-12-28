@@ -214,7 +214,17 @@ providers: {
     handleWebhookEvent: async (event) => {
       /* ... */
     },
-    createRefund: async ({ paymentIntentId, amountCents, reason }) => {
+    // Returns { refundId, status }. Send idempotencyKey to the gateway: a retry
+    // after a lost answer has the same one and must not refund twice. When the
+    // gateway refuses, throw an error with its 4xx `status`; any other error
+    // means that the refund may have been made.
+    createRefund: async ({
+      paymentIntentId,
+      amountCents,
+      currency,
+      reason,
+      idempotencyKey,
+    }) => {
       /* ... */
     },
   }),

@@ -3,7 +3,7 @@
 
 import { randomBytes } from 'crypto';
 
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 
 import logger from '#/utils/logger.server.js';
 import { countWhere } from '#/libs/db/count/index.server.js';
@@ -271,4 +271,30 @@ export async function redeemGiftCard(giftCardId, { amountCents, orderId }, tx) {
   });
 
   return updated;
+}
+
+/**
+ * Give back what an order redeemed from a gift card: the reverse of
+ * `redeemGiftCard`, recorded as a negative redemption.
+ *
+ * @param {string} giftCardId
+ * @param {{ amountCents: number, orderId: string }} params
+ * @param {import('#/libs/db/client.server.js').Transaction} tx
+ */
+export async function returnGiftCardRedemption(
+  giftCardId,
+  { amountCents, orderId },
+  tx
+) {
+  await tx
+    .update(GiftCard)
+    .set({
+      balanceCents: sql`${GiftCard.balanceCents} + ${amountCents}`,
+      status: sql`CASE WHEN ${GiftCard.status} = 'redeemed' THEN 'active' ELSE ${GiftCard.status} END`,
+    })
+    .where(eq(GiftCard.id, giftCardId));
+
+  await tx
+    .insert(GiftCardRedemption)
+    .values({ giftCardId, orderId, amountCents: -amountCents });
 }

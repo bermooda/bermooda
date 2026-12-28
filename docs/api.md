@@ -406,13 +406,29 @@ Update order status.
 
 **Body:** `{ "status": "confirmed" }`
 
-Valid statuses: `pending`, `confirmed`, `paid`, `fulfilled`, `cancelled`, `refunded`.
+Valid statuses: `pending`, `pending_payment`, `confirmed`, `paid`, `fulfilled`, `cancelled`, `refunded`.
+
+`cancelled` cancels the order: unshipped items go back in stock, and the gift card, store credit and loyalty points it was paid with are returned. Cancelling again changes nothing. **The payment is not refunded**: create a refund for it, before or after. A cancelled or refunded order can't be reopened (`422`, `INVALID_ORDER_STATUS_TRANSITION`).
 
 #### `POST /api/admin/v1/orders/:id/refunds`
 
-Create a refund.
+Refund part or all of the order's payment through its payment provider. Orders paid by hand (`manual`), or without a payment reference, only get the refund recorded.
 
-**Body:** `{ "amountCents": 1000, "reason": "Customer request", "providerRefundId": "optional" }`
+**Body:** `{ "amountCents": 1000, "reason": "Customer request", "providerRefundId": "optional" }` — with `providerRefundId`, the refund was already made at the provider and is only recorded.
+
+`amountCents` is a positive integer, at most what was charged less earlier refunds. Refunding all of it makes the order `refunded` and puts unshipped items back in stock; a partial refund restocks nothing. An order also paid with a gift card, store credit or loyalty points keeps its status: cancel it to return those.
+
+A refund's `status` is `succeeded`, `pending` (accepted by the provider, not settled), `failed`, `processing` (being made) or `unconfirmed` (the provider's answer was lost).
+
+| Status | `code`                     | Meaning                                                                                                                                                            |
+| ------ | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `400`  | `INVALID_REFUND_AMOUNT`    | Not a positive whole number of cents, or not payable in the currency                                                                                               |
+| `404`  | `ORDER_NOT_FOUND`          |                                                                                                                                                                    |
+| `409`  | `REFUND_IN_PROGRESS`       | The same refund (amount and reason) is being made by another request                                                                                               |
+| `422`  | `ORDER_NOT_PAID`           |                                                                                                                                                                    |
+| `422`  | `REFUND_EXCEEDS_REMAINING` | More than what is left of the payment                                                                                                                              |
+| `502`  | `REFUND_FAILED`            | The provider refused; no money moved                                                                                                                               |
+| `502`  | `REFUND_UNCONFIRMED`       | The provider may have made the refund. Check there first; if it is missing, send the same amount and reason again, which continues this refund instead of a second |
 
 #### `POST /api/admin/v1/orders/:id/shipments`
 
@@ -450,7 +466,9 @@ Mark an approved return as received and restock inventory.
 
 Complete a received return with refund, store credit, or exchange.
 
-**Body:** `{ "resolution": "refund", "refundAmountCents": 1000 }` — `refundAmountCents` is optional; defaults to line totals.
+**Body:** `{ "resolution": "refund", "refundAmountCents": 1000 }` — `refundAmountCents` is optional; defaults to line totals and, for a refund, to at most what is left of the payment.
+
+A refund fails with the codes of [`POST /orders/:id/refunds`](#post-apiadminv1ordersidrefunds); the return then stays `received` and can be completed again.
 
 #### `POST /api/admin/v1/returns/:id/cancel`
 
