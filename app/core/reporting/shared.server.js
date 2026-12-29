@@ -22,8 +22,11 @@ export const PAID_ORDER_STATUSES = [
 export const DEFAULT_REPORT_LIMIT = 20;
 export const MAX_REPORT_LIMIT = 100;
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 /**
- * Parse a date-range filter with sensible defaults (last 30 days).
+ * Parse a date-range filter. Days are whole UTC days, both included. Without
+ * a start date the range begins 30 days before its end.
  *
  * @param {{ startDate?: string, endDate?: string }} params
  * @returns {{ start: Date, end: Date }}
@@ -32,7 +35,7 @@ export function parseDateRange({ startDate, endDate } = {}) {
   const end = endDate ? new Date(`${endDate}T23:59:59.999Z`) : new Date();
   const start = startDate
     ? new Date(`${startDate}T00:00:00.000Z`)
-    : new Date(end.getTime() - 30 * 24 * 60 * 60 * 1000);
+    : new Date((Math.floor(end.getTime() / DAY_MS) - 30) * DAY_MS);
   return { start, end };
 }
 

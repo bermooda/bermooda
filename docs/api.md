@@ -750,9 +750,9 @@ Queue abandoned-cart sequence processing. Returns `{ queued: true }` with status
 
 Shared query params (where relevant): `startDate`, `endDate` (ISO date `YYYY-MM-DD`), `limit` (default 20, max 100), `locale` (default shop locale), `currency` (ISO code, default the shop's currency).
 
-Amounts are in cents of one currency, named in the response; orders in other currencies are left out, never added up. The overview's `byCurrency` has the figures for every currency with sales or refunds in the range. Days are UTC days, and both `startDate` and `endDate` are included.
+Amounts are in cents of one currency, named in the response; orders in other currencies are left out, never added up. The overview's `byCurrency` has the figures for every currency with sales or refunds in the range. Days are UTC days, and both `startDate` and `endDate` are included; without `startDate` the range begins 30 days before its end.
 
-Paid sales metrics use order statuses `confirmed`, `paid`, `fulfilled`, and `refunded`. Revenue is the order totals charged, before refunds, which count on the day they are made.
+Paid sales metrics use order statuses `confirmed`, `paid`, `fulfilled`, and `refunded`. Revenue is the order totals charged, before refunds, which count on the day they are made. Revenue by product or category adds up the order lines instead: before discounts and without shipping.
 
 #### `GET /api/admin/v1/reports/overview`
 
@@ -786,7 +786,7 @@ Operational metrics: abandoned checkouts and recent orders (date-ranged); low st
 
 #### `GET /api/admin/v1/reports/customers`
 
-Customer analytics for the range: new customers, returning customers, paid orders split new vs returning, top customers by revenue.
+Customer analytics for the range: new customers, returning customers, paid orders split new vs returning, top customers by revenue. Returning customers ordered in the range and had at least two paid orders by its end.
 
 Guest orders (no `customerId`) are excluded from order-based metrics.
 

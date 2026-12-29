@@ -218,6 +218,8 @@ export async function loadAdminDashboardData() {
 /**
  * Customer analytics for a date range.
  * Guest orders (null customerId) are excluded from order-based metrics.
+ * Returning customers ordered in the range and had two or more paid orders by
+ * its end.
  * `ordersByNewVsReturning` and `topCustomers` cover the orders in `currency`
  * (default: the shop's).
  *
@@ -250,11 +252,15 @@ export async function getCustomerMetrics(params = {}) {
   const currency = await resolveReportCurrency(params);
   const paid = { status: { in: PAID_ORDER_STATUSES } };
 
-  const [newCustomers, allTimePaidCustomerIds, rangedPaidOrders] =
+  const [newCustomers, paidCustomerIdsToDate, rangedPaidOrders] =
     await Promise.all([
       db.$count(Customer, inRange(Customer.createdAt, range)),
       db.query.order.findMany({
-        where: { ...paid, customerId: { isNotNull: true } },
+        where: {
+          ...paid,
+          customerId: { isNotNull: true },
+          createdAt: { lte: range.end },
+        },
         columns: { customerId: true },
       }),
       db.query.order.findMany({
@@ -273,17 +279,14 @@ export async function getCustomerMetrics(params = {}) {
     ]);
 
   /** @type {Map<string, number>} */
-  const allTimeCount = new Map();
-  for (const row of allTimePaidCustomerIds) {
+  const countToDate = new Map();
+  for (const row of paidCustomerIdsToDate) {
     if (!row.customerId) continue;
-    allTimeCount.set(
-      row.customerId,
-      (allTimeCount.get(row.customerId) ?? 0) + 1
-    );
+    countToDate.set(row.customerId, (countToDate.get(row.customerId) ?? 0) + 1);
   }
 
   const returningIds = new Set(
-    [...allTimeCount.entries()]
+    [...countToDate.entries()]
       .filter(([, count]) => count >= 2)
       .map(([id]) => id)
   );

@@ -99,7 +99,9 @@ export async function getSalesByProduct(params = {}) {
 }
 
 /**
- * Revenue grouped by category. Lines with multiple categories split revenue evenly.
+ * Revenue grouped by category. Lines with multiple categories split revenue
+ * evenly, to the cent; lines without one (deleted products too) are
+ * uncategorized. The groups add up to the revenue by product.
  *
  * @param {{ startDate?: string, endDate?: string, currency?: string, limit?: number, locale?: string }} params
  */
@@ -112,10 +114,7 @@ export async function getSalesByCategory(params = {}) {
   const currency = await resolveReportCurrency(params);
 
   const lines = await db.query.orderLine.findMany({
-    where: {
-      ...buildPaidOrderLineWhere({ ...params, currency }),
-      variantId: { isNotNull: true },
-    },
+    where: buildPaidOrderLineWhere({ ...params, currency }),
     columns: { totalCents: true },
     with: {
       variant: {
@@ -161,14 +160,16 @@ export async function getSalesByCategory(params = {}) {
       continue;
     }
 
-    const share = Math.round(line.totalCents / categories.length);
-    for (const { category } of categories) {
+    const share = Math.floor(line.totalCents / categories.length);
+    const remainder = line.totalCents - share * categories.length;
+    for (const [index, { category }] of categories.entries()) {
       const row = byCategory.get(category.id) ?? {
         categoryId: category.id,
         title: titleById.get(category.id) ?? category.id,
         revenueCents: 0,
       };
-      row.revenueCents += share;
+      // The first categories get the cents an even split leaves over.
+      row.revenueCents += share + (index < remainder ? 1 : 0);
       byCategory.set(category.id, row);
     }
   }

@@ -71,11 +71,42 @@ function productTitle(productId, title) {
 describe('reporting', () => {
   beforeEach(resetDatabase);
 
-  it('parseDateRange defaults to last 30 days', () => {
+  it('parseDateRange defaults to the start of the day 30 days ago', () => {
     const { start, end } = parseDateRange({});
-    expect(end.getTime()).toBeGreaterThan(start.getTime());
-    const days = (end.getTime() - start.getTime()) / (24 * 60 * 60 * 1000);
-    expect(days).toBeCloseTo(30, 0);
+    expect(Math.abs(Date.now() - end.getTime())).toBeLessThan(1000);
+    const day = new Date(end);
+    day.setUTCDate(day.getUTCDate() - 30);
+    day.setUTCHours(0, 0, 0, 0);
+    expect(start.toISOString()).toBe(day.toISOString());
+  });
+
+  it('parseDateRange counts whole days back from an end date', () => {
+    const { start, end } = parseDateRange({ endDate: '2026-01-31' });
+    expect(start.toISOString()).toBe('2026-01-01T00:00:00.000Z');
+    expect(end.toISOString()).toBe('2026-01-31T23:59:59.999Z');
+  });
+
+  it('includes the first and last millisecond of the range, and no more', async () => {
+    for (const [createdAt, totalCents] of [
+      ['2025-12-31T23:59:59.999Z', 1],
+      ['2026-01-01T00:00:00.000Z', 10],
+      ['2026-01-31T23:59:59.999Z', 100],
+      ['2026-02-01T00:00:00.000Z', 1000],
+    ]) {
+      await insertOrder({
+        status: 'paid',
+        totalCents,
+        createdAt: new Date(createdAt),
+      });
+    }
+
+    const { overview, salesOverTime } = await getDashboardReport(JANUARY);
+
+    expect(overview.revenueCents).toBe(110);
+    expect(salesOverTime).toMatchObject([
+      { date: '2026-01-01', revenueCents: 10 },
+      { date: '2026-01-31', revenueCents: 100 },
+    ]);
   });
 
   it('parseDateRange honors explicit dates', () => {
@@ -451,11 +482,52 @@ describe('reporting', () => {
         {
           categoryId: 'uncategorized',
           title: 'Uncategorized',
-          revenueCents: 1000,
+          revenueCents: 1500,
         },
       ])
     );
     expect(rows).toHaveLength(3);
+  });
+
+  it('getSalesByCategory splits to the cent', async () => {
+    const categories = await insertRows(Category, [{}, {}, {}]);
+    const variant = await insertVariant();
+    await insertRows(
+      ProductCategory,
+      categories.map(({ id }) => ({
+        productId: variant.productId,
+        categoryId: id,
+      }))
+    );
+    const order = await insertOrder({ status: 'paid', createdAt: IN_JANUARY });
+    await insertRow(OrderLine, {
+      orderId: order.id,
+      variantId: variant.id,
+      title: 'Lamp',
+      quantity: 1,
+      priceCents: 1000,
+      totalCents: 1000,
+    });
+
+    const rows = await getSalesByCategory(JANUARY);
+
+    expect(rows.map((row) => row.revenueCents)).toEqual([334, 333, 333]);
+  });
+
+  it('getCustomerMetrics ignores orders placed after the range', async () => {
+    const customer = await insertCustomer({ createdAt: IN_JANUARY });
+    for (const createdAt of [IN_JANUARY, IN_FEBRUARY]) {
+      await insertOrder({ customerId: customer.id, status: 'paid', createdAt });
+    }
+
+    const january = await getCustomerMetrics(JANUARY);
+    const february = await getCustomerMetrics({
+      startDate: '2026-02-01',
+      endDate: '2026-02-28',
+    });
+
+    expect(january.returningCustomers).toBe(0);
+    expect(february.returningCustomers).toBe(1);
   });
 
   it('getDashboardReport composes all sections', async () => {
