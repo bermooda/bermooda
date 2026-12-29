@@ -5,7 +5,8 @@ import { eq } from 'drizzle-orm';
 
 import logger from '#/utils/logger.server.js';
 import db from '#/libs/db/index.server.js';
-import { StoreCreditLedger } from '#/libs/db/schema/index.server.js';
+import { lockRows } from '#/libs/db/lock/index.server.js';
+import { Customer, StoreCreditLedger } from '#/libs/db/schema/index.server.js';
 
 // ---------------------------------------------------------------------------
 // Input helpers
@@ -37,15 +38,13 @@ export function parseIssueStoreCreditInput(input = {}) {
 /**
  * @param {import('#/libs/db/client.server.js').DatabaseOrTransaction} client
  * @param {string} customerId
- * @returns {Promise<number>}
  */
-async function resolveCurrentBalance(client, customerId) {
-  const latest = await client.query.storeCreditLedger.findFirst({
+async function findLatestEntry(client, customerId) {
+  return client.query.storeCreditLedger.findFirst({
     where: { customerId },
     orderBy: { createdAt: 'desc' },
-    columns: { balanceAfterCents: true },
+    columns: { balanceAfterCents: true, createdAt: true },
   });
-  return latest?.balanceAfterCents ?? 0;
 }
 
 /**
@@ -54,7 +53,8 @@ async function resolveCurrentBalance(client, customerId) {
  * @returns {Promise<number>} balance in cents
  */
 export async function getStoreCreditBalance(customerId) {
-  return resolveCurrentBalance(db, customerId);
+  const latest = await findLatestEntry(db, customerId);
+  return latest?.balanceAfterCents ?? 0;
 }
 
 /**
@@ -73,19 +73,29 @@ export async function getCustomerStoreCreditSummary(customerId) {
 }
 
 /**
- * @param {import('#/libs/db/client.server.js').DatabaseOrTransaction} client
+ * Add an entry to a customer's ledger. Entries of one customer are written
+ * one after the other (the customer row is locked), since each carries the
+ * balance after it.
+ *
+ * @param {import('#/libs/db/client.server.js').Transaction | undefined} tx
  * @param {string} customerId
  * @param {{ amountCents: number, reason?: string, referenceType?: string, referenceId?: string }} params
+ * @returns {Promise<typeof StoreCreditLedger.$inferSelect>}
  */
-async function appendLedgerEntry(
-  client,
-  customerId,
-  { amountCents, reason, referenceType, referenceId }
-) {
-  const balanceAfterCents =
-    (await resolveCurrentBalance(client, customerId)) + amountCents;
+async function appendLedgerEntry(tx, customerId, params) {
+  if (!tx) {
+    return db.transaction((own) => appendLedgerEntry(own, customerId, params));
+  }
 
-  const [entry] = await client
+  const { amountCents, reason, referenceType, referenceId } = params;
+  await lockRows(tx, Customer, [customerId]);
+  const latest = await findLatestEntry(tx, customerId);
+  const balanceAfterCents = (latest?.balanceAfterCents ?? 0) + amountCents;
+  if (amountCents < 0 && balanceAfterCents < 0) {
+    throw new Error('INSUFFICIENT_STORE_CREDIT');
+  }
+
+  const [entry] = await tx
     .insert(StoreCreditLedger)
     .values({
       customerId,
@@ -94,6 +104,10 @@ async function appendLedgerEntry(
       reason: reason ?? null,
       referenceType: referenceType ?? null,
       referenceId: referenceId ?? null,
+      // The newest entry holds the balance: never as old as the last one.
+      createdAt: new Date(
+        Math.max(Date.now(), (latest?.createdAt.getTime() ?? 0) + 1)
+      ),
     })
     .returning();
   return entry;
@@ -140,8 +154,7 @@ export async function issueStoreCredit(
     throw new Error('INVALID_CREDIT_AMOUNT');
   }
 
-  const client = tx ?? db;
-  const entry = await appendLedgerEntry(client, customerId, {
+  const entry = await appendLedgerEntry(tx, customerId, {
     amountCents,
     reason,
     referenceType,
@@ -173,14 +186,7 @@ export async function redeemStoreCredit(
     throw new Error('INVALID_DEBIT_AMOUNT');
   }
 
-  const client = tx ?? db;
-  const currentBalance = await resolveCurrentBalance(client, customerId);
-
-  if (currentBalance < amountCents) {
-    throw new Error('INSUFFICIENT_STORE_CREDIT');
-  }
-
-  const entry = await appendLedgerEntry(client, customerId, {
+  const entry = await appendLedgerEntry(tx, customerId, {
     amountCents: -amountCents,
     reason,
     referenceType,

@@ -160,6 +160,7 @@ Notable variables:
 | `DATABASE_URL`                              | SQLite (`file:./db/dev.db`) or PostgreSQL connection string |
 | `BETTER_AUTH_SECRET`                        | Auth secret; also encrypts plugin password settings at rest |
 | `STRIPE_*`                                  | Payments                                                    |
+| `PAYPAL_*`                                  | Optional PayPal payments, including the webhook id          |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Optional Google OAuth                                       |
 | `STORAGE_*`                                 | S3-compatible object storage (AWS S3, MinIO, R2, etc.)      |
 

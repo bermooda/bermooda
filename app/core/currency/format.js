@@ -141,6 +141,19 @@ export function centsToMinorUnits(cents, currency) {
 }
 
 /**
+ * Convert a provider's integer minor-unit amount to stored cents, the inverse
+ * of `centsToMinorUnits` (1999 USD → 1999, 1000 JPY → 100000, 12340 KWD →
+ * 1234).
+ *
+ * @param {number} amount
+ * @param {string} currency
+ * @returns {number}
+ */
+export function minorUnitsToCents(amount, currency) {
+  return Math.round(amount * 10 ** (2 - currencyFractionDigits(currency)));
+}
+
+/**
  * Convert stored cents to a decimal major-unit string with the currency's
  * minor-unit precision, as PayPal expects (1999 USD → "19.99",
  * 100000 JPY → "1000").

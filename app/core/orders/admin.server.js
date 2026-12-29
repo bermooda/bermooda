@@ -190,6 +190,8 @@ export async function getOrderByOrderNumber(orderNumber) {
 
   const order = await db.query.order.findFirst({
     where: { orderNumber: normalized },
+    // The checkout's id gives access to it: not for a page.
+    columns: { checkoutSessionId: false },
     with: { lines: true },
   });
   return order ?? null;
