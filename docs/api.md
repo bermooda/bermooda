@@ -51,7 +51,7 @@ Keys may call `/api/admin/v1` when they have `admin` or any granular admin-area 
 
 ### Setup endpoints (no API key)
 
-These live under `/api/admin/v1/setup*` and are **not** API-key authenticated. They share a strict `setup` rate limit (10 requests/min per client and path).
+These live under `/api/admin/v1/setup*` and are **not** API-key authenticated. They share a strict `setup` rate limit (10 requests/min per client and path, 50 over all of them).
 
 `SETUP_TOKEN` is sent as `X-Setup-Token: <token>` or `Authorization: Bearer <token>`. It stays valid until you remove it from the environment; the endpoints themselves only act once (first admin, first key). Set it on any publicly reachable deployment before first start, so nobody else can claim the first admin. A missing or wrong token returns `401` with `code: "SETUP_TOKEN_REQUIRED"`. Unexpected server errors return `500` with `code: "INTERNAL_ERROR"` and no internal details.
 

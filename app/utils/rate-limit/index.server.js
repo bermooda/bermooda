@@ -15,34 +15,42 @@ const buckets = new TTLCache({ max: MAX_BUCKETS, checkAgeOnGet: true });
  */
 
 /**
+ * @typedef {{ allowed: boolean, remaining: number, retryAfterMs: number }} RateLimitResult
+ */
+
+/**
+ * What the bucket has left, without taking from it (or creating it).
+ *
+ * @param {string} key
+ * @param {Pick<RateLimitConfig, 'limit'>} config
+ * @returns {RateLimitResult}
+ */
+export function peekRateLimit(key, { limit }) {
+  const remaining = Math.max(0, limit - (buckets.get(key)?.count ?? 0));
+  return {
+    allowed: remaining > 0,
+    remaining,
+    retryAfterMs:
+      remaining > 0 ? 0 : Math.max(0, Math.ceil(buckets.getRemainingTTL(key))),
+  };
+}
+
+/**
  * Consume one token from the rate limit bucket.
  *
  * @param {string} key
  * @param {RateLimitConfig} config
- * @returns {{ allowed: boolean, remaining: number, retryAfterMs: number }}
+ * @returns {RateLimitResult}
  */
 export function consumeRateLimit(key, { limit, windowMs }) {
-  let bucket = buckets.get(key);
-  if (!bucket) {
-    bucket = { count: 0 };
-    buckets.set(key, bucket, { ttl: windowMs });
-  }
+  const before = peekRateLimit(key, { limit });
+  if (!before.allowed) return before;
 
-  if (bucket.count >= limit) {
-    return {
-      allowed: false,
-      remaining: 0,
-      retryAfterMs: Math.max(0, Math.ceil(buckets.getRemainingTTL(key))),
-    };
-  }
+  const bucket = buckets.get(key);
+  if (bucket) bucket.count += 1;
+  else buckets.set(key, { count: 1 }, { ttl: windowMs });
 
-  bucket.count += 1;
-
-  return {
-    allowed: true,
-    remaining: Math.max(0, limit - bucket.count),
-    retryAfterMs: 0,
-  };
+  return { ...before, remaining: before.remaining - 1 };
 }
 
 /** Reset all buckets — test use only. */

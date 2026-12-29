@@ -2,11 +2,15 @@ import { beforeEach, describe, it } from 'node:test';
 
 import { expect } from 'remix/assert';
 
-import { __resetRateLimits } from '#/utils/rate-limit/index.server.js';
+import {
+  __rateLimitBucketCount,
+  __resetRateLimits,
+} from '#/utils/rate-limit/index.server.js';
 import {
   checkRateLimit,
   RATE_LIMITS,
   rateLimitMiddleware,
+  TOTAL_LIMIT_FACTOR,
 } from '#/libs/rate-limit.server.js';
 
 import { fn } from '#/test/helpers/mock.js';
@@ -61,6 +65,35 @@ describe('rateLimitMiddleware', () => {
       200
     );
     expect((await auth(contextFor('/x'), next)).status).toBe(200);
+  });
+
+  it('bounds the requests of a client that changes the path each time', async () => {
+    const total = RATE_LIMITS.auth.limit * TOTAL_LIMIT_FACTOR;
+    const send = (path, ip) =>
+      checkRateLimit(contextFor(path, ip).request, 'auth');
+
+    for (let i = 0; i < total; i++) {
+      expect(send(`/account/orders/${i}`)).toBe(null);
+    }
+    const buckets = __rateLimitBucketCount();
+    const limited = send('/account/orders/next');
+
+    expect(limited.status).toBe(429);
+    expect(Number(limited.headers.get('Retry-After'))).toBeGreaterThan(0);
+    // No bucket for the refused path, so refused requests cost no memory.
+    expect(__rateLimitBucketCount()).toBe(buckets);
+    expect(send('/account/orders/next', '198.51.100.1')).toBe(null);
+    expect(checkRateLimit(contextFor('/x').request, 'api-public')).toBe(null);
+  });
+
+  it('does not lock a client out of other pages for repeating one', () => {
+    const send = (path) => checkRateLimit(contextFor(path).request, 'auth');
+    for (let i = 0; i < RATE_LIMITS.auth.limit * TOTAL_LIMIT_FACTOR * 2; i++) {
+      send('/account/auth/sign-in/email');
+    }
+
+    expect(send('/account/auth/sign-in/email').status).toBe(429);
+    expect(send('/account/orders')).toBe(null);
   });
 
   it('gives signed-in admin pages more than the sign-in budget', () => {
