@@ -91,6 +91,15 @@ describe('createAppRouter', () => {
     );
   });
 
+  it('keeps the secrets of a URL out of the access log', async () => {
+    const router = createAppRouter({ publicDir, notFound });
+
+    await router.fetch('http://shop.test/thank-you/x/y?key=s3cret&page=2');
+
+    const [line] = logger.info.mock.calls.at(-1).arguments;
+    expect(line).toContain('GET /thank-you/x/y?key=[REDACTED]&page=2 404');
+  });
+
   it('turns a thrown error into a generic 500, logged and alerted', async () => {
     const router = createAppRouter({
       notFound: () => {

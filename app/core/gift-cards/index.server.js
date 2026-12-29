@@ -183,10 +183,7 @@ export async function issueGiftCard({
     })
     .returning();
 
-  logger.info(
-    { giftCardId: giftCard.id, code: giftCard.code },
-    'Gift card issued'
-  );
+  logger.info({ giftCardId: giftCard.id }, 'Gift card issued');
   return giftCard;
 }
 

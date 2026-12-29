@@ -19,6 +19,7 @@ import { createRouter, RequestMethods } from 'remix/router';
 
 import config from '#/libs/config/index.js';
 import logger from '#/utils/logger.server.js';
+import { redactPath } from '#/utils/redact-path/index.server.js';
 import { getTrustedOrigins } from '#/libs/auth/shared/index.server.js';
 import { bodyLimit } from '#/libs/body-limit.server.js';
 import {
@@ -223,7 +224,7 @@ export function crossOriginProtection() {
         {
           reason,
           method: context.request.method,
-          path: context.url.pathname,
+          path: redactPath(context.url.pathname),
           origin: context.headers.get('Origin'),
           secFetchSite: context.headers.get('Sec-Fetch-Site'),
         },
@@ -274,7 +275,7 @@ export function requestBodyLimit() {
       logger.warn(
         {
           method: context.method,
-          path: context.url.pathname,
+          path: redactPath(context.url.pathname),
           contentLength: context.headers.get('Content-Length'),
           limit,
         },
@@ -310,7 +311,7 @@ export function createAppRouter({
     accessLog({
       format: '%method %path %status %contentLength - %duration ms',
       colors: false,
-      log: (line) => logger.info(line),
+      log: (line) => logger.info(redactPath(line)),
     }),
     securityHeaders(),
     contentSecurityPolicy(),
