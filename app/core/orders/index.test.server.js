@@ -1043,6 +1043,108 @@ describe('registerPaymentEventHandlers', () => {
     );
   });
 
+  it('payment.succeeded stores the payment id refunds need', async () => {
+    const order = await insertOrder({
+      status: 'pending',
+      totalCents: 2500,
+      currency: 'USD',
+    });
+
+    await register()['payment.succeeded']({
+      orderId: order.id,
+      amount: 2500,
+      currency: 'USD',
+      paymentIntentId: 'pi_9',
+    });
+
+    expect(await findOrder(order.id)).toMatchObject({
+      status: 'confirmed',
+      paymentIntentId: 'pi_9',
+    });
+  });
+
+  for (const [name, payment] of [
+    ['a lower amount', { amount: 100, currency: 'USD' }],
+    ['another currency', { amount: 2500, currency: 'JPY' }],
+  ]) {
+    it(`payment.succeeded does not confirm ${name}`, async () => {
+      const order = await insertOrder({
+        status: 'pending',
+        totalCents: 2500,
+        currency: 'USD',
+      });
+
+      await register()['payment.succeeded']({
+        orderId: order.id,
+        paymentIntentId: 'pi_9',
+        ...payment,
+      });
+
+      // The payment id stays, so the merchant can refund the money.
+      expect(await findOrder(order.id)).toMatchObject({
+        status: 'pending',
+        paymentIntentId: 'pi_9',
+      });
+      expect(queueEmit).not.toHaveBeenCalled();
+    });
+  }
+
+  it('compares amounts at the precision the provider charges', async () => {
+    const order = await insertOrder({
+      status: 'pending',
+      totalCents: 100150,
+      currency: 'JPY',
+    });
+
+    await register()['payment.succeeded']({
+      orderId: order.id,
+      amount: 100200,
+      currency: 'JPY',
+    });
+
+    expect((await findOrder(order.id))?.status).toBe('confirmed');
+  });
+
+  it('payment.succeeded confirms an order once', async () => {
+    const order = await insertOrder({ status: 'pending' });
+    const handler = register()['payment.succeeded'];
+
+    await Promise.all([
+      handler({ orderId: order.id }),
+      handler({ orderId: order.id }),
+    ]);
+
+    const confirmations = queueEmit.mock.calls.filter(
+      (call) => call.arguments[0] === 'order.confirmed'
+    );
+    expect(confirmations).toHaveLength(1);
+  });
+
+  for (const status of ['cancelled', 'fulfilled', 'refunded', 'paid']) {
+    it(`payment.succeeded leaves a ${status} order as it is`, async () => {
+      const order = await insertOrder({ status });
+
+      await register()['payment.succeeded']({ orderId: order.id });
+
+      expect((await findOrder(order.id))?.status).toBe(status);
+      expect(queueEmit).not.toHaveBeenCalled();
+    });
+  }
+
+  for (const status of ['confirmed', 'paid', 'fulfilled', 'cancelled']) {
+    it(`payment.failed leaves a ${status} order as it is`, async () => {
+      const variant = await insertVariant();
+      const { order } = await insertOrderWithLines({ status }, [
+        { variantId: variant.id },
+      ]);
+
+      await register()['payment.failed']({ orderId: order.id });
+
+      expect((await findOrder(order.id))?.status).toBe(status);
+      expect(incrementInventory).not.toHaveBeenCalled();
+    });
+  }
+
   it('payment.succeeded is a no-op when orderId is missing', async () => {
     await register()['payment.succeeded']({});
 
