@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.16.0](https://github.com/bermooda/bermooda/compare/bermooda-v0.15.0...bermooda-v0.16.0) (2026-12-29)
+
+
+### Features
+
+* **admin:** enforce staff permissions on every admin page ([#343](https://github.com/bermooda/bermooda/issues/343)) ([be27d9d](https://github.com/bermooda/bermooda/commit/be27d9d416b87d12a9c8b76539ff9ce3786d07af))
+* check the settings when the production server starts ([#351](https://github.com/bermooda/bermooda/issues/351)) ([abe38ea](https://github.com/bermooda/bermooda/commit/abe38eab024b5cf5e9ce7b0ac2a6ceb3fd88c8ab))
+* make the admin, auth pages and UI kit accessible ([#350](https://github.com/bermooda/bermooda/issues/350)) ([9a61ed9](https://github.com/bermooda/bermooda/commit/9a61ed90dac0d4991114061a5aa590a7c327aacd))
+* report a nonce-based Content Security Policy and keep checkout out of frames ([#314](https://github.com/bermooda/bermooda/issues/314)) ([3459bbd](https://github.com/bermooda/bermooda/commit/3459bbd1a5cb36b5e43320a4302e484d6df274d5))
+* run scheduled exports, delete expired data and wait for event handlers ([#345](https://github.com/bermooda/bermooda/issues/345)) ([64587f5](https://github.com/bermooda/bermooda/commit/64587f56e7c657f85b2d8c2672ea2e4029db149a))
+
+
+### Bug Fixes
+
+* **checkout:** decide prices, tax exemption and customer identity on the server ([#340](https://github.com/bermooda/bermooda/issues/340)) ([43d68f3](https://github.com/bermooda/bermooda/commit/43d68f34199f04f69f8d2dff585864f8be70786d))
+* correct report figures, imported stock and other confirmed defects ([#352](https://github.com/bermooda/bermooda/issues/352)) ([a19ee11](https://github.com/bermooda/bermooda/commit/a19ee11e2448d75c862d4ed3b57788be93cb036a))
+* export and erase all customer data, and make CSV files safe ([#348](https://github.com/bermooda/bermooda/issues/348)) ([8c87345](https://github.com/bermooda/bermooda/commit/8c87345b7f7fdb390a6d9b5042dc89ba4edb10b2))
+* keep stock, balances and orders correct under parallel requests ([#341](https://github.com/bermooda/bermooda/issues/341)) ([4b44240](https://github.com/bermooda/bermooda/commit/4b442409a8ae078895fa77163a60fac2384244de))
+* **orders:** limit refunds to what was paid and make cancelling an order complete ([#342](https://github.com/bermooda/bermooda/issues/342)) ([e15934a](https://github.com/bermooda/bermooda/commit/e15934a0713f7e3ddc96b2f4e42584b180a6f374))
+* **setup:** install the default theme on npm 11 and 12 ([#346](https://github.com/bermooda/bermooda/issues/346)) ([47ddbd8](https://github.com/bermooda/bermooda/commit/47ddbd8c9a8ff0b16d4c1c3dbc019a49dea4923d))
+* sort listings by price across pages and search with set-based SQL ([#347](https://github.com/bermooda/bermooda/issues/347)) ([700ca9f](https://github.com/bermooda/bermooda/commit/700ca9f33a0cb616954fafd398c8e83d28ba61a2))
+* **storage:** check uploaded images and sign storage requests ([#349](https://github.com/bermooda/bermooda/issues/349)) ([c0ca973](https://github.com/bermooda/bermooda/commit/c0ca973a0f3a7ad9d4d51c2411b3aeecfa5d0d74))
+* verify PayPal webhooks, capture its payments and make payment events safe to repeat ([#339](https://github.com/bermooda/bermooda/issues/339)) ([716e73e](https://github.com/bermooda/bermooda/commit/716e73eb6ad2646c394d9cd8efb2a378dc2c8060))
+* **webhooks:** guard outbound deliveries and make retries durable ([#344](https://github.com/bermooda/bermooda/issues/344)) ([9672fdb](https://github.com/bermooda/bermooda/commit/9672fdb6379175ce74cf0675393733aed0d8b7f8))
+
 ## [0.15.0](https://github.com/bermooda/bermooda/compare/bermooda-v0.14.1...bermooda-v0.15.0) (2026-12-10)
 
 
