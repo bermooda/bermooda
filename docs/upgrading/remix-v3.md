@@ -802,3 +802,21 @@ Run `npm run db:migrate`: `WebhookDelivery` gets a `nextRetryAt` column and two 
 - `exportCustomerData()` returns more keys; each cart lacks `token`, and `orders[].createdAt` and `updatedAt` are `Date`s (the same text once serialized).
 - The erased email holds the whole customer id (`erased-<id>@anonymized.invalid`), not its first eight characters.
 - A table or column you add for customer data needs a decision in `app/core/gdpr/erase.test.server.js`; that test names the ones that lack it.
+
+## Media uploads are checked and storage requests signed
+
+### Shop owners
+
+- **Check your `STORAGE_*` settings before you upgrade.** Requests to the storage are now signed (AWS Signature V4); before, the keys were read but never sent, so uploads only worked with a bucket anyone could write to. `STORAGE_ACCESS_KEY` and `STORAGE_SECRET_KEY` must be real keys that may put and delete objects, and `STORAGE_REGION` the bucket's region (on AWS; Cloudflare R2 takes `auto`). Placeholder keys that an open bucket let pass are refused now. Then **turn off anonymous writes** on the bucket; it only has to be readable. An endpoint that redirects (`http://` to `https://`) is no longer followed: set the final URL.
+- **Uploads take JPEG, PNG, WebP, GIF and AVIF images only**, by the file's content. SVG, HEIC, PDF, video and other files are refused, as are damaged images and those over 64 megapixels. Export SVG logos as PNG or WebP. Media you already have, of any type, stays as it is and keeps working.
+- **Photos lose their private metadata.** The GPS position, camera and author data of an uploaded photo used to stay in the public original. New uploads are stored without them, upright and in sRGB. Photos uploaded before still have theirs: upload them again if that matters.
+- The SEO settings now say why a social sharing image could not be uploaded.
+
+### API clients
+
+- `POST /api/admin/v1/media` answers `415 UNSUPPORTED_FILE_TYPE`, `422 INVALID_IMAGE` or `422 IMAGE_TOO_LARGE` for a file it does not take, `400 STORAGE_NOT_CONFIGURED` without storage settings and `502 STORAGE_FAILED` when the storage fails (both were `422` without a code). `media.mimeType` is the detected type, not the one sent.
+
+### Plugin authors and custom code
+
+- `uploadMedia` and `uploadAndCreateMedia` (`#/core/storage/index.server.js`) take images only and throw errors with the codes above. If storing a responsive variant fails, the whole upload fails and leaves nothing behind. Store other files with `putObject`, after checking them; it now stores HTML, SVG and XML with `Content-Disposition: attachment` and encodes special characters of the key in the request URL.
+- `deleteMedia` throws `MEDIA_IN_USE` while a product or the social sharing image uses the media; it used to delete it and its product links.

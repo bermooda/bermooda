@@ -13,6 +13,7 @@ import { Badge } from '#/ui/admin/badge.jsx';
 import { Breadcrumbs } from '#/ui/admin/breadcrumbs.jsx';
 import { EditorActions } from '#/ui/admin/editor-actions.jsx';
 import { EmptyState } from '#/ui/admin/empty-state.jsx';
+import { mediaError } from '#/ui/admin/media-error.js';
 import { PageHeader } from '#/ui/admin/page-header.jsx';
 import { Pagination } from '#/ui/admin/pagination.jsx';
 import { NewLink } from '#/ui/admin/primary-link.jsx';
@@ -675,10 +676,8 @@ export function AdminProductEditorPage(handle) {
                     altText,
                   }))}
                   error={
-                    actionData?.ok === false &&
-                    actionData?.intent === 'upload-media'
-                      ? actionData.error
-                      : null
+                    mediaError(t, actionData, 'upload-media') ??
+                    mediaError(t, actionData, 'delete-media')
                   }
                   disabled={isCreate}
                   disabledMessage={t('admin.products.editor.mediaDisabled')}

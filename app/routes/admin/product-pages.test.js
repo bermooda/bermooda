@@ -353,6 +353,29 @@ describe('the product editor', () => {
     expect(mocks.loggerError).toHaveBeenCalled();
   });
 
+  it('explains a refused file without raising an alert', async () => {
+    mocks.uploadProductMedia.mockRejectedValue(
+      Object.assign(new Error('internal'), { code: 'IMAGE_TOO_LARGE' })
+    );
+    const response = await post('/admin/products/p1', {
+      intent: 'upload-media',
+      file: new File(['x'], 'a.png', { type: 'image/png' }),
+    });
+    expect(response.status).toBe(400);
+    expect(await response.text()).toContain('The image has too many pixels.');
+    expect(mocks.loggerError).not.toHaveBeenCalled();
+  });
+
+  it('shows why media could not be removed', async () => {
+    mocks.detachMedia.mockRejectedValueOnce(new Error('db down'));
+    const response = await post('/admin/products/p1', {
+      intent: 'delete-media',
+      mediaId: 'm1',
+    });
+    expect(response.status).toBe(400);
+    expect(await response.text()).toContain('Could not remove media.');
+  });
+
   it('removes media', async () => {
     const response = await post('/admin/products/p1', {
       intent: 'delete-media',

@@ -121,6 +121,98 @@ describe('putObject', () => {
   });
 });
 
+describe('requests', () => {
+  beforeEach(() => {
+    process.env.STORAGE_ENDPOINT = 'https://s3.example.com/';
+    process.env.STORAGE_REGION = 'eu-west-1';
+    globalThis.fetch = fn().mockResolvedValue({ ok: true });
+  });
+
+  const load = () => importFresh('#/core/storage/client/index.server.js');
+  const requests = () =>
+    globalThis.fetch.mock.calls.map(({ arguments: [url, init] }) => ({
+      url,
+      ...init,
+    }));
+
+  it('are signed for the configured region and end on their own', async () => {
+    const { deleteObject, putObject } = await load();
+    await putObject('media/a.jpg', Buffer.from('data'), 'image/jpeg');
+    await deleteObject('media/a.jpg');
+
+    const [put, del] = requests();
+    expect(put.headers.Authorization).toMatch(
+      /^AWS4-HMAC-SHA256 Credential=test-access-key\/\d{8}\/eu-west-1\/s3\/aws4_request, SignedHeaders=content-type;host;x-amz-acl;x-amz-content-sha256;x-amz-date, Signature=[0-9a-f]{64}$/
+    );
+    expect(del.headers.Authorization).toMatch(/Signature=[0-9a-f]{64}$/);
+    for (const request of [put, del]) {
+      expect(request.signal).toBeInstanceOf(AbortSignal);
+      expect(request.redirect).toBe('manual');
+      expect(request.url).toBe(
+        'https://s3.example.com/test-bucket/media/a.jpg'
+      );
+    }
+  });
+
+  it('encode the object key', async () => {
+    const { putObject } = await load();
+    await putObject('exports/a b?(1).txt', 'text', 'text/plain');
+    expect(requests()[0].url).toBe(
+      'https://s3.example.com/test-bucket/exports/a%20b%3F%281%29.txt'
+    );
+  });
+
+  it('store documents a browser would run as downloads', async () => {
+    const { putObject } = await load();
+    for (const type of ['text/html; charset=utf-8', 'image/svg+xml']) {
+      await putObject('file', 'x', type);
+    }
+    await putObject('file', 'x', 'image/png');
+    expect(
+      requests().map(({ headers }) => headers['Content-Disposition'])
+    ).toEqual(['attachment', 'attachment', undefined]);
+  });
+
+  it('leave out the ACL for a bucket that has ACLs turned off', async () => {
+    globalThis.fetch = fn().mockResolvedValue({ ok: true });
+    globalThis.fetch.mockResolvedValueOnce(
+      new Response('<Code>AccessControlListNotSupported</Code>', {
+        status: 400,
+      })
+    );
+    const { putObject } = await load();
+    await putObject('a.jpg', 'x', 'image/jpeg');
+    await putObject('b.jpg', 'x', 'image/jpeg');
+    expect(requests().map(({ headers }) => headers['x-amz-acl'])).toEqual([
+      'public-read',
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it('fail with a code', async () => {
+    const { putObject } = await load();
+    globalThis.fetch.mockRejectedValueOnce(
+      new DOMException('timed out', 'TimeoutError')
+    );
+    await expect(putObject('a', 'x', 'image/png')).rejects.toMatchObject({
+      code: 'STORAGE_FAILED',
+      message: 'Storage PUT failed: no answer within 60 s',
+    });
+    globalThis.fetch.mockRejectedValueOnce(new TypeError('fetch failed'));
+    await expect(putObject('a', 'x', 'image/png')).rejects.toMatchObject({
+      code: 'STORAGE_FAILED',
+      status: 502,
+    });
+
+    delete process.env.STORAGE_SECRET_KEY;
+    const unconfigured = await load();
+    await expect(
+      unconfigured.putObject('a', 'x', 'image/png')
+    ).rejects.toMatchObject({ code: 'STORAGE_NOT_CONFIGURED' });
+  });
+});
+
 describe('deleteObject', () => {
   it('throws Storage not configured error when env vars are missing', async () => {
     delete process.env.STORAGE_ENDPOINT;

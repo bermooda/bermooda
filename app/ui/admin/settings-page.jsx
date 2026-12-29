@@ -14,6 +14,7 @@ import { Card } from '#/ui/admin/card.jsx';
 import { EditorActions } from '#/ui/admin/editor-actions.jsx';
 import { EmptyState } from '#/ui/admin/empty-state.jsx';
 import { formatShortDate } from '#/ui/admin/format.js';
+import { mediaError } from '#/ui/admin/media-error.js';
 import { PageHeader } from '#/ui/admin/page-header.jsx';
 import { NewLink } from '#/ui/admin/primary-link.jsx';
 import { ErrorAlert, SuccessAlert } from '#/ui/admin/public/alert.jsx';
@@ -35,7 +36,7 @@ import { UserPlusIcon, UsersIcon } from '#/ui/public/icons/outline-24.js';
 
 /**
  * @typedef {(key: string, params?: Record<string, unknown>) => string} Translate
- * @typedef {{ ok?: boolean, intent?: string, error?: string }} ActionData
+ * @typedef {{ ok?: boolean, intent?: string, error?: string, code?: string }} ActionData
  */
 
 const CHECKBOX_CLASS =
@@ -487,6 +488,10 @@ function seoSection(t, data, actionData) {
       <div className="border-border mt-8 max-w-lg border-t pt-8">
         <SeoImageUploader
           imageUrl={data.seoOgImageUrl}
+          error={
+            mediaError(t, actionData, 'upload-seo-image') ??
+            mediaError(t, actionData, 'remove-seo-image')
+          }
           labels={{
             label: t('admin.settings.seo.imageLabel'),
             help: t('admin.settings.seo.imageHelp'),
