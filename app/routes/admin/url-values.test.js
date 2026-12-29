@@ -1,5 +1,5 @@
-// The admin detail pages for ids that do not exist, with nothing but the
-// session mocked: the real loaders decide.
+// The admin pages for ids that do not exist and page numbers that make no
+// sense, with nothing but the session mocked: the real loaders decide.
 
 import { beforeEach, describe, it } from 'node:test';
 
@@ -52,6 +52,38 @@ describe('admin detail pages', () => {
   ]) {
     it(`answer 404 for /admin/${path}`, async () => {
       expect((await fetchApp(`/admin/${path}`)).status).toBe(404);
+    });
+  }
+});
+
+describe('admin lists', () => {
+  beforeEach(resetDatabase);
+
+  for (const list of [
+    'audit-log',
+    'back-in-stock',
+    'channels',
+    'collections',
+    'companies',
+    'customer-groups',
+    'customers',
+    'discounts',
+    'gift-cards',
+    'orders',
+    'pages',
+    'price-lists',
+    'products',
+    'quotes',
+    'returns',
+    'reviews',
+    'subscriptions',
+    'wishlists',
+  ]) {
+    it(`answer 200 for any page number: /admin/${list}`, async () => {
+      for (const page of ['99999999999999999999999', 'abc', '-1']) {
+        const response = await fetchApp(`/admin/${list}?page=${page}`);
+        expect(response.status, page).toBe(200);
+      }
     });
   }
 });
