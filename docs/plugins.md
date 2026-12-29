@@ -569,7 +569,7 @@ These are the core platform events that bermooda emits today. Declare handlers i
 
 ### Post-action hooks
 
-These events fire after the underlying domain work has happened. Callers enqueue with `queueEmit` from `#/core/events/job.server` (LiteQuu `domain_event` job); the job imports `dispatchHandlers` and runs subscribers asynchronously and fault-tolerantly after enqueue (if a handler throws, the job path logs the error and remaining handlers still run). This is durable enqueue, not only in-process fire-and-forget. Post-hooks do not receive `ctx`; they receive only the payload.
+These events fire after the underlying domain work has happened. Callers enqueue with `queueEmit` from `#/core/events/job.server` (LiteQuu `domain_event` job); the job imports `dispatchHandlers` and runs subscribers asynchronously and fault-tolerantly after enqueue (if a handler throws, the job logs the error, sends an alert, and the remaining handlers still run). This is durable enqueue, not only in-process fire-and-forget. Post-hooks do not receive `ctx`; they receive only the payload.
 
 #### Orders and checkout
 
@@ -634,7 +634,9 @@ hooks: defineHooks({
 }),
 ```
 
-Handlers are invoked by the domain-event job worker after `queueEmit` enqueues. Completion order is not guaranteed. If a post-hook handler throws, the error is contained and does not affect other handlers or the original caller.
+Handlers are invoked by the domain-event job worker after `queueEmit` enqueues. Completion order is not guaranteed. If a post-hook handler throws, the error is logged and sent to the shop's alert provider; it does not affect other handlers or the original caller, and the event is not retried.
+
+The job waits for the promise a handler returns, for up to 30 seconds, and a server shutdown waits for the job. Return (or `await`) everything the handler does, so that it is not cut off, and move work that takes longer or needs retries to a job of its own ([`ctx.queue`](#ctxqueue)): other queue jobs wait while a handler runs. See [background-jobs.md](background-jobs.md).
 
 ### Before-hooks (blocking filters)
 

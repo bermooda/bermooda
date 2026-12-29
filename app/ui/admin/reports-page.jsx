@@ -330,7 +330,7 @@ export function AdminReportsPage(handle) {
                             {t('admin.reports.index.runNow')}
                           </ScheduledExportAction>
                         ) : null}
-                        {canExport && exp.runs[0]?.status === 'completed' ? (
+                        {canExport && exp.runs[0]?.hasFileContent ? (
                           <a
                             href={`/admin/reports/export?runId=${exp.runs[0].id}`}
                             className="text-text-muted hover:text-text text-xs font-medium hover:underline"
@@ -464,6 +464,7 @@ export function AdminNewScheduledExportPage(handle) {
                   className="sm:col-span-3"
                   label={t('admin.reports.schedulesNew.recipientEmail')}
                   htmlFor="export-email"
+                  hint={t('admin.reports.schedulesNew.recipientHint')}
                 >
                   <Input
                     id="export-email"

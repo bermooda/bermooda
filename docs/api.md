@@ -854,6 +854,8 @@ Composed payload: overview, salesOverTime, salesByProduct, salesByCategory, and 
 
 ### Scheduled exports
 
+An export runs by itself, first one day, week or month after it was created and then at the same time every period (`monthly` on the last day of shorter months). `nextRunAt` is the time of the next run. After each run, `recipientEmail` gets an email with a download link that needs an admin sign-in. The CSV of a run is kept for 90 days ([background-jobs.md](background-jobs.md)).
+
 #### `GET /api/admin/v1/scheduled-exports`
 
 List scheduled CSV exports with pagination. Also returns `exportTypes` and `exportSchedules`.
@@ -890,7 +892,7 @@ Queue an immediate run of a scheduled export.
 
 #### `GET /api/admin/v1/export-runs/:id`
 
-Get export run metadata. Pass `includeContent=true` to include the CSV payload.
+Get export run metadata. Pass `includeContent=true` to include the CSV payload (absent once it is older than 90 days).
 
 ---
 

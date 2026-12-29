@@ -744,3 +744,25 @@ Run `npm run db:migrate`: `WebhookDelivery` gets a `nextRetryAt` column and two 
 ### Custom code
 
 - `postToPublicUrl` and `parseOutboundUrl` (`#/libs/outbound/index.server.js`) apply the same address check to other requests whose URL a merchant enters.
+
+## Scheduled jobs, data retention and shutdown
+
+### Shop owners
+
+- **Run `npm run db:migrate`.** It adds the `JobSchedule` table and `ScheduledExport.nextRunAt`.
+- **Scheduled exports now run.** Before, an export under **Admin → Reports** only ran with "Run now", whatever its schedule. Active ones run once shortly after the upgrade and then on their schedule, and **their recipient gets an email** with a download link after every run, "Run now" included. Delete the exports you no longer want before you upgrade.
+- **Old data is deleted once a day**, the first time right after the upgrade: carts nobody has touched for 30 days, checkouts abandoned a year ago, expired sessions and verification codes, the stored body of payment webhooks and the CSV files of exports after 90 days. Orders, customers and the audit log are not touched. [background-jobs.md](../background-jobs.md#what-is-deleted-and-when) has the full list. Back up first if you use any of these.
+- **Shutdown waits for background jobs**, up to 30 seconds. Let your platform wait as long before it kills the process (`docker stop` waits 10 seconds unless told otherwise). Requests in flight are no longer cut off by the queue on `SIGTERM`.
+- Expect new alerts: a failing event handler, plugins' included, was only logged before.
+
+### Plugin authors
+
+- A post-hook handler may take up to 30 seconds. The event job now waits for the promise it returns, so return or `await` all of its work, and put longer work in a queue job.
+
+### Custom code
+
+- `startAbandonedCartSequenceScheduler` and `ABANDONED_CART_SEQUENCE_INTERVAL_MS` (`#/core/bootstrap/index.server.js`) are gone. Recurring work is an entry in `app/core/scheduler/jobs.server.js`. `server.js` starts the scheduler: a customized `server.js` needs the `createScheduler(scheduledJobs)` lines and the new shutdown.
+- `#/libs/queue.server.js` no longer handles `SIGTERM` or exits the process. A script of yours that uses the queue calls `closeQueue()` itself.
+- `dispatchHandlers()` returns a promise that resolves when the handlers are done; it does not reject.
+- `expireCarts()` keeps carts that changed in the last 30 days, and deletes the ones whose checkouts were abandoned over a year ago.
+- `POST /api/admin/v1/scheduled-exports` rejects a `recipientEmail` that is not an email address.

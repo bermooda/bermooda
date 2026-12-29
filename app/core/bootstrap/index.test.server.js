@@ -103,9 +103,6 @@ await mockModule('#/core/rbac/index.server.js', {
 await mockModule('#/core/marketing/index.server.js', {
   seedDefaultAbandonedCartSequences: fn().mockResolvedValue(undefined),
 });
-await mockModule('#/core/marketing/job.server.js', {
-  queueAbandonedCartSequence: fn(),
-});
 await mockModule('#/core/shipping/carrier/index.server.js', {
   carrierProvider: { name: 'Carrier' },
 });

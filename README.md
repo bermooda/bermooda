@@ -146,6 +146,7 @@ Deeper reading:
 - [docs/plugins.md](docs/plugins.md) — plugin system
 - [docs/api.md](docs/api.md) — public & admin REST API
 - [docs/auth.md](docs/auth.md) — dual admin / customer auth
+- [docs/background-jobs.md](docs/background-jobs.md) — queue, scheduled jobs, data retention, shutdown
 - [docs/testing.md](docs/testing.md) — tests on Node's test runner
 - [docs/upgrading/remix-v3.md](docs/upgrading/remix-v3.md) — upgrade notes for the move to Remix v3 and Drizzle
 
