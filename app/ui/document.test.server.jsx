@@ -62,7 +62,9 @@ describe('Document', () => {
     expect(html).toContain(
       '<script type="module" src="/_assets/app/ui/public/entry.js"></script>'
     );
-    expect(html).toContain('<body class="h-full"><main>page</main></body>');
+    expect(html).toContain(
+      '<body class="h-full"><main>page</main><div id="page-announcer" aria-live="polite" class="sr-only"></div></body>'
+    );
   });
 
   it('leaves out the dark class, title and body class when not set', async () => {
@@ -74,7 +76,7 @@ describe('Document', () => {
       '<html lang="en" class="dark:bg-dark-950 dark:text-dark-300 text-zinc-950 antialiased md:bg-zinc-100">'
     );
     expect(html).not.toContain('<title>');
-    expect(html).toContain('<body></body>');
+    expect(html).toContain('<body><div id="page-announcer"');
   });
 
   it('stamps the CSP nonce of the AppContext on its scripts and preloads', async () => {

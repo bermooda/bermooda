@@ -25,7 +25,7 @@ async function render(context, { actionData, status } = {}) {
     context,
     AdminMarketingSegmentPage,
     { groups, actionData },
-    { status }
+    { heading: (t) => t('admin.marketing.segmentsNew.title'), status }
   );
 }
 

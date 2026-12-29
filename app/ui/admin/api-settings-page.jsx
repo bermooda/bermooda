@@ -18,7 +18,7 @@ import { Badge } from '#/ui/admin/public/badge.jsx';
 import { ConfirmButton } from '#/ui/admin/public/confirm-button.jsx';
 import { CopyButton } from '#/ui/admin/public/copy-button.jsx';
 import { FormSection } from '#/ui/admin/public/form-section.jsx';
-import { PanelTabs } from '#/ui/admin/public/panel-tabs.jsx';
+import { PanelTabs, tabPanelProps } from '#/ui/admin/public/panel-tabs.jsx';
 import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table.jsx';
 import { Toolbar, ToolbarGroup } from '#/ui/admin/toolbar.jsx';
 import { getT } from '#/ui/app-context.jsx';
@@ -80,13 +80,14 @@ export function AdminApiSettingsPage(handle) {
             },
           ]}
           active={active}
+          label={t('admin.apiSettings.index.title')}
           className="mb-6"
         />
 
-        <div data-tab-panel="keys" hidden={active !== 'keys'}>
+        <div {...tabPanelProps('keys', active)}>
           {apiKeysSection(t, apiKeys)}
         </div>
-        <div data-tab-panel="webhooks" hidden={active !== 'webhooks'}>
+        <div {...tabPanelProps('webhooks', active)}>
           {webhooksSection(t, subscriptions)}
         </div>
       </div>

@@ -54,6 +54,7 @@ const BUTTON =
  * content, a fallback link for the call to action, and the copyright footer.
  *
  * @param {import('remix/component').Handle<{
+ *   locale?: string,
  *   preview: string,
  *   heading: import('remix/component').RemixNode,
  *   subheading?: import('remix/component').RemixNode,
@@ -66,6 +67,7 @@ const BUTTON =
 export default function EmailLayout(handle) {
   return () => {
     const {
+      locale = 'en',
       children,
       preview,
       heading,
@@ -74,8 +76,10 @@ export default function EmailLayout(handle) {
       brandName = PLATFORM_NAME,
     } = handle.props;
     const logoAlt = `${brandName} Logo`;
+    // The fallback link and footer texts are English in every locale.
+    const english = locale === 'en' ? undefined : 'en';
     return (
-      <html className="white dark-mode" dir="ltr" lang="en">
+      <html className="white dark-mode" dir="ltr" lang={locale}>
         <head>
           <meta content="text/html; charset=UTF-8" httpEquiv="Content-Type" />
           <meta name="x-apple-disable-message-reformatting" />
@@ -117,7 +121,11 @@ export default function EmailLayout(handle) {
             )}
             {children}
             {linkUrl == null ? null : (
-              <p className="dark-mode-text" style={FALLBACK_LINK}>
+              <p
+                lang={english}
+                className="dark-mode-text"
+                style={FALLBACK_LINK}
+              >
                 If the button above doesn't work, you can also use this link:{' '}
                 <a
                   href={linkUrl}
@@ -130,7 +138,11 @@ export default function EmailLayout(handle) {
               </p>
             )}
             <hr className="dark-mode-border" style={SEPARATOR} />
-            <p className="dark-mode-text-secondary" style={COPYRIGHT}>
+            <p
+              lang={english}
+              className="dark-mode-text-secondary"
+              style={COPYRIGHT}
+            >
               © {new Date().getFullYear()} {brandName}. All rights reserved.
             </p>
           </Container>

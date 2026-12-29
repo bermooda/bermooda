@@ -77,9 +77,35 @@ with no JavaScript.
 - **Progressive enhancement:** forms and links work without JavaScript
   (`<form method="post">`, `<a href>`); islands add pending states, dialogs,
   menus and the like on top.
-- **Clickable rows:** instead of an island, give the row `role="link"`,
-  `tabIndex={0}` and `data-href`. `public/entry.js` follows them on click and
-  Enter/Space.
+- **Clickable rows:** instead of an island, give the row `data-href`;
+  `public/entry.js` follows it on click. Put a link to the same page in the
+  row for keyboard and screen reader users, and no `role` on the `<tr>`: it
+  would take the row out of the table.
+
+## Accessibility
+
+- **After a client navigation** `public/navigation-feedback.js` does what a
+  page load would: after a form submission it focuses the first
+  `aria-invalid="true"` field or `role="alert"` message in `<main>`, or
+  announces the `role="status"` message; on another page it announces the
+  title. Give messages one of these roles (`ErrorAlert` and `SuccessAlert`
+  have them).
+- **Page titles:** `renderAdminPage` names a page after its sidebar section.
+  Pass `heading` (a string or `(t) => string`) for a page inside a section
+  ("New gift card — Gift cards"), or a whole `title`.
+- **Fields:** `Field` with `htmlFor` ties its label, error and hint to the
+  `Input`, `Textarea` or `Select` with that id. Without `htmlFor` it is a
+  named group, for checkboxes and other sets of controls. Islands in a field
+  do not see it: pass them a label.
+- **Tab bars** (`PanelTabs`, `LocaleTabs`) take a `label` and move with the
+  arrow keys; spread `tabPanelProps(name, active)` / `localePanelProps(locale)`
+  on the panels.
+- **Tables and code that scroll sideways** need a name to be reachable by
+  keyboard: `<Table scrollLabel="…">`, or `scrollRegionProps(label)`.
+- **Colors:** text tokens keep 4.5:1 on every surface and on their own tint
+  (`app/styles/contrast.test.js`). `text-text-muted/70` and the like do not.
+- `app/routes/admin/accessibility.test.js` checks the HTML of every admin page
+  without URL params for titles, landmarks, headings, labels and ids.
 
 ## UI kit (`public/`)
 

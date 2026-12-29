@@ -182,10 +182,12 @@ export const CommandPalette = clientEntry(
             <input
               type="search"
               value={query}
+              aria-label={labels.searchPlaceholder}
               placeholder={labels.searchPlaceholder}
-              className="text-text placeholder:text-text-muted/70 w-full bg-transparent py-4 text-sm outline-none"
+              className="text-text placeholder:text-text-muted w-full bg-transparent py-4 text-sm outline-none"
               role="combobox"
               aria-expanded="true"
+              aria-autocomplete="list"
               aria-controls={LISTBOX_ID}
               aria-activedescendant={
                 items[selectedIndex]
@@ -212,79 +214,95 @@ export const CommandPalette = clientEntry(
           <div
             id={LISTBOX_ID}
             role="listbox"
+            tabIndex={-1}
             aria-label={labels.ariaLabel}
+            hidden={items.length === 0}
             className="max-h-[min(24rem,calc(100vh-12rem))] overflow-y-auto p-2"
           >
+            {groups.map((group, groupIndex) => (
+              <div
+                key={group.label}
+                role="group"
+                aria-labelledby={`${LISTBOX_ID}-group-${groupIndex}`}
+                className="mb-2 last:mb-0"
+              >
+                <p
+                  id={`${LISTBOX_ID}-group-${groupIndex}`}
+                  role="presentation"
+                  className="text-text-muted px-3 py-1.5 text-xs font-semibold tracking-wider uppercase"
+                >
+                  {group.label}
+                </p>
+                <ul role="presentation" className="space-y-0.5">
+                  {group.items.map((item) => {
+                    flatIndex += 1;
+                    const itemIndex = flatIndex;
+                    const isSelected = itemIndex === selectedIndex;
+                    const ItemIcon = outline[item.icon];
+                    return (
+                      <li
+                        key={`${item.group}-${item.href}`}
+                        role="presentation"
+                      >
+                        <button
+                          id={`${LISTBOX_ID}-item-${itemIndex}`}
+                          type="button"
+                          role="option"
+                          tabIndex={-1}
+                          aria-selected={isSelected}
+                          className={cx(
+                            'group flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm',
+                            isSelected
+                              ? 'bg-accent text-accent-fg'
+                              : 'text-text hover:bg-surface-2'
+                          )}
+                          mix={[
+                            on('mouseenter', () => {
+                              if (selectedIndex === itemIndex) return;
+                              selectedIndex = itemIndex;
+                              handle.update();
+                            }),
+                            on('click', () => openItem(item)),
+                          ]}
+                        >
+                          <ItemIcon
+                            className={cx(
+                              'h-5 w-5 shrink-0',
+                              isSelected
+                                ? 'text-accent-fg'
+                                : 'text-text-muted group-hover:text-text'
+                            )}
+                            aria-hidden="true"
+                          />
+                          <span className="min-w-0 flex-1 truncate font-medium">
+                            {item.name}
+                          </span>
+                          {item.external ? (
+                            <span
+                              className={cx(
+                                'text-xs',
+                                isSelected
+                                  ? 'text-accent-fg/80'
+                                  : 'text-text-muted'
+                              )}
+                            >
+                              {labels.external}
+                            </span>
+                          ) : null}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+          </div>
+          <div role="status">
             {items.length === 0 ? (
-              <p className="text-text-muted px-3 py-8 text-center text-sm">
+              <p className="text-text-muted px-5 py-10 text-center text-sm">
                 {labels.noResults.replace('{query}', query)}
               </p>
-            ) : (
-              groups.map((group) => (
-                <div key={group.label} className="mb-2 last:mb-0">
-                  <p className="text-text-muted px-3 py-1.5 text-xs font-semibold tracking-wider uppercase">
-                    {group.label}
-                  </p>
-                  <ul className="space-y-0.5">
-                    {group.items.map((item) => {
-                      flatIndex += 1;
-                      const itemIndex = flatIndex;
-                      const isSelected = itemIndex === selectedIndex;
-                      const ItemIcon = outline[item.icon];
-                      return (
-                        <li key={`${item.group}-${item.href}`}>
-                          <button
-                            id={`${LISTBOX_ID}-item-${itemIndex}`}
-                            type="button"
-                            role="option"
-                            aria-selected={isSelected}
-                            className={cx(
-                              'group flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm',
-                              isSelected
-                                ? 'bg-accent text-accent-fg'
-                                : 'text-text hover:bg-surface-2'
-                            )}
-                            mix={[
-                              on('mouseenter', () => {
-                                if (selectedIndex === itemIndex) return;
-                                selectedIndex = itemIndex;
-                                handle.update();
-                              }),
-                              on('click', () => openItem(item)),
-                            ]}
-                          >
-                            <ItemIcon
-                              className={cx(
-                                'h-5 w-5 shrink-0',
-                                isSelected
-                                  ? 'text-accent-fg'
-                                  : 'text-text-muted group-hover:text-text'
-                              )}
-                              aria-hidden="true"
-                            />
-                            <span className="min-w-0 flex-1 truncate font-medium">
-                              {item.name}
-                            </span>
-                            {item.external ? (
-                              <span
-                                className={cx(
-                                  'text-xs',
-                                  isSelected
-                                    ? 'text-accent-fg/80'
-                                    : 'text-text-muted'
-                                )}
-                              >
-                                {labels.external}
-                              </span>
-                            ) : null}
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              ))
-            )}
+            ) : null}
           </div>
 
           <div className="border-border text-text-muted flex items-center justify-between gap-4 border-t px-4 py-2.5 text-xs">

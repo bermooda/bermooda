@@ -2,8 +2,9 @@
 // The locale pills of admin editors (React: `LocaleTabs` over the admin
 // `Tabs` with the `pills` variant, same markup and classes). The fields of
 // each locale are server-rendered in the form as panels,
-// `<div data-locale-panel={locale}>`, all but the active one with `hidden`;
-// picking a locale shows its panel and hides the others.
+// `<div {...localePanelProps(locale)}>`, all but the active one with the
+// `hidden` class; picking a locale (click, arrow keys, Home, End) shows its
+// panel and hides the others.
 //
 // `exclusive`: the locales share field names (the page editor posts one
 // locale at a time), so the controls of hidden panels are disabled and only
@@ -14,17 +15,34 @@
 
 import { clientEntry, on, ref } from 'remix/component';
 
+import { moveTab } from '#/ui/admin/public/tab-keys.js';
 import { cx } from '#/ui/public/cx.js';
 
 const CONTROLS = 'input, select, textarea, button';
 
 /**
+ * The attributes of the panel with the fields of `locale`.
+ *
+ * @param {string} locale
+ */
+export function localePanelProps(locale) {
+  return {
+    'id': `locale-panel-${locale}`,
+    'role': 'tabpanel',
+    'aria-labelledby': `locale-tab-${locale}`,
+    'data-locale-panel': locale,
+  };
+}
+
+/**
  * @param {import('remix/component').Handle<{
  *   locales: string[],
  *   active: string,
+ *   label: string,
  *   exclusive?: boolean,
  *   shownClass?: string,
- * }>} handle `active`: the locale shown first (the server's panels match it)
+ * }>} handle `label`: the tab bar's accessible name;
+ *   `active`: the locale shown first (the server's panels match it)
  */
 export const LocaleTabs = clientEntry(
   import.meta.url,
@@ -56,7 +74,7 @@ export const LocaleTabs = clientEntry(
     }
 
     return () => {
-      const { locales } = handle.props;
+      const { locales, label } = handle.props;
       // A new page from the server (after a save) shows its locale.
       if (handle.props.active !== serverActive) {
         serverActive = handle.props.active;
@@ -68,18 +86,25 @@ export const LocaleTabs = clientEntry(
         <div
           className="bg-surface-2 inline-flex flex-wrap gap-1 rounded-lg p-1"
           role="tablist"
-          mix={ref((node) => {
-            bar = node;
-          })}
+          aria-label={label}
+          mix={[
+            ref((node) => {
+              bar = node;
+            }),
+            on('keydown', moveTab),
+          ]}
         >
           {locales.map((locale) => (
             <button
               key={locale}
               type="button"
               role="tab"
+              id={`locale-tab-${locale}`}
+              aria-controls={`locale-panel-${locale}`}
               aria-selected={active === locale ? 'true' : 'false'}
+              tabIndex={active === locale ? 0 : -1}
               className={cx(
-                'rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus:outline-none',
+                'rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-accent focus-visible:outline-2 focus-visible:-outline-offset-2',
                 active === locale
                   ? 'bg-surface text-text shadow-xs'
                   : 'text-text-muted hover:text-text'

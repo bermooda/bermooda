@@ -189,8 +189,21 @@ describe('checkSettings', () => {
     ],
     [
       "PayPal's sandbox",
-      { PAYPAL_CLIENT_ID: 'id', PAYPAL_CLIENT_SECRET: 'secret' },
+      {
+        PAYPAL_CLIENT_ID: 'id',
+        PAYPAL_CLIENT_SECRET: 'secret',
+        PAYPAL_WEBHOOK_ID: 'webhook',
+      },
       'warn PAYPAL_API_BASE',
+    ],
+    [
+      'PayPal without a webhook id',
+      {
+        PAYPAL_CLIENT_ID: 'id',
+        PAYPAL_CLIENT_SECRET: 'secret',
+        PAYPAL_API_BASE: 'https://api-m.paypal.com',
+      },
+      'warn PAYPAL_WEBHOOK_ID',
     ],
     ['the Klarna stub', { KLARNA_API_KEY: 'key' }, 'warn KLARNA_API_KEY'],
     [

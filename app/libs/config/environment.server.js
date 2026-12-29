@@ -32,6 +32,7 @@ export const EXAMPLE_VALUES = {
   STRIPE_WEBHOOK_SECRET: 'your-webhook-secret',
   PAYPAL_CLIENT_ID: 'your-client-id',
   PAYPAL_CLIENT_SECRET: 'your-client-secret',
+  PAYPAL_WEBHOOK_ID: 'your-webhook-id',
   TELEGRAM_BOT_TOKEN: 'your-token',
   TELEGRAM_CHAT_ID: 'your-chat-id',
   STORAGE_BUCKET: 'your-bucket-name',
@@ -59,7 +60,7 @@ const FEATURES = [
   },
   {
     name: 'PayPal payments do',
-    needs: ['PAYPAL_CLIENT_ID', 'PAYPAL_CLIENT_SECRET'],
+    needs: ['PAYPAL_CLIENT_ID', 'PAYPAL_CLIENT_SECRET', 'PAYPAL_WEBHOOK_ID'],
   },
   {
     name: 'image uploads do',

@@ -15,13 +15,18 @@ import { serve } from 'remix/node-fetch-server';
 import { resolveDevPort } from '#/libs/config/port.js';
 import logger from '#/utils/logger.server.js';
 import { setSocketAddress } from '#/utils/request/index.server.js';
+import { closeQueue } from '#/libs/queue.server.js';
 import { registerBuiltins, whenReady } from '#/core/bootstrap/index.server.js';
 import { warnAboutOpenSettings } from '#/core/bootstrap/open-settings.server.js';
+import { createScheduler } from '#/core/scheduler/index.server.js';
+import { scheduledJobs } from '#/core/scheduler/jobs.server.js';
 
 import { createAppRouter } from '#/router.js';
 
 /** How long a shutdown waits for in-flight requests before cutting them. */
 const SHUTDOWN_TIMEOUT_MS = 10_000;
+/** How long it waits for running background jobs, counted from the signal. */
+const JOBS_TIMEOUT_MS = 30_000;
 
 // Register providers, themes and event subscribers once per process, and
 // finish async bootstrap (persisted plugins) before taking requests.
@@ -47,26 +52,51 @@ const server = await serve({
 });
 logger.info(`bermooda listening on ${server.url.origin}`);
 
+const scheduler = createScheduler(scheduledJobs);
+scheduler.start();
+
 // The first signal stops taking connections, closes idle keep-alive ones and
-// lets in-flight requests finish; a second signal, or the timeout, cuts them.
+// lets in-flight requests and running background jobs finish (no new jobs
+// start; they wait in the queue for the next start). A second signal, or the
+// timeouts, cuts them.
 let stopping = false;
-for (const signal of ['SIGTERM', 'SIGINT']) {
+/** @type {() => void} */
+let abandonJobs = () => {};
+
+/** @param {NodeJS.Signals} signal */
+async function shutdown(signal) {
+  logger.info(
+    `${signal} received, closing the server (${server.pendingRequests} requests in flight)`
+  );
+  setTimeout(() => void server.stop(true), SHUTDOWN_TIMEOUT_MS).unref();
+  const jobsCut = new Promise((resolve) => {
+    abandonJobs = () => {
+      logger.warn('Not waiting for background jobs any longer');
+      resolve(undefined);
+    };
+  });
+  setTimeout(() => abandonJobs(), JOBS_TIMEOUT_MS);
+
+  try {
+    await Promise.all([
+      server.stop(),
+      Promise.race([Promise.all([scheduler.stop(), closeQueue()]), jobsCut]),
+    ]);
+    process.exit(0);
+  } catch (error) {
+    logger.error({ err: error }, 'Server close failed');
+    process.exit(1);
+  }
+}
+
+for (const signal of /** @type {const} */ (['SIGTERM', 'SIGINT'])) {
   process.on(signal, () => {
     if (stopping) {
       void server.stop(true);
+      abandonJobs();
       return;
     }
     stopping = true;
-    logger.info(
-      `${signal} received, closing the server (${server.pendingRequests} requests in flight)`
-    );
-    setTimeout(() => void server.stop(true), SHUTDOWN_TIMEOUT_MS).unref();
-    server.stop().then(
-      () => process.exit(0),
-      (error) => {
-        logger.error({ err: error }, 'Server close failed');
-        process.exit(1);
-      }
-    );
+    void shutdown(signal);
   });
 }

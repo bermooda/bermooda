@@ -28,6 +28,16 @@ describe('findNewestCompatibleVersion', () => {
     ]);
   });
 
+  it('reads the one-item arrays npm 12 answers with', () => {
+    expect(
+      findNewestCompatibleVersion({
+        versions: ['0.1.0', '0.2.0'],
+        shopVersion: '0.11.0',
+        engineFor: (version) => [version === '0.2.0' ? '>=1.0.0' : '>=0.1.0'],
+      })
+    ).toBe('0.1.0');
+  });
+
   it('returns null when no version is compatible', () => {
     expect(
       findNewestCompatibleVersion({

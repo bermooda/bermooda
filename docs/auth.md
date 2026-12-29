@@ -147,6 +147,59 @@ controller's or action's `middleware`.
   verifies the session and redirects to `/account/login` without one. On
   success it sets `customerAuthContext`.
 
+### Staff permissions
+
+An admin user is an `admin`, who may do everything, or `staff`. What staff may
+do is a list of permissions, `resource:action` (`products:write`), in
+`#/core/rbac`: the rows of the `RolePermission` table, which the first start
+fills from `DEFAULT_ROLE_PERMISSIONS` (`app/core/rbac/defaults.js`).
+
+`ADMIN_ACCESS` (`app/ui/admin/access.js`) says which permissions each
+signed-in admin page needs: `read` to open it, `write` to post to it.
+`requireAccess` puts that check in front of every page of
+`app/routes/admin/_signed-in-layout.js`. A user without the permission gets the
+admin's 403 page. A page missing from the list is closed to everyone, and a
+test fails (`app/routes/admin/permissions.test.js`), so **list every new admin
+page**. Give it an existing resource where one fits: shops keep the permissions
+they have stored, so staff never have a new one after an upgrade.
+
+By default:
+
+| Staff may                        | Pages                                                                                                                                                                                                                            |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| view and change                  | products, categories, collections, subscription plans, inventory, import, pages, menus, reviews, orders, point of sale, quotes, returns, discounts, customers, companies, back in stock, wishlists, loyalty, marketing, channels |
+| view only                        | dashboard, reports and CSV exports, audit log, customer groups, price lists, gift cards, themes, plugins and plugin admin pages                                                                                                  |
+| not open                         | settings (admin users included), API keys and webhooks, scheduling exports                                                                                                                                                       |
+| always open, whatever their role | security (their own two-factor sign-in)                                                                                                                                                                                          |
+
+On a customer's page, issuing store credit needs `gift-cards:write`, erasing
+the customer `customers:delete` (staff have neither) and the data export
+`exports:read`.
+
+Links follow the same list: the sidebar, the command palette and `NewLink`
+leave out pages the user cannot open. In a page component,
+`getAccess(handle)` returns `can(permission)` and `canOpen(href)`; use them to
+hide what would be refused, not to protect it. A handler that needs more than
+its page's permission for one intent checks
+`context.get(AdminShellKey).can(…)` and returns `renderForbiddenPage(context)`
+(see `app/routes/admin/customers/$id.js`).
+
+There is no page to edit permissions yet. To give staff one more, add a row;
+running servers pick it up within a minute:
+
+```sql
+INSERT INTO "RolePermission" (id, role, resource, action)
+VALUES ('staff-price-lists-write', 'staff', 'price-lists', 'write');
+```
+
+`settings:manage` covers admin users and API keys, so whoever has it can do
+everything an admin can.
+
+**Admin users are invited** (Settings → Admin users). Nobody can sign up on the
+admin instance, by password or with Google (`disableSignUp`). Only someone with
+`settings:manage` changes roles, and the last admin cannot be demoted
+(`LAST_ADMIN`).
+
 ### Cross-origin requests (CSRF)
 
 The router rejects unsafe cross-origin browser requests (POST, PUT, PATCH,

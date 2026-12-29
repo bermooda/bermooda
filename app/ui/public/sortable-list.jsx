@@ -110,7 +110,7 @@ export const SortableList = clientEntry(
                     data-sortable-grip={id}
                     disabled={disabled}
                     title={labels.grip}
-                    aria-label={labels.grip}
+                    aria-label={sortable.gripLabel(id)}
                     aria-pressed={sortable.active() === id ? 'true' : 'false'}
                     className="text-text-muted hover:text-text cursor-grab touch-none rounded p-1 active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-30"
                     mix={sortable.grip(id)}

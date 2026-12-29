@@ -3,6 +3,7 @@
 // app/routes/admin/companies/{index,$id}.jsx and
 // app/components/admin/company-editor.jsx, same markup and classes).
 
+import { getAccess } from '#/ui/admin/access.js';
 import { Badge } from '#/ui/admin/badge.jsx';
 import { Breadcrumbs } from '#/ui/admin/breadcrumbs.jsx';
 import { BackLink, EditorActions } from '#/ui/admin/editor-actions.jsx';
@@ -40,6 +41,7 @@ import { BuildingOffice2Icon } from '#/ui/public/icons/outline-24.js';
 export function AdminCompaniesPage(handle) {
   return () => {
     const t = getT(handle);
+    const { canOpen } = getAccess(handle);
     const { companies, total, page, totalPages, q, search } = handle.props;
 
     return (
@@ -49,12 +51,14 @@ export function AdminCompaniesPage(handle) {
           subtitle={t('admin.companies.index.subtitle')}
           actions={
             <div className="flex items-center gap-3">
-              <a
-                href="/admin/quotes"
-                className="text-text-muted hover:text-text text-sm font-medium"
-              >
-                {t('admin.companies.index.viewQuotes')}
-              </a>
+              {canOpen('/admin/quotes') ? (
+                <a
+                  href="/admin/quotes"
+                  className="text-text-muted hover:text-text text-sm font-medium"
+                >
+                  {t('admin.companies.index.viewQuotes')}
+                </a>
+              ) : null}
               <NewLink
                 href="/admin/companies/new"
                 label={t('admin.companies.index.newButton')}
@@ -130,8 +134,6 @@ export function AdminCompaniesPage(handle) {
                 return (
                   <Tr
                     key={company.id}
-                    role="link"
-                    tabIndex={0}
                     data-href={href}
                     className="group cursor-pointer"
                   >

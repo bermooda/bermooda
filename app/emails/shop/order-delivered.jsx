@@ -24,6 +24,7 @@ export default function OrderDeliveredEmail(handle) {
 
     return (
       <EmailLayout
+        locale={locale}
         brandName={brandName}
         preview={`${heading} — ${orderNumber}`}
         heading={heading}

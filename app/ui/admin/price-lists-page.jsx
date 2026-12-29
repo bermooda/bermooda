@@ -121,8 +121,6 @@ export function AdminPriceListsPage(handle) {
                 return (
                   <Tr
                     key={list.id}
-                    role="link"
-                    tabIndex={0}
                     data-href={href}
                     className="group cursor-pointer"
                   >
@@ -400,7 +398,7 @@ export function AdminPriceListPage(handle) {
               <Field
                 label={t('admin.priceLists.detail.variant')}
                 htmlFor="entry-variant"
-                className="min-w-0 flex-1"
+                className="min-w-40 flex-1"
               >
                 <Select id="entry-variant" name="variantId" required>
                   {variants.map((variant) => (

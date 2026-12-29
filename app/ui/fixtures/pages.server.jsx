@@ -321,13 +321,15 @@ function renderFixturePage(context, slug, body, status = 200) {
   return renderPage(
     context,
     <div className="mx-auto max-w-5xl px-6 py-10">
-      <nav className="text-text-muted mb-6 text-sm">
-        <a href="/dev/ui" className="hover:text-text">
-          UI kit
-        </a>
-        {slug ? ` / ${title}` : null}
-      </nav>
-      <h1 className="text-text mb-8 text-2xl font-semibold">{title}</h1>
+      <header>
+        <nav className="text-text-muted mb-6 text-sm">
+          <a href="/dev/ui" className="hover:text-text">
+            UI kit
+          </a>
+          {slug ? ` / ${title}` : null}
+        </nav>
+        <h1 className="text-text mb-8 text-2xl font-semibold">{title}</h1>
+      </header>
       <main data-fixture={slug}>{body}</main>
     </div>,
     { status, title: `${title} · UI kit`, bodyClass: 'bg-bg min-h-screen' }

@@ -21,6 +21,7 @@ export default function PasswordResetCustomerEmail(handle) {
 
     return (
       <EmailLayout
+        locale={locale}
         brandName={brandName}
         preview={t('passwordResetCustomer.preview')}
         heading={t('passwordResetCustomer.heading')}

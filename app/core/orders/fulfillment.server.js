@@ -14,6 +14,7 @@ import {
 import { emitBefore } from '#/core/events/index.server.js';
 import { queueEmit } from '#/core/events/job.server.js';
 import { updateOrderStatus } from '#/core/orders/admin.server.js';
+import { isClosedOrder, lockOrder } from '#/core/orders/lock.server.js';
 
 /**
  * Derive fulfillment status from order line quantities.
@@ -98,6 +99,20 @@ function validateShipmentLines(orderLines, requestedLines) {
 }
 
 /**
+ * A cancelled or refunded order gave back its stock: nothing may ship.
+ *
+ * @param {{ status: string }} order
+ */
+function assertShippable({ status }) {
+  if (isClosedOrder(status)) {
+    throw Object.assign(
+      new Error('This order is cancelled or refunded and can no longer ship.'),
+      { code: 'ORDER_CLOSED', status: 409 }
+    );
+  }
+}
+
+/**
  * Create a Shipment record for an order with optional per-line quantities.
  * @param {string} orderId
  * @param {{
@@ -117,6 +132,7 @@ export async function addShipment(orderId, data = {}) {
   if (!order) {
     throw new Error('ORDER_NOT_FOUND');
   }
+  assertShippable(order);
 
   const shipmentLines = data.lines ?? [];
 
@@ -193,6 +209,8 @@ export async function markShipped(
   if (trackingUrl !== undefined) updateData.trackingUrl = trackingUrl;
 
   const updated = await db.transaction(async (tx) => {
+    assertShippable(await lockOrder(tx, shipment.orderId));
+
     const row = oneRow(
       await tx
         .update(Shipment)

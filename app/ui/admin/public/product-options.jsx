@@ -89,6 +89,7 @@ export const ProductOptions = clientEntry(
                 <Input
                   name={`option[${opt.id}][name]`}
                   value={opt.name}
+                  aria-label={labels.optionNamePlaceholder}
                   placeholder={labels.optionNamePlaceholder}
                   className="flex-1"
                   mix={on('input', (event) => {
@@ -99,7 +100,7 @@ export const ProductOptions = clientEntry(
                 <button
                   type="button"
                   className="text-text-muted hover:bg-danger/10 hover:text-danger rounded-md p-2 transition-colors"
-                  aria-label={labels.removeOption}
+                  aria-label={`${labels.removeOption} ${opt.name}`.trim()}
                   mix={on('click', () =>
                     set((prev) => prev.filter((o) => o.id !== opt.id))
                   )}
@@ -119,6 +120,7 @@ export const ProductOptions = clientEntry(
                     <Input
                       name={`optionValue[${opt.id}][${vi}]`}
                       value={val.value}
+                      aria-label={labels.valuePlaceholder}
                       placeholder={labels.valuePlaceholder}
                       className="flex-1"
                       mix={on('input', (event) => {
@@ -134,7 +136,7 @@ export const ProductOptions = clientEntry(
                     <button
                       type="button"
                       className="text-text-muted hover:bg-danger/10 hover:text-danger rounded-md p-2 transition-colors"
-                      aria-label={labels.removeValue}
+                      aria-label={`${labels.removeValue} ${val.value}`.trim()}
                       mix={on('click', () =>
                         setOption(opt.id, (o) => ({
                           ...o,

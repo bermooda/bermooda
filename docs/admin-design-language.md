@@ -140,16 +140,8 @@ Use `Stat` only for high-level counts — not filters.
     {rows.map((row) => (
       <Tr
         key={row.id}
-        role="link"
-        tabIndex={0}
+        data-href={`/admin/…/${row.id}`}
         className="group cursor-pointer"
-        onClick={() => navigate(`/admin/…/${row.id}`)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            navigate(`/admin/…/${row.id}`);
-          }
-        }}
       >
         <Td
           sticky

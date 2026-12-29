@@ -77,7 +77,10 @@ export async function renderPage(context, page, options = {}) {
  * @param {import('remix/router').RequestContext} context
  */
 export function renderNotFoundPage(context) {
-  return renderPage(context, <NotFoundPage />, { status: 404 });
+  return renderPage(context, <NotFoundPage />, {
+    status: 404,
+    title: 'Page not found',
+  });
 }
 
 /**
@@ -93,7 +96,7 @@ export function renderStatusPage(context, status) {
   return renderPage(
     context,
     <ErrorPage message="Error" details="An unexpected error occurred." />,
-    { status }
+    { status, title: 'Error' }
   );
 }
 
@@ -112,7 +115,7 @@ export async function renderErrorPage(context, error) {
   const assets = await getDocumentAssets();
   const html = await renderToString(
     <AppContext value={getRequestAppContext(context)}>
-      <Document assets={assets}>
+      <Document assets={assets} title="Error">
         <ErrorPage
           message="Oops!"
           details={showError ? error.message : 'An unexpected error occurred.'}

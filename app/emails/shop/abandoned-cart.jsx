@@ -42,6 +42,7 @@ export default function AbandonedCartEmail(handle) {
 
     return (
       <EmailLayout
+        locale={locale}
         brandName={brandName}
         preview={t('abandonedCart.preview')}
         heading={t('abandonedCart.heading')}

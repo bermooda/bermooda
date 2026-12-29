@@ -37,6 +37,7 @@ export function SearchField(handle) {
           type="search"
           name={name}
           defaultValue={defaultValue}
+          aria-label={placeholder}
           placeholder={placeholder}
           className={controlClassName('w-full', 'pl-9', className)}
         />

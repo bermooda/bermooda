@@ -7,6 +7,8 @@
 
 import { clientEntry, on, ref } from 'remix/component';
 
+import { ErrorAlert } from '#/ui/admin/public/alert.jsx';
+import { UPLOAD_ACCEPT } from '#/ui/admin/public/upload-accept.js';
 import { cx } from '#/ui/public/cx.js';
 import { PhotoIcon, TrashIcon } from '#/ui/public/icons/outline-24.js';
 
@@ -16,6 +18,7 @@ const REMOVE_FORM = 'seo-image-remove-form';
 /**
  * @param {import('remix/component').Handle<{
  *   imageUrl?: string,
+ *   error?: string | null,
  *   labels: {
  *     label: string,
  *     help: string,
@@ -25,7 +28,7 @@ const REMOVE_FORM = 'seo-image-remove-form';
  *     upload: string,
  *     replace: string,
  *   },
- * }>} handle
+ * }>} handle `error`: why the last upload or removal failed
  */
 export const SeoImageUploader = clientEntry(
   import.meta.url,
@@ -65,7 +68,7 @@ export const SeoImageUploader = clientEntry(
       <input
         type="file"
         name="file"
-        accept="image/*"
+        accept={UPLOAD_ACCEPT}
         form={UPLOAD_FORM}
         className="sr-only"
         disabled={uploading}
@@ -76,13 +79,14 @@ export const SeoImageUploader = clientEntry(
     );
 
     return () => {
-      const { imageUrl, labels } = handle.props;
+      const { imageUrl, error, labels } = handle.props;
       return (
         <div>
-          <label className="text-text mb-1 block text-sm font-medium">
+          <span className="text-text mb-1 block text-sm font-medium">
             {labels.label}
-          </label>
+          </span>
           <p className="text-text-muted mb-3 text-xs">{labels.help}</p>
+          <ErrorAlert message={uploading || removing ? null : error} />
 
           {imageUrl ? (
             <div className="border-border bg-surface-2 relative max-w-md overflow-hidden rounded-lg border">
@@ -107,7 +111,7 @@ export const SeoImageUploader = clientEntry(
           ) : (
             <label
               className={cx(
-                'border-border text-text-muted hover:border-accent hover:bg-accent/5 hover:text-accent flex max-w-md cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed px-6 py-10 transition-colors',
+                'has-focus-visible:outline-accent has-focus-visible:outline-2 has-focus-visible:outline-offset-2 border-border text-text-muted hover:border-accent hover:bg-accent/5 hover:text-accent flex max-w-md cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed px-6 py-10 transition-colors',
                 uploading && 'cursor-wait opacity-60'
               )}
             >
@@ -129,7 +133,7 @@ export const SeoImageUploader = clientEntry(
             <div className="mt-3">
               <label
                 className={cx(
-                  'text-accent inline-flex cursor-pointer items-center gap-1 text-sm hover:underline',
+                  'has-focus-visible:outline-accent has-focus-visible:outline-2 has-focus-visible:outline-offset-2 text-accent inline-flex cursor-pointer items-center gap-1 text-sm hover:underline',
                   uploading && 'cursor-wait opacity-60'
                 )}
               >

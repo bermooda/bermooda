@@ -41,14 +41,15 @@ Two more warnings need the database: the shop has no admin yet, and emails go to
 
 ### Server
 
-| Variable      | Purpose                                                                                                                                               | Default                         | Required |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- | -------- |
-| `NODE_ENV`    | `production` or `development`. Set by `npm start`, `npm run dev:server` and the Docker image; set it yourself when you run `server.js` in another way | —                               | Yes      |
-| `PORT`        | Port the server listens on. In development also the port of the default `baseUrl`                                                                     | `3000`                          | No       |
-| `HOST`        | Address of the interface to listen on                                                                                                                 | All                             | No       |
-| `TRUST_PROXY` | Number of reverse proxies in front of the app; `0` when clients connect directly. See [Behind a reverse proxy](../README.md#behind-a-reverse-proxy)   | `1`                             | No       |
-| `LOG_LEVEL`   | `trace`, `debug`, `info`, `warn`, `error`, `fatal` or `silent`                                                                                        | `info` (`debug` in development) | No       |
-| `APP_HANDLE`  | `name` on every log line                                                                                                                              | `bermooda`                      | No       |
+| Variable                        | Purpose                                                                                                                                               | Default                         | Required |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- | -------- |
+| `NODE_ENV`                      | `production` or `development`. Set by `npm start`, `npm run dev:server` and the Docker image; set it yourself when you run `server.js` in another way | —                               | Yes      |
+| `PORT`                          | Port the server listens on. In development also the port of the default `baseUrl`                                                                     | `3000`                          | No       |
+| `HOST`                          | Address of the interface to listen on                                                                                                                 | All                             | No       |
+| `TRUST_PROXY`                   | Number of reverse proxies in front of the app; `0` when clients connect directly. See [Behind a reverse proxy](../README.md#behind-a-reverse-proxy)   | `1`                             | No       |
+| `WEBHOOK_ALLOWED_PRIVATE_HOSTS` | Hosts, separated by commas and without port, that outbound webhooks may reach although they are local or private                                      | None                            | No       |
+| `LOG_LEVEL`                     | `trace`, `debug`, `info`, `warn`, `error`, `fatal` or `silent`                                                                                        | `info` (`debug` in development) | No       |
+| `APP_HANDLE`                    | `name` on every log line                                                                                                                              | `bermooda`                      | No       |
 
 ### Databases
 
@@ -77,6 +78,7 @@ Two more warnings need the database: the shop has no admin yet, and emails go to
 | `STRIPE_WEBHOOK_SECRET` | Signing secret of the Stripe webhook to `/webhooks/stripe`. Without a real one no event is accepted | —                                  | With Stripe    |
 | `PAYPAL_CLIENT_ID`      | PayPal app                                                                                          | —                                  | With PayPal    |
 | `PAYPAL_CLIENT_SECRET`  | PayPal app                                                                                          | —                                  | With PayPal    |
+| `PAYPAL_WEBHOOK_ID`     | Id of the PayPal webhook to `/webhooks/paypal`. Without it production does not offer PayPal         | —                                  | With PayPal    |
 | `PAYPAL_API_BASE`       | `https://api-m.paypal.com` for real payments                                                        | `https://api-m.sandbox.paypal.com` | With PayPal    |
 | `KLARNA_API_KEY`        | Offers the Klarna stub, which takes no money: development only                                      | —                                  | No             |
 | `TAXJAR_API_KEY`        | Offers the TaxJar stub, which uses the shop's own tax regions                                       | —                                  | No             |

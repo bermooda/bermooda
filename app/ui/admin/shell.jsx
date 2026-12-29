@@ -4,6 +4,7 @@
 // classes): the sidebar, the mobile drawer, the command palette and the
 // two-factor banner. The interactive parts are islands in `public/`.
 
+import { getAccess } from '#/ui/admin/access.js';
 import { NAV_GROUPS, QUICK_ACTIONS } from '#/ui/admin/nav-config.js';
 import { CommandPalette } from '#/ui/admin/public/command-palette.jsx';
 import {
@@ -19,6 +20,8 @@ import { getColorMode, getT } from '#/ui/app-context.jsx';
  * @property {string} pathname
  * @property {'⌘K' | 'Ctrl+K'} shortcut the command palette shortcut on the
  *   admin's platform
+ * @property {boolean} [viewOnly] the user may open the page but not submit
+ *   its forms
  */
 
 /**
@@ -28,10 +31,16 @@ import { getColorMode, getT } from '#/ui/app-context.jsx';
  */
 export function AdminShell(handle) {
   return () => {
-    const { user, pathname, shortcut, children } = handle.props;
+    const { user, pathname, shortcut, viewOnly, children } = handle.props;
     const t = getT(handle);
+    const { canOpen } = getAccess(handle);
 
-    const groups = NAV_GROUPS.map((group) => ({
+    // Only what the user's role may open.
+    const navGroups = NAV_GROUPS.map((group) => ({
+      ...group,
+      items: group.items.filter((item) => canOpen(item.href)),
+    })).filter((group) => group.items.length > 0);
+    const groups = navGroups.map((group) => ({
       key: group.label,
       label: t(group.label),
       icon: group.icon,
@@ -48,6 +57,7 @@ export function AdminShell(handle) {
       labels: {
         openCommandPalette: t('admin.chrome.openCommandPalette', { shortcut }),
         closeSidebar: t('admin.chrome.closeSidebar'),
+        navigation: t('admin.chrome.navigation'),
         userMenu: t('admin.chrome.userMenu'),
         lightMode: t('admin.chrome.lightMode'),
         darkMode: t('admin.chrome.darkMode'),
@@ -57,8 +67,8 @@ export function AdminShell(handle) {
       },
     };
     const commandItems = [
-      ...QUICK_ACTIONS,
-      ...NAV_GROUPS.flatMap((group) =>
+      ...QUICK_ACTIONS.filter((item) => canOpen(item.href)),
+      ...navGroups.flatMap((group) =>
         group.items.map((item) => ({ ...item, group: group.label }))
       ),
     ].map((item) => ({
@@ -76,10 +86,16 @@ export function AdminShell(handle) {
       // The document is the scrollport (no overflow on main), so sticky
       // table headers stick to the viewport.
       <div className="bg-bg text-text flex min-h-full">
+        <a
+          href="#main-content"
+          className="border-border bg-surface text-text focus:outline-accent sr-only rounded-md border px-3 py-2 text-sm font-medium shadow-lg focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-3 focus:py-2 focus:outline-2"
+        >
+          {t('admin.chrome.skipToContent')}
+        </a>
         {/* Desktop sidebar (fixed, always visible on md+) */}
-        <div className="bg-surface fixed hidden h-full w-64 flex-col md:flex">
+        <header className="bg-surface fixed hidden h-full w-64 flex-col md:flex">
           <SidebarContent {...sidebar} />
-        </div>
+        </header>
         <MobileSidebar {...sidebar} />
 
         {/* Main content area */}
@@ -97,7 +113,11 @@ export function AdminShell(handle) {
             }}
           />
 
-          <main className="flex-1">
+          <main
+            id="main-content"
+            tabIndex={-1}
+            className="flex-1 focus:outline-none"
+          >
             <div className="mx-auto w-full max-w-7xl p-4 md:p-6">
               <div className="relative mb-2 flex items-center justify-between md:hidden">
                 <OpenSidebarButton label={t('admin.chrome.openSidebar')} />
@@ -120,6 +140,11 @@ export function AdminShell(handle) {
                     </a>
                   </p>
                 </div>
+              ) : null}
+              {viewOnly ? (
+                <p className="border-border bg-surface-2 text-text-muted mb-4 rounded-md border p-4 text-sm/6">
+                  {t('admin.chrome.viewOnly')}
+                </p>
               ) : null}
               {children}
             </div>

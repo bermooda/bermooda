@@ -4,6 +4,7 @@ import { expect } from 'remix/assert';
 
 import {
   containsFilter,
+  inListCondition,
   equalsFilter,
   whereOf,
 } from '#/libs/db/filters/index.server.js';
@@ -98,5 +99,22 @@ describe('filters against the database', () => {
       });
       expect(insensitive).toEqual([{ id: 'v2' }]);
     }
+  });
+
+  it('matches a list of any length, values taken literally', async () => {
+    const ids = ['p1', `it's "quoted", [é]`, 'p3'];
+    await db.insert(Product).values(ids.map((id) => ({ id })));
+    const idsIn = async (values) => {
+      const rows = await db
+        .select({ id: Product.id })
+        .from(Product)
+        .where(inListCondition(Product.id, values))
+        .orderBy(Product.id);
+      return rows.map((row) => row.id);
+    };
+
+    const missing = Array.from({ length: 70_000 }, (_, i) => `missing-${i}`);
+    expect(await idsIn([...missing, ids[1], ids[2]])).toEqual([ids[1], 'p3']);
+    expect(await idsIn([])).toEqual([]);
   });
 });

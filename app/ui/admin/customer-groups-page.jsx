@@ -115,8 +115,6 @@ export function AdminCustomerGroupsPage(handle) {
                 return (
                   <Tr
                     key={group.id}
-                    role="link"
-                    tabIndex={0}
                     data-href={href}
                     className="group cursor-pointer"
                   >
@@ -328,7 +326,9 @@ export function AdminCustomerGroupPage(handle) {
                     key={row.id}
                     className="flex items-center justify-between gap-3 px-4 py-3"
                   >
-                    <span className="text-text">{row.customer.email}</span>
+                    <span className="text-text min-w-0 wrap-anywhere">
+                      {row.customer.email}
+                    </span>
                     <form method="post">
                       <input
                         type="hidden"
