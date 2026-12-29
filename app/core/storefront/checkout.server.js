@@ -30,6 +30,10 @@ import {
   resolveCheckoutPlaceOrderResult,
 } from '#/core/checkout/storefront.server.js';
 import { computeTotals } from '#/core/checkout/totals.server.js';
+import {
+  appendOrderAccessCookie,
+  canViewOrderConfirmation,
+} from '#/core/orders/access.server.js';
 import { getOrderByOrderNumber } from '#/core/orders/index.server.js';
 import { getAllQuotes } from '#/core/shipping/index.server.js';
 import { loadStorefrontPageContext } from '#/core/storefront/page-context.server.js';
@@ -107,11 +111,12 @@ export async function loadCheckoutPage({ request, headers }) {
 
 /**
  * Checkout forms, by `intent`: `update` (save fields, re-quote shipping) and
- * `place-order` (the default).
+ * `place-order` (the default), which also lets this browser open the order's
+ * confirmation page (a cookie in `headers`).
  *
- * @param {{ request: Request }} args
+ * @param {{ request: Request, headers: Headers }} args
  */
-export async function checkoutPageAction({ request }) {
+export async function checkoutPageAction({ request, headers }) {
   const { themeId } = await loadStorefrontPageContext(request);
   const formData = await request.formData();
   const sessionId = getCheckoutSessionIdFromRequest(request);
@@ -168,6 +173,8 @@ export async function checkoutPageAction({ request }) {
       payload,
       request,
     });
+
+    appendOrderAccessCookie(headers, result.order);
 
     if (result.type === 'redirect') {
       return redirect(result.url);
@@ -241,7 +248,7 @@ async function saveCheckoutForOrder({ sessionId, session, payload }) {
 
 /**
  * Order confirmation. Clears the checkout session cookie in `headers`. A 404
- * response when the order does not exist.
+ * response when the order does not exist or the visitor may not see it.
  *
  * @param {{ request: Request, params: Record<string, string | undefined>, headers: Headers }} args
  */
@@ -250,7 +257,7 @@ export async function loadThankYouPage({ request, params, headers }) {
     await loadStorefrontPageContext(request);
   const order = await getOrderByOrderNumber(params.orderNumber);
 
-  if (!order) {
+  if (!order || !(await canViewOrderConfirmation(request, order))) {
     return new Response('Order not found', { status: 404 });
   }
 

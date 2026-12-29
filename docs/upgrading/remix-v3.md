@@ -601,6 +601,53 @@ These matter to code that uses the admin UI kit (`#/ui/public/*`) or `@remix-run
 - The nonce is in the page's `AppContext` (`getRequestAppContext(context).nonce`, `getNonce(handle)` in `#/ui/app-context.jsx`); `Document` stamps it on its scripts and module preloads, `render()` on the import map. Code that renders HTML itself passes `getCspNonce(context)` from `remix/middleware/csp` to `renderToString` (`{ nonce }`), as `renderErrorPage` does.
 - `routes.cspReports` (`POST /csp-reports`, `app/routes/csp-reports.js`) reads both report formats (`parseCspReports`); its rate limit is `RATE_LIMITS['csp-reports']`.
 
+## Default theme install on npm 11 and 12
+
+### Shop owners
+
+- **`npm run setup` and `npm run extensions:install` install the default theme on npm 11 and 12 again.** npm 11 stopped with `EALLOWREMOTE`, and on npm 12 the script found no compatible theme version. If one of them failed, run `npm run extensions:install` once more after updating.
+
+## Payment webhooks
+
+### Shop owners
+
+- **PayPal needs `PAYPAL_WEBHOOK_ID`.** The shop now checks with PayPal that a webhook really comes from it, and rejects webhooks it cannot check. In the PayPal developer dashboard, create a webhook for `<baseUrl>/webhooks/paypal` with the events `CHECKOUT.ORDER.APPROVED`, `PAYMENT.CAPTURE.COMPLETED`, `PAYMENT.CAPTURE.DECLINED` and `PAYMENT.CAPTURE.DENIED`, and set its id. Without `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` and `PAYPAL_WEBHOOK_ID`, production no longer offers PayPal at checkout.
+- **PayPal payments are now captured.** Before, an order was confirmed when the shopper approved the payment, but the money was never collected. Compare the PayPal orders you confirmed so far with your PayPal account. `PAYPAL_API_BASE` still defaults to the sandbox: set `https://api-m.paypal.com` for a live shop.
+- **Klarna is not offered in production.** The built-in provider is a stub that takes no payment.
+- **Stripe: add two webhook events** if you accept delayed payment methods (bank debits, vouchers): `checkout.session.async_payment_succeeded` and `checkout.session.async_payment_failed`. An order paid with one is confirmed when the money arrives, not when the checkout is completed. Stripe webhooks are rejected while `STRIPE_WEBHOOK_SECRET` is empty.
+- **An order is confirmed only when the paid amount and currency match its total.** A payment that does not match, or that arrives for a cancelled order, is logged and alerted, and its id is stored on the order so you can refund it. A late "payment failed" event no longer cancels a paid order.
+- **Refunds reach Stripe and PayPal** for hosted checkouts too: the payment id is stored on the order when the payment arrives. Orders paid before this release don't have it; refund those in the provider's dashboard.
+
+### Plugin authors
+
+- Payment providers can return `currency` and `paymentIntentId` next to `amount` from `handleWebhookEvent` ([docs/plugins.md](../plugins.md)). Without `currency` the amount is not compared, as before.
+- `payment.succeeded` from Stripe has `amount` in stored cents for every currency (JPY and other zero-decimal currencies carried Stripe's minor units) and now has `currency` and `paymentIntentId`.
+
+### Custom code
+
+- `POST /webhooks/:provider` answers `500` when processing fails (it was `400` with the error's message) and `409` while another delivery of the same event is running. A failed event is processed again when the provider retries; before, the retry was skipped as a duplicate.
+- `WebhookEvent.processedAt` is set after the event was handled, not when it arrived.
+
+## Checkout and order privacy
+
+### Shop owners
+
+- **Order confirmation pages are private.** `/thank-you/<order number>` opens for the browser that placed the order (for 30 days), for the link the payment page returns to, and for the signed-in customer the order belongs to. Anyone else gets the 404 page. Confirmation pages of orders placed before the upgrade open only for their signed-in customer. Order emails are unaffected: they link to the account.
+- The keys in those links are signed with `BETTER_AUTH_SECRET`; changing it ends the ones already handed out.
+- **Shoppers cannot mark their own order tax exempt.** The checkout form and the public API ignore `taxExempt`. A VAT ID still works as before, and so does an exemption your own code sets on the checkout session.
+- **Store credit and loyalty points need a signed-in customer** at checkout, also when the checkout session names one.
+
+### API clients
+
+- **`customerId` in `POST /api/v1/cart` and `POST /api/v1/checkout` needs proof**: that customer's session cookie, or an API key with the `orders:write` (or `admin`) scope, sent from your server. Otherwise the answer is `403` `CUSTOMER_NOT_AUTHORIZED`. Guest carts and checkouts need no change.
+- `POST /api/v1/checkout/:id/update` reads only the `id` of `shippingOptionJson` and stores the shop's own quote; it needs a shipping address and answers `422` `SHIPPING_OPTION_UNAVAILABLE` for an option the shop does not offer. `storeCreditCents` and `loyaltyPointsCents` above `0` need the same proof as `customerId`. Address fields that are not JSON objects answer `422` `INVALID_FIELD`.
+
+### Theme and plugin authors
+
+- A `taxExempt` field in a theme's checkout form no longer does anything: ask for a VAT ID (`vatId`), or let a plugin decide on the server with `updateCheckoutSession(id, { taxExempt: true })`.
+- `actionData.paymentElement` has a new `thankYouPath`. Use it as the return URL of an inline payment form. `/thank-you/<orderNumber>` keeps working in the browser that placed the order.
+- Payment providers get a `successUrl` with a query string. Add parameters with `new URL(successUrl).searchParams`; appending `?…` breaks the key.
+
 ## Orders and balances under load
 
 ### Shop owners

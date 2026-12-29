@@ -26,7 +26,10 @@ import { registerPaymentEventHandlers } from '#/core/orders/index.server.js';
 import { registerProvider as registerPayment } from '#/core/payments/index.server.js';
 import { klarnaProvider } from '#/core/payments/klarna.server.js';
 import { manualProvider } from '#/core/payments/manual/index.server.js';
-import { paypalProvider } from '#/core/payments/paypal/index.server.js';
+import {
+  isPaypalConfigured,
+  paypalProvider,
+} from '#/core/payments/paypal/index.server.js';
 import {
   stripeElementProvider,
   stripeProvider,
@@ -63,12 +66,22 @@ export function registerBuiltins() {
   if (_bootstrapped) return;
   _bootstrapped = true;
 
+  const isProduction = process.env.NODE_ENV === 'production';
+
   // Payment providers
   registerPayment('stripe', stripeProvider);
   registerPayment('stripe_element', stripeElementProvider);
-  registerPayment('paypal', paypalProvider);
+  // Outside production, an unconfigured PayPal simulates its checkout.
+  if (isPaypalConfigured() || !isProduction) {
+    registerPayment('paypal', paypalProvider);
+  } else if (process.env.PAYPAL_CLIENT_ID) {
+    logger.error(
+      'PayPal is disabled: set PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET and PAYPAL_WEBHOOK_ID'
+    );
+  }
   registerPayment('manual', manualProvider);
-  if (process.env.KLARNA_API_KEY) {
+  // A stub that takes no payment, so never in production.
+  if (process.env.KLARNA_API_KEY && !isProduction) {
     registerPayment('klarna', klarnaProvider);
   }
 

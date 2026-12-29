@@ -4,7 +4,14 @@ import { beforeEach, describe, it } from 'node:test';
 
 import { expect } from 'remix/assert';
 
-import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
+import {
+  clearAllMocks,
+  fn,
+  importFresh,
+  mockModule,
+  stubEnv,
+  unstubAllEnvs,
+} from '#/test/helpers/mock.js';
 
 // ---------------------------------------------------------------------------
 // Mocks — defined before the module mocks that use them.
@@ -49,9 +56,12 @@ await mockModule(
   })()
 );
 
+stubEnv('STRIPE_WEBHOOK_SECRET', 'whsec_test');
+
 const { _registry, createPaymentSession, getProvider, registerProvider } =
   await import('#/core/payments/index.server.js');
 const { stripeProvider } = await import('#/core/payments/stripe.server.js');
+unstubAllEnvs();
 
 // ---------------------------------------------------------------------------
 // Import modules AFTER mocks are registered.
@@ -247,6 +257,19 @@ describe('stripeProvider.verifyWebhook', () => {
     clearAllMocks();
   });
 
+  it('rejects webhooks when the signing secret is not set', async () => {
+    stubEnv('STRIPE_WEBHOOK_SECRET', '');
+    const { stripeProvider: unconfigured } = await importFresh(
+      '#/core/payments/stripe.server.js'
+    );
+    unstubAllEnvs();
+
+    await expect(unconfigured.verifyWebhook(makeRequest())).rejects.toThrow(
+      'STRIPE_WEBHOOK_SECRET is not set'
+    );
+    expect(mockConstructEvent).not.toHaveBeenCalled();
+  });
+
   it('calls constructEvent with raw body and returns { event, rawBody }', async () => {
     const fakeEvent = { id: 'evt_abc', type: 'checkout.session.completed' };
     mockConstructEvent.mockReturnValue(fakeEvent);
@@ -322,6 +345,7 @@ describe('stripeProvider.handleWebhookEvent', () => {
         object: {
           id: 'pi_xyz',
           amount: 2000,
+          currency: 'usd',
           metadata: { orderId: 'ord_1' },
         },
       },
@@ -332,6 +356,77 @@ describe('stripeProvider.handleWebhookEvent', () => {
     expect(result.type).toBe('payment.succeeded');
     expect(result.orderId).toBe('ord_1');
     expect(result.amount).toBe(2000);
+    expect(result.currency).toBe('USD');
+    expect(result.paymentIntentId).toBe('pi_xyz');
+  });
+
+  /** @param {string} type @param {object} session */
+  function sessionEvent(type, session) {
+    return {
+      type,
+      data: {
+        object: {
+          id: 'cs_1',
+          amount_total: 2000,
+          currency: 'usd',
+          payment_status: 'paid',
+          payment_intent: 'pi_hosted',
+          metadata: { orderId: 'ord_1' },
+          ...session,
+        },
+      },
+    };
+  }
+
+  it('returns the payment intent of a paid checkout session', async () => {
+    const result = await stripeProvider.handleWebhookEvent(
+      sessionEvent('checkout.session.completed', {})
+    );
+
+    expect(result).toEqual({
+      type: 'payment.succeeded',
+      orderId: 'ord_1',
+      amount: 2000,
+      currency: 'USD',
+      paymentIntentId: 'pi_hosted',
+    });
+  });
+
+  it('returns stored cents for zero-decimal currencies', async () => {
+    const result = await stripeProvider.handleWebhookEvent(
+      sessionEvent('checkout.session.completed', { currency: 'jpy' })
+    );
+
+    expect(result.amount).toBe(200000);
+  });
+
+  it('uses the shop currency of an adaptive-pricing session', async () => {
+    const result = await stripeProvider.handleWebhookEvent(
+      sessionEvent('checkout.session.completed', {
+        amount_total: 1850,
+        currency: 'eur',
+        currency_conversion: { amount_total: 2000, source_currency: 'usd' },
+      })
+    );
+
+    expect(result.amount).toBe(2000);
+    expect(result.currency).toBe('USD');
+  });
+
+  it('waits for the money of delayed payment methods', async () => {
+    const completed = await stripeProvider.handleWebhookEvent(
+      sessionEvent('checkout.session.completed', { payment_status: 'unpaid' })
+    );
+    const succeeded = await stripeProvider.handleWebhookEvent(
+      sessionEvent('checkout.session.async_payment_succeeded', {})
+    );
+    const failed = await stripeProvider.handleWebhookEvent(
+      sessionEvent('checkout.session.async_payment_failed', {})
+    );
+
+    expect(completed).toEqual({ type: 'payment.other' });
+    expect(succeeded.type).toBe('payment.succeeded');
+    expect(failed).toEqual({ type: 'payment.failed', orderId: 'ord_1' });
   });
 
   it('returns type payment.other for unhandled event types', async () => {

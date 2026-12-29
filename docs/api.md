@@ -187,6 +187,8 @@ Create a new cart.
 { "currency": "USD", "customerId": "optional" }
 ```
 
+`customerId` needs proof that the request may act for that customer: the customer's own session cookie, or `Authorization: Bearer berm_<key>` with the `orders:write` (or `admin`) scope. Otherwise the answer is `403` with `code: "CUSTOMER_NOT_AUTHORIZED"`. Never send an API key from a browser. Leave `customerId` out for guests.
+
 **Response:** `201` with `{ "cart": { ... } }`
 
 #### `GET /api/v1/cart/:token`
@@ -237,6 +239,8 @@ Create a checkout session from a cart.
 }
 ```
 
+`customerId` needs the same proof as in `POST /api/v1/cart`.
+
 **Response:** `201` with `{ "session": { ... } }`
 
 #### `GET /api/v1/checkout/:id`
@@ -245,7 +249,19 @@ Get a checkout session.
 
 #### `POST /api/v1/checkout/:id/update`
 
-Update checkout session fields (address, shipping option, payment provider, tenders, etc.). Pass a full payload with `shippingAddressJson`, `shippingOptionJson`, and `paymentProvider` to validate a complete checkout before order placement.
+Update checkout session fields. Pass a full payload with `shippingAddressJson`, `shippingOptionJson`, and `paymentProvider` to validate a complete checkout before order placement.
+
+| Field                                       | Notes                                                                                                                                                                                                            |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `email`, `vatId`, `couponCode`              |                                                                                                                                                                                                                  |
+| `paymentProvider`, `giftCardCode`           |                                                                                                                                                                                                                  |
+| `shippingAddressJson`, `billingAddressJson` | A JSON string or an object                                                                                                                                                                                       |
+| `shippingOptionJson`                        | A JSON string or an object. Only its `id` is read: the shop stores its own current quote. Needs a shipping address, sent now or before. A new address drops a stored option that the shop does not offer for it. |
+| `storeCreditCents`, `loyaltyPointsCents`    | Non-negative integers. More than `0` needs the same proof as `customerId` in `POST /api/v1/cart`, for the session's customer.                                                                                    |
+
+Other fields are ignored, `taxExempt` included: only the shop's own code can exempt a session from tax.
+
+Errors: `403` `CUSTOMER_NOT_AUTHORIZED`; `422` `SHIPPING_OPTION_UNAVAILABLE`, `MISSING_SHIPPING_ADDRESS` or `INVALID_FIELD`.
 
 A checkout that has placed its order takes no more changes: `409` with `code: "CHECKOUT_SESSION_COMPLETED"`. Create a new session for the next order.
 

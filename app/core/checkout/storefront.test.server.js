@@ -98,6 +98,13 @@ describe('resolveCheckoutPlaceOrderResult', () => {
   it('does not ask to pay again for a paid order', async () => {
     expect(await submitAgain('confirmed')).toEqual({
       type: 'redirect',
+      order: {
+        id: 'order_1',
+        orderNumber: 'ORD-1',
+        paymentProvider: 'stripe_element',
+        totalCents: 1000,
+        status: 'confirmed',
+      },
       url: 'http://localhost/thank-you/ORD-1',
     });
     expect(createPaymentIntent).not.toHaveBeenCalled();
