@@ -227,6 +227,9 @@ A payment provider's webhooks arrive at `POST /webhooks/<provider id>`:
 - `handleWebhookEvent` returns `{ type: 'payment.succeeded', orderId, amount, currency, paymentIntentId }`, `{ type: 'payment.failed', orderId }` or `{ type: 'payment.other' }`. Return `amount` (stored cents, `minorUnitsToCents` in `#/core/currency/format.js`) with its `currency`, and the order is confirmed only when both match its total. `paymentIntentId` is stored on the order and passed to `createRefund`.
 - An error it throws answers `500` and releases the event, so the provider's retry is handled again. Make it safe to repeat.
 
+Send the shopper to `successUrl` exactly as given. It has a query string (the
+key that opens the order's confirmation page), so add parameters with
+`new URL(successUrl).searchParams`, not by appending `?…`.
 The built-in default transport is **Nodemailer (SMTP)** via `email.smtp` in
 `bermooda.config.js` (Nodemailer defaults when omitted). Custom / ESP transports
 implement `send({ from, to, subject, html, text? })`. First-party ESP plugins
