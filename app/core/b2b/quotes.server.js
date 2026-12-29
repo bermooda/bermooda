@@ -3,6 +3,7 @@
 
 import { eq } from 'drizzle-orm';
 
+import { createReferenceNumber } from '#/utils/reference-number.server.js';
 import { countWhere } from '#/libs/db/count/index.server.js';
 import db from '#/libs/db/index.server.js';
 import {
@@ -224,10 +225,6 @@ export function parseUpdateQuoteStatusInput(input = {}) {
   return { status, orderId };
 }
 
-function nextQuoteNumber() {
-  return `QUO-${Date.now()}`;
-}
-
 function throwQuoteNotFound(quoteId) {
   throw Object.assign(new Error('Quote not found.'), {
     code: 'NOT_FOUND',
@@ -354,7 +351,7 @@ export async function createQuote(input) {
     const [created] = await tx
       .insert(Quote)
       .values({
-        quoteNumber: nextQuoteNumber(),
+        quoteNumber: createReferenceNumber('QUO'),
         companyId,
         customerId,
         currency,

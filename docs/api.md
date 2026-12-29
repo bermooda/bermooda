@@ -263,6 +263,8 @@ Other fields are ignored, `taxExempt` included: only the shop's own code can exe
 
 Errors: `403` `CUSTOMER_NOT_AUTHORIZED`; `422` `SHIPPING_OPTION_UNAVAILABLE`, `MISSING_SHIPPING_ADDRESS` or `INVALID_FIELD`.
 
+A checkout that has placed its order takes no more changes: `409` with `code: "CHECKOUT_SESSION_COMPLETED"`. Create a new session for the next order.
+
 ---
 
 ## Admin API (`/api/admin/v1`)

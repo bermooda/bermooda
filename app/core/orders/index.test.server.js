@@ -351,6 +351,52 @@ describe('placeOrder', () => {
     expect(queueEmit).not.toHaveBeenCalled();
   });
 
+  it('returns the placed order when the checkout is placed again', async () => {
+    const { session } = await insertCheckout();
+    const order = await placeOrder(session.id);
+    queueEmit.mockClear();
+
+    expect((await placeOrder(session.id)).id).toBe(order.id);
+    expect(await db.query.order.findMany()).toHaveLength(1);
+    expect(queueEmit).not.toHaveBeenCalled();
+  });
+
+  it('throws CART_EMPTY for a cart without lines', async () => {
+    const { session } = await insertCheckout();
+    await db.delete(CartLine);
+
+    await expect(placeOrder(session.id)).rejects.toThrow('CART_EMPTY');
+    expect(await db.query.order.findMany()).toEqual([]);
+  });
+
+  it('computes new totals when the cart changes while they are computed', async () => {
+    const { session } = await insertCheckout();
+    let changes = 0;
+    computeTotals.mockImplementation(async () => {
+      // The second call is the one placement uses.
+      if (++changes === 2) await db.update(CartLine).set({ quantity: 3 });
+      return defaultTotals();
+    });
+
+    const order = await placeOrder(session.id);
+
+    expect(computeTotals).toHaveBeenCalledTimes(3);
+    expect((await findOrder(order.id)).lines[0].quantity).toBe(3);
+  });
+
+  it('gives up with CHECKOUT_CHANGED when the cart keeps changing', async () => {
+    const { session } = await insertCheckout();
+    let quantity = 2;
+    computeTotals.mockImplementation(async () => {
+      await db.update(CartLine).set({ quantity: ++quantity });
+      return defaultTotals();
+    });
+
+    await expect(placeOrder(session.id)).rejects.toThrow('CHECKOUT_CHANGED');
+    expect(await db.query.order.findMany()).toEqual([]);
+    expect(await db.query.cartLine.findMany()).toHaveLength(1);
+  });
+
   it('throws CHECKOUT_SESSION_NOT_FOUND when session does not exist', async () => {
     await expect(placeOrder('nonexistent', {})).rejects.toThrow(
       'CHECKOUT_SESSION_NOT_FOUND'

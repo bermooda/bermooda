@@ -1,11 +1,13 @@
 // app/core/loyalty/index.server.js
 // Loyalty points ledger, redemption, and referral rewards.
 
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 
 import logger from '#/utils/logger.server.js';
 import db from '#/libs/db/index.server.js';
+import { lockRows } from '#/libs/db/lock/index.server.js';
 import {
+  Customer,
   LoyaltyTransaction,
   Referral,
   ReferralCode,
@@ -106,17 +108,17 @@ export function centsToPoints(cents, pointsPerDollar) {
  * @param {import('#/libs/db/client.server.js').DatabaseOrTransaction} client
  * @param {string} customerId
  */
-async function resolveCurrentBalance(client, customerId) {
-  const latest = await client.query.loyaltyTransaction.findFirst({
+async function findLatestTransaction(client, customerId) {
+  return client.query.loyaltyTransaction.findFirst({
     where: { customerId },
     orderBy: { createdAt: 'desc' },
-    columns: { balanceAfter: true },
+    columns: { balanceAfter: true, createdAt: true },
   });
-  return latest?.balanceAfter ?? 0;
 }
 
 export async function getLoyaltyBalance(customerId) {
-  return resolveCurrentBalance(db, customerId);
+  const latest = await findLatestTransaction(db, customerId);
+  return latest?.balanceAfter ?? 0;
 }
 
 /**
@@ -141,19 +143,31 @@ export async function getCustomerLoyaltySummary(customerId) {
 }
 
 /**
- * @param {import('#/libs/db/client.server.js').DatabaseOrTransaction} client
+ * Add a transaction to a customer's points. Those of one customer are written
+ * one after the other (the customer row is locked), since each carries the
+ * balance after it.
+ *
+ * @param {import('#/libs/db/client.server.js').Transaction | undefined} tx
  * @param {string} customerId
  * @param {{ points: number, reason?: string, referenceType?: string, referenceId?: string }} params
+ * @returns {Promise<typeof LoyaltyTransaction.$inferSelect>}
  */
-async function appendLoyaltyTransaction(
-  client,
-  customerId,
-  { points, reason, referenceType, referenceId }
-) {
-  const balanceAfter =
-    (await resolveCurrentBalance(client, customerId)) + points;
+async function appendLoyaltyTransaction(tx, customerId, params) {
+  if (!tx) {
+    return db.transaction((own) =>
+      appendLoyaltyTransaction(own, customerId, params)
+    );
+  }
 
-  const [entry] = await client
+  const { points, reason, referenceType, referenceId } = params;
+  await lockRows(tx, Customer, [customerId]);
+  const latest = await findLatestTransaction(tx, customerId);
+  const balanceAfter = (latest?.balanceAfter ?? 0) + points;
+  if (points < 0 && balanceAfter < 0) {
+    throw new Error('INSUFFICIENT_LOYALTY_POINTS');
+  }
+
+  const [entry] = await tx
     .insert(LoyaltyTransaction)
     .values({
       customerId,
@@ -162,6 +176,10 @@ async function appendLoyaltyTransaction(
       reason: reason ?? null,
       referenceType: referenceType ?? null,
       referenceId: referenceId ?? null,
+      // The newest transaction holds the balance: never as old as the last.
+      createdAt: new Date(
+        Math.max(Date.now(), (latest?.createdAt.getTime() ?? 0) + 1)
+      ),
     })
     .returning();
   return entry;
@@ -203,8 +221,7 @@ export async function earnLoyaltyPoints(
     throw new Error('INVALID_LOYALTY_POINTS');
   }
 
-  const client = tx ?? db;
-  const entry = await appendLoyaltyTransaction(client, customerId, {
+  const entry = await appendLoyaltyTransaction(tx, customerId, {
     points,
     reason,
     referenceType,
@@ -227,14 +244,7 @@ export async function redeemLoyaltyPoints(
     throw new Error('INVALID_LOYALTY_REDEMPTION');
   }
 
-  const client = tx ?? db;
-  const currentBalance = await resolveCurrentBalance(client, customerId);
-
-  if (currentBalance < points) {
-    throw new Error('INSUFFICIENT_LOYALTY_POINTS');
-  }
-
-  const entry = await appendLoyaltyTransaction(client, customerId, {
+  const entry = await appendLoyaltyTransaction(tx, customerId, {
     points: -points,
     reason,
     referenceType,
@@ -373,7 +383,17 @@ async function processReferralReward(orderId, customerId) {
   const config = await getLoyaltyConfig();
   if (!config.enabled || config.referralBonusPoints <= 0) return;
 
-  await db.transaction(async (tx) => {
+  const granted = await db.transaction(async (tx) => {
+    // Claims the reward: two first orders confirmed at once grant it once.
+    const claimed = await tx
+      .update(Referral)
+      .set({ firstOrderId: orderId, rewardGrantedAt: new Date() })
+      .where(
+        and(eq(Referral.id, referral.id), isNull(Referral.rewardGrantedAt))
+      )
+      .returning({ id: Referral.id });
+    if (claimed.length === 0) return false;
+
     await earnLoyaltyPoints(
       referral.referralCode.customerId,
       {
@@ -384,11 +404,9 @@ async function processReferralReward(orderId, customerId) {
       },
       tx
     );
-    await tx
-      .update(Referral)
-      .set({ firstOrderId: orderId, rewardGrantedAt: new Date() })
-      .where(eq(Referral.id, referral.id));
+    return true;
   });
+  if (!granted) return;
 
   logger.info(
     { orderId, referrerId: referral.referralCode.customerId },

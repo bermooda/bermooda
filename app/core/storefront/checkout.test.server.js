@@ -51,13 +51,18 @@ await mockModule('#/core/storefront/page-context.server.js', {
 });
 
 const { handleError } = await import('#/libs/error/index.server.js');
-const { getCheckoutSession } = await import('#/core/checkout/index.server.js');
-const { buildSessionUpdateData, resolveCheckoutPlaceOrderResult } =
-  await import('#/core/checkout/storefront.server.js');
+const { getCart } = await import('#/core/cart/index.server.js');
+const { createCheckoutSession, getCheckoutSession } =
+  await import('#/core/checkout/index.server.js');
+const {
+  buildSessionUpdateData,
+  persistCheckoutSessionForPlaceOrder,
+  resolveCheckoutPlaceOrderResult,
+} = await import('#/core/checkout/storefront.server.js');
 const { getOrderByOrderNumber } = await import('#/core/orders/index.server.js');
 const { appendOrderAccessCookie } =
   await import('#/core/orders/access.server.js');
-const { checkoutPageAction, loadThankYouPage } =
+const { checkoutPageAction, loadCheckoutPage, loadThankYouPage } =
   await import('#/core/storefront/checkout.server.js');
 
 function placeOrderRequest() {
@@ -92,6 +97,72 @@ describe('checkoutPageAction', () => {
     expect(handleError).not.toHaveBeenCalled();
   });
 
+  for (const [code, message] of [
+    ['CART_EMPTY', /cart is empty/],
+    ['CHECKOUT_CHANGED', /cart changed/],
+    ['DISCOUNT_MAX_USES_REACHED', /discount/],
+    ['GIFT_CARD_INSUFFICIENT_BALANCE', /balance has changed/],
+    ['INSUFFICIENT_INVENTORY', /no longer in stock/],
+    ['INSUFFICIENT_LOYALTY_POINTS', /balance has changed/],
+    ['INSUFFICIENT_STORE_CREDIT', /balance has changed/],
+    ['ORDER_CANCELLED', /was cancelled/],
+  ]) {
+    it(`tells the shopper about ${code}, without an alert`, async () => {
+      resolveCheckoutPlaceOrderResult.mockRejectedValue(new Error(code));
+
+      const result = await checkoutPageAction({ request: placeOrderRequest() });
+
+      expect(result.error).toMatch(message);
+      expect(handleError).not.toHaveBeenCalled();
+    });
+  }
+
+  it('goes on with the placed order when the form is submitted again', async () => {
+    getCheckoutSession.mockResolvedValue({
+      id: 'sess_1',
+      step: 'completed',
+      cart: {},
+    });
+    resolveCheckoutPlaceOrderResult.mockResolvedValue({
+      type: 'redirect',
+      order: { id: 'ord_1', orderNumber: 'ORD-1' },
+      url: 'http://localhost/thank-you/ORD-1',
+    });
+
+    const headers = new Headers();
+    const response = await checkoutPageAction({
+      request: placeOrderRequest(),
+      headers,
+    });
+
+    expect(persistCheckoutSessionForPlaceOrder).not.toHaveBeenCalled();
+    expect(response.headers.get('Location')).toBe(
+      'http://localhost/thank-you/ORD-1'
+    );
+    // This browser may open the confirmation page, as after the first submit.
+    expect(headers.get('Set-Cookie')).toContain('Path=/thank-you/ORD-1');
+  });
+
+  it('goes on with the order when another submit placed it meanwhile', async () => {
+    persistCheckoutSessionForPlaceOrder.mockRejectedValueOnce(
+      Object.assign(new Error('done'), { code: 'CHECKOUT_SESSION_COMPLETED' })
+    );
+    resolveCheckoutPlaceOrderResult.mockResolvedValue({
+      type: 'redirect',
+      order: { id: 'ord_1', orderNumber: 'ORD-1' },
+      url: 'http://localhost/thank-you/ORD-1',
+    });
+
+    const headers = new Headers();
+    const response = await checkoutPageAction({
+      request: placeOrderRequest(),
+      headers,
+    });
+
+    expect(response.status).toBe(302);
+    expect(headers.get('Set-Cookie')).toContain('Path=/thank-you/ORD-1');
+  });
+
   it('reports other place-order failures through handleError', async () => {
     resolveCheckoutPlaceOrderResult.mockRejectedValue(new Error('boom'));
 
@@ -103,6 +174,36 @@ describe('checkoutPageAction', () => {
       match.objectContaining({ source: 'storefront.checkout.placeOrder' })
     );
     expect(result).toEqual({ error: 'handled' });
+  });
+});
+
+describe('loadCheckoutPage', () => {
+  beforeEach(() => {
+    clearAllMocks();
+    getCart.mockResolvedValue({ id: 'cart_1', lines: [{ id: 'line_1' }] });
+    createCheckoutSession.mockResolvedValue({ id: 'sess_2' });
+  });
+
+  /** @param {string} step */
+  async function sessionCookieAfter(step) {
+    getCheckoutSession.mockResolvedValue({ id: 'sess_1', step });
+    const headers = new Headers();
+    await loadCheckoutPage({
+      request: new Request('http://localhost/checkout', {
+        headers: { cookie: 'cart_token=cart; checkout_session=sess_1' },
+      }),
+      headers,
+    });
+    return headers.get('Set-Cookie');
+  }
+
+  it('resumes an open checkout', async () => {
+    expect(await sessionCookieAfter('checkout')).toContain('sess_1');
+    expect(createCheckoutSession).not.toHaveBeenCalled();
+  });
+
+  it('starts a new checkout when the last one placed its order', async () => {
+    expect(await sessionCookieAfter('completed')).toContain('sess_2');
   });
 });
 

@@ -264,12 +264,16 @@ export const stripeProvider = {
     const amount = amountCents ?? summarizeCartLines(cart?.lines).subtotalCents;
     const currencyCode = (currency ?? cart?.currency ?? 'USD').toUpperCase();
 
-    const intent = await stripe.paymentIntents.create({
-      amount: centsToMinorUnits(amount, currencyCode),
-      currency: currencyCode.toLowerCase(),
-      automatic_payment_methods: { enabled: true },
-      metadata: orderId ? { orderId } : {},
-    });
+    const intent = await stripe.paymentIntents.create(
+      {
+        amount: centsToMinorUnits(amount, currencyCode),
+        currency: currencyCode.toLowerCase(),
+        automatic_payment_methods: { enabled: true },
+        metadata: orderId ? { orderId } : {},
+      },
+      // A checkout submitted twice asks twice: one order, one intent to pay.
+      orderId ? { idempotencyKey: `order-${orderId}-${amount}` } : {}
+    );
 
     log.info({ intentId: intent.id, orderId }, 'Stripe PaymentIntent created');
 

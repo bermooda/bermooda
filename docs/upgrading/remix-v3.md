@@ -647,3 +647,25 @@ These matter to code that uses the admin UI kit (`#/ui/public/*`) or `@remix-run
 - A `taxExempt` field in a theme's checkout form no longer does anything: ask for a VAT ID (`vatId`), or let a plugin decide on the server with `updateCheckoutSession(id, { taxExempt: true })`.
 - `actionData.paymentElement` has a new `thankYouPath`. Use it as the return URL of an inline payment form. `/thank-you/<orderNumber>` keeps working in the browser that placed the order.
 - Payment providers get a `successUrl` with a query string. Add parameters with `new URL(successUrl).searchParams`; appending `?…` breaks the key.
+
+## Orders and balances under load
+
+### Shop owners
+
+- **Requests that run at the same time can no longer oversell stock or overspend a balance.** Stock, gift cards, store credit, loyalty points and discount usage limits are now checked and changed in one step. The shopper who comes second sees what ran out, instead of a general payment error.
+- **A checkout places one order.** Submitting it again (a double click, a second tab) continues with the order it placed. Submitting an empty cart no longer creates an empty order.
+- **Order and quote numbers end in four random characters**, `ORD-1766912345678-K7QX` instead of `ORD-1766912345678`, since two orders placed in the same millisecond could not both be saved. Existing numbers stay as they are. Check tools that expect only digits after the prefix.
+- Run `npm run db:migrate`: it adds the `Order.checkoutSessionId` column. Existing orders keep it empty.
+
+### API clients
+
+- `POST /api/v1/checkout/:id/update` answers `409` with `code: "CHECKOUT_SESSION_COMPLETED"` for a checkout that has placed its order. It used to reopen it.
+
+### Plugin authors
+
+- `placeOrder` returns the existing order for a completed checkout (it threw `CHECKOUT_SESSION_NOT_AT_REVIEW`), without running `before.order.place` or sending `order.created` again. New errors: `CART_EMPTY`, `CHECKOUT_CHANGED` (the cart kept changing while the order was placed) and `DISCOUNT_MAX_USES_REACHED`.
+
+### Custom code
+
+- Lock rows with `lockRows(tx, Table, ids)` (`#/libs/db/lock/index.server.js`) before a read-check-write step ([database.md](../database.md#querying)).
+- On SQLite, transactions and writes of one process take turns, where they used to fail with `SQLITE_BUSY`. Inside `db.transaction`, use only `tx`: a write through `db` there still fails.

@@ -1,7 +1,7 @@
 // app/core/returns/index.server.js
 // Returns/RMA service: customer and admin flows, restock on receipt.
 
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 
 import logger from '#/utils/logger.server.js';
 import { countWhere } from '#/libs/db/count/index.server.js';
@@ -393,6 +393,29 @@ export async function approveReturn(returnId, { resolution } = {}) {
   return serializeReturn(updated);
 }
 
+/**
+ * Move a return on from `status`, at the start of the transaction that
+ * restocks or credits it. A second request for the same step fails here, so
+ * neither happens twice.
+ *
+ * @param {import('#/libs/db/index.server.js').Transaction} tx
+ * @param {string} returnId
+ * @param {string} status
+ * @param {Partial<typeof Return.$inferInsert>} values
+ */
+async function claimReturn(tx, returnId, status, values) {
+  const claimed = await tx
+    .update(Return)
+    .set(values)
+    .where(and(eq(Return.id, returnId), eq(Return.status, status)))
+    .returning({ id: Return.id });
+  if (claimed.length === 0) {
+    throw Object.assign(new Error('Invalid return status.'), {
+      code: 'INVALID_RETURN_STATUS',
+    });
+  }
+}
+
 // ---------------------------------------------------------------------------
 // receiveReturn
 // ---------------------------------------------------------------------------
@@ -418,6 +441,8 @@ export async function receiveReturn(returnId) {
   );
 
   await db.transaction(async (tx) => {
+    await claimReturn(tx, returnId, 'approved', { status: 'received' });
+
     if (inventoryItems.length > 0) {
       await incrementInventory(inventoryItems, tx);
     }
@@ -435,11 +460,6 @@ export async function receiveReturn(returnId) {
         })
         .where(eq(OrderLine.id, line.orderLineId));
     }
-
-    await tx
-      .update(Return)
-      .set({ status: 'received' })
-      .where(eq(Return.id, returnId));
   });
 
   const updated = await requireReturnRecord(returnId);
@@ -510,6 +530,11 @@ export async function completeReturn(returnId, options = {}) {
     }
 
     await db.transaction(async (tx) => {
+      await claimReturn(tx, returnId, 'received', {
+        status: 'refunded',
+        resolution: 'store_credit',
+        storeCreditCents: creditAmount,
+      });
       await issueStoreCredit(
         returnRecord.customerId,
         {
@@ -519,17 +544,6 @@ export async function completeReturn(returnId, options = {}) {
           referenceId: returnId,
         },
         tx
-      );
-
-      await updateById(
-        Return,
-        returnId,
-        {
-          status: 'refunded',
-          resolution: 'store_credit',
-          storeCreditCents: creditAmount,
-        },
-        { client: tx }
       );
     });
   } else if (effectiveResolution === 'exchange') {
