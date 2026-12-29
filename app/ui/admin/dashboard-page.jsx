@@ -34,6 +34,7 @@ import {
  * @param {import('remix/component').Handle<{
  *   totalOrders: number,
  *   totalRevenueCents: number,
+ *   otherRevenue?: { currency: string, totalCents: number }[],
  *   shopCurrency: string,
  *   abandonedCheckouts: number,
  *   lowStockCount: number,
@@ -49,6 +50,7 @@ export function AdminDashboardPage(handle) {
     const {
       totalOrders,
       totalRevenueCents,
+      otherRevenue = [],
       shopCurrency,
       abandonedCheckouts,
       lowStockCount,
@@ -74,6 +76,9 @@ export function AdminDashboardPage(handle) {
             icon={BanknotesIcon}
             label={t('admin.dashboard.stat.totalRevenue')}
             value={formatPrice(totalRevenueCents, shopCurrency)}
+            hint={otherRevenue
+              .map((row) => `+ ${formatPrice(row.totalCents, row.currency)}`)
+              .join(' ')}
           />
           <Stat
             icon={ArchiveBoxXMarkIcon}

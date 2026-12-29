@@ -6,10 +6,8 @@ import { loadProductTitleMap } from '#/core/catalog/translations.server.js';
 import {
   DEFAULT_REPORT_LIMIT,
   MAX_REPORT_LIMIT,
+  resolveReportCurrency,
 } from '#/core/reporting/shared.server.js';
-import { DEFAULT_CURRENCY } from '#/core/settings/defaults.js';
-import { get } from '#/core/settings/index.server.js';
-import { SETTING_KEYS } from '#/core/settings/keys.js';
 
 export const LOW_STOCK_THRESHOLD = 5;
 
@@ -59,10 +57,7 @@ export async function getInventoryMetrics(params = {}) {
     1
   );
   const locale = params.locale;
-  const currency =
-    params.currency?.trim() ||
-    (await get(SETTING_KEYS.DEFAULT_CURRENCY)) ||
-    DEFAULT_CURRENCY;
+  const currency = await resolveReportCurrency(params);
 
   const tracked = await db.query.productVariant.findMany({
     where: { inventoryTracked: true },

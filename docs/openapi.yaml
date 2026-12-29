@@ -600,6 +600,7 @@ paths:
       parameters:
         - { name: startDate, in: query, schema: { type: string, format: date } }
         - { name: endDate, in: query, schema: { type: string, format: date } }
+        - { name: currency, in: query, schema: { type: string } }
         - {
             name: limit,
             in: query,
@@ -618,6 +619,7 @@ paths:
       parameters:
         - { name: startDate, in: query, schema: { type: string, format: date } }
         - { name: endDate, in: query, schema: { type: string, format: date } }
+        - { name: currency, in: query, schema: { type: string } }
       responses:
         '200':
           description: Sales over time
@@ -630,6 +632,7 @@ paths:
       parameters:
         - { name: startDate, in: query, schema: { type: string, format: date } }
         - { name: endDate, in: query, schema: { type: string, format: date } }
+        - { name: currency, in: query, schema: { type: string } }
         - {
             name: limit,
             in: query,
@@ -648,6 +651,7 @@ paths:
       parameters:
         - { name: startDate, in: query, schema: { type: string, format: date } }
         - { name: endDate, in: query, schema: { type: string, format: date } }
+        - { name: currency, in: query, schema: { type: string } }
         - {
             name: limit,
             in: query,
@@ -683,6 +687,7 @@ paths:
       parameters:
         - { name: startDate, in: query, schema: { type: string, format: date } }
         - { name: endDate, in: query, schema: { type: string, format: date } }
+        - { name: currency, in: query, schema: { type: string } }
         - {
             name: limit,
             in: query,
@@ -735,6 +740,7 @@ paths:
       parameters:
         - { name: startDate, in: query, schema: { type: string, format: date } }
         - { name: endDate, in: query, schema: { type: string, format: date } }
+        - { name: currency, in: query, schema: { type: string } }
         - {
             name: limit,
             in: query,

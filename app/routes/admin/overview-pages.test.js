@@ -156,6 +156,7 @@ beforeEach(() => {
   mocks.dashboard.mockResolvedValue({
     totalOrders: 1234,
     totalRevenueCents: 500000,
+    otherRevenue: [{ currency: 'USD', totalCents: 4200 }],
     abandonedCheckouts: 2,
     lowStockCount: 5,
     recentOrders: [
@@ -178,6 +179,8 @@ beforeEach(() => {
   });
   mocks.report.mockResolvedValue({
     overview: {
+      currency: 'EUR',
+      byCurrency: [{ currency: 'EUR', paidOrders: 1, revenueCents: 1000 }],
       revenueCents: 1000,
       paidOrders: 1,
       aovCents: 1000,
@@ -241,6 +244,7 @@ describe('/admin/dashboard', () => {
     expect(page).toContain('<title>Admin Dashboard</title>');
     expect(page).toContain('1,234');
     expect(page).toContain('€5,000.00');
+    expect(page).toContain('+ $42.00');
     expect(page).toContain('BM-1001');
     expect(page).toMatch(
       /<tr[^>]*role="link"[^>]*data-href="\/admin\/orders\/o1"/
@@ -314,6 +318,25 @@ describe('/admin/reports', () => {
     );
     expect(page).toContain('Weekly orders');
     expect(page).toContain('href="/admin/reports/export?runId=run1"');
+  });
+
+  it('offers a currency only when there are several', async () => {
+    expect(await html('/admin/reports')).not.toContain('name="currency"');
+
+    const report = await mocks.report();
+    mocks.report.mockResolvedValue({
+      ...report,
+      overview: {
+        ...report.overview,
+        currency: 'USD',
+        byCurrency: [{ currency: 'EUR' }, { currency: 'USD' }],
+      },
+    });
+    const page = await html('/admin/reports?currency=usd');
+
+    expect(mocks.report.mock.calls.at(-1).arguments[0].currency).toBe('USD');
+    expect(page).toMatch(/<option[^>]*value="USD"[^>]*selected/);
+    expect(page).toContain('$10.00');
   });
 
   it('queues a scheduled export and redirects back', async () => {

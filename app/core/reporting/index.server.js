@@ -6,6 +6,7 @@ export {
   DEFAULT_REPORT_LIMIT,
   MAX_REPORT_LIMIT,
   parseDateRange,
+  resolveReportCurrency,
   buildCreatedAtFilter,
   buildPaidOrderWhere,
   parseReportParams,

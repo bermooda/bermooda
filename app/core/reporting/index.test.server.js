@@ -18,7 +18,7 @@ import {
   VariantPrice,
 } from '#/libs/db/schema/index.server.js';
 
-import { resetDatabase } from '#/test/helpers/db.js';
+import { db, resetDatabase } from '#/test/helpers/db.js';
 import { expectEqual, match } from '#/test/helpers/expect.js';
 import {
   insertCustomer,
@@ -85,6 +85,13 @@ describe('reporting', () => {
     });
     expect(start.toISOString()).toBe('2026-01-01T00:00:00.000Z');
     expect(end.toISOString()).toBe('2026-01-31T23:59:59.999Z');
+  });
+
+  it('parseReportParams reads a currency code and ignores anything else', () => {
+    expect(parseReportParams({ currency: ' eur ' }).currency).toBe('EUR');
+    expect(parseReportParams({ currency: 'euros' })).not.toHaveProperty(
+      'currency'
+    );
   });
 
   it('parseReportParams normalizes filters and caps limit', () => {
@@ -184,6 +191,91 @@ describe('reporting', () => {
     expect(report.salesByProduct[0].revenueCents).toBe(2500);
     expect(report.salesByCategory[0].revenueCents).toBe(2500);
     expect(customers.topCustomers[0].revenueCents).toBe(2500);
+  });
+
+  it('never adds up amounts in different currencies', async () => {
+    const customer = await insertCustomer({ createdAt: IN_JANUARY });
+    const variant = await insertVariant();
+    const orders = {};
+    for (const [currency, totalCents] of [
+      ['USD', 1000],
+      ['EUR', 7000],
+      ['EUR', 2000],
+    ]) {
+      const order = await insertOrder({
+        status: 'paid',
+        currency,
+        totalCents,
+        taxCents: totalCents / 10,
+        customerId: customer.id,
+        createdAt: IN_JANUARY,
+      });
+      orders[currency] = order;
+      await insertRow(OrderLine, {
+        orderId: order.id,
+        variantId: variant.id,
+        title: 'Lamp',
+        quantity: 1,
+        priceCents: totalCents,
+        totalCents,
+      });
+    }
+    await insertRows(Refund, [
+      { orderId: orders.EUR.id, amountCents: 500, status: 'completed' },
+      { orderId: orders.USD.id, amountCents: 100, status: 'completed' },
+    ]);
+    await db.update(Refund).set({ createdAt: IN_JANUARY });
+
+    const usd = await getDashboardReport(JANUARY);
+    const eur = await getDashboardReport({ ...JANUARY, currency: 'EUR' });
+
+    expect(usd.overview).toMatchObject({
+      currency: 'USD',
+      orderCount: 3,
+      paidOrders: 1,
+      revenueCents: 1000,
+      aovCents: 1000,
+      taxCents: 100,
+      refundCents: 100,
+    });
+    expect(eur.overview).toMatchObject({
+      currency: 'EUR',
+      orderCount: 3,
+      paidOrders: 2,
+      revenueCents: 9000,
+      aovCents: 4500,
+      taxCents: 900,
+      refundCents: 500,
+    });
+    expect(
+      usd.overview.byCurrency.map((row) => [row.currency, row.revenueCents])
+    ).toEqual([
+      ['EUR', 9000],
+      ['USD', 1000],
+    ]);
+    for (const [report, revenueCents] of [
+      [usd, 1000],
+      [eur, 9000],
+    ]) {
+      expect(report.salesOverTime[0].revenueCents).toBe(revenueCents);
+      expect(report.salesByProduct[0].revenueCents).toBe(revenueCents);
+      expect(report.salesByCategory[0].revenueCents).toBe(revenueCents);
+    }
+
+    const customers = await getCustomerMetrics({
+      ...JANUARY,
+      currency: 'EUR',
+    });
+    expect(customers.returningCustomers).toBe(1);
+    expect(customers.topCustomers).toMatchObject([
+      { revenueCents: 9000, orderCount: 2 },
+    ]);
+
+    const dashboard = await loadAdminDashboardData();
+    expect(dashboard.totalRevenueCents).toBe(1000);
+    expect(dashboard.otherRevenue).toEqual([
+      { currency: 'EUR', totalCents: 9000 },
+    ]);
   });
 
   it('getOverviewMetrics answers zeros without data', async () => {
@@ -644,6 +736,7 @@ describe('reporting', () => {
     expectEqual(data, {
       totalOrders: 5,
       totalRevenueCents: 45000,
+      otherRevenue: [],
       abandonedCheckouts: 3,
       lowStockCount: 2,
       recentOrders: [

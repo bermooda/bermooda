@@ -4,6 +4,9 @@
 import { and, between, inArray } from 'drizzle-orm';
 
 import { DEFAULT_LOCALE } from '#/core/i18n/locales.js';
+import { DEFAULT_CURRENCY } from '#/core/settings/defaults.js';
+import { get, isValidCurrencyCode } from '#/core/settings/index.server.js';
+import { SETTING_KEYS } from '#/core/settings/keys.js';
 
 /**
  * Orders that were paid: `confirmed` by the payment provider, or marked `paid`
@@ -34,6 +37,21 @@ export function parseDateRange({ startDate, endDate } = {}) {
 }
 
 /**
+ * The currency of a report's amounts: the one asked for, or the shop's
+ * default. Amounts in other currencies are left out, never added up.
+ *
+ * @param {{ currency?: string }} [params]
+ * @returns {Promise<string>}
+ */
+export async function resolveReportCurrency({ currency } = {}) {
+  return (
+    currency?.trim().toUpperCase() ||
+    (await get(SETTING_KEYS.DEFAULT_CURRENCY)) ||
+    DEFAULT_CURRENCY
+  );
+}
+
+/**
  * Build a relational-query `createdAt` filter for the given range.
  *
  * @param {{ start: Date, end: Date }} range
@@ -43,22 +61,24 @@ export function buildCreatedAtFilter(range) {
 }
 
 /**
- * Relational-query where clause for paid orders in a date range.
+ * Relational-query where clause for paid orders in a date range, in one
+ * currency if `currency` is given.
  *
- * @param {{ startDate?: string, endDate?: string }} params
+ * @param {{ startDate?: string, endDate?: string, currency?: string }} params
  */
 export function buildPaidOrderWhere(params = {}) {
   const range = parseDateRange(params);
   return {
     createdAt: buildCreatedAtFilter(range),
     status: { in: PAID_ORDER_STATUSES },
+    ...(params.currency ? { currency: params.currency } : {}),
   };
 }
 
 /**
  * Relational-query where clause for order lines on paid orders in a date range.
  *
- * @param {{ startDate?: string, endDate?: string }} params
+ * @param {{ startDate?: string, endDate?: string, currency?: string }} params
  */
 export function buildPaidOrderLineWhere(params = {}) {
   return { order: buildPaidOrderWhere(params) };
@@ -92,10 +112,10 @@ export function paidOrderCondition(order, range) {
  * Parse report query params from URLSearchParams or a plain object.
  *
  * @param {URLSearchParams|Record<string, string|undefined|null>} [source]
- * @returns {{ startDate?: string, endDate?: string, locale: string, limit: number }}
+ * @returns {{ startDate?: string, endDate?: string, currency?: string, locale: string, limit: number }}
  */
 export function parseReportParams(source = {}) {
-  const get = (key) => {
+  const read = (key) => {
     if (source instanceof URLSearchParams) {
       const value = source.get(key);
       return value === null || value === '' ? undefined : value;
@@ -105,13 +125,14 @@ export function parseReportParams(source = {}) {
     return value.toString();
   };
 
-  const startDate = get('startDate')?.trim();
-  const endDate = get('endDate')?.trim();
-  const locale = get('locale')?.trim() || DEFAULT_LOCALE;
+  const startDate = read('startDate')?.trim();
+  const endDate = read('endDate')?.trim();
+  const currency = read('currency')?.trim().toUpperCase();
+  const locale = read('locale')?.trim() || DEFAULT_LOCALE;
   const limit = Math.min(
     Math.max(
       1,
-      parseInt(get('limit') ?? String(DEFAULT_REPORT_LIMIT), 10) ||
+      parseInt(read('limit') ?? String(DEFAULT_REPORT_LIMIT), 10) ||
         DEFAULT_REPORT_LIMIT
     ),
     MAX_REPORT_LIMIT
@@ -120,6 +141,7 @@ export function parseReportParams(source = {}) {
   return {
     ...(startDate ? { startDate } : {}),
     ...(endDate ? { endDate } : {}),
+    ...(isValidCurrencyCode(currency) ? { currency } : {}),
     locale,
     limit,
   };

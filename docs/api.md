@@ -748,13 +748,15 @@ Queue abandoned-cart sequence processing. Returns `{ queued: true }` with status
 
 ### Reports
 
-Shared query params (where relevant): `startDate`, `endDate` (ISO date `YYYY-MM-DD`), `limit` (default 20, max 100), `locale` (default shop locale).
+Shared query params (where relevant): `startDate`, `endDate` (ISO date `YYYY-MM-DD`), `limit` (default 20, max 100), `locale` (default shop locale), `currency` (ISO code, default the shop's currency).
 
-Paid sales metrics use order statuses `confirmed`, `paid`, `fulfilled`, and `refunded`.
+Amounts are in cents of one currency, named in the response; orders in other currencies are left out, never added up. The overview's `byCurrency` has the figures for every currency with sales or refunds in the range. Days are UTC days, and both `startDate` and `endDate` are included.
+
+Paid sales metrics use order statuses `confirmed`, `paid`, `fulfilled`, and `refunded`. Revenue is the order totals charged, before refunds, which count on the day they are made.
 
 #### `GET /api/admin/v1/reports/overview`
 
-Overview KPIs for the range: revenue, paid/total orders, tax, discounts, refunds, AOV, checkout conversion.
+Overview KPIs for the range: revenue, paid/total orders, tax, discounts, refunds, AOV, checkout conversion. `orderCount` and the checkout figures cover all currencies.
 
 **Response:** `{ "overview": { ... } }`
 
@@ -762,19 +764,19 @@ Overview KPIs for the range: revenue, paid/total orders, tax, discounts, refunds
 
 Daily buckets: orders, revenue, tax, discounts.
 
-**Response:** `{ "salesOverTime": [ ... ] }`
+**Response:** `{ "currency": "USD", "salesOverTime": [ ... ] }`
 
 #### `GET /api/admin/v1/reports/sales-by-product`
 
 Top products by revenue (`limit`).
 
-**Response:** `{ "salesByProduct": [ ... ] }`
+**Response:** `{ "currency": "USD", "salesByProduct": [ ... ] }`
 
 #### `GET /api/admin/v1/reports/sales-by-category`
 
 Revenue by category (`limit`, titles honor `locale`).
 
-**Response:** `{ "salesByCategory": [ ... ] }`
+**Response:** `{ "currency": "USD", "salesByCategory": [ ... ] }`
 
 #### `GET /api/admin/v1/reports/ops`
 
@@ -794,7 +796,7 @@ Guest orders (no `customerId`) are excluded from order-based metrics.
 
 Snapshot inventory analytics: low stock, out of stock, stock value, by location.
 
-Optional query: `currency` (default shop default), `threshold` (default 5). Date params are ignored.
+Optional query: `threshold` (default 5). Date params are ignored.
 
 **Response:** `{ "inventory": { ... } }`
 

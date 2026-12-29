@@ -26,6 +26,7 @@ import {
   inRange,
   paidOrderCondition,
   parseDateRange,
+  resolveReportCurrency,
 } from '#/core/reporting/shared.server.js';
 
 /** The step `placeOrder` gives a checkout session that became an order. */
@@ -42,55 +43,86 @@ function sumOf(column) {
   return sum(column).mapWith(Number);
 }
 
+const NO_SALES = {
+  paidOrders: 0,
+  revenueCents: 0,
+  taxCents: 0,
+  discountCents: 0,
+  refundCents: 0,
+  refundCount: 0,
+  aovCents: 0,
+};
+
 /**
  * Overview KPIs: revenue, orders, AOV, tax, discounts, refunds, conversion.
  *
- * @param {{ startDate?: string, endDate?: string }} params
+ * Money and paid orders are those in `currency` (default: the shop's);
+ * `byCurrency` has the same figures for every currency with sales or refunds
+ * in the range. `orderCount` and the checkouts cover all currencies.
+ *
+ * @param {{ startDate?: string, endDate?: string, currency?: string }} params
  */
 export async function getOverviewMetrics(params = {}) {
   const range = parseDateRange(params);
+  const currency = await resolveReportCurrency(params);
   const checkoutInRange = inRange(CheckoutSession.createdAt, range);
 
-  const [
-    [orderAgg],
-    orderCount,
-    [refundAgg],
-    completedCheckouts,
-    startedCheckouts,
-  ] = await Promise.all([
-    db
-      .select({
-        count: count(),
-        totalCents: sumOf(Order.totalCents),
-        taxCents: sumOf(Order.taxCents),
-        discountCents: sumOf(Order.discountCents),
-      })
-      .from(Order)
-      .where(paidOrderCondition(Order, range)),
-    db.$count(Order, inRange(Order.createdAt, range)),
-    db
-      .select({ count: count(), amountCents: sumOf(Refund.amountCents) })
-      .from(Refund)
-      .where(
-        and(
-          inRange(Refund.createdAt, range),
-          inArray(Refund.status, REFUND_COMPLETED_STATUSES)
+  const [sales, orderCount, refunds, completedCheckouts, startedCheckouts] =
+    await Promise.all([
+      db
+        .select({
+          currency: Order.currency,
+          count: count(),
+          totalCents: sumOf(Order.totalCents),
+          taxCents: sumOf(Order.taxCents),
+          discountCents: sumOf(Order.discountCents),
+        })
+        .from(Order)
+        .where(paidOrderCondition(Order, range))
+        .groupBy(Order.currency),
+      db.$count(Order, inRange(Order.createdAt, range)),
+      db
+        .select({
+          currency: Order.currency,
+          count: count(),
+          amountCents: sumOf(Refund.amountCents),
+        })
+        .from(Refund)
+        .innerJoin(Order, eq(Order.id, Refund.orderId))
+        .where(
+          and(
+            inRange(Refund.createdAt, range),
+            inArray(Refund.status, REFUND_COMPLETED_STATUSES)
+          )
         )
+        .groupBy(Order.currency),
+      db.$count(
+        CheckoutSession,
+        and(checkoutInRange, eq(CheckoutSession.step, CHECKOUT_COMPLETED_STEP))
       ),
-    db.$count(
-      CheckoutSession,
-      and(checkoutInRange, eq(CheckoutSession.step, CHECKOUT_COMPLETED_STEP))
-    ),
-    db.$count(CheckoutSession, checkoutInRange),
-  ]);
+      db.$count(CheckoutSession, checkoutInRange),
+    ]);
 
-  const paidOrders = orderAgg.count;
-  const revenueCents = orderAgg.totalCents ?? 0;
-  const taxCents = orderAgg.taxCents ?? 0;
-  const discountCents = orderAgg.discountCents ?? 0;
-  const refundCents = refundAgg.amountCents ?? 0;
-  const refundCount = refundAgg.count;
-  const aovCents = paidOrders > 0 ? Math.round(revenueCents / paidOrders) : 0;
+  /** @type {Map<string, typeof NO_SALES>} */
+  const totals = new Map();
+  for (const row of sales) {
+    totals.set(row.currency, {
+      ...NO_SALES,
+      paidOrders: row.count,
+      revenueCents: row.totalCents,
+      taxCents: row.taxCents,
+      discountCents: row.discountCents,
+      aovCents: Math.round(row.totalCents / row.count),
+    });
+  }
+  for (const row of refunds) {
+    totals.set(row.currency, {
+      ...(totals.get(row.currency) ?? NO_SALES),
+      refundCents: row.amountCents,
+      refundCount: row.count,
+    });
+  }
+
   const conversionRate =
     startedCheckouts > 0
       ? Math.round((completedCheckouts / startedCheckouts) * 10000) / 100
@@ -101,38 +133,44 @@ export async function getOverviewMetrics(params = {}) {
       start: range.start.toISOString(),
       end: range.end.toISOString(),
     },
+    currency,
     orderCount,
-    paidOrders,
-    revenueCents,
-    taxCents,
-    discountCents,
-    refundCents,
-    refundCount,
-    aovCents,
+    ...(totals.get(currency) ?? NO_SALES),
     conversionRate,
     completedCheckouts,
     startedCheckouts,
+    byCurrency: [...totals]
+      .map(([code, figures]) => ({ currency: code, ...figures }))
+      .sort((a, b) => a.currency.localeCompare(b.currency)),
   };
 }
 
 /**
  * Load KPI data and recent orders for the admin home dashboard.
+ * `totalRevenueCents` is in the shop's currency; `otherRevenue` has the paid
+ * orders in other currencies.
  */
 export async function loadAdminDashboardData() {
   const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
+  const shopCurrency = await resolveReportCurrency();
 
   const [
     totalOrders,
-    [revenueAgg],
+    revenue,
     abandonedCheckouts,
     lowStockCount,
     recentOrders,
   ] = await Promise.all([
     db.$count(Order),
     db
-      .select({ totalCents: sumOf(Order.totalCents) })
+      .select({
+        currency: Order.currency,
+        totalCents: sumOf(Order.totalCents),
+      })
       .from(Order)
-      .where(inArray(Order.status, PAID_ORDER_STATUSES)),
+      .where(inArray(Order.status, PAID_ORDER_STATUSES))
+      .groupBy(Order.currency)
+      .orderBy(Order.currency),
     db.$count(
       CheckoutSession,
       and(
@@ -165,7 +203,9 @@ export async function loadAdminDashboardData() {
 
   return {
     totalOrders,
-    totalRevenueCents: revenueAgg.totalCents ?? 0,
+    totalRevenueCents:
+      revenue.find((row) => row.currency === shopCurrency)?.totalCents ?? 0,
+    otherRevenue: revenue.filter((row) => row.currency !== shopCurrency),
     abandonedCheckouts,
     lowStockCount,
     recentOrders: recentOrders.map((order) => ({
@@ -178,10 +218,13 @@ export async function loadAdminDashboardData() {
 /**
  * Customer analytics for a date range.
  * Guest orders (null customerId) are excluded from order-based metrics.
+ * `ordersByNewVsReturning` and `topCustomers` cover the orders in `currency`
+ * (default: the shop's).
  *
- * @param {{ startDate?: string, endDate?: string, limit?: number }} [params]
+ * @param {{ startDate?: string, endDate?: string, currency?: string, limit?: number }} [params]
  * @returns {Promise<{
  *   range: { start: string, end: string },
+ *   currency: string,
  *   newCustomers: number,
  *   returningCustomers: number,
  *   ordersByNewVsReturning: {
@@ -204,6 +247,7 @@ export async function getCustomerMetrics(params = {}) {
     Math.max(Number(params.limit) || DEFAULT_REPORT_LIMIT, 1),
     MAX_REPORT_LIMIT
   );
+  const currency = await resolveReportCurrency(params);
   const paid = { status: { in: PAID_ORDER_STATUSES } };
 
   const [newCustomers, allTimePaidCustomerIds, rangedPaidOrders] =
@@ -219,7 +263,7 @@ export async function getCustomerMetrics(params = {}) {
           customerId: { isNotNull: true },
           createdAt: dateFilter,
         },
-        columns: { customerId: true, totalCents: true },
+        columns: { customerId: true, currency: true, totalCents: true },
         with: {
           customer: {
             columns: { id: true, email: true, name: true, createdAt: true },
@@ -262,6 +306,7 @@ export async function getCustomerMetrics(params = {}) {
 
   for (const order of rangedPaidOrders) {
     if (!order.customerId || !order.customer) continue;
+    if (order.currency !== currency) continue;
     const isNew =
       order.customer.createdAt.getTime() >= range.start.getTime() &&
       order.customer.createdAt.getTime() <= range.end.getTime();
@@ -294,6 +339,7 @@ export async function getCustomerMetrics(params = {}) {
       start: range.start.toISOString(),
       end: range.end.toISOString(),
     },
+    currency,
     newCustomers,
     returningCustomers,
     ordersByNewVsReturning,
@@ -415,7 +461,7 @@ export async function getOpsMetrics(params = {}) {
 /**
  * Full dashboard report payload.
  *
- * @param {{ startDate?: string, endDate?: string, limit?: number, locale?: string }} params
+ * @param {{ startDate?: string, endDate?: string, currency?: string, limit?: number, locale?: string }} params
  */
 export async function getDashboardReport(params = {}) {
   const [overview, salesOverTime, salesByProduct, salesByCategory, ops] =
