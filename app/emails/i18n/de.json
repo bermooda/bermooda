@@ -73,6 +73,13 @@
   "staffInvite.warning": "Falls Sie diese Einladung nicht erwartet haben, können Sie diese E-Mail ignorieren.",
   "staffInvite.cta": "Admin-Passwort erstellen",
 
+  "exportReady.subject": "Export bereit: {label}",
+  "exportReady.preview": "Ihr geplanter Export {label} steht zum Download bereit",
+  "exportReady.heading": "Ihr Export ist bereit",
+  "exportReady.body": "Der geplante Export wurde ausgeführt. Zeilen: {count}.",
+  "exportReady.cta": "CSV herunterladen",
+  "exportReady.note": "Für den Download melden Sie sich im Admin an. Der Link funktioniert 90 Tage lang.",
+
   "backInStock.subject": "Ein Artikel ist wieder verfügbar",
   "backInStock.preview": "{sku} ist wieder verfügbar",
   "backInStock.heading": "Wieder verfügbar",

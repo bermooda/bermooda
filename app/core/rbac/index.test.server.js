@@ -5,6 +5,7 @@ import { beforeEach, describe, it } from 'node:test';
 import { eq } from 'drizzle-orm';
 import { expect } from 'remix/assert';
 
+import { isPostgres } from '#/libs/db/provider/index.server.js';
 import {
   Account,
   RolePermission,
@@ -204,4 +205,58 @@ describe('rbac', () => {
     expect(user).toMatchObject({ id: staff.id, role: 'admin' });
     expect(await getAdminUser(staff.id)).toMatchObject({ role: 'admin' });
   });
+
+  /** @param {string} email @param {'admin' | 'staff'} role */
+  const addUser = (email, role) =>
+    insertRow(User, { email, name: email, role });
+
+  it('updateAdminUserRole keeps the last admin', async () => {
+    const ada = await addUser('ada@example.com', 'admin');
+    const staff = await addUser('staff@example.com', 'staff');
+
+    await expect(updateAdminUserRole(ada.id, 'staff')).rejects.toMatchObject({
+      code: 'LAST_ADMIN',
+      status: 409,
+    });
+    expect(await getAdminUser(ada.id)).toMatchObject({ role: 'admin' });
+
+    // Saving a staff user as staff is no demotion.
+    expect(await updateAdminUserRole(staff.id, 'staff')).toMatchObject({
+      role: 'staff',
+    });
+  });
+
+  it('updateAdminUserRole demotes one of several admins, touching no other', async () => {
+    const updatedAt = new Date('2026-01-01T00:00:00.000Z');
+    const ada = await insertRow(User, {
+      email: 'ada@example.com',
+      name: 'Ada',
+      role: 'admin',
+      updatedAt,
+    });
+    const grace = await addUser('grace@example.com', 'admin');
+
+    await updateAdminUserRole(grace.id, 'staff');
+
+    expect(await getAdminUser(grace.id)).toMatchObject({ role: 'staff' });
+    const other = await db.query.user.findFirst({ where: { id: ada.id } });
+    expect(other.role).toBe('admin');
+    expect(other.updatedAt.toISOString()).toBe(updatedAt.toISOString());
+  });
+
+  // SQLite runs one writing transaction at a time.
+  if (isPostgres()) {
+    it('updateAdminUserRole keeps one admin when all are demoted at once', async () => {
+      const admins = [];
+      for (const name of ['ada', 'grace', 'joan']) {
+        admins.push(await addUser(`${name}@example.com`, 'admin'));
+      }
+
+      await Promise.allSettled(
+        admins.map(({ id }) => updateAdminUserRole(id, 'staff'))
+      );
+
+      expect(await db.$count(User, eq(User.role, 'admin'))).toBe(1);
+    });
+  }
 });

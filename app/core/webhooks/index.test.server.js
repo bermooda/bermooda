@@ -170,6 +170,7 @@ describe('createSubscription', () => {
       active: true,
     });
     expect(result.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    expect('secret' in result).toBe(false);
     const row = await db.query.webhookSubscription.findFirst({
       where: { id: result.id },
     });
@@ -180,6 +181,18 @@ describe('createSubscription', () => {
     await expect(
       createSubscription({ url: '', events: ['order.created'], secret: 'x' })
     ).rejects.toMatchObject({ code: 'URL_REQUIRED' });
+    expect(await db.$count(WebhookSubscription)).toBe(0);
+  });
+
+  it('refuses URLs that are not http(s) or not public', async () => {
+    for (const [url, code] of [
+      ['ftp://example.com', 'URL_INVALID'],
+      ['http://127.0.0.1:3000/hook', 'URL_NOT_ALLOWED'],
+    ]) {
+      await expect(
+        createSubscription({ url, events: ['order.created'], secret: 'x' })
+      ).rejects.toMatchObject({ code });
+    }
     expect(await db.$count(WebhookSubscription)).toBe(0);
   });
 
@@ -247,6 +260,7 @@ describe('getSubscription', () => {
     const result = await getSubscription(sub.id);
     expect(result.id).toBe(sub.id);
     expect(result.events).toEqual(['order.created']);
+    expect('secret' in result).toBe(false);
   });
 
   it('throws NOT_FOUND for unknown id', async () => {
@@ -277,6 +291,19 @@ describe('updateSubscription', () => {
       active: false,
       events: '["payment.refunded"]',
     });
+  });
+});
+
+describe('updateSubscription — url', () => {
+  it('checks a new URL, and only that', async () => {
+    const sub = await insertSub({ url: 'http://10.0.0.5/hook' });
+
+    await expect(
+      updateSubscription(sub.id, { url: 'http://10.0.0.6/hook' })
+    ).rejects.toMatchObject({ code: 'URL_NOT_ALLOWED' });
+
+    const updated = await updateSubscription(sub.id, { active: false });
+    expect(updated.active).toBe(false);
   });
 });
 
@@ -349,6 +376,8 @@ describe('dispatchWebhookEvent', () => {
       status: 'pending',
     });
     expect(JSON.parse(deliveries[0].payload).data).toEqual({ orderId: '123' });
+    // Due at once, so the retry timer picks it up if the queued job is lost.
+    expect(deliveries[0].nextRetryAt <= new Date()).toBe(true);
     expect(queueWebhookDelivery).toHaveBeenCalledWith({
       deliveryId: deliveries[0].id,
     });

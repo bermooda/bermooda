@@ -90,6 +90,7 @@ describe('processPaymentProviderWebhook', () => {
       eventId: 'evt_dup',
       type: 'payment_intent.succeeded',
       payload: '{}',
+      processedAt: new Date(),
     });
 
     const result = await processPaymentProviderWebhook('stripe', makeRequest());
@@ -123,6 +124,7 @@ describe('processPaymentProviderWebhook', () => {
       type: 'payment_intent.succeeded',
       payload: rawBody,
     });
+    expect(events[0].processedAt).toBeInstanceOf(Date);
     expect(mockQueueEmit).toHaveBeenCalledWith(
       'payment.succeeded',
       domainResult
@@ -156,5 +158,93 @@ describe('processPaymentProviderWebhook', () => {
     await expect(
       processPaymentProviderWebhook('stripe', makeRequest())
     ).rejects.toThrow('DB exploded');
+  });
+
+  /** @param {Function} handleWebhookEvent */
+  function provideEvent(handleWebhookEvent) {
+    mockGetProvider.mockReturnValue({
+      verifyWebhook: fn().mockResolvedValue({
+        event: { id: 'evt_retry', type: 'payment_intent.succeeded' },
+        rawBody: '{}',
+      }),
+      handleWebhookEvent,
+    });
+  }
+
+  it('processes a redelivered event whose handling failed before', async () => {
+    const handle = fn()
+      .mockRejectedValueOnce(new Error('timeout'))
+      .mockResolvedValue({ type: 'payment.succeeded', orderId: 'ord_1' });
+    provideEvent(handle);
+
+    await expect(
+      processPaymentProviderWebhook('stripe', makeRequest())
+    ).rejects.toThrow('timeout');
+    const retried = await processPaymentProviderWebhook(
+      'stripe',
+      makeRequest()
+    );
+    const repeated = await processPaymentProviderWebhook(
+      'stripe',
+      makeRequest()
+    );
+
+    expect(retried).toEqual({ received: true });
+    expect(repeated).toEqual({ received: true, duplicate: true });
+    expect(mockQueueEmit).toHaveBeenCalledTimes(1);
+  });
+
+  it('handles an event delivered twice at once only once', async () => {
+    const handle = fn().mockResolvedValue({ type: 'payment.succeeded' });
+    provideEvent(handle);
+
+    const results = await Promise.allSettled([
+      processPaymentProviderWebhook('stripe', makeRequest()),
+      processPaymentProviderWebhook('stripe', makeRequest()),
+    ]);
+
+    expect(handle).toHaveBeenCalledTimes(1);
+    expect(mockQueueEmit).toHaveBeenCalledTimes(1);
+    // The other delivery is a duplicate, or told to retry while this one runs.
+    for (const result of results) {
+      if (result.status === 'rejected') {
+        expect(result.reason.code).toBe('EVENT_IN_PROGRESS');
+        expect(result.reason.status).toBe(409);
+      }
+    }
+  });
+
+  it('answers 409 while another delivery holds the event', async () => {
+    const handle = fn();
+    provideEvent(handle);
+    await insertRow(WebhookEvent, {
+      provider: 'stripe',
+      eventId: 'evt_retry',
+      type: 'payment_intent.succeeded',
+      payload: '{}',
+    });
+
+    await expect(
+      processPaymentProviderWebhook('stripe', makeRequest())
+    ).rejects.toMatchObject({ code: 'EVENT_IN_PROGRESS', status: 409 });
+    expect(handle).not.toHaveBeenCalled();
+  });
+
+  it('takes over an event whose delivery never finished', async () => {
+    provideEvent(fn().mockResolvedValue({ type: 'payment.succeeded' }));
+    await insertRow(WebhookEvent, {
+      provider: 'stripe',
+      eventId: 'evt_retry',
+      type: 'payment_intent.succeeded',
+      payload: '{}',
+      updatedAt: new Date(Date.now() - 10 * 60 * 1000),
+    });
+
+    const result = await processPaymentProviderWebhook('stripe', makeRequest());
+
+    expect(result).toEqual({ received: true });
+    expect(mockQueueEmit).toHaveBeenCalledTimes(1);
+    const [event] = await db.query.webhookEvent.findMany();
+    expect(event.processedAt).toBeInstanceOf(Date);
   });
 });

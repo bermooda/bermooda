@@ -1,0 +1,90 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "3de69d94-1d46-4351-bd29-da776e4bde5b",
+  "prevIds": [
+    "1a61f988-c445-4438-87e6-a04dfbfcccaa"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Order",
+        "checkoutSessionId"
+      ],
+      "writes": [
+        "s|col|public.Order.checkoutSessionId",
+        "n|col|public.Order.checkoutSessionId",
+        "e|col|public.Order.checkoutSessionId"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Order",
+        "Order_checkoutSessionId_key"
+      ],
+      "writes": [
+        "s|idx|public.Order_checkoutSessionId_key",
+        "n|idx|public.Order_checkoutSessionId_key",
+        "e|idx|public.Order_checkoutSessionId_key",
+        "n|rel|public.Order_checkoutSessionId_key"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public",
+        "n|col|public.Order.checkoutSessionId"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Order",
+        "name": "checkoutSessionId",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Order",
+        "name": "Order_checkoutSessionId_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "checkoutSessionId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

@@ -21,12 +21,14 @@ import { on } from '#/core/events/index.server.js';
 import { queueEmit } from '#/core/events/job.server.js';
 import { registerLoyaltySubscribers } from '#/core/loyalty/index.server.js';
 import { seedDefaultAbandonedCartSequences } from '#/core/marketing/index.server.js';
-import { queueAbandonedCartSequence } from '#/core/marketing/job.server.js';
 import { registerPaymentEventHandlers } from '#/core/orders/index.server.js';
 import { registerProvider as registerPayment } from '#/core/payments/index.server.js';
 import { klarnaProvider } from '#/core/payments/klarna.server.js';
 import { manualProvider } from '#/core/payments/manual/index.server.js';
-import { paypalProvider } from '#/core/payments/paypal/index.server.js';
+import {
+  isPaypalConfigured,
+  paypalProvider,
+} from '#/core/payments/paypal/index.server.js';
 import {
   stripeElementProvider,
   stripeProvider,
@@ -51,6 +53,7 @@ import {
 import { taxJarProvider } from '#/core/tax/taxjar.server.js';
 import { discoverThemes } from '#/core/themes/index.server.js';
 import { registerWebhookSubscribers } from '#/core/webhooks/index.server.js';
+import { startWebhookRetries } from '#/core/webhooks/job.server.js';
 
 let _bootstrapped = false;
 
@@ -63,12 +66,22 @@ export function registerBuiltins() {
   if (_bootstrapped) return;
   _bootstrapped = true;
 
+  const isProduction = process.env.NODE_ENV === 'production';
+
   // Payment providers
   registerPayment('stripe', stripeProvider);
   registerPayment('stripe_element', stripeElementProvider);
-  registerPayment('paypal', paypalProvider);
+  // Outside production, an unconfigured PayPal simulates its checkout.
+  if (isPaypalConfigured() || !isProduction) {
+    registerPayment('paypal', paypalProvider);
+  } else if (process.env.PAYPAL_CLIENT_ID) {
+    logger.error(
+      'PayPal is disabled: set PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET and PAYPAL_WEBHOOK_ID'
+    );
+  }
   registerPayment('manual', manualProvider);
-  if (process.env.KLARNA_API_KEY) {
+  // A stub that takes no payment, so never in production.
+  if (process.env.KLARNA_API_KEY && !isProduction) {
     registerPayment('klarna', klarnaProvider);
   }
 
@@ -134,34 +147,10 @@ async function discoverExtensions() {
   logger.info('Extensions discovered');
 }
 
-/** Interval between abandoned-cart sequence job runs (15 minutes). */
-export const ABANDONED_CART_SEQUENCE_INTERVAL_MS = 15 * 60 * 1000;
-
-/** @type {ReturnType<typeof setInterval> | null} */
-let _abandonedCartSequenceTimer = null;
-
-/**
- * Start the periodic abandoned-cart sequence scheduler.
- * Idempotent. Skipped in test environments.
- */
-export function startAbandonedCartSequenceScheduler() {
-  if (process.env.NODE_ENV === 'test') return;
-  if (_abandonedCartSequenceTimer) return;
-
-  queueAbandonedCartSequence();
-  _abandonedCartSequenceTimer = setInterval(() => {
-    queueAbandonedCartSequence();
-  }, ABANDONED_CART_SEQUENCE_INTERVAL_MS);
-
-  if (typeof _abandonedCartSequenceTimer.unref === 'function') {
-    _abandonedCartSequenceTimer.unref();
-  }
-}
-
 /**
  * Async bootstrap tasks that require DB access (seed defaults, enable
- * persisted plugins, schedulers). Await `whenReady()` / the returned promise
- * before serving traffic so enabled plugins are wired for the first request.
+ * persisted plugins). Await `whenReady()` / the returned promise before
+ * serving traffic so enabled plugins are wired for the first request.
  *
  * @returns {Promise<void>}
  */
@@ -172,7 +161,7 @@ export async function initializeAsync() {
     await enablePersistedPlugins();
     await seedDefaultChannel();
     await seedDefaultAbandonedCartSequences();
-    startAbandonedCartSequenceScheduler();
+    startWebhookRetries();
     logger.info('Async bootstrap complete: RBAC seeded, plugins enabled');
   } catch (err) {
     logger.error({ err }, 'Async bootstrap failed');
@@ -206,8 +195,4 @@ export function __resetBootstrap() {
   _bootstrapped = false;
   _discovery = null;
   _readyPromise = null;
-  if (_abandonedCartSequenceTimer) {
-    clearInterval(_abandonedCartSequenceTimer);
-    _abandonedCartSequenceTimer = null;
-  }
 }

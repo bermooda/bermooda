@@ -2,7 +2,7 @@
 // Filters for Drizzle's relational queries (`db.query.<table>.findMany({
 // where })`) that behave the same on SQLite and Postgres.
 
-import { ilike, like } from 'drizzle-orm';
+import { ilike, like, sql } from 'drizzle-orm';
 
 import { isPostgres } from '#/libs/db/provider/index.server.js';
 
@@ -120,4 +120,20 @@ export function equalsFilter(value) {
 export function containsCondition(column, value) {
   const pattern = `%${value}%`;
   return isPostgres() ? ilike(column, pattern) : like(column, pattern);
+}
+
+/**
+ * `column IN (values)` as an SQL condition that binds the whole list as one
+ * JSON parameter. For lists that grow with the shop's data: `inArray` binds a
+ * parameter per value, and a statement may have 32,766 on SQLite and 65,535 on
+ * Postgres. An empty list matches nothing.
+ *
+ * @param {import('drizzle-orm').Column} column a text column
+ * @param {string[]} values
+ */
+export function inListCondition(column, values) {
+  const list = JSON.stringify(values);
+  return isPostgres()
+    ? sql`${column} in (select json_array_elements_text(${list}::json))`
+    : sql`${column} in (select value from json_each(${list}))`;
 }

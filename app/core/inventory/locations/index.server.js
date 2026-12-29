@@ -5,6 +5,7 @@ import { eq, sql } from 'drizzle-orm';
 
 import { oneRow } from '#/libs/db/errors/index.server.js';
 import db from '#/libs/db/index.server.js';
+import { lockRows } from '#/libs/db/lock/index.server.js';
 import {
   InventoryLevel,
   Location,
@@ -45,8 +46,13 @@ export async function ensureDefaultLocation(client = db) {
       isDefault: true,
       active: true,
     })
+    .onConflictDoNothing({ target: Location.code })
     .returning();
-  return location;
+  // Another request created it since the check above.
+  return (
+    location ??
+    client.query.location.findFirst({ where: { code: DEFAULT_LOCATION_CODE } })
+  );
 }
 
 /**
@@ -74,8 +80,17 @@ export async function ensureVariantInventoryLevel(variantId, client = db) {
       locationId: location.id,
       quantity: variant.inventoryCount,
     })
+    .onConflictDoNothing({
+      target: [InventoryLevel.variantId, InventoryLevel.locationId],
+    })
     .returning();
-  return level;
+  // Another request created it since the check above.
+  return (
+    level ??
+    client.query.inventoryLevel.findFirst({
+      where: { variantId, locationId: location.id },
+    })
+  );
 }
 
 /**
@@ -277,6 +292,7 @@ export async function setInventoryLevelQuantity(
   quantity
 ) {
   return db.transaction(async (tx) => {
+    await lockRows(tx, ProductVariant, [variantId]);
     const [level] = await tx
       .insert(InventoryLevel)
       .values({ variantId, locationId, quantity })

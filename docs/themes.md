@@ -188,6 +188,8 @@ Storefront pages resolve these via `getStorefrontComponent` and answer `503 Stor
 | `ForgotPasswordPage`     | `/account/forgot-password`                             |
 | `ResetPasswordPage`      | `/account/reset-password`                              |
 
+The order confirmation page opens only for the browser that placed the order (a cookie), a link with the order's key, and the signed-in customer it belongs to; anyone else gets the 404 page. When an inline payment form finishes, send the shopper to `actionData.paymentElement.thankYouPath`, which has the key, rather than building `/thank-you/<orderNumber>`: a bank may return them in another browser.
+
 ### Optional components
 
 Theme-internal helpers used by other theme components. Routes do not throw if these are absent.

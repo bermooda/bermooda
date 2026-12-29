@@ -4,7 +4,10 @@
 
 import { createController } from 'remix/router';
 
-import { handleAdminActionError } from '#/libs/api/admin-ui/index.server.js';
+import {
+  handleAdminActionError,
+  isDomainError,
+} from '#/libs/api/admin-ui/index.server.js';
 import { getAdminSlotBlockComponents } from '#/core/admin/slots/index.server.js';
 import {
   addShipment,
@@ -117,7 +120,7 @@ const INTENTS = {
   'add-refund': {
     userMessage: 'Could not create refund.',
     async run(id, formData) {
-      const amountCents = parseInt(formData.get('amountCents') ?? '0', 10);
+      const amountCents = Number(formData.get('amountCents'));
       const reason = formData.get('reason')?.toString().trim() || null;
       await createRefund(id, { amountCents, reason });
     },
@@ -173,6 +176,7 @@ async function runIntent(context, formData) {
   try {
     return (await handler.run(context.params.id, formData)) ?? { ok: true };
   } catch (err) {
+    if (isDomainError(err)) return { ok: false, error: err.message };
     // Logs and alerts; the page shows `userMessage`.
     return handleAdminActionError(err, {
       source: `admin.orders.${intent}`,

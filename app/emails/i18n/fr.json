@@ -73,6 +73,13 @@
   "staffInvite.warning": "Si vous n'attendiez pas cette invitation, vous pouvez ignorer cet e-mail en toute sécurité.",
   "staffInvite.cta": "Créer le mot de passe admin",
 
+  "exportReady.subject": "Export prêt : {label}",
+  "exportReady.preview": "Votre export planifié {label} est prêt à être téléchargé",
+  "exportReady.heading": "Votre export est prêt",
+  "exportReady.body": "L'export planifié a été exécuté. Lignes : {count}.",
+  "exportReady.cta": "Télécharger le CSV",
+  "exportReady.note": "Le lien vous demande de vous connecter à l'admin et reste valable 90 jours.",
+
   "backInStock.subject": "Un article est de nouveau en stock",
   "backInStock.preview": "{sku} est de nouveau en stock",
   "backInStock.heading": "De nouveau en stock",

@@ -1,7 +1,7 @@
 // app/core/checkout/pipeline.server.js
 // Single-page checkout session pipeline.
 
-import { eq } from 'drizzle-orm';
+import { and, eq, ne } from 'drizzle-orm';
 
 import db from '#/libs/db/index.server.js';
 import { CheckoutSession } from '#/libs/db/schema/index.server.js';
@@ -9,6 +9,7 @@ import { lockCart } from '#/core/cart/index.server.js';
 import {
   buildComputeTotalsParams,
   CHECKOUT_CART_WITH,
+  CHECKOUT_COMPLETED_STEP,
   CHECKOUT_STEP,
 } from '#/core/checkout/session.server.js';
 import { computeTotals } from '#/core/checkout/totals.server.js';
@@ -122,8 +123,17 @@ export async function linkCheckoutCustomer(sessionId, customerId) {
 // updateCheckoutSession
 // ---------------------------------------------------------------------------
 
+/** The checkout placed its order, so its fields are final. */
+function checkoutCompleted() {
+  return Object.assign(new Error('This checkout is already completed.'), {
+    code: 'CHECKOUT_SESSION_COMPLETED',
+    status: 409,
+  });
+}
+
 /**
- * Persist checkout fields for the single-page flow.
+ * Persist checkout fields for the single-page flow. Throws
+ * CHECKOUT_SESSION_COMPLETED once the checkout has placed its order.
  *
  * @param {string} sessionId
  * @param {object} data
@@ -139,6 +149,7 @@ export async function updateCheckoutSession(
   if (!session) {
     throw new Error('CHECKOUT_SESSION_NOT_FOUND');
   }
+  if (session.step === CHECKOUT_COMPLETED_STEP) throw checkoutCompleted();
 
   if (requireComplete) {
     if (!data.shippingAddressJson) {
@@ -192,10 +203,17 @@ export async function updateCheckoutSession(
       stepData: data,
     });
 
-    await db
+    const updated = await db
       .update(CheckoutSession)
       .set(updateData)
-      .where(eq(CheckoutSession.id, sessionId));
+      .where(
+        and(
+          eq(CheckoutSession.id, sessionId),
+          ne(CheckoutSession.step, CHECKOUT_COMPLETED_STEP)
+        )
+      )
+      .returning({ id: CheckoutSession.id });
+    if (updated.length === 0) throw checkoutCompleted();
     updatedSession = await getCheckoutSession(sessionId);
   }
 

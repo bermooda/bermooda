@@ -29,7 +29,7 @@ const domainEventJob = defineQueueJob('domain_event', {
       );
       return;
     }
-    dispatchHandlers(event, payload);
+    await dispatchHandlers(event, payload);
   },
   onFailed: {
     message: 'Domain event job failed',
