@@ -111,13 +111,16 @@ export function createEmailVerificationConfig({
 /**
  * Shared Google social provider config.
  *
+ * @param {object} [options]
+ * @param {boolean} [options.disableSignUp] only sign existing users in
  * @returns {object}
  */
-export function buildSocialProvidersConfig() {
+export function buildSocialProvidersConfig({ disableSignUp = false } = {}) {
   return {
     google: {
       clientId: process.env.GOOGLE_CLIENT_ID,
       clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+      disableSignUp,
     },
   };
 }

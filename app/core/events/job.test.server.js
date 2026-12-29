@@ -76,6 +76,29 @@ describe('domain event queue job', () => {
     });
   });
 
+  it('domain_event job is done only when the handlers are', async () => {
+    let release;
+    jobState.dispatchHandlers.mockReturnValue(
+      new Promise((resolve) => {
+        release = resolve;
+      })
+    );
+    await importFresh('#/core/events/job.server.js');
+
+    let done = false;
+    const processed = jobState.options
+      .process({ event: 'order.created', payload: {} })
+      .then(() => {
+        done = true;
+      });
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(done).toBe(false);
+
+    release();
+    await processed;
+    expect(done).toBe(true);
+  });
+
   it('domain_event processor skips jobs with missing event names', async () => {
     const { default: logger } = await import('#/utils/logger.server.js');
     await importFresh('#/core/events/job.server.js');

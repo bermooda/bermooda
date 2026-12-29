@@ -96,14 +96,19 @@ describe('gdpr', () => {
       consentJson: '{"analytics":true}',
     });
     await insertOrder({ customerId: customer.id });
-    await insertRow(Cart, { token: 'cart-1', customerId: customer.id });
+    const cart = await insertRow(Cart, {
+      token: 'cart-1',
+      customerId: customer.id,
+    });
 
     const data = await exportCustomerData(customer.id);
 
     expect(data.customer.email).toBe('user@test.com');
     expect(data.customer.consent.analytics).toBe(true);
     expect(data.exportedAt).toBeTruthy();
-    expect(JSON.stringify(data)).toContain('cart-1');
+    expect(data.carts.map(({ id }) => id)).toEqual([cart.id]);
+    // The token opens the cart, so it stays out.
+    expect(JSON.stringify(data)).not.toContain('cart-1');
     await expect(exportCustomerData('missing')).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });

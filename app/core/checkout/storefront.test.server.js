@@ -48,9 +48,11 @@ await mockModule('#/core/checkout/index.server.js', {
   updateCheckoutSession: fn(),
 });
 
-const { loadCheckoutDisplayData } =
+const { loadCheckoutDisplayData, resolveCheckoutPlaceOrderResult } =
   await import('#/core/checkout/storefront.server.js');
 const { getRequestCurrency } = await import('#/core/currency/index.server.js');
+const { placeOrder } = await import('#/core/orders/place.server.js');
+const { createPaymentIntent } = await import('#/core/payments/index.server.js');
 
 describe('loadCheckoutDisplayData', () => {
   beforeEach(() => {
@@ -72,5 +74,44 @@ describe('loadCheckoutDisplayData', () => {
     const data = await loadCheckoutDisplayData(request, null, null);
 
     expect(data.currency).toBe('USD');
+  });
+});
+
+describe('resolveCheckoutPlaceOrderResult', () => {
+  /** @param {string} status status of the order the checkout placed */
+  function submitAgain(status) {
+    placeOrder.mockResolvedValue({
+      id: 'order_1',
+      orderNumber: 'ORD-1',
+      paymentProvider: 'stripe_element',
+      totalCents: 1000,
+      status,
+    });
+    return resolveCheckoutPlaceOrderResult({
+      sessionId: 'sess_1',
+      session: { cart: { lines: [] } },
+      payload: {},
+      request: new Request('http://localhost/checkout'),
+    });
+  }
+
+  it('does not ask to pay again for a paid order', async () => {
+    expect(await submitAgain('confirmed')).toEqual({
+      type: 'redirect',
+      order: {
+        id: 'order_1',
+        orderNumber: 'ORD-1',
+        paymentProvider: 'stripe_element',
+        totalCents: 1000,
+        status: 'confirmed',
+      },
+      url: 'http://localhost/thank-you/ORD-1',
+    });
+    expect(createPaymentIntent).not.toHaveBeenCalled();
+  });
+
+  it('does not take a payment for a cancelled order', async () => {
+    await expect(submitAgain('cancelled')).rejects.toThrow('ORDER_CANCELLED');
+    expect(createPaymentIntent).not.toHaveBeenCalled();
   });
 });

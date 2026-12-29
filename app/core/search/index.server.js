@@ -16,6 +16,11 @@
 //     attributes?: Record<string, string[]>  // { "Color": ["Red", "Blue"] }
 //   }
 //
+// sort: 'relevance' | 'newest' | 'price_asc' | 'price_desc'. Price sorting uses
+// the price a listing shows: the first variant's, in the currency, with the
+// channel's override. Products without one come last. The price filter and the
+// price facet use the same prices, of every variant.
+//
 // facets shape:
 //   {
 //     categories: { id, name, count }[],
@@ -24,11 +29,44 @@
 //     availability: { inStock, total }
 //   }
 
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  exists,
+  gt,
+  gte,
+  inArray,
+  isNotNull,
+  lte,
+  max,
+  min,
+  or,
+  sql,
+} from 'drizzle-orm';
+
 import logger from '#/utils/logger.server.js';
-import { countWhere } from '#/libs/db/count/index.server.js';
-import { containsFilter } from '#/libs/db/filters/index.server.js';
+import { whereSql } from '#/libs/db/count/index.server.js';
+import {
+  containsCondition,
+  inListCondition,
+} from '#/libs/db/filters/index.server.js';
 import db from '#/libs/db/index.server.js';
-import { localizeEntity } from '#/core/catalog/locale.server.js';
+import {
+  ChannelPriceOverride,
+  Product,
+  ProductAttribute,
+  ProductAttributeValue,
+  ProductCategory,
+  ProductVariant,
+  Translation,
+  VariantPrice,
+} from '#/libs/db/schema/index.server.js';
+import { localizeEntities } from '#/core/catalog/locale.server.js';
+import { loadCategoryTitleMap } from '#/core/catalog/translations.server.js';
+import { VARIANT_ORDER } from '#/core/catalog/variant-order.js';
 import {
   applyChannelPricesToProducts,
   buildChannelPublishedWhere,
@@ -130,246 +168,371 @@ export function search(params) {
 }
 
 // ---------------------------------------------------------------------------
-// Internal helpers shared with the built-in DB provider
+// Built-in database provider: queries
 // ---------------------------------------------------------------------------
 
-async function hydrateProduct(product, locale) {
-  return localizeEntity('product', product.id, locale, product);
+/**
+ * A query over product variants and their prices as shoppers see them: in
+ * `currency`, with the channel's override instead of the variant's own price
+ * (as `applyChannelPricesToProducts` shows it). Without a currency, every
+ * price of the variant, and no overrides.
+ *
+ * @param {{ currency?: string, channelId?: string }} params
+ * @param {(price: import('drizzle-orm').SQL) => Record<string, any>} select
+ */
+function variantPriceQuery({ currency, channelId }, select) {
+  if (!currency || !channelId) {
+    return db
+      .select(select(sql`${VariantPrice.priceCents}`))
+      .from(ProductVariant)
+      .leftJoin(
+        VariantPrice,
+        and(
+          eq(VariantPrice.variantId, ProductVariant.id),
+          currency ? eq(VariantPrice.currency, currency) : undefined
+        )
+      );
+  }
+  return db
+    .select(
+      select(
+        sql`coalesce(${ChannelPriceOverride.priceCents}, ${VariantPrice.priceCents})`
+      )
+    )
+    .from(ProductVariant)
+    .leftJoin(
+      VariantPrice,
+      and(
+        eq(VariantPrice.variantId, ProductVariant.id),
+        eq(VariantPrice.currency, currency)
+      )
+    )
+    .leftJoin(
+      ChannelPriceOverride,
+      and(
+        eq(ChannelPriceOverride.variantId, ProductVariant.id),
+        eq(ChannelPriceOverride.channelId, channelId),
+        eq(ChannelPriceOverride.currency, currency)
+      )
+    );
 }
 
-async function hydrateProducts(rawProducts, locale) {
-  if (!locale || !rawProducts.length) return rawProducts;
-  return Promise.all(rawProducts.map((p) => hydrateProduct(p, locale)));
+/** The ids of products with a variant that can be bought now. */
+function inStockProductIds() {
+  return db
+    .select({ id: ProductVariant.productId })
+    .from(ProductVariant)
+    .where(
+      or(
+        eq(ProductVariant.inventoryTracked, false),
+        gt(ProductVariant.inventoryCount, 0)
+      )
+    );
 }
 
 /**
- * Return product IDs whose translations (title/description) or SKUs match the
- * query string. Returns null when the query is blank (= no text filter).
+ * The SQL condition on `Product` for a search. Every filter is a subquery, so
+ * no list of matching ids travels between the database and the app.
  *
- * Case-insensitive on both databases (containsFilter(): `LIKE` on SQLite,
- * `ILIKE` on Postgres).
- *
- * @param {string} query
- * @param {string|undefined} locale
- * @returns {Promise<string[]|null>}
+ * @param {{ query?: string, filters: Record<string, any>, locale?: string, currency?: string }} params
  */
-async function getTextMatchIds(query, locale) {
-  if (!query?.trim()) return null;
-  const q = query.trim();
+function matchCondition({ query, filters, locale, currency }) {
+  const {
+    categoryId,
+    productIds,
+    channelId,
+    priceMin,
+    priceMax,
+    inStock,
+    attributes,
+  } = filters;
+  const conditions = [
+    isNotNull(Product.publishedAt),
+    whereSql('product', buildChannelPublishedWhere(channelId)),
+  ];
 
-  const [translationRows, variantRows] = await Promise.all([
-    db.query.translation.findMany({
-      where: {
-        entityType: 'product',
-        ...(locale ? { locale } : {}),
-        value: containsFilter(q),
-      },
-      columns: { entityId: true },
-    }),
-    db.query.productVariant.findMany({
-      where: { sku: containsFilter(q) },
-      columns: { productId: true },
-    }),
-  ]);
+  // Any translated field (title, description, …) or a SKU.
+  const text = query?.trim();
+  if (text) {
+    conditions.push(
+      or(
+        inArray(
+          Product.id,
+          db
+            .select({ id: Translation.entityId })
+            .from(Translation)
+            .where(
+              and(
+                eq(Translation.entityType, 'product'),
+                locale ? eq(Translation.locale, locale) : undefined,
+                containsCondition(Translation.value, text)
+              )
+            )
+        ),
+        inArray(
+          Product.id,
+          db
+            .select({ id: ProductVariant.productId })
+            .from(ProductVariant)
+            .where(containsCondition(ProductVariant.sku, text))
+        )
+      )
+    );
+  }
 
+  if (priceMin != null || priceMax != null) {
+    /** @type {any} */
+    let price;
+    const priced = variantPriceQuery({ currency, channelId }, (shown) => {
+      price = shown;
+      return { id: ProductVariant.id };
+    });
+    conditions.push(
+      exists(
+        priced.where(
+          and(
+            eq(ProductVariant.productId, Product.id),
+            priceMin != null ? gte(price, priceMin) : undefined,
+            priceMax != null ? lte(price, priceMax) : undefined
+          )
+        )
+      )
+    );
+  }
+
+  if (Array.isArray(productIds)) {
+    conditions.push(inListCondition(Product.id, productIds));
+  }
+
+  if (categoryId) {
+    conditions.push(
+      inArray(
+        Product.id,
+        db
+          .select({ id: ProductCategory.productId })
+          .from(ProductCategory)
+          .where(eq(ProductCategory.categoryId, categoryId))
+      )
+    );
+  }
+
+  if (inStock === true) {
+    conditions.push(inArray(Product.id, inStockProductIds()));
+  }
+
+  for (const [name, values] of Object.entries(attributes ?? {})) {
+    if (!Array.isArray(values) || values.length === 0) continue;
+    conditions.push(
+      inArray(
+        Product.id,
+        db
+          .select({ id: ProductAttribute.productId })
+          .from(ProductAttribute)
+          .innerJoin(
+            ProductAttributeValue,
+            eq(ProductAttributeValue.attributeId, ProductAttribute.id)
+          )
+          .where(
+            and(
+              eq(ProductAttribute.name, name),
+              inArray(ProductAttributeValue.value, values)
+            )
+          )
+      )
+    );
+  }
+
+  return and(...conditions);
+}
+
+/**
+ * The order of a listing. It always ends in the unique id: rows that compare
+ * equal would otherwise move between pages.
+ *
+ * @param {{ sort: string, currency?: string, channelId?: string }} params
+ */
+function listingOrder({ sort, currency, channelId }) {
+  if (sort === 'newest') return [desc(Product.createdAt), asc(Product.id)];
+
+  const byPosition = [
+    asc(Product.position),
+    desc(Product.createdAt),
+    asc(Product.id),
+  ];
+  if (sort !== 'price_asc' && sort !== 'price_desc') return byPosition;
+
+  // The price of the variant `loadProducts` returns.
+  const shownPrice = variantPriceQuery({ currency, channelId }, (price) => ({
+    price,
+  }))
+    .where(eq(ProductVariant.productId, Product.id))
+    .orderBy(
+      asc(ProductVariant.position),
+      asc(ProductVariant.createdAt),
+      asc(ProductVariant.id),
+      asc(VariantPrice.currency)
+    )
+    .limit(1);
   return [
-    ...new Set([
-      ...translationRows.map((r) => r.entityId),
-      ...variantRows.map((r) => r.productId),
-    ]),
+    sort === 'price_asc'
+      ? sql`(${shownPrice}) asc nulls last`
+      : sql`(${shownPrice}) desc nulls last`,
+    ...byPosition,
   ];
 }
 
 /**
- * Return product IDs whose variant prices fall within [priceMin, priceMax].
- * Returns null when no price bounds are given.
+ * Load the products of a page, in the order of `ids`, with their first variant
+ * and image.
  *
- * @param {number|undefined} priceMin - cents
- * @param {number|undefined} priceMax - cents
- * @param {string|undefined} currency
- * @returns {Promise<string[]|null>}
+ * @param {string[]} ids
+ * @param {string} [currency]
  */
-async function getPriceMatchIds(priceMin, priceMax, currency) {
-  if (priceMin == null && priceMax == null) return null;
-
-  const priceWhere = {};
-  if (currency) priceWhere.currency = currency;
-  if (priceMin != null) priceWhere.priceCents = { gte: priceMin };
-  if (priceMax != null) {
-    priceWhere.priceCents = { ...(priceWhere.priceCents ?? {}), lte: priceMax };
-  }
-
-  const rows = await db.query.variantPrice.findMany({
-    where: priceWhere,
-    columns: {},
-    with: { variant: { columns: { productId: true } } },
-  });
-
-  return [...new Set(rows.map((r) => r.variant.productId))];
-}
-
-/**
- * Intersect two nullable ID sets.
- * null means "no filter for this axis" (match all).
- *
- * @param {string[]|null} a
- * @param {string[]|null} b
- * @returns {string[]|null}
- */
-function intersectIds(a, b) {
-  if (a === null && b === null) return null;
-  if (a === null) return b;
-  if (b === null) return a;
-  const setB = new Set(b);
-  return a.filter((id) => setB.has(id));
-}
-
-const ORDER_BY = {
-  relevance: { position: 'asc', createdAt: 'desc' },
-  newest: { createdAt: 'desc' },
-  // price_asc / price_desc are sorted client-side after fetch so that results
-  // reflect the currency-selected price rather than a non-deterministic join.
-  price_asc: { position: 'asc' },
-  price_desc: { position: 'asc' },
-};
-
-async function fetchPage({ where, sort, page, limit, currency }) {
-  const orderBy = ORDER_BY[sort] ?? ORDER_BY.relevance;
-  const skip = (page - 1) * limit;
-
-  const [rawProducts, total] = await Promise.all([
-    db.query.product.findMany({
-      where,
-      offset: skip,
-      limit,
-      orderBy,
-      with: {
-        variants: {
-          orderBy: { position: 'asc' },
-          limit: 1,
-          with: { prices: currency ? { where: { currency } } : true },
-        },
-        media: {
-          orderBy: { position: 'asc' },
-          limit: 1,
-          with: { media: true },
-        },
-      },
-    }),
-    countWhere('product', where),
-  ]);
-
-  if (sort === 'price_asc') {
-    rawProducts.sort(
-      (a, b) =>
-        (a.variants[0]?.prices?.[0]?.priceCents ?? Infinity) -
-        (b.variants[0]?.prices?.[0]?.priceCents ?? Infinity)
-    );
-  } else if (sort === 'price_desc') {
-    rawProducts.sort(
-      (a, b) =>
-        (b.variants[0]?.prices?.[0]?.priceCents ?? -Infinity) -
-        (a.variants[0]?.prices?.[0]?.priceCents ?? -Infinity)
-    );
-  }
-
-  return { products: rawProducts, total };
-}
-
-async function buildFacets({ where, currency, locale }) {
-  const allProducts = await db.query.product.findMany({
-    where,
+async function loadProducts(ids, currency) {
+  if (ids.length === 0) return [];
+  const rows = await db.query.product.findMany({
+    where: { id: { in: ids } },
     with: {
-      categories: { with: { category: { columns: { id: true } } } },
       variants: {
+        orderBy: VARIANT_ORDER,
+        limit: 1,
         with: {
-          prices: currency ? { where: { currency } } : true,
+          prices: {
+            ...(currency ? { where: { currency } } : {}),
+            orderBy: { currency: 'asc' },
+          },
         },
       },
-      attributes: { with: { values: true } },
+      media: {
+        orderBy: { position: 'asc' },
+        limit: 1,
+        with: { media: true },
+      },
     },
   });
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  return ids.flatMap((id) => byId.get(id) ?? []);
+}
 
-  // --- Category facets ---
-  const catCountMap = {};
-  for (const p of allProducts) {
-    for (const pc of p.categories) {
-      catCountMap[pc.categoryId] = (catCountMap[pc.categoryId] ?? 0) + 1;
-    }
-  }
-
-  const catIds = Object.keys(catCountMap);
-  const catTranslations = locale
-    ? await db.query.translation.findMany({
-        where: {
-          entityType: 'category',
-          entityId: { in: catIds },
-          locale,
-          field: 'name',
-        },
-        columns: { entityId: true, value: true },
-      })
-    : [];
-  const catNameMap = Object.fromEntries(
-    catTranslations.map((t) => [t.entityId, t.value])
+async function fetchPage({ where, sort, page, limit, currency, channelId }) {
+  const rows = await db
+    .select({ id: Product.id })
+    .from(Product)
+    .where(where)
+    .orderBy(...listingOrder({ sort, currency, channelId }))
+    .limit(limit)
+    .offset((page - 1) * limit);
+  return loadProducts(
+    rows.map((row) => row.id),
+    currency
   );
+}
 
-  const categories = catIds
-    .map((id) => ({
+const NO_TEXT = sql`cast(null as text)`;
+
+/**
+ * Count the facets of every matching product, in one statement: the matches
+ * are found once, and each facet aggregates over them.
+ */
+async function buildFacets({ where, currency, channelId, locale }) {
+  const matched = db
+    .$with('matched')
+    .as(db.select({ id: Product.id }).from(Product).where(where));
+  const matchedIds = () => db.select({ id: matched.id }).from(matched);
+
+  /** One row of the union; every part has the same columns. */
+  const row = (kind, { name = NO_TEXT, value = NO_TEXT, first, second }) => ({
+    kind: sql`${sql.raw(`'${kind}'`)}`.as('kind'),
+    name: sql`${name}`.as('name'),
+    value: sql`${value}`.as('value'),
+    first: sql`cast(${first} as integer)`.as('first'),
+    second: sql`cast(${second ?? sql`null`} as integer)`.as('second'),
+  });
+
+  const facets = db
+    .select(
+      row('availability', {
+        first: count(),
+        second: sql`count(case when ${inArray(matched.id, inStockProductIds())} then 1 end)`,
+      })
+    )
+    .from(matched)
+    .unionAll(
+      variantPriceQuery({ currency, channelId }, (price) =>
+        row('price', { first: min(price), second: max(price) })
+      ).where(inArray(ProductVariant.productId, matchedIds()))
+    )
+    .unionAll(
+      db
+        .select(
+          row('category', { name: ProductCategory.categoryId, first: count() })
+        )
+        .from(ProductCategory)
+        .where(inArray(ProductCategory.productId, matchedIds()))
+        .groupBy(ProductCategory.categoryId)
+    )
+    .unionAll(
+      db
+        .select(
+          row('attribute', {
+            name: ProductAttribute.name,
+            value: ProductAttributeValue.value,
+            first: count(),
+          })
+        )
+        .from(ProductAttribute)
+        .leftJoin(
+          ProductAttributeValue,
+          eq(ProductAttributeValue.attributeId, ProductAttribute.id)
+        )
+        .where(inArray(ProductAttribute.productId, matchedIds()))
+        .groupBy(ProductAttribute.name, ProductAttributeValue.value)
+    )
+    .as('facets');
+
+  const rows = await db.with(matched).select().from(facets);
+  const ofKind = (kind) => rows.filter((entry) => entry.kind === kind);
+
+  const [availability] = ofKind('availability');
+  const [price] = ofKind('price');
+
+  const categoryRows = ofKind('category');
+  const titles = locale
+    ? await loadCategoryTitleMap(
+        categoryRows.map((entry) => entry.name),
+        locale
+      )
+    : new Map();
+  const categories = categoryRows
+    .map(({ name: id, first }) => ({
       id,
-      name: catNameMap[id] ?? id,
-      count: catCountMap[id],
+      name: titles.get(id) ?? id,
+      count: first,
     }))
-    .sort((a, b) => b.count - a.count);
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 
-  // --- Price facets ---
-  let priceMin = Infinity;
-  let priceMax = -Infinity;
-  for (const p of allProducts) {
-    for (const v of p.variants) {
-      for (const price of v.prices) {
-        if (price.priceCents < priceMin) priceMin = price.priceCents;
-        if (price.priceCents > priceMax) priceMax = price.priceCents;
-      }
-    }
+  /** @type {Map<string, { value: string, count: number }[]>} */
+  const valuesByAttribute = new Map();
+  for (const { name, value, first } of ofKind('attribute')) {
+    if (!valuesByAttribute.has(name)) valuesByAttribute.set(name, []);
+    // An attribute without values: the left join's empty row.
+    if (value === null) continue;
+    valuesByAttribute.get(name)?.push({ value, count: first });
   }
-
-  // --- Attribute facets ---
-  const attrMap = {};
-  for (const p of allProducts) {
-    for (const attr of p.attributes) {
-      if (!attrMap[attr.name]) attrMap[attr.name] = {};
-      for (const av of attr.values) {
-        attrMap[attr.name][av.value] = (attrMap[attr.name][av.value] ?? 0) + 1;
-      }
-    }
-  }
-
-  const attributes = Object.entries(attrMap)
-    .map(([name, valMap]) => ({
+  const attributes = [...valuesByAttribute]
+    .map(([name, values]) => ({
       name,
-      values: Object.entries(valMap)
-        .map(([value, count]) => ({ value, count }))
-        .sort((a, b) => b.count - a.count),
+      values: values.sort(
+        (a, b) => b.count - a.count || a.value.localeCompare(b.value)
+      ),
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 
-  // --- Availability ---
-  let inStockCount = 0;
-  for (const p of allProducts) {
-    if (p.variants.some((v) => !v.inventoryTracked || v.inventoryCount > 0)) {
-      inStockCount++;
-    }
-  }
-
   return {
     categories,
-    price: {
-      min: priceMin === Infinity ? 0 : priceMin,
-      max: priceMax === -Infinity ? 0 : priceMax,
-    },
+    price: { min: price.first ?? 0, max: price.second ?? 0 },
     attributes,
-    availability: { inStock: inStockCount, total: allProducts.length },
+    availability: { inStock: availability.second, total: availability.first },
   };
 }
 
@@ -389,69 +552,19 @@ export const dbProvider = {
     locale,
     currency,
   } = {}) {
-    const {
-      categoryId,
-      productIds,
-      channelId,
-      priceMin,
-      priceMax,
-      inStock,
-      attributes = {},
-    } = filters;
+    const { channelId } = filters;
+    const where = matchCondition({ query, filters, locale, currency });
 
-    // Resolve ID sets from the two pre-filtering axes (text + price).
-    const [textIds, priceIds] = await Promise.all([
-      getTextMatchIds(query, locale),
-      getPriceMatchIds(priceMin, priceMax, currency),
+    const [rawProducts, facets] = await Promise.all([
+      fetchPage({ where, sort, page, limit, currency, channelId }),
+      buildFacets({ where, currency, channelId, locale }),
     ]);
-    let idFilter = intersectIds(textIds, priceIds);
-    if (Array.isArray(productIds)) {
-      idFilter = productIds.length ? intersectIds(idFilter, productIds) : [];
-    }
+    const { total } = facets.availability;
 
-    const where = { publishedAt: { isNotNull: true } };
-    if (idFilter !== null) {
-      where.id = { in: idFilter.length ? idFilter : ['__none__'] };
-    }
-    if (categoryId) {
-      where.categories = { categoryId };
-    }
-
-    const channelWhere = buildChannelPublishedWhere(channelId);
-    const andConditions = [];
-    if (Object.keys(channelWhere).length > 0) {
-      andConditions.push(channelWhere);
-    }
-
-    if (inStock === true) {
-      andConditions.push({
-        variants: {
-          OR: [{ inventoryTracked: false }, { inventoryCount: { gt: 0 } }],
-        },
-      });
-    }
-
-    const attrEntries = Object.entries(attributes).filter(
-      ([, vals]) => Array.isArray(vals) && vals.length > 0
-    );
-    for (const [name, values] of attrEntries) {
-      andConditions.push({
-        attributes: { name, values: { value: { in: values } } },
-      });
-    }
-
-    if (andConditions.length > 0) {
-      where.AND = andConditions;
-    }
-
-    const [{ products: rawProducts, total }, facets] = await Promise.all([
-      fetchPage({ where, sort, page, limit, currency }),
-      buildFacets({ where, currency, locale }),
-    ]);
-
-    let products = await hydrateProducts(rawProducts, locale);
-    products = await applyChannelPricesToProducts(
-      products,
+    const products = await applyChannelPricesToProducts(
+      locale
+        ? await localizeEntities('product', rawProducts, locale)
+        : rawProducts,
       channelId,
       currency
     );

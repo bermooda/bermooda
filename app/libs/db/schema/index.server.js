@@ -56,6 +56,7 @@ export const {
   Discount,
   PluginData,
   Setting,
+  JobSchedule,
   Translation,
   Slug,
   ProductAttribute,

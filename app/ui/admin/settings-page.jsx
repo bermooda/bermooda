@@ -222,7 +222,7 @@ export function AdminSettingsPage(handle) {
       'tax': taxSection(t, data, actionData),
       'shipping': shippingSection(t, data, actionData),
       'address-validation': addressValidationSection(t, data, actionData),
-      'admin-users': adminUsersSection(t, data),
+      'admin-users': adminUsersSection(t, data, actionData),
       'email-templates': emailTemplatesSection(t),
     };
 
@@ -700,8 +700,9 @@ function addressValidationSection(t, data, actionData) {
 /**
  * @param {Translate} t
  * @param {SettingsData} data
+ * @param {ActionData | undefined} actionData
  */
-function adminUsersSection(t, data) {
+function adminUsersSection(t, data, actionData) {
   const count = data.users.length;
   const inviteHref = '/admin/settings/users/new';
   return (
@@ -711,6 +712,12 @@ function adminUsersSection(t, data) {
           {t('admin.settings.adminUsers.title')}
         </h2>
       </div>
+
+      <ErrorAlert
+        message={
+          actionData?.intent === 'change-role' ? actionData.error : undefined
+        }
+      />
 
       <Toolbar className="border-border mb-4 rounded-xl border shadow-xs sm:px-4">
         <ToolbarGroup>

@@ -1,8 +1,9 @@
 // app/ui/admin/primary-link.jsx
 // The accent "New …" link of admin lists, in the page header, in a card
 // header and in the empty state: the markup and class strings of the React
-// list pages.
+// list pages. Left out when the user's role may not open the page.
 
+import { getAccess } from '#/ui/admin/access.js';
 import { PlusIcon } from '#/ui/public/icons/outline-24.js';
 
 const CLASSES = {
@@ -31,6 +32,7 @@ export function NewLink(handle) {
       variant = 'header',
       icon: Icon = PlusIcon,
     } = handle.props;
+    if (!getAccess(handle).canOpen(href)) return null;
     return (
       <a href={href} className={CLASSES[variant]}>
         <Icon className="h-4 w-4" />

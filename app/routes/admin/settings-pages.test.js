@@ -24,7 +24,6 @@ const mocks = {
   saveAddressValidationSettings: fn(),
   set: fn(),
   listAdminUsers: fn(),
-  requirePermission: fn(),
   updateAdminUserRole: fn(),
   createAdminStaffUser: fn(),
   uploadMedia: fn(),
@@ -131,7 +130,6 @@ await mockModule(
   '#/core/rbac/index.server.js',
   {
     listAdminUsers: mocks.listAdminUsers,
-    requirePermission: mocks.requirePermission,
     updateAdminUserRole: mocks.updateAdminUserRole,
     createAdminStaffUser: mocks.createAdminStaffUser,
   },
@@ -150,7 +148,12 @@ await mockModule(
 
 const { fetchApp } = await import('#/test/helpers/router.js');
 
-const ADMIN = { id: 'u1', name: 'Ada Lovelace', email: 'ada@example.com' };
+const ADMIN = {
+  id: 'u1',
+  name: 'Ada Lovelace',
+  email: 'ada@example.com',
+  role: 'admin',
+};
 
 /**
  * @param {string} path
@@ -484,7 +487,6 @@ describe('/admin/settings', () => {
       role: 'admin',
     });
     expect(response.status).toBe(200);
-    expectCalledWith(mocks.requirePermission, ADMIN, match.any(String));
     expect(mocks.updateAdminUserRole).toHaveBeenCalledWith('u2', 'admin');
     expect(islandProps(await response.text(), 'PanelTabs')[0].active).toBe(
       'admin-users'
@@ -492,15 +494,13 @@ describe('/admin/settings', () => {
   });
 
   it('refuses a role change without the permission', async () => {
-    mocks.requirePermission.mockRejectedValueOnce(
-      Object.assign(new Error('nope'), { code: 'FORBIDDEN' })
-    );
+    mocks.getSession.mockResolvedValue({ user: { ...ADMIN, role: 'staff' } });
     const response = await post('/admin/settings', {
       intent: 'change-role',
       userId: 'u2',
       role: 'admin',
     });
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(403);
     expect(mocks.updateAdminUserRole).not.toHaveBeenCalled();
   });
 
@@ -555,14 +555,11 @@ describe('/admin/settings/users/new', () => {
   });
 
   it('refuses without the settings permission', async () => {
-    mocks.requirePermission.mockRejectedValueOnce(
-      Object.assign(new Error('nope'), { code: 'FORBIDDEN' })
-    );
+    mocks.getSession.mockResolvedValue({ user: { ...ADMIN, role: 'staff' } });
     const response = await post('/admin/settings/users/new', {
       email: 'new@example.com',
     });
-    expect(response.status).toBe(400);
-    expect(await response.text()).toContain('Forbidden');
+    expect(response.status).toBe(403);
     expect(mocks.createAdminStaffUser).not.toHaveBeenCalled();
   });
 });
