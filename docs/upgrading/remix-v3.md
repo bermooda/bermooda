@@ -600,3 +600,22 @@ These matter to code that uses the admin UI kit (`#/ui/public/*`) or `@remix-run
 - `contentSecurityPolicy()` (`app/router.js`) replaces `adminFrameProtection()`. It runs Remix's `csp()` for every request with `reportOnlyPolicy(nonce)` and `reportingEndpoints: { csp: CSP_REPORT_PATH }`, enforces `frame-ancestors 'none'` under `UNFRAMEABLE_PATHS` (except on the HTML the Remix runtime fetches for a client navigation, `X-Remix-Frame: true`, so it finds the nonce in the report-only header), and makes HTML responses private with `withPrivateCaching` (`#/libs/content-security-policy.server.js`). `securityHeaders()` sends `X-Frame-Options: DENY` under `UNFRAMEABLE_PATHS` too.
 - The nonce is in the page's `AppContext` (`getRequestAppContext(context).nonce`, `getNonce(handle)` in `#/ui/app-context.jsx`); `Document` stamps it on its scripts and module preloads, `render()` on the import map. Code that renders HTML itself passes `getCspNonce(context)` from `remix/middleware/csp` to `renderToString` (`{ nonce }`), as `renderErrorPage` does.
 - `routes.cspReports` (`POST /csp-reports`, `app/routes/csp-reports.js`) reads both report formats (`parseCspReports`); its rate limit is `RATE_LIMITS['csp-reports']`.
+
+## Settings are checked at startup
+
+### Shop owners
+
+- **The server checks its settings when it starts in production** (`npm start`, the Docker image) and logs every problem at once, by name and without the value: missing settings, values left from `.env.example`, malformed ones. Most are warnings. [configuration.md](../configuration.md) describes every setting.
+- **These now stop a start that went through before.** Check them before you upgrade:
+  - `BETTER_AUTH_SECRET` is still `your-secret-key` from `.env.example`, or only spaces. The value is public, and it signs login cookies and encrypts plugin passwords. Set a random one (`openssl rand -hex 32`). Everyone is signed out, and you enter the passwords in the plugin settings again. Shops the CLI installed have a random one.
+  - `SETUP_TOKEN` is still `your-setup-token`. Set a random value or remove it.
+  - `DATABASE_URL` keeps the database in memory, or `DATABASE_PROVIDER=postgresql` is set next to a SQLite URL. Such a server started, but answered every page with an error.
+- A missing `BETTER_AUTH_SECRET`, `DATABASE_URL`, `STRIPE_SECRET_KEY` or `baseUrl`, an unusable `DATABASE_URL` or `baseUrl`, and a `QUEUE_DATABASE_PATH` in a folder that does not exist already ended the process. They now say so in plain words, together.
+- **Stripe events are refused while `STRIPE_WEBHOOK_SECRET` is empty or still `your-webhook-secret`.** Both let events through that Stripe did not send. If you take Stripe payments, set the signing secret of your webhook endpoint.
+- An unknown `LOG_LEVEL` no longer ends the process: the default level is used, with a warning.
+- `npm run setup` writes a random `BETTER_AUTH_SECRET` into a new `.env`. `POLAR_API_KEY` and `POLAR_WEBHOOK_SECRET` are gone from `.env.example`: nothing read them, so you can remove them.
+- The log hides more credentials: access, refresh, ID, cart and guest tokens, client and storage keys, new passwords, and the setup and health token headers.
+
+### Custom code
+
+- `server.js` imports `#/libs/config/check.server.js` before anything else. If you start the app from a file of your own, import it first there too. Scripts, migrations and tests are not checked.

@@ -13,6 +13,8 @@ bermooda uses S3-compatible object storage for product media and other uploads. 
 | `STORAGE_SECRET_KEY` | Secret access key                   | —                                         |
 | `STORAGE_PUBLIC_URL` | Public base URL for serving objects | `https://bermooda-media.s3.amazonaws.com` |
 
+[configuration.md](configuration.md) lists every setting of the shop. In production, the server warns at startup when only some of these are set or still have the values from `.env.example`.
+
 ## Local development
 
 In local development, `STORAGE_*` variables are not required for routes that don't upload media. The storage client will throw a descriptive error if unconfigured code paths are hit.

@@ -142,6 +142,7 @@ app/
 
 Deeper reading:
 
+- [docs/configuration.md](docs/configuration.md) — every setting and the startup check
 - [docs/themes.md](docs/themes.md) — storefront themes
 - [docs/plugins.md](docs/plugins.md) — plugin system
 - [docs/api.md](docs/api.md) — public & admin REST API
@@ -151,7 +152,9 @@ Deeper reading:
 
 ## Configuration
 
-Copy [`.env.example`](.env.example) to `.env` (or run `npm run setup`, which creates it when missing). Placeholder values are enough to boot the app; wire real keys when you need payments, email, OAuth, or object storage.
+Copy [`.env.example`](.env.example) to `.env` (or run `npm run setup`, which creates it when missing). The example values are enough for development; wire real keys when you need payments, email, OAuth, or object storage. In production the server checks its settings at startup: it logs what is missing or still an example value, and does not start on settings that are unsafe or cannot work.
+
+[docs/configuration.md](docs/configuration.md) describes every setting.
 
 Notable variables:
 
@@ -189,11 +192,11 @@ npm start   # or: bermooda start
 
 ```bash
 docker build -t bermooda .
-docker run -p 3000:3000 bermooda
 
-# With env file and SQLite path (example):
-docker run -p 3000:3000 --env-file .env \
-  -e DATABASE_URL=file:/data/sqlite.db bermooda
+# With an env file (values without quotes) and both SQLite files on a volume:
+docker run -p 3000:3000 --env-file .env -v bermooda-data:/data \
+  -e DATABASE_URL=file:/data/sqlite.db \
+  -e QUEUE_DATABASE_PATH=/data/queue.db bermooda
 ```
 
 ### Behind a reverse proxy
