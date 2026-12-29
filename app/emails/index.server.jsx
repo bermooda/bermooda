@@ -11,6 +11,7 @@ import { renderEmail } from '#/emails/render.server.js';
 import AbandonedCartEmail from '#/emails/shop/abandoned-cart.jsx';
 import BackInStockEmail from '#/emails/shop/back-in-stock.jsx';
 import CustomerWelcomeEmail from '#/emails/shop/customer-welcome.jsx';
+import ExportReadyEmail from '#/emails/shop/export-ready.jsx';
 import OrderConfirmationEmail from '#/emails/shop/order-confirmation.jsx';
 import OrderDeliveredEmail from '#/emails/shop/order-delivered.jsx';
 import OrderRefundedEmail from '#/emails/shop/order-refunded.jsx';
@@ -551,6 +552,48 @@ export async function sendCampaignEmail({ to, subject, bodyHtml, name }) {
     });
   } catch (error) {
     logger.error(error, 'Failed to send campaign email');
+    throw error;
+  }
+}
+
+/**
+ * Tells the recipient of a scheduled export that a run can be downloaded. The
+ * link needs an admin sign-in; the CSV, which may hold customer data, is not
+ * in the email.
+ *
+ * @param {Object} options
+ * @param {string} options.email
+ * @param {string} [options.locale]
+ * @param {string} options.label
+ * @param {string} options.runId
+ * @param {number} options.rowCount
+ * @returns {Promise<{ success: true, data: unknown }>}
+ */
+export async function sendExportReadyEmail({
+  email,
+  locale = 'en',
+  label,
+  runId,
+  rowCount,
+}) {
+  try {
+    const brandName = await resolveShopBrandName();
+    const t = emailT(locale);
+    return await deliver({
+      to: email,
+      subject: t('exportReady.subject', { label }),
+      template: ExportReadyEmail,
+      props: {
+        locale,
+        label,
+        rowCount,
+        brandName,
+        downloadUrl: `${config.baseUrl}/admin/reports/export?runId=${encodeURIComponent(runId)}`,
+      },
+      logMessage: 'Export ready email sent successfully',
+    });
+  } catch (error) {
+    logger.error(error, 'Failed to send export ready email');
     throw error;
   }
 }

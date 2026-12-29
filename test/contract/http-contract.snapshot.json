@@ -1001,7 +1001,6 @@
           "events": ["string"],
           "id": "string",
           "label": "string",
-          "secret": "string",
           "updatedAt": "string",
           "url": "string"
         }
@@ -2221,6 +2220,7 @@
           "event": "string",
           "id": "string",
           "lastAttemptAt": "string",
+          "nextRetryAt": "null",
           "payload": "string",
           "responseBody": "null",
           "responseStatus": "number",
@@ -2235,7 +2235,6 @@
         "events": ["string"],
         "id": "string",
         "label": "string",
-        "secret": "string",
         "updatedAt": "string",
         "url": "string"
       }

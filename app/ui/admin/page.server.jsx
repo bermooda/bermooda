@@ -13,10 +13,17 @@ import {
   getAdminRequestLocale,
   loadMessages,
 } from '#/core/i18n/index.server.js';
+import { getPermissionCheck } from '#/core/rbac/index.server.js';
 
+import { ADMIN_ACCESS, AdminAccess } from '#/ui/admin/access.js';
+import { AdminForbiddenPage } from '#/ui/admin/forbidden-page.jsx';
 import { AdminShell } from '#/ui/admin/shell.jsx';
 import { createAppContextValue } from '#/ui/app-context.jsx';
-import { AppContextKey, renderPage } from '#/ui/page.server.jsx';
+import {
+  AppContextKey,
+  getRequestAppContext,
+  renderPage,
+} from '#/ui/page.server.jsx';
 
 /**
  * Middleware of the public admin pages (sign-in, password, 2FA): the admin
@@ -73,10 +80,14 @@ export function renderAdminAuthPage(context, Page, props, options) {
 
 /**
  * Request context key for the admin shell data of a signed-in page (the
- * user, the current path, the command palette shortcut). `adminMiddleware`
- * sets it.
+ * user, the current path, the command palette shortcut) and `can`, the
+ * user's permission check. `adminMiddleware` sets it.
  *
- * @type {import('remix/router').ContextKey<import('#/ui/admin/shell.jsx').AdminShellValue>}
+ * @type {import('remix/router').ContextKey<
+ *   import('#/ui/admin/shell.jsx').AdminShellValue & {
+ *     can: import('#/ui/admin/access.js').Can,
+ *   }
+ * >}
  */
 export const AdminShellKey = createContextKey();
 
@@ -95,22 +106,71 @@ function commandPaletteShortcut(request) {
 /**
  * Middleware of the signed-in admin pages (the successor of the React
  * `_layout.jsx` loader): requires an admin session (`adminAuthMiddleware`,
- * which redirects to sign-in), then loads the admin locale and the shell
- * data.
+ * which redirects to sign-in), then loads the admin locale, the shell data
+ * and the user's permissions. `requireAccess` checks them.
  *
  * @type {import('remix/router').Middleware}
  */
 export function adminMiddleware(context, next) {
   return adminAuthMiddleware(context, () =>
-    adminPublicMiddleware(context, () => {
+    adminPublicMiddleware(context, async () => {
       const user = context.get(adminAuthContext);
       context.set(AdminShellKey, {
         user,
         pathname: context.url.pathname,
         shortcut: commandPaletteShortcut(context.request),
+        can: await getPermissionCheck(user.role),
       });
       return next();
     })
+  );
+}
+
+/**
+ * Middleware that answers with the 403 page unless the user has the
+ * permissions `ADMIN_ACCESS` lists for a page. A page it does not list is
+ * closed to everyone. Runs after `adminMiddleware`.
+ *
+ * @param {object} node the page's route map node
+ * @returns {import('remix/router').Middleware}
+ */
+export function requireAccess(node) {
+  const access = ADMIN_ACCESS.get(node);
+  return (context, next) => {
+    const shell = context.get(AdminShellKey);
+    const required = ['GET', 'HEAD'].includes(context.method)
+      ? access?.read
+      : access?.write;
+    if (!required?.every(shell.can)) return renderForbiddenPage(context);
+
+    context.set(AdminShellKey, {
+      ...shell,
+      viewOnly: Boolean(node.action) && !access.write.every(shell.can),
+    });
+    return next();
+  };
+}
+
+/**
+ * The 403 page of a signed-in admin user, inside the admin shell; JSON for
+ * islands that fetch it.
+ *
+ * @param {import('remix/router').RequestContext} context
+ * @returns {Promise<Response> | Response}
+ */
+export function renderForbiddenPage(context) {
+  const { t } = getRequestAppContext(context);
+  if (context.request.headers.get('Accept') === 'application/json') {
+    return Response.json(
+      { error: t('admin.forbidden.title') },
+      { status: 403 }
+    );
+  }
+  return renderAdminPage(
+    context,
+    AdminForbiddenPage,
+    {},
+    { title: t('admin.forbidden.title'), status: 403 }
   );
 }
 
@@ -131,11 +191,14 @@ export function adminMiddleware(context, next) {
  */
 export function renderAdminPage(context, Page, props, options = {}) {
   const { title, description, status, headers } = options;
+  const { can, ...shell } = context.get(AdminShellKey);
   return renderPage(
     context,
-    <AdminShell {...context.get(AdminShellKey)}>
-      <Page {...props} />
-    </AdminShell>,
+    <AdminAccess can={can}>
+      <AdminShell {...shell}>
+        <Page {...props} />
+      </AdminShell>
+    </AdminAccess>,
     {
       title,
       description,

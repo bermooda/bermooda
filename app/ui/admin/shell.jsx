@@ -4,6 +4,7 @@
 // classes): the sidebar, the mobile drawer, the command palette and the
 // two-factor banner. The interactive parts are islands in `public/`.
 
+import { getAccess } from '#/ui/admin/access.js';
 import { NAV_GROUPS, QUICK_ACTIONS } from '#/ui/admin/nav-config.js';
 import { CommandPalette } from '#/ui/admin/public/command-palette.jsx';
 import {
@@ -19,6 +20,8 @@ import { getColorMode, getT } from '#/ui/app-context.jsx';
  * @property {string} pathname
  * @property {'⌘K' | 'Ctrl+K'} shortcut the command palette shortcut on the
  *   admin's platform
+ * @property {boolean} [viewOnly] the user may open the page but not submit
+ *   its forms
  */
 
 /**
@@ -28,10 +31,16 @@ import { getColorMode, getT } from '#/ui/app-context.jsx';
  */
 export function AdminShell(handle) {
   return () => {
-    const { user, pathname, shortcut, children } = handle.props;
+    const { user, pathname, shortcut, viewOnly, children } = handle.props;
     const t = getT(handle);
+    const { canOpen } = getAccess(handle);
 
-    const groups = NAV_GROUPS.map((group) => ({
+    // Only what the user's role may open.
+    const navGroups = NAV_GROUPS.map((group) => ({
+      ...group,
+      items: group.items.filter((item) => canOpen(item.href)),
+    })).filter((group) => group.items.length > 0);
+    const groups = navGroups.map((group) => ({
       key: group.label,
       label: t(group.label),
       icon: group.icon,
@@ -57,8 +66,8 @@ export function AdminShell(handle) {
       },
     };
     const commandItems = [
-      ...QUICK_ACTIONS,
-      ...NAV_GROUPS.flatMap((group) =>
+      ...QUICK_ACTIONS.filter((item) => canOpen(item.href)),
+      ...navGroups.flatMap((group) =>
         group.items.map((item) => ({ ...item, group: group.label }))
       ),
     ].map((item) => ({
@@ -120,6 +129,11 @@ export function AdminShell(handle) {
                     </a>
                   </p>
                 </div>
+              ) : null}
+              {viewOnly ? (
+                <p className="border-border bg-surface-2 text-text-muted mb-4 rounded-md border p-4 text-sm/6">
+                  {t('admin.chrome.viewOnly')}
+                </p>
               ) : null}
               {children}
             </div>

@@ -1,7 +1,7 @@
 // app/core/exports/scheduled.server.js
 // Scheduled export CRUD and run orchestration.
 
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 
 import db from '#/libs/db/index.server.js';
 import { buildPagination } from '#/libs/db/pagination/index.server.js';
@@ -12,6 +12,7 @@ import {
 } from '#/core/exports/csv.server.js';
 import { generateExport } from '#/core/exports/generators.server.js';
 
+const DAY_MS = 24 * 60 * 60 * 1000;
 const DEFAULT_LIST_LIMIT = 50;
 const RECENT_RUNS_LIMIT = 3;
 
@@ -20,11 +21,54 @@ const recentRuns = /** @type {const} */ ({
 });
 
 /**
- * Create a scheduled export definition.
+ * `date` moved `months` on, to the last day of the month when that is shorter
+ * (31 January, then 28 February).
+ *
+ * @param {Date} date
+ * @param {number} months
+ */
+function addMonths(date, months) {
+  const result = new Date(date);
+  result.setUTCDate(1);
+  result.setUTCMonth(result.getUTCMonth() + months);
+  const lastDay = new Date(
+    Date.UTC(result.getUTCFullYear(), result.getUTCMonth() + 1, 0)
+  ).getUTCDate();
+  result.setUTCDate(Math.min(date.getUTCDate(), lastDay));
+  return result;
+}
+
+/**
+ * The first run after `after` of a schedule that started at `start`: whole
+ * days, weeks or months from `start`, however late earlier runs were.
+ *
+ * @param {string} schedule - one of `EXPORT_SCHEDULES`
+ * @param {Date} start
+ * @param {Date} after
+ * @returns {Date}
+ */
+export function nextExportRun(schedule, start, after) {
+  if (schedule === 'monthly') {
+    const months =
+      (after.getUTCFullYear() - start.getUTCFullYear()) * 12 +
+      (after.getUTCMonth() - start.getUTCMonth());
+    const next = addMonths(start, Math.max(months, 1));
+    return next > after ? next : addMonths(start, months + 1);
+  }
+
+  const period = schedule === 'weekly' ? 7 * DAY_MS : DAY_MS;
+  const elapsed = after.getTime() - start.getTime();
+  const periods = Math.max(Math.floor(elapsed / period) + 1, 1);
+  return new Date(start.getTime() + periods * period);
+}
+
+/**
+ * Create a scheduled export definition. It first runs one period from now.
  */
 export async function createScheduledExport(input) {
   const { label, exportType, schedule, filters, recipientEmail } =
     parseCreateScheduledExportInput(input);
+  const createdAt = new Date();
 
   const [created] = await db
     .insert(ScheduledExport)
@@ -35,6 +79,8 @@ export async function createScheduledExport(input) {
       filtersJson: filters ? JSON.stringify(filters) : null,
       recipientEmail,
       active: true,
+      createdAt,
+      nextRunAt: nextExportRun(schedule, createdAt, createdAt),
     })
     .returning();
 
@@ -119,9 +165,46 @@ export async function deleteScheduledExport(id) {
 }
 
 /**
+ * Move every due scheduled export on to its next run and return the ids, so
+ * the caller can run them. Each due export is returned to one caller only,
+ * and once however many runs it missed.
+ *
+ * @param {Date} [now]
+ * @returns {Promise<string[]>}
+ */
+export async function claimDueScheduledExports(now = new Date()) {
+  const due = await db.query.scheduledExport.findMany({
+    where: {
+      active: true,
+      OR: [{ nextRunAt: { isNull: true } }, { nextRunAt: { lte: now } }],
+    },
+  });
+
+  const claimed = [];
+  for (const { id, schedule, createdAt, nextRunAt } of due) {
+    const rows = await db
+      .update(ScheduledExport)
+      .set({ nextRunAt: nextExportRun(schedule, createdAt, now) })
+      .where(
+        and(
+          eq(ScheduledExport.id, id),
+          eq(ScheduledExport.active, true),
+          nextRunAt
+            ? eq(ScheduledExport.nextRunAt, nextRunAt)
+            : isNull(ScheduledExport.nextRunAt)
+        )
+      )
+      .returning({ id: ScheduledExport.id });
+    if (rows.length > 0) claimed.push(id);
+  }
+  return claimed;
+}
+
+/**
  * Run a scheduled export: generates CSV, stores ExportRun, updates lastRunAt.
  *
  * @param {string} scheduledExportId
+ * @returns {Promise<{ runId: string, rowCount: number, label: string, recipientEmail: string | null }>}
  */
 export async function runScheduledExport(scheduledExportId) {
   const scheduled = await db.query.scheduledExport.findFirst({
@@ -167,7 +250,12 @@ export async function runScheduledExport(scheduledExportId) {
         .where(eq(ScheduledExport.id, scheduledExportId));
     });
 
-    return { runId: run.id, rowCount };
+    return {
+      runId: run.id,
+      rowCount,
+      label: scheduled.label,
+      recipientEmail: scheduled.recipientEmail,
+    };
   } catch (err) {
     await db
       .update(ExportRun)
