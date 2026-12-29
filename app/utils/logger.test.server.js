@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { Writable } from 'node:stream';
 import { describe, it } from 'node:test';
 
@@ -54,5 +55,28 @@ describe('createLogger', () => {
     const { logger, read } = captureLogger();
     logger.warn({ pluginId: 'resend', attempt: 2 }, 'retry');
     expect(read()).toMatchObject({ pluginId: 'resend', attempt: 2 });
+  });
+
+  it('keeps stdout, the channel to the test runner, free in test processes', () => {
+    const { stdout, stderr } = spawnSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '--eval',
+        "const { default: logger } = await import('#/utils/logger.server.js'); logger.info('hello');",
+      ],
+      {
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          NODE_ENV: 'test',
+          NODE_TEST_CONTEXT: 'child',
+          LOG_LEVEL: 'info',
+        },
+      }
+    );
+
+    expect(stdout).toBe('');
+    expect(stderr).toContain('hello');
   });
 });
