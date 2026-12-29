@@ -372,6 +372,8 @@ Get, update, or delete a collection.
 
 Import products from CSV (multipart or JSON payload — see route module).
 
+`inventory_count` is the stock across all locations, as in the products export: the default location takes what the others do not hold. Leave it empty to keep the stock. A row with less than the other locations hold is reported in `errors` and not imported.
+
 ### Inventory
 
 #### `GET /api/admin/v1/inventory/locations`
