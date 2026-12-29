@@ -105,7 +105,11 @@ export function AdminAuditLogPage(handle) {
             }
           />
         ) : (
-          <Table variant="sticky" className="mt-2">
+          <Table
+            variant="sticky"
+            scrollLabel={t('admin.auditLog.title')}
+            className="mt-2"
+          >
             <THead sticky>
               <tr>
                 <Th sticky className="py-3.5 pr-3 pl-1 sm:pl-0">

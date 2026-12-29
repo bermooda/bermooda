@@ -130,7 +130,12 @@ await mockModule(
 const { jsx } = await import('remix/component/jsx-runtime');
 const { fetchApp } = await import('#/test/helpers/router.js');
 
-const ADMIN = { id: 'u1', name: 'Ada Lovelace', email: 'ada@example.com' };
+const ADMIN = {
+  id: 'u1',
+  name: 'Ada Lovelace',
+  email: 'ada@example.com',
+  role: 'admin',
+};
 
 /**
  * @param {string} path
@@ -205,7 +210,15 @@ beforeEach(() => {
         exportType: 'orders',
         schedule: 'weekly',
         lastRunAt: null,
-        runs: [{ id: 'run1', status: 'completed' }],
+        runs: [{ id: 'run1', status: 'completed', hasFileContent: true }],
+      },
+      {
+        id: 'se2',
+        label: 'Old products',
+        exportType: 'products',
+        schedule: 'monthly',
+        lastRunAt: null,
+        runs: [{ id: 'run2', status: 'completed', hasFileContent: false }],
       },
     ],
   });
@@ -246,9 +259,7 @@ describe('/admin/dashboard', () => {
     expect(page).toContain('€5,000.00');
     expect(page).toContain('+ $42.00');
     expect(page).toContain('BM-1001');
-    expect(page).toMatch(
-      /<tr[^>]*role="link"[^>]*data-href="\/admin\/orders\/o1"/
-    );
+    expect(page).toMatch(/<tr[^>]*data-href="\/admin\/orders\/o1"/);
     expect(page).toMatch(/<a[^>]*href="\/admin\/orders\/o1"/);
     expect(page).not.toMatch(
       /<a[^>]*href="\/admin\/orders\/o1"[^>]*data-rmx-document/
@@ -318,6 +329,8 @@ describe('/admin/reports', () => {
     );
     expect(page).toContain('Weekly orders');
     expect(page).toContain('href="/admin/reports/export?runId=run1"');
+    // The file of an old run has been cleared.
+    expect(page).not.toContain('runId=run2');
   });
 
   it('offers a currency only when there are several', async () => {

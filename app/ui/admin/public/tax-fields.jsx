@@ -71,10 +71,13 @@ export const TaxFields = clientEntry(
             value={JSON.stringify(regionsForSubmit)}
           />
 
-          <div>
-            <label className="text-text mb-1 block text-sm font-medium">
+          <div role="radiogroup" aria-labelledby="tax-mode-label">
+            <span
+              id="tax-mode-label"
+              className="text-text mb-1 block text-sm font-medium"
+            >
               {labels.mode}
-            </label>
+            </span>
             <div className="mt-1 flex gap-6">
               {['inclusive', 'exclusive'].map((mode) => (
                 <label
@@ -109,9 +112,9 @@ export const TaxFields = clientEntry(
 
           <div>
             <div className="mb-3 flex items-center justify-between">
-              <label className="text-text mb-1 block text-sm font-medium">
+              <span className="text-text mb-1 block text-sm font-medium">
                 {labels.regions}
-              </label>
+              </span>
               <button
                 type="button"
                 className="text-accent inline-flex items-center gap-1 text-sm hover:underline"
@@ -137,6 +140,7 @@ export const TaxFields = clientEntry(
                     <input
                       type="text"
                       value={region.country}
+                      aria-label={labels.country}
                       placeholder={labels.countryPlaceholder}
                       maxLength={3}
                       className={controlClassName('w-40 uppercase')}
@@ -151,6 +155,7 @@ export const TaxFields = clientEntry(
                     <input
                       type="number"
                       value={region.percent}
+                      aria-label={labels.percent}
                       placeholder="%"
                       min="0"
                       max="100"
@@ -168,6 +173,7 @@ export const TaxFields = clientEntry(
                     <button
                       type="button"
                       className="text-text-muted hover:text-danger rounded p-1"
+                      aria-label={`${labels.removeRegion} ${region.country}`.trim()}
                       mix={on('click', () => {
                         regions = regions.filter(
                           (row) => row.key !== region.key

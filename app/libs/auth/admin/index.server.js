@@ -88,9 +88,14 @@ export const adminAuth = betterAuth({
   basePath: config.auth.adminBasePath,
   trustedOrigins: getTrustedOrigins(),
 
-  emailAndPassword: createEmailPasswordConfig({
-    sendResetPassword: sendAdminPasswordResetOrInvite,
-  }),
+  // Admin users are invited (`createAdminStaffUser`); nobody signs up, by
+  // password or with Google.
+  emailAndPassword: {
+    ...createEmailPasswordConfig({
+      sendResetPassword: sendAdminPasswordResetOrInvite,
+    }),
+    disableSignUp: true,
+  },
 
   emailVerification: createEmailVerificationConfig({
     preferCustomerLocale: false,
@@ -103,7 +108,7 @@ export const adminAuth = betterAuth({
     changeEmail: {
       enabled: true,
     },
-    // `session.user.role` feeds the permission checks (`requirePermission`);
+    // `session.user.role` feeds the permission checks (`#/core/rbac`);
     // without it every admin was refused. Only the app sets it (`Role` in
     // `app/libs/db/schema/`; new users default to staff).
     additionalFields: {
@@ -111,7 +116,7 @@ export const adminAuth = betterAuth({
     },
   },
 
-  socialProviders: buildSocialProvidersConfig(),
+  socialProviders: buildSocialProvidersConfig({ disableSignUp: true }),
 
   plugins: [
     twoFactor({

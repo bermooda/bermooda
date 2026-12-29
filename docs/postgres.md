@@ -13,11 +13,13 @@ Examples:
 
 ```bash
 # Local SQLite (default)
-DATABASE_URL="file:./db/dev.db"
+DATABASE_URL=file:./db/dev.db
 
 # Postgres
-DATABASE_URL="postgresql://user:pass@localhost:5432/bermooda"
+DATABASE_URL=postgresql://user:pass@localhost:5432/bermooda
 ```
+
+[configuration.md](configuration.md) lists every setting of the shop.
 
 ## Application wiring
 

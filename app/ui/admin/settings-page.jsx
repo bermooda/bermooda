@@ -14,6 +14,7 @@ import { Card } from '#/ui/admin/card.jsx';
 import { EditorActions } from '#/ui/admin/editor-actions.jsx';
 import { EmptyState } from '#/ui/admin/empty-state.jsx';
 import { formatShortDate } from '#/ui/admin/format.js';
+import { mediaError } from '#/ui/admin/media-error.js';
 import { PageHeader } from '#/ui/admin/page-header.jsx';
 import { NewLink } from '#/ui/admin/primary-link.jsx';
 import { ErrorAlert, SuccessAlert } from '#/ui/admin/public/alert.jsx';
@@ -21,7 +22,7 @@ import { AutoSubmitSelect } from '#/ui/admin/public/auto-submit-select.jsx';
 import { Badge } from '#/ui/admin/public/badge.jsx';
 import { EnabledDefaultTable } from '#/ui/admin/public/enabled-default-table.jsx';
 import { FormSection } from '#/ui/admin/public/form-section.jsx';
-import { PanelTabs } from '#/ui/admin/public/panel-tabs.jsx';
+import { PanelTabs, tabPanelProps } from '#/ui/admin/public/panel-tabs.jsx';
 import { SaveButton } from '#/ui/admin/public/save-button.jsx';
 import { SeoImageUploader } from '#/ui/admin/public/seo-image.jsx';
 import { ShippingZones } from '#/ui/admin/public/shipping-zones.jsx';
@@ -35,7 +36,7 @@ import { UserPlusIcon, UsersIcon } from '#/ui/public/icons/outline-24.js';
 
 /**
  * @typedef {(key: string, params?: Record<string, unknown>) => string} Translate
- * @typedef {{ ok?: boolean, intent?: string, error?: string }} ActionData
+ * @typedef {{ ok?: boolean, intent?: string, error?: string, code?: string }} ActionData
  */
 
 const CHECKBOX_CLASS =
@@ -221,7 +222,7 @@ export function AdminSettingsPage(handle) {
       'tax': taxSection(t, data, actionData),
       'shipping': shippingSection(t, data, actionData),
       'address-validation': addressValidationSection(t, data, actionData),
-      'admin-users': adminUsersSection(t, data),
+      'admin-users': adminUsersSection(t, data, actionData),
       'email-templates': emailTemplatesSection(t),
     };
 
@@ -238,11 +239,12 @@ export function AdminSettingsPage(handle) {
             label: t(SECTION_LABEL_KEYS[name]),
           }))}
           active={active}
+          label={t('admin.settings.index.title')}
           className="mb-6"
         />
 
         {SETTINGS_SECTIONS.map((name) => (
-          <div key={name} data-tab-panel={name} hidden={name !== active}>
+          <div key={name} {...tabPanelProps(name, active)}>
             {sections[name]}
           </div>
         ))}
@@ -376,8 +378,12 @@ function seoSection(t, data, actionData) {
         </p>
 
         <div>
-          <FieldLabel>{t('admin.settings.seo.metaTitle')}</FieldLabel>
+          <FieldLabel htmlFor="settings-meta-title">
+            {t('admin.settings.seo.metaTitle')}
+          </FieldLabel>
           <input
+            id="settings-meta-title"
+            aria-describedby="settings-meta-title-hint"
             type="text"
             name="metaTitle"
             defaultValue={data.seoMetaTitle}
@@ -386,35 +392,52 @@ function seoSection(t, data, actionData) {
             }
             className={controlClassName()}
           />
-          <p className="text-text-muted mt-1 text-xs">
+          <p
+            id="settings-meta-title-hint"
+            className="text-text-muted mt-1 text-xs"
+          >
             {t('admin.settings.seo.metaTitleHelp')}
           </p>
         </div>
 
         <div>
-          <FieldLabel>{t('admin.settings.seo.metaDescription')}</FieldLabel>
+          <FieldLabel htmlFor="settings-meta-description">
+            {t('admin.settings.seo.metaDescription')}
+          </FieldLabel>
           <textarea
+            id="settings-meta-description"
+            aria-describedby="settings-meta-description-hint"
             name="metaDescription"
             defaultValue={data.seoMetaDescription}
             rows={3}
             placeholder={t('admin.settings.seo.metaDescriptionPlaceholder')}
             className={controlClassName('resize-y')}
           />
-          <p className="text-text-muted mt-1 text-xs">
+          <p
+            id="settings-meta-description-hint"
+            className="text-text-muted mt-1 text-xs"
+          >
             {t('admin.settings.seo.metaDescriptionHelp')}
           </p>
         </div>
 
         <div>
-          <FieldLabel>{t('admin.settings.seo.titleTemplate')}</FieldLabel>
+          <FieldLabel htmlFor="settings-title-template">
+            {t('admin.settings.seo.titleTemplate')}
+          </FieldLabel>
           <input
+            id="settings-title-template"
+            aria-describedby="settings-title-template-hint"
             type="text"
             name="titleTemplate"
             defaultValue={data.seoTitleTemplate}
             placeholder={t('admin.settings.seo.titleTemplatePlaceholder')}
             className={controlClassName()}
           />
-          <p className="text-text-muted mt-1 text-xs">
+          <p
+            id="settings-title-template-hint"
+            className="text-text-muted mt-1 text-xs"
+          >
             {t('admin.settings.seo.titleTemplateHelp')}
           </p>
         </div>
@@ -442,21 +465,31 @@ function seoSection(t, data, actionData) {
           </h3>
           <div className="space-y-4">
             <div>
-              <FieldLabel>{t('admin.settings.seo.google')}</FieldLabel>
+              <FieldLabel htmlFor="settings-google-site-verification">
+                {t('admin.settings.seo.google')}
+              </FieldLabel>
               <input
+                id="settings-google-site-verification"
+                aria-describedby="settings-google-site-verification-hint"
                 type="text"
                 name="googleSiteVerification"
                 defaultValue={data.seoGoogleSiteVerification}
                 placeholder={t('admin.settings.seo.verificationPlaceholder')}
                 className={controlClassName()}
               />
-              <p className="text-text-muted mt-1 text-xs">
+              <p
+                id="settings-google-site-verification-hint"
+                className="text-text-muted mt-1 text-xs"
+              >
                 {t('admin.settings.seo.googleHelp')}
               </p>
             </div>
             <div>
-              <FieldLabel>{t('admin.settings.seo.bing')}</FieldLabel>
+              <FieldLabel htmlFor="settings-bing-site-verification">
+                {t('admin.settings.seo.bing')}
+              </FieldLabel>
               <input
+                id="settings-bing-site-verification"
                 type="text"
                 name="bingSiteVerification"
                 defaultValue={data.seoBingSiteVerification}
@@ -468,15 +501,22 @@ function seoSection(t, data, actionData) {
         </div>
 
         <div>
-          <FieldLabel>{t('admin.settings.seo.twitter')}</FieldLabel>
+          <FieldLabel htmlFor="settings-twitter-handle">
+            {t('admin.settings.seo.twitter')}
+          </FieldLabel>
           <input
+            id="settings-twitter-handle"
+            aria-describedby="settings-twitter-handle-hint"
             type="text"
             name="twitterHandle"
             defaultValue={data.seoTwitterHandle}
             placeholder={t('admin.settings.seo.twitterPlaceholder')}
             className={controlClassName()}
           />
-          <p className="text-text-muted mt-1 text-xs">
+          <p
+            id="settings-twitter-handle-hint"
+            className="text-text-muted mt-1 text-xs"
+          >
             {t('admin.settings.seo.twitterHelp')}
           </p>
         </div>
@@ -487,6 +527,10 @@ function seoSection(t, data, actionData) {
       <div className="border-border mt-8 max-w-lg border-t pt-8">
         <SeoImageUploader
           imageUrl={data.seoOgImageUrl}
+          error={
+            mediaError(t, actionData, 'upload-seo-image') ??
+            mediaError(t, actionData, 'remove-seo-image')
+          }
           labels={{
             label: t('admin.settings.seo.imageLabel'),
             help: t('admin.settings.seo.imageHelp'),
@@ -604,7 +648,10 @@ function taxSection(t, data, actionData) {
             regions: t('admin.settings.tax.regions'),
             addRegion: t('admin.settings.tax.addRegion'),
             empty: t('admin.settings.tax.empty'),
+            country: t('admin.settings.tax.country'),
             countryPlaceholder: t('admin.settings.tax.countryPlaceholder'),
+            percent: t('admin.settings.tax.percent'),
+            removeRegion: t('admin.settings.tax.removeRegion'),
           }}
         />
         {saveButton(t, actionData, 'save-tax')}
@@ -630,6 +677,7 @@ function shippingSection(t, data, actionData) {
             zonesCount: t('admin.settings.shipping.zonesCount'),
             zonesCountOne: t('admin.settings.shipping.zonesCountOne'),
             addZone: t('admin.settings.shipping.addZone'),
+            removeZone: t('admin.settings.shipping.removeZone'),
             empty: t('admin.settings.shipping.empty'),
             zoneLabel: t('admin.settings.shipping.zoneLabel'),
             zoneName: t('admin.settings.shipping.zoneName'),
@@ -670,10 +718,11 @@ function addressValidationSection(t, data, actionData) {
         </p>
 
         <div>
-          <FieldLabel>
+          <FieldLabel htmlFor="settings-provider">
             {t('admin.settings.addressValidation.provider')}
           </FieldLabel>
           <select
+            id="settings-provider"
             name="provider"
             defaultValue={data.addressValidationProvider}
             className={controlClassName('mt-1 max-w-md')}
@@ -695,8 +744,9 @@ function addressValidationSection(t, data, actionData) {
 /**
  * @param {Translate} t
  * @param {SettingsData} data
+ * @param {ActionData | undefined} actionData
  */
-function adminUsersSection(t, data) {
+function adminUsersSection(t, data, actionData) {
   const count = data.users.length;
   const inviteHref = '/admin/settings/users/new';
   return (
@@ -706,6 +756,12 @@ function adminUsersSection(t, data) {
           {t('admin.settings.adminUsers.title')}
         </h2>
       </div>
+
+      <ErrorAlert
+        message={
+          actionData?.intent === 'change-role' ? actionData.error : undefined
+        }
+      />
 
       <Toolbar className="border-border mb-4 rounded-xl border shadow-xs sm:px-4">
         <ToolbarGroup>

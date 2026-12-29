@@ -4,7 +4,7 @@
 import { and, eq, inArray, or, sql } from 'drizzle-orm';
 
 import logger from '#/utils/logger.server.js';
-import { oneRow } from '#/libs/db/errors/index.server.js';
+import { oneRow, recordNotFound } from '#/libs/db/errors/index.server.js';
 import { containsCondition } from '#/libs/db/filters/index.server.js';
 import db from '#/libs/db/index.server.js';
 import {
@@ -13,10 +13,17 @@ import {
   parsePage,
 } from '#/libs/db/pagination/index.server.js';
 import { Order } from '#/libs/db/schema/index.server.js';
+import { updateById } from '#/libs/db/update/index.server.js';
 import { emitBefore } from '#/core/events/index.server.js';
 import { queueEmit } from '#/core/events/job.server.js';
-import { incrementInventory } from '#/core/inventory/index.server.js';
-import { inventoryItemsFromLines } from '#/core/inventory/items/index.js';
+import {
+  isClosedOrder,
+  lockOrder,
+  orderNotFound,
+} from '#/core/orders/lock.server.js';
+import { refundableCents } from '#/core/orders/refund-amounts.js';
+import { restockUnshippedLines } from '#/core/orders/restock.server.js';
+import { returnOrderTenders } from '#/core/orders/tenders.server.js';
 
 const DEFAULT_ORDER_LIST_LIMIT = 20;
 const MAX_ORDER_LIST_RESULTS = 100;
@@ -35,6 +42,7 @@ const VALID_ORDER_STATUSES = new Set([
 const ORDER_STATUS_TRANSITIONS = {
   pending: ['paid'],
   pending_payment: ['paid', 'cancelled'],
+  confirmed: ['fulfilled', 'cancelled'],
   paid: ['fulfilled', 'cancelled'],
   fulfilled: ['cancelled', 'refunded'],
 };
@@ -87,17 +95,6 @@ function buildOrderListWhere({ q, status, customerId } = {}) {
 }
 
 /**
- * Restore inventory for tracked order lines.
- * @param {Array<{ variantId?: string|null, quantity: number }>} lines
- */
-async function restoreOrderLineInventory(lines = []) {
-  const items = inventoryItemsFromLines(lines);
-  if (items.length > 0) {
-    await incrementInventory(items);
-  }
-}
-
-/**
  * @param {object} order
  * @returns {object}
  */
@@ -113,6 +110,7 @@ export function serializeOrderAdminDetail(order) {
     taxCents: order.taxCents,
     discountCents: order.discountCents,
     totalCents: order.totalCents,
+    refundableCents: refundableCents(order, order.refunds),
     shippingAddressJson: order.shippingAddressJson,
     billingAddressJson: order.billingAddressJson ?? null,
     paymentProvider: order.paymentProvider ?? null,
@@ -193,6 +191,8 @@ export async function getOrderByOrderNumber(orderNumber) {
 
   const order = await db.query.order.findFirst({
     where: { orderNumber: normalized },
+    // The checkout's id gives access to it: not for a page.
+    columns: { checkoutSessionId: false },
     with: { lines: true },
   });
   return order ?? null;
@@ -317,8 +317,17 @@ export async function loadOrderAdminDetailData(id) {
   return serializeOrderAdminDetail(order);
 }
 
+function invalidTransition() {
+  return Object.assign(new Error('Invalid status transition.'), {
+    code: 'INVALID_ORDER_STATUS_TRANSITION',
+  });
+}
+
 /**
- * Update an order's status. Throws for unknown status values.
+ * Update an order's status. Throws for unknown status values. `cancelled`
+ * cancels the order (`cancelOrder`). A cancelled or refunded order gave back
+ * its stock and can't be reopened.
+ *
  * @param {string} id
  * @param {string} status
  * @returns {Promise<object>}
@@ -327,24 +336,29 @@ export async function updateOrderStatus(id, status) {
   if (!VALID_ORDER_STATUSES.has(status)) {
     throw new Error('INVALID_ORDER_STATUS');
   }
+  if (status === 'cancelled') return cancelOrder(id);
 
-  const current = await db.query.order.findFirst({
-    where: { id },
-    columns: { status: true },
-  });
-
-  const updated = oneRow(
-    await db.update(Order).set({ status }).where(eq(Order.id, id)).returning(),
-    'Order not found'
-  );
-
-  if (current && current.status !== status) {
-    await queueEmit('order.updated', {
-      orderId: id,
-      previousStatus: current.status,
-      status,
-    });
+  const current = await db.query.order.findFirst({ where: { id } });
+  if (!current) throw recordNotFound('Order not found');
+  if (current.status === status) return current;
+  // A cancelled order whose payment was returned may still become `refunded`.
+  if (isClosedOrder(current.status) && status !== 'refunded') {
+    throw invalidTransition();
   }
+
+  const [updated] = await db
+    .update(Order)
+    .set({ status })
+    .where(and(eq(Order.id, id), eq(Order.status, current.status)))
+    .returning();
+  // Another request changed the status since the read above.
+  if (!updated) return updateOrderStatus(id, status);
+
+  await queueEmit('order.updated', {
+    orderId: id,
+    previousStatus: current.status,
+    status,
+  });
 
   return updated;
 }
@@ -370,9 +384,7 @@ export async function transitionOrderStatus(id, status) {
 
   const allowed = ORDER_STATUS_TRANSITIONS[current.status] ?? [];
   if (!allowed.includes(status)) {
-    throw Object.assign(new Error('Invalid status transition.'), {
-      code: 'INVALID_ORDER_STATUS_TRANSITION',
-    });
+    throw invalidTransition();
   }
 
   return updateOrderStatus(id, status);
@@ -397,8 +409,12 @@ export async function updateOrderNotes(id, notes) {
 }
 
 /**
- * Cancel an order: restore inventory for all lines, then mark cancelled.
- * Emits 'order.cancelled'.
+ * Cancel an order, once: put its unshipped items back in stock and return the
+ * gift card, store credit and loyalty points it was paid with. Cancelling a
+ * cancelled order again changes nothing. Emits 'order.cancelled'.
+ *
+ * The payment of a paid order is not refunded: that is a decision of the
+ * merchant, who issues a refund (`createRefund`) before or after.
  *
  * @param {string} orderId
  * @returns {Promise<object>} updated Order
@@ -409,16 +425,37 @@ export async function cancelOrder(orderId) {
     with: { lines: true },
   });
 
-  if (!order) {
-    throw new Error('ORDER_NOT_FOUND');
-  }
+  if (!order) throw orderNotFound();
+  if (order.status === 'cancelled') return order;
+  if (order.status === 'refunded') throw invalidTransition();
 
   await emitBefore('order.cancel', { orderId, order });
 
-  await restoreOrderLineInventory(order.lines);
+  const { updated, previousStatus } = await db.transaction(async (tx) => {
+    const current = await lockOrder(tx, orderId);
+    // Another request closed the order since the read above.
+    if (current.status === 'cancelled') return { updated: current };
+    if (current.status === 'refunded') throw invalidTransition();
 
-  const updated = await updateOrderStatus(orderId, 'cancelled');
+    await restockUnshippedLines(tx, current);
+    await returnOrderTenders(tx, current);
+    return {
+      previousStatus: current.status,
+      updated: await updateById(
+        Order,
+        orderId,
+        { status: 'cancelled' },
+        { client: tx }
+      ),
+    };
+  });
+  if (!previousStatus) return updated;
 
+  await queueEmit('order.updated', {
+    orderId,
+    previousStatus,
+    status: 'cancelled',
+  });
   await queueEmit('order.cancelled', {
     orderId,
     orderNumber: order.orderNumber,

@@ -43,24 +43,36 @@ export function AdminLoyaltyPage(handle) {
               />
               {t('admin.loyalty.index.enable')}
             </label>
-            <Field label={t('admin.loyalty.index.pointsPerDollar')}>
+            <Field
+              label={t('admin.loyalty.index.pointsPerDollar')}
+              htmlFor="points-per-dollar"
+            >
               <Input
+                id="points-per-dollar"
                 name="pointsPerDollar"
                 type="number"
                 min="0"
                 defaultValue={config.pointsPerDollar}
               />
             </Field>
-            <Field label={t('admin.loyalty.index.redemptionRate')}>
+            <Field
+              label={t('admin.loyalty.index.redemptionRate')}
+              htmlFor="redemption-rate"
+            >
               <Input
+                id="redemption-rate"
                 name="redemptionRateCents"
                 type="number"
                 min="1"
                 defaultValue={config.redemptionRateCents}
               />
             </Field>
-            <Field label={t('admin.loyalty.index.referralBonus')}>
+            <Field
+              label={t('admin.loyalty.index.referralBonus')}
+              htmlFor="referral-bonus"
+            >
               <Input
+                id="referral-bonus"
                 name="referralBonusPoints"
                 type="number"
                 min="0"

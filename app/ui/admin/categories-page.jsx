@@ -11,7 +11,10 @@ import { NewLink } from '#/ui/admin/primary-link.jsx';
 import { ErrorAlert } from '#/ui/admin/public/alert.jsx';
 import { CategoryTree } from '#/ui/admin/public/category-tree.jsx';
 import { FormSection } from '#/ui/admin/public/form-section.jsx';
-import { LocaleTabs } from '#/ui/admin/public/locale-tabs.jsx';
+import {
+  localePanelProps,
+  LocaleTabs,
+} from '#/ui/admin/public/locale-tabs.jsx';
 import { sortableLabels } from '#/ui/admin/sortable-labels.js';
 import { getT } from '#/ui/app-context.jsx';
 import { cx } from '#/ui/public/cx.js';
@@ -216,12 +219,16 @@ export function AdminCategoryEditorPage(handle) {
                 description={t('admin.categories.edit.cardDescription')}
                 last
               >
-                <LocaleTabs locales={locales} active={activeLocale} />
+                <LocaleTabs
+                  locales={locales}
+                  active={activeLocale}
+                  label={t('admin.chrome.contentLanguage')}
+                />
 
                 {locales.map((locale) => (
                   <div
                     key={locale}
-                    data-locale-panel={locale}
+                    {...localePanelProps(locale)}
                     className={cx(
                       'mt-6 grid max-w-2xl grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6',
                       locale !== activeLocale && 'hidden'

@@ -30,7 +30,7 @@ function render(context, { actionData, status } = {}) {
       exportSchedules: EXPORT_SCHEDULES,
       actionData,
     },
-    { status }
+    { heading: (t) => t('admin.reports.schedulesNew.title'), status }
   );
 }
 

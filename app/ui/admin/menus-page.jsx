@@ -62,9 +62,11 @@ export function AdminMenusPage(handle) {
 
             <Field
               label={t('admin.menus.index.menuTitle')}
+              htmlFor="menu-title"
               className="max-w-md"
             >
               <Input
+                id="menu-title"
                 name="title"
                 type="text"
                 defaultValue={menu?.title ?? menuHandle}

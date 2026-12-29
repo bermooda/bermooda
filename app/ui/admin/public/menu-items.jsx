@@ -134,7 +134,10 @@ export const MenuItems = clientEntry(
                       type="button"
                       data-sortable-grip={item.clientId}
                       title={labels.sortable.grip}
-                      aria-label={labels.sortable.grip}
+                      aria-label={sortable.gripLabel(item.clientId)}
+                      aria-pressed={
+                        sortable.active() === item.clientId ? 'true' : 'false'
+                      }
                       className="text-text-muted hover:text-text mr-2 shrink-0 cursor-grab touch-none rounded p-1 active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-30"
                       mix={sortable.grip(item.clientId)}
                     >
@@ -149,8 +152,12 @@ export const MenuItems = clientEntry(
                     name={`items[${index}][position]`}
                     value={index}
                   />
-                  <Field label={labels.label}>
+                  <Field
+                    label={labels.label}
+                    htmlFor={`item-label-${item.clientId}`}
+                  >
                     <Input
+                      id={`item-label-${item.clientId}`}
                       name={`items[${index}][label]`}
                       value={item.label}
                       mix={on('input', (event) =>
@@ -158,8 +165,12 @@ export const MenuItems = clientEntry(
                       )}
                     />
                   </Field>
-                  <Field label={labels.customUrl}>
+                  <Field
+                    label={labels.customUrl}
+                    htmlFor={`item-url-${item.clientId}`}
+                  >
                     <Input
+                      id={`item-url-${item.clientId}`}
                       name={`items[${index}][url]`}
                       value={item.url ?? ''}
                       placeholder={labels.urlPlaceholder}
@@ -168,8 +179,12 @@ export const MenuItems = clientEntry(
                       )}
                     />
                   </Field>
-                  <Field label={labels.linkToPage}>
+                  <Field
+                    label={labels.linkToPage}
+                    htmlFor={`item-page-${item.clientId}`}
+                  >
                     <Select
+                      id={`item-page-${item.clientId}`}
                       name={`items[${index}][pageId]`}
                       value={item.pageId ?? ''}
                       mix={on('change', (event) =>
@@ -184,8 +199,12 @@ export const MenuItems = clientEntry(
                       ))}
                     </Select>
                   </Field>
-                  <Field label={labels.linkToCategory}>
+                  <Field
+                    label={labels.linkToCategory}
+                    htmlFor={`item-category-${item.clientId}`}
+                  >
                     <Select
+                      id={`item-category-${item.clientId}`}
                       name={`items[${index}][categoryId]`}
                       value={item.categoryId ?? ''}
                       mix={on('change', (event) =>

@@ -12,7 +12,7 @@ import { getT } from '#/ui/app-context.jsx';
 import { PendingButton } from '#/ui/public/pending-button.jsx';
 
 const INPUT =
-  'bg-surface text-text border-border placeholder:text-text-muted/70 focus:border-accent focus:ring-accent/40 block w-full rounded-md border px-3 py-1.5 text-base outline-none focus:ring-2 sm:text-sm/6';
+  'bg-surface text-text border-border placeholder:text-text-muted focus:border-accent focus:ring-accent/40 block w-full rounded-md border px-3 py-1.5 text-base outline-none focus:ring-2 sm:text-sm/6';
 const LABEL = 'text-text block text-sm/6 font-medium';
 const LINK = 'text-accent font-semibold hover:opacity-80';
 const BACK_LINK = 'text-accent text-sm font-medium hover:opacity-80';
@@ -126,10 +126,14 @@ export function AdminOnboardingPage(handle) {
             autoComplete={autoComplete}
             defaultValue={value}
             required
+            aria-invalid={fieldErrors[name] ? 'true' : undefined}
+            aria-describedby={fieldErrors[name] ? `${id}-error` : undefined}
             className={INPUT}
           />
           {fieldErrors[name] ? (
-            <p className="text-danger mt-1 text-sm">{fieldErrors[name]}</p>
+            <p id={`${id}-error`} className="text-danger mt-1 text-sm">
+              {fieldErrors[name]}
+            </p>
           ) : null}
         </div>
       </div>
@@ -320,6 +324,10 @@ export function AdminResetPasswordPage(handle) {
                   type="password"
                   autoComplete="new-password"
                   required
+                  aria-invalid={passwordError ? 'true' : undefined}
+                  aria-describedby={
+                    passwordError ? 'password-error' : undefined
+                  }
                   className={INPUT}
                 />
               </div>
@@ -339,13 +347,19 @@ export function AdminResetPasswordPage(handle) {
                   type="password"
                   autoComplete="new-password"
                   required
+                  aria-invalid={passwordError ? 'true' : undefined}
+                  aria-describedby={
+                    passwordError ? 'password-error' : undefined
+                  }
                   className={INPUT}
                 />
               </div>
             </div>
 
             {passwordError ? (
-              <p className="text-danger text-sm">{passwordError}</p>
+              <p id="password-error" className="text-danger text-sm">
+                {passwordError}
+              </p>
             ) : null}
           </div>
 

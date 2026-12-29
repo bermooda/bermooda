@@ -90,9 +90,7 @@ async function main() {
     await page.waitForLoadState('networkidle');
     await pause(page, 1500);
 
-    const firstRow = page
-      .locator('tbody tr[role="link"], .divide-y > a')
-      .first();
+    const firstRow = page.locator('tbody tr[data-href], .divide-y > a').first();
     if (await firstRow.isVisible().catch(() => false)) {
       await firstRow.click();
       await page.waitForLoadState('networkidle');

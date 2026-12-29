@@ -1,5 +1,5 @@
 <!DOCTYPE html "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
-<html class="white dark-mode" dir="ltr" lang="en">
+<html class="white dark-mode" dir="ltr" lang="de">
   <head>
     <meta content="text/html; charset=UTF-8" http-equiv="Content-Type">
     <meta name="x-apple-disable-message-reformatting">
@@ -53,5 +53,5 @@
                                     <p class="dark-mode-text" style="font-size:0.875rem;line-height:1.4285714285714286;margin:0px;margin-top:0.5rem;color:rgb(187,77,0);margin-bottom:0px;margin-left:0px;margin-right:0px">
                                       "Geben Sie diesen Code niemals an Dritte weiter. bermooda wird Sie niemals telefonisch oder per E-Mail nach diesem Code fragen."
                     <hr class="dark-mode-border" style="width:100%;border:none;border-top:1px solid #eaeaea;margin-bottom:1.5rem;margin-top:1.5rem;border-color:rgb(241,245,249)">
-                    <p class="dark-mode-text-secondary" style="font-size:0.875rem;line-height:1.4285714285714286;text-align:center;color:rgb(98,116,142);margin-top:16px;margin-bottom:16px">
+                    <p class="dark-mode-text-secondary" lang="en" style="font-size:0.875rem;line-height:1.4285714285714286;text-align:center;color:rgb(98,116,142);margin-top:16px;margin-bottom:16px">
                       "© 2026 bermooda. All rights reserved."

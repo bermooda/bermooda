@@ -70,6 +70,11 @@ async function prismaDatabase(
            ('2', 'x', ${finished ? '2026-01-02' : null}, ${lastMigration})`);
 }
 
+/** The names of every migration, oldest first. */
+function allMigrations() {
+  return readdirSync(migrationsFolder('sqlite')).sort();
+}
+
 async function recorded(db) {
   return (await db.all(sql`SELECT name FROM __drizzle_migrations`)).map(
     (row) => row.name
@@ -82,13 +87,13 @@ describe('migrateDatabase', () => {
     expect(await migrateDatabase(db, { provider: 'sqlite' })).toEqual({
       adopted: null,
     });
-    expect((await recorded(db)).length).toBe(1);
+    expect(await recorded(db)).toEqual(allMigrations());
     await db.run(
       sql`INSERT INTO "Setting" ("id", "key", "value", "updatedAt") VALUES ('s1', 'k', 'v', '2026-01-01')`
     );
     // A second run has nothing to do.
     await migrateDatabase(db, { provider: 'sqlite' });
-    expect((await recorded(db)).length).toBe(1);
+    expect(await recorded(db)).toEqual(allMigrations());
   });
 
   it('takes over a database Prisma migrated, keeping its rows', async () => {

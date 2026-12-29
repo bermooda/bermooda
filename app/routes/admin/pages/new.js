@@ -29,7 +29,7 @@ function render(context, { actionData, status } = {}) {
       slugMap: {},
       actionData,
     },
-    { status }
+    { heading: (t) => t('admin.pages.index.newButton'), status }
   );
 }
 

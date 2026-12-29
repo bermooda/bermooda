@@ -24,7 +24,7 @@ import { routes } from '#/routes.js';
 import { AdminLoginPage, AdminOnboardingPage } from '#/ui/admin/auth-pages.jsx';
 import { renderAdminAuthPage } from '#/ui/admin/page.server.jsx';
 
-const META = { title: 'Admin', description: 'Admin panel entry' };
+const DESCRIPTION = 'Admin panel entry';
 
 /**
  * Where to go after signing in: `returnTo` when it is an admin URL, else the
@@ -52,7 +52,7 @@ async function renderEntry(context, { actionData, status } = {}) {
       context,
       AdminOnboardingPage,
       { actionData },
-      { ...META, status }
+      { title: 'Admin — Setup', description: DESCRIPTION, status }
     );
   }
   return renderAdminAuthPage(
@@ -63,7 +63,7 @@ async function renderEntry(context, { actionData, status } = {}) {
       error: actionData?.error ?? context.url.searchParams.get('error'),
       email: actionData?.email,
     },
-    { ...META, status }
+    { title: 'Admin — Sign in', description: DESCRIPTION, status }
   );
 }
 

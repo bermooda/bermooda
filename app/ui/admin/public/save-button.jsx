@@ -55,13 +55,18 @@ export const SaveButton = clientEntry(
             {busy ? savingLabel : label}
           </button>
           {!busy && saved ? (
-            <span className="text-success flex items-center gap-1 text-sm">
+            <span
+              role="status"
+              className="text-success flex items-center gap-1 text-sm"
+            >
               <CheckIcon className="h-4 w-4" />
               {savedLabel}
             </span>
           ) : null}
           {!busy && error ? (
-            <span className="text-danger text-sm">{error}</span>
+            <span role="alert" className="text-danger text-sm">
+              {error}
+            </span>
           ) : null}
         </div>
       );

@@ -19,7 +19,7 @@ function render(context, { actionData, status } = {}) {
     context,
     AdminNewInventoryLocationPage,
     { actionData },
-    { status }
+    { heading: (t) => t('admin.inventory.new.title'), status }
   );
 }
 

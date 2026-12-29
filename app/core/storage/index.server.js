@@ -4,16 +4,23 @@
 // Re-exports the low-level primitives and adds uploadMedia() for
 // handling Web API File objects from browser form uploads.
 
-import { eq } from 'drizzle-orm';
-import sharp from 'sharp';
+import { randomBytes } from 'node:crypto';
+
+import { and, eq, notExists } from 'drizzle-orm';
 
 import logger from '#/utils/logger.server.js';
 import db from '#/libs/db/index.server.js';
-import { Media } from '#/libs/db/schema/index.server.js';
+import { Media, ProductMedia } from '#/libs/db/schema/index.server.js';
+import {
+  get as getSetting,
+  SETTING_KEYS,
+} from '#/core/settings/index.server.js';
 import * as client from '#/core/storage/client/index.server.js';
+import { uploadError } from '#/core/storage/errors.js';
+import { processImage } from '#/core/storage/image/index.server.js';
 import {
   collectStorageKeys,
-  RESPONSIVE_WIDTHS,
+  parseMediaVariants,
   serializeMediaRecord,
 } from '#/core/storage/media/index.js';
 
@@ -33,74 +40,8 @@ export const getObjectUrl = client.getObjectUrl;
 export const deleteObject = client.deleteObject;
 export const isStorageConfigured = client.isStorageConfigured;
 
-const IMAGE_MIME_PREFIX = 'image/';
-
-// ---------------------------------------------------------------------------
-// Private helpers
-// ---------------------------------------------------------------------------
-
-function randomSuffix() {
-  return Math.random().toString(36).slice(2, 8);
-}
-
-function getExtension(filename, mimeType) {
-  const fromName = filename.split('.').pop()?.toLowerCase();
-  if (fromName && fromName !== filename.toLowerCase()) return fromName;
-  const mimeMap = {
-    'image/jpeg': 'jpg',
-    'image/png': 'png',
-    'image/webp': 'webp',
-    'image/gif': 'gif',
-    'image/svg+xml': 'svg',
-    'video/mp4': 'mp4',
-    'application/pdf': 'pdf',
-  };
-  return mimeMap[mimeType] ?? 'bin';
-}
-
-function isOptimizableImage(mimeType) {
-  return mimeType.startsWith(IMAGE_MIME_PREFIX) && mimeType !== 'image/svg+xml';
-}
-
-function cacheControlForMime(mimeType) {
-  if (mimeType.startsWith(IMAGE_MIME_PREFIX)) {
-    return 'public, max-age=31536000, immutable';
-  }
-  return 'public, max-age=86400';
-}
-
-async function generateResponsiveVariants(buffer, baseKey) {
-  const image = sharp(buffer);
-  const metadata = await image.metadata();
-  const variants = {};
-
-  for (const width of RESPONSIVE_WIDTHS) {
-    if (metadata.width && metadata.width <= width) continue;
-
-    const variantKey = baseKey.replace(/(\.[^.]+)?$/, `-${width}w.webp`);
-    const resized = await sharp(buffer)
-      .resize({ width, withoutEnlargement: true })
-      .webp({ quality: 82 })
-      .toBuffer();
-
-    const url = await client.putObject(variantKey, resized, 'image/webp', {
-      cacheControl: cacheControlForMime('image/webp'),
-    });
-
-    variants[String(width)] = {
-      url,
-      storageKey: variantKey,
-      width,
-      mimeType: 'image/webp',
-    };
-  }
-
-  return {
-    width: metadata.width ?? null,
-    height: metadata.height ?? null,
-    variants,
-  };
-}
+/** Stored objects never change: a new upload gets a new key. */
+const CACHE_CONTROL = 'public, max-age=31536000, immutable';
 
 // ---------------------------------------------------------------------------
 // Input parsing
@@ -112,10 +53,9 @@ async function generateResponsiveVariants(buffer, baseKey) {
  * @param {FormDataEntryValue|null} file
  */
 export function parseUploadFileInput(file) {
-  if (!file || typeof file === 'string') {
-    throw Object.assign(new Error('No file provided.'), {
-      code: 'FILE_REQUIRED',
-    });
+  // A form with no file picked posts an empty one.
+  if (!file || typeof file === 'string' || file.size === 0) {
+    throw uploadError('FILE_REQUIRED');
   }
   return file;
 }
@@ -125,53 +65,70 @@ export function parseUploadFileInput(file) {
 // ---------------------------------------------------------------------------
 
 /**
- * Upload a Web API File object to storage and return metadata.
+ * Check a Web API File object, upload it with its responsive variants, and
+ * return its metadata. Accepts JPEG, PNG, WebP, GIF and AVIF by the file's
+ * content (`processImage`); the client's file name and type are ignored.
+ * Stores everything or nothing.
  *
  * @param {File} file - Web API File object from a browser upload.
- * @returns {Promise<{ url: string, storageKey: string, mimeType: string, width: number|null, height: number|null, variantsJson: string|null }>}
+ * @param {{ variants?: boolean }} [options] `variants: false` for an image that is only used in full size
+ * @returns {Promise<{ url: string, storageKey: string, mimeType: string, width: number, height: number, variantsJson: string|null }>}
  */
-export async function uploadMedia(file) {
+export async function uploadMedia(file, options) {
   const validFile = parseUploadFileInput(file);
-  const ext = getExtension(validFile.name ?? '', validFile.type);
-  const storageKey = `media/${Date.now()}-${randomSuffix()}.${ext}`;
-
-  logger.info(
-    { storageKey, mimeType: validFile.type },
-    'uploadMedia: uploading file'
+  const image = await processImage(
+    Buffer.from(await validFile.arrayBuffer()),
+    options
   );
 
-  const buffer = Buffer.from(await validFile.arrayBuffer());
-  const url = await client.putObject(storageKey, buffer, validFile.type, {
-    cacheControl: cacheControlForMime(validFile.type),
-  });
+  const baseKey = `media/${Date.now()}-${randomBytes(16).toString('hex')}`;
+  const storageKey = `${baseKey}.${image.ext}`;
+  const { mimeType, width, height } = image;
+  const variants = image.variants.map((variant) => ({
+    ...variant,
+    storageKey: `${baseKey}-${variant.width}w.webp`,
+    mimeType: 'image/webp',
+  }));
 
-  let width = null;
-  let height = null;
-  let variantsJson = null;
+  logger.info({ storageKey, mimeType }, 'uploadMedia: uploading file');
 
-  if (isOptimizableImage(validFile.type)) {
-    try {
-      const result = await generateResponsiveVariants(buffer, storageKey);
-      width = result.width;
-      height = result.height;
-      if (Object.keys(result.variants).length > 0) {
-        variantsJson = JSON.stringify(result.variants);
-      }
-    } catch (err) {
-      logger.warn(
-        { err, storageKey },
-        'uploadMedia: image optimization failed'
-      );
-    }
+  const objects = [{ storageKey, mimeType, data: image.data }, ...variants];
+  const results = await Promise.allSettled(
+    objects.map((object) =>
+      client.putObject(object.storageKey, object.data, object.mimeType, {
+        cacheControl: CACHE_CONTROL,
+      })
+    )
+  );
+  const failed = results.find((result) => result.status === 'rejected');
+  if (failed) {
+    // Also the ones that failed: a request that timed out may have been stored.
+    await deleteObjects(objects.map((object) => object.storageKey));
+    throw failed.reason;
   }
+  const [url, ...variantUrls] = results.map((result) => result.value);
 
   return {
     url,
     storageKey,
-    mimeType: validFile.type,
+    mimeType,
     width,
     height,
-    variantsJson,
+    variantsJson: variants.length
+      ? JSON.stringify(
+          Object.fromEntries(
+            variants.map((variant, index) => [
+              String(variant.width),
+              {
+                url: variantUrls[index],
+                storageKey: variant.storageKey,
+                width: variant.width,
+                mimeType: variant.mimeType,
+              },
+            ])
+          )
+        )
+      : null,
   };
 }
 
@@ -179,18 +136,13 @@ export async function uploadMedia(file) {
 // Media records
 // ---------------------------------------------------------------------------
 
-/**
- * Delete all storage objects referenced by a media record.
- *
- * @param {{ storageKey?: string|null, variantsJson?: string|null }} media
- */
-export async function deleteStoredObjects(media) {
+/** @param {string[]} keys */
+async function deleteObjects(keys) {
   if (!isStorageConfigured()) return;
 
-  const keys = collectStorageKeys(media);
   await Promise.all(
     keys.map((key) =>
-      deleteObject(key).catch((err) => {
+      client.deleteObject(key).catch((err) => {
         logger.warn(
           { err, key },
           'deleteStoredObjects: failed to delete object'
@@ -198,6 +150,15 @@ export async function deleteStoredObjects(media) {
       })
     )
   );
+}
+
+/**
+ * Delete all storage objects referenced by a media record.
+ *
+ * @param {{ storageKey?: string|null, variantsJson?: string|null }} media
+ */
+export async function deleteStoredObjects(media) {
+  await deleteObjects(collectStorageKeys(media));
 }
 
 /**
@@ -228,7 +189,12 @@ export async function createMediaRecord(uploadResult) {
  */
 export async function uploadAndCreateMedia(file) {
   const uploadResult = await uploadMedia(file);
-  return createMediaRecord(uploadResult);
+  try {
+    return await createMediaRecord(uploadResult);
+  } catch (err) {
+    await deleteStoredObjects(uploadResult);
+    throw err;
+  }
 }
 
 /**
@@ -245,7 +211,8 @@ export async function getMedia(mediaId) {
 }
 
 /**
- * Delete a Media row and its storage objects.
+ * Delete a Media row and its storage objects. Refuses (`MEDIA_IN_USE`) while a
+ * product or the shop's social sharing image uses it.
  *
  * @param {string} mediaId
  */
@@ -255,8 +222,39 @@ export async function deleteMedia(mediaId) {
     throw Object.assign(new Error('Media not found.'), { code: 'NOT_FOUND' });
   }
 
+  const urls = [
+    media.url,
+    ...Object.values(parseMediaVariants(media.variantsJson)).map(
+      (variant) => variant?.url
+    ),
+  ];
+  const sharingImage = await getSetting(SETTING_KEYS.SEO_OG_IMAGE_URL);
+
+  // The row goes first, checked in the same statement: files without a row
+  // are waste, a row without its files is a broken image.
+  const deleted =
+    sharingImage && urls.includes(sharingImage)
+      ? []
+      : await db
+          .delete(Media)
+          .where(
+            and(
+              eq(Media.id, mediaId),
+              notExists(
+                db
+                  .select({ id: ProductMedia.id })
+                  .from(ProductMedia)
+                  .where(eq(ProductMedia.mediaId, mediaId))
+              )
+            )
+          )
+          .returning({ id: Media.id });
+  if (deleted.length === 0) {
+    throw Object.assign(new Error('Media is still in use.'), {
+      code: 'MEDIA_IN_USE',
+    });
+  }
   await deleteStoredObjects(media);
-  await db.delete(Media).where(eq(Media.id, mediaId));
 }
 
 /**

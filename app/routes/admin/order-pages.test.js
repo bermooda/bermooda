@@ -128,7 +128,12 @@ await mockModule(
 
 const { fetchApp } = await import('#/test/helpers/router.js');
 
-const ADMIN = { id: 'u1', name: 'Ada Lovelace', email: 'ada@example.com' };
+const ADMIN = {
+  id: 'u1',
+  name: 'Ada Lovelace',
+  email: 'ada@example.com',
+  role: 'admin',
+};
 
 /**
  * @param {string} path
@@ -158,6 +163,7 @@ const ORDER = {
   taxCents: 0,
   discountCents: 300,
   totalCents: 4200,
+  refundableCents: 4200,
   paymentProvider: 'stripe',
   paymentIntentId: 'pi_123',
   couponCode: null,
@@ -275,9 +281,7 @@ describe('the order pages', () => {
     });
     expect(page).toContain('BM-1001');
     expect(page).toContain('$42.00');
-    expect(page).toMatch(
-      /<tr[^>]*role="link"[^>]*data-href="\/admin\/orders\/o1"/
-    );
+    expect(page).toMatch(/<tr[^>]*data-href="\/admin\/orders\/o1"/);
     // The search keeps the status; the status select keeps the search.
     expect(page).toContain(
       '<input type="hidden" name="status" value="paid" />'
@@ -373,6 +377,55 @@ describe('the order pages', () => {
     expect(mocks.loggerError).not.toHaveBeenCalled();
   });
 
+  it('say why a refund was not made', async () => {
+    mocks.createRefund.mockRejectedValue(
+      Object.assign(new Error('Only 100 cents can still be refunded.'), {
+        code: 'REFUND_EXCEEDS_REMAINING',
+      })
+    );
+    const response = await post('/admin/orders/o1', {
+      intent: 'add-refund',
+      amountCents: '10.5',
+      reason: '',
+    });
+    expect(response.status).toBe(400);
+    expect(await response.text()).toContain(
+      'Only 100 cents can still be refunded.'
+    );
+    // Not cut to 10: `createRefund` refuses it.
+    expect(mocks.createRefund).toHaveBeenCalledWith('o1', {
+      amountCents: 10.5,
+      reason: null,
+    });
+    expect(mocks.loggerError).not.toHaveBeenCalled();
+  });
+
+  it('show what can be refunded and what cancelling does', async () => {
+    const page = await html('/admin/orders/o1');
+    expect(page).toContain('Up to $42.00 can be refunded.');
+    expect(page).toContain('It does not refund the payment');
+    expect(page).not.toContain('The refund is only recorded here');
+    expect(page).toMatch(/<input[^>]*name="amountCents"[^>]*max="4200"/);
+
+    mocks.loadOrderAdminDetailData.mockResolvedValue({
+      ...ORDER,
+      paymentProvider: 'manual',
+      paymentIntentId: null,
+    });
+    expect(await html('/admin/orders/o1')).toContain(
+      'The refund is only recorded here'
+    );
+
+    mocks.loadOrderAdminDetailData.mockResolvedValue({
+      ...ORDER,
+      status: 'refunded',
+      refundableCents: 0,
+    });
+    const refunded = await html('/admin/orders/o1');
+    expect(refunded).toContain('There is no payment left to refund.');
+    expect(refunded).not.toContain('It does not refund the payment');
+  });
+
   it('show an unexpected failure as the form error, logged', async () => {
     mocks.createRefund.mockRejectedValue(new Error('gateway down'));
     const response = await post('/admin/orders/o1', {
@@ -408,9 +461,7 @@ describe('the returns page', () => {
     expect(page).toMatch(
       /<a href="\/admin\/returns\?status=requested" aria-current="page"/
     );
-    expect(page).toMatch(
-      /<tr[^>]*role="link"[^>]*data-href="\/admin\/orders\/o1"/
-    );
+    expect(page).toMatch(/<tr[^>]*data-href="\/admin\/orders\/o1"/);
     expect(page).toContain('Compiler, Item');
     expect(page).toContain('Store credit');
   });

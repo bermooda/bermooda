@@ -21,7 +21,7 @@ function render(context, { actionData, status } = {}) {
     context,
     AdminWebhookNewPage,
     { supportedEvents: DOMAIN_EVENTS, actionData },
-    { status }
+    { heading: (t) => t('admin.apiSettings.webhooksNew.title'), status }
   );
 }
 

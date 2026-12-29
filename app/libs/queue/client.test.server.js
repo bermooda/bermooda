@@ -14,6 +14,7 @@ const mockJob = {
 const mockQueue = {
   createJob: fn(() => mockJob),
   close: fn(),
+  cleanup: fn(() => ({ changes: 3 })),
 };
 
 await mockModule('@sturmfrei/litequu', {
@@ -78,5 +79,15 @@ describe('defineQueueJob', () => {
       message: 'Job failed',
       source: 'test defineQueueJob',
     });
+  });
+});
+
+describe('deleteCompletedJobs', () => {
+  it('keeps a week of completed jobs', async () => {
+    const { deleteCompletedJobs } =
+      await import('#/libs/queue/client.server.js');
+
+    expect(deleteCompletedJobs()).toEqual({ count: 3 });
+    expect(mockQueue.cleanup).toHaveBeenCalledWith(168);
   });
 });

@@ -19,7 +19,7 @@ export function AuthLayout(handle) {
     const { title, subtitle, children } = handle.props;
     const t = getT(handle);
     return (
-      <div className="bg-bg flex min-h-full flex-1 flex-col justify-center px-4 py-12 sm:px-6 lg:px-8">
+      <main className="bg-bg flex min-h-full flex-1 flex-col justify-center px-4 py-12 sm:px-6 lg:px-8">
         <div className="sm:mx-auto sm:w-full sm:max-w-md">
           <a href="/">
             <Logo
@@ -27,9 +27,9 @@ export function AuthLayout(handle) {
               className="mx-auto h-14 w-auto"
             />
           </a>
-          <h2 className="text-text mt-8 text-center text-2xl/9 font-bold tracking-tight">
+          <h1 className="text-text mt-8 text-center text-2xl/9 font-bold tracking-tight">
             {title}
-          </h2>
+          </h1>
           {subtitle ? (
             <p className="text-text-muted mt-2 text-center text-sm">
               {subtitle}
@@ -42,7 +42,7 @@ export function AuthLayout(handle) {
             {children}
           </div>
         </div>
-      </div>
+      </main>
     );
   };
 }

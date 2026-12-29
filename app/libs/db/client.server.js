@@ -9,6 +9,7 @@ import pg from 'pg';
 
 import { getDatabaseProvider } from '#/libs/db/provider/index.server.js';
 import { relations } from '#/libs/db/schema/index.server.js';
+import { queueWrites } from '#/libs/db/write-queue/index.server.js';
 
 /** How long a SQLite write waits for another connection's lock (ms). */
 const SQLITE_BUSY_TIMEOUT_MS = 5000;
@@ -48,7 +49,7 @@ export function createDb({
   }
 
   const client = createClient({ url, timeout: SQLITE_BUSY_TIMEOUT_MS });
-  return drizzleLibsql({ client, relations });
+  return queueWrites(drizzleLibsql({ client, relations }));
 }
 
 /**

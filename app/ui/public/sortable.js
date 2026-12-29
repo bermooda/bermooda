@@ -13,7 +13,8 @@ import { on } from 'remix/component';
 
 /**
  * @typedef {object} SortableLabels
- * @property {string} grip accessible name of each grip ("Drag to reorder")
+ * @property {string} grip what the grips do ("Drag to reorder"); with the
+ *   row's name it is the accessible name of each grip
  * @property {string} grabbed "{item} picked up, position {position} of {total}"
  * @property {string} moved "{item} moved to position {position} of {total}"
  * @property {string} dropped "{item} dropped at position {position} of {total}"
@@ -190,6 +191,12 @@ export function createSortable(handle, options) {
     active: () => active,
     /** The text for the `aria-live` region. */
     announcement: () => announcement,
+    /**
+     * The accessible name of a grip: what it does and to which row.
+     *
+     * @param {string} id
+     */
+    gripLabel: (id) => `${options.labels().grip}: ${options.label(id)}`,
     /**
      * The grip button's mixins.
      *

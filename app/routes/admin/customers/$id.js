@@ -35,8 +35,13 @@ import {
 } from '#/core/store-credit/index.server.js';
 
 import { routes } from '#/routes.js';
+import { CUSTOMER_INTENT_PERMISSIONS } from '#/ui/admin/access.js';
 import { AdminCustomerPage } from '#/ui/admin/customers-page.jsx';
-import { renderAdminPage } from '#/ui/admin/page.server.jsx';
+import {
+  AdminShellKey,
+  renderAdminPage,
+  renderForbiddenPage,
+} from '#/ui/admin/page.server.jsx';
 import { renderStatusPage } from '#/ui/page.server.jsx';
 
 /**
@@ -115,7 +120,7 @@ async function render(context, { actionData, status } = {}) {
       slotBlocks,
       actionData,
     },
-    { status }
+    { heading: detail.name ?? detail.email, status }
   );
 }
 
@@ -273,6 +278,12 @@ export default createController(routes.admin.customers.$id, {
     show: (context) => render(context),
     async action(context) {
       const formData = await context.request.formData();
+      const permission =
+        CUSTOMER_INTENT_PERMISSIONS[formData.get('intent')?.toString()];
+      if (permission && !context.get(AdminShellKey).can(permission)) {
+        return renderForbiddenPage(context);
+      }
+
       let result;
       try {
         result = await runIntent(context, formData);

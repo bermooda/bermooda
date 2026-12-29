@@ -7,7 +7,7 @@ import { Card } from '#/ui/admin/card.jsx';
 import { EmptyState } from '#/ui/admin/empty-state.jsx';
 import { PageHeader } from '#/ui/admin/page-header.jsx';
 import { Badge } from '#/ui/admin/public/badge.jsx';
-import { PanelTabs } from '#/ui/admin/public/panel-tabs.jsx';
+import { PanelTabs, tabPanelProps } from '#/ui/admin/public/panel-tabs.jsx';
 import { PluginOrder } from '#/ui/admin/public/plugin-order.jsx';
 import { sortableLabels } from '#/ui/admin/sortable-labels.js';
 import { getT } from '#/ui/app-context.jsx';
@@ -268,13 +268,14 @@ export function AdminPluginsPage(handle) {
               },
             ]}
             active={active}
+            label={t('admin.plugins.index.title')}
             className="mb-6"
           />
 
-          <div data-tab-panel="plugins" hidden={active !== 'plugins'}>
+          <div {...tabPanelProps('plugins', active)}>
             <PluginsTab plugins={plugins} enabledPlugins={enabledPlugins} />
           </div>
-          <div data-tab-panel="block-order" hidden={active !== 'block-order'}>
+          <div {...tabPanelProps('block-order', active)}>
             <BlockOrderTab
               orderedPlugins={orderedPlugins}
               enabledPlugins={enabledPlugins}

@@ -3,6 +3,7 @@
 // the recent orders (port of app/routes/admin/dashboard.jsx, same markup and
 // classes).
 
+import { getAccess } from '#/ui/admin/access.js';
 import { OrderStatusBadge } from '#/ui/admin/badge.jsx';
 import { EmptyState } from '#/ui/admin/empty-state.jsx';
 import { formatShortDate } from '#/ui/admin/format.js';
@@ -47,6 +48,7 @@ export function AdminDashboardPage(handle) {
   return () => {
     const t = getT(handle);
     const formatPrice = getFormatPrice(handle);
+    const { canOpen } = getAccess(handle);
     const {
       totalOrders,
       totalRevenueCents,
@@ -94,115 +96,122 @@ export function AdminDashboardPage(handle) {
 
         <AdminSlotBlocks blocks={slotBlocks} slotProps={slotProps} />
 
-        <div>
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <h2 className="text-text text-base font-semibold">
-              {t('admin.dashboard.recentOrders')}
-            </h2>
-            {recentOrders.length > 0 ? (
-              <a
-                href="/admin/orders"
-                className="text-accent hover:text-accent-hover text-sm font-medium"
-              >
-                {t('admin.dashboard.viewAllOrders')}
-              </a>
-            ) : null}
-          </div>
+        {canOpen('/admin/orders') ? (
+          <div>
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <h2 className="text-text text-base font-semibold">
+                {t('admin.dashboard.recentOrders')}
+              </h2>
+              {recentOrders.length > 0 ? (
+                <a
+                  href="/admin/orders"
+                  className="text-accent hover:text-accent-hover text-sm font-medium"
+                >
+                  {t('admin.dashboard.viewAllOrders')}
+                </a>
+              ) : null}
+            </div>
 
-          {recentOrders.length === 0 ? (
-            <EmptyState
-              icon={ShoppingBagIcon}
-              title={t('admin.dashboard.emptyTitle')}
-              description={t('admin.dashboard.emptyDescription')}
-            />
-          ) : (
-            <Table variant="sticky" className="mt-2">
-              <THead sticky>
-                <tr>
-                  <Th sticky className="py-3.5 pr-3 pl-1 sm:pl-0">
-                    {t('admin.dashboard.col.order')}
-                  </Th>
-                  <Th sticky className="hidden px-3 py-3.5 sm:table-cell">
-                    {t('admin.dashboard.col.customer')}
-                  </Th>
-                  <Th sticky className="px-3 py-3.5">
-                    {t('admin.dashboard.col.status')}
-                  </Th>
-                  <Th sticky className="px-3 py-3.5 text-right">
-                    {t('admin.dashboard.col.total')}
-                  </Th>
-                  <Th sticky className="hidden px-3 py-3.5 md:table-cell">
-                    {t('admin.dashboard.col.date')}
-                  </Th>
-                  <Th sticky className="py-3.5 pr-1 pl-3 sm:pr-0">
-                    <span className="sr-only">
-                      {t('admin.dashboard.col.view')}
-                    </span>
-                  </Th>
-                </tr>
-              </THead>
-              <TBody sticky>
-                {recentOrders.map((order) => {
-                  const customerLabel = order.customer?.email ?? order.email;
-                  const href = `/admin/orders/${order.id}`;
-                  return (
-                    <Tr
-                      key={order.id}
-                      role="link"
-                      tabIndex={0}
-                      data-href={href}
-                      className="group cursor-pointer"
-                    >
-                      <Td
-                        sticky
-                        className="text-text py-4 pr-3 pl-1 font-medium whitespace-normal sm:pl-0"
+            {recentOrders.length === 0 ? (
+              <EmptyState
+                icon={ShoppingBagIcon}
+                title={t('admin.dashboard.emptyTitle')}
+                description={t('admin.dashboard.emptyDescription')}
+              />
+            ) : (
+              <Table variant="sticky" className="mt-2">
+                <THead sticky>
+                  <tr>
+                    <Th sticky className="py-3.5 pr-3 pl-1 sm:pl-0">
+                      {t('admin.dashboard.col.order')}
+                    </Th>
+                    <Th sticky className="hidden px-3 py-3.5 sm:table-cell">
+                      {t('admin.dashboard.col.customer')}
+                    </Th>
+                    <Th sticky className="px-3 py-3.5">
+                      {t('admin.dashboard.col.status')}
+                    </Th>
+                    <Th sticky className="px-3 py-3.5 text-right">
+                      {t('admin.dashboard.col.total')}
+                    </Th>
+                    <Th sticky className="hidden px-3 py-3.5 md:table-cell">
+                      {t('admin.dashboard.col.date')}
+                    </Th>
+                    <Th sticky className="py-3.5 pr-1 pl-3 sm:pr-0">
+                      <span className="sr-only">
+                        {t('admin.dashboard.col.view')}
+                      </span>
+                    </Th>
+                  </tr>
+                </THead>
+                <TBody sticky>
+                  {recentOrders.map((order) => {
+                    const customerLabel = order.customer?.email ?? order.email;
+                    const href = `/admin/orders/${order.id}`;
+                    return (
+                      <Tr
+                        key={order.id}
+                        data-href={href}
+                        className="group cursor-pointer"
                       >
-                        <span className="block min-w-0">
-                          <span className="group-hover:text-accent block truncate font-mono font-medium transition-colors">
-                            {order.orderNumber}
+                        <Td
+                          sticky
+                          className="text-text py-4 pr-3 pl-1 font-medium whitespace-normal sm:pl-0"
+                        >
+                          <span className="block min-w-0">
+                            <span className="group-hover:text-accent block truncate font-mono font-medium transition-colors">
+                              {order.orderNumber}
+                            </span>
+                            <span className="text-text-muted mt-0.5 block truncate text-xs font-normal sm:hidden">
+                              {customerLabel}
+                            </span>
                           </span>
-                          <span className="text-text-muted mt-0.5 block truncate text-xs font-normal sm:hidden">
+                        </Td>
+                        <Td
+                          sticky
+                          className="hidden px-3 py-4 whitespace-normal sm:table-cell"
+                        >
+                          <span className="block truncate">
                             {customerLabel}
                           </span>
-                        </span>
-                      </Td>
-                      <Td
-                        sticky
-                        className="hidden px-3 py-4 whitespace-normal sm:table-cell"
-                      >
-                        <span className="block truncate">{customerLabel}</span>
-                      </Td>
-                      <Td sticky className="px-3 py-4">
-                        <OrderStatusBadge status={order.status} />
-                      </Td>
-                      <Td sticky className="px-3 py-4 text-right tabular-nums">
-                        {formatPrice(order.totalCents, order.currency)}
-                      </Td>
-                      <Td
-                        sticky
-                        className="hidden px-3 py-4 tabular-nums md:table-cell"
-                      >
-                        {formatShortDate(order.createdAt)}
-                      </Td>
-                      <Td
-                        sticky
-                        className="py-4 pr-1 pl-3 text-right text-sm font-medium sm:pr-0"
-                      >
-                        <a
-                          href={href}
-                          className="text-accent hover:text-accent-hover"
+                        </Td>
+                        <Td sticky className="px-3 py-4">
+                          <OrderStatusBadge status={order.status} />
+                        </Td>
+                        <Td
+                          sticky
+                          className="px-3 py-4 text-right tabular-nums"
                         >
-                          {t('admin.dashboard.view')}
-                          <span className="sr-only">, {order.orderNumber}</span>
-                        </a>
-                      </Td>
-                    </Tr>
-                  );
-                })}
-              </TBody>
-            </Table>
-          )}
-        </div>
+                          {formatPrice(order.totalCents, order.currency)}
+                        </Td>
+                        <Td
+                          sticky
+                          className="hidden px-3 py-4 tabular-nums md:table-cell"
+                        >
+                          {formatShortDate(order.createdAt)}
+                        </Td>
+                        <Td
+                          sticky
+                          className="py-4 pr-1 pl-3 text-right text-sm font-medium sm:pr-0"
+                        >
+                          <a
+                            href={href}
+                            className="text-accent hover:text-accent-hover"
+                          >
+                            {t('admin.dashboard.view')}
+                            <span className="sr-only">
+                              , {order.orderNumber}
+                            </span>
+                          </a>
+                        </Td>
+                      </Tr>
+                    );
+                  })}
+                </TBody>
+              </Table>
+            )}
+          </div>
+        ) : null}
       </div>
     );
   };

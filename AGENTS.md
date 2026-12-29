@@ -75,7 +75,7 @@ It runs `server.js` under `remix/node-hmr` (`scripts/dev.mjs`) and the Tailwind 
 
 Port comes from `PORT` (default `3000`, `resolveDevPort` in `#/libs/config/port`) — set `PORT=4000` to change it. A busy port fails instead of silently binding another one.
 
-A `.env` file must exist in the repo root (see `.env.example`). `npm run setup` creates it from the example when missing. Placeholder values are fine for basic local development — the app starts and serves pages without real API keys for Stripe, etc. Transactional email defaults to built-in Nodemailer (SMTP via `email.smtp` in `bermooda.config.js`; Nodemailer defaults when omitted).
+A `.env` file must exist in the repo root (see `.env.example`). `npm run setup` creates it from the example when missing. Placeholder values are fine for basic local development — the app starts and serves pages without real API keys for Stripe, etc. Transactional email defaults to built-in Nodemailer (SMTP via `email.smtp` in `bermooda.config.js`; Nodemailer defaults when omitted). [docs/configuration.md](docs/configuration.md) describes every setting; add new environment variables there and to `.env.example`.
 
 `bermooda.config.js` is gitignored and created by `npm run setup` (copies `bermooda.config.example.js`) or by `bermooda install`. Production requires `baseUrl` in that file.
 

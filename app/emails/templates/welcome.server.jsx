@@ -24,6 +24,7 @@ export default function WelcomeEmail(handle) {
 
     return (
       <EmailLayout
+        locale={locale}
         preview={t('authWelcome.preview', { name })}
         heading={t('authWelcome.heading', { platformName })}
         subheading={t('authWelcome.subheading', { name })}

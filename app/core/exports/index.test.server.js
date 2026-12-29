@@ -16,6 +16,7 @@ import {
 
 const {
   buildCsv,
+  claimDueScheduledExports,
   csvCell,
   exportOrdersCsv,
   createScheduledExport,
@@ -23,6 +24,7 @@ const {
   getExportRun,
   getScheduledExport,
   listScheduledExports,
+  nextExportRun,
   parseCreateScheduledExportInput,
   parseCsv,
   parseExportDownloadParams,
@@ -59,6 +61,68 @@ describe('exports', () => {
       ['1', '2'],
       ['quoted,cell', '3'],
     ]);
+  });
+
+  it('csvCell keeps text from running as a formula in a spreadsheet', () => {
+    expect(csvCell('=1+1')).toBe("'=1+1");
+    expect(csvCell('+SUM(A1)')).toBe("'+SUM(A1)");
+    expect(csvCell('-2+3+cell')).toBe("'-2+3+cell");
+    expect(csvCell('@name')).toBe("'@name");
+    expect(csvCell('\t=1')).toBe("'\t=1");
+    expect(csvCell('  =1')).toBe("'  =1");
+    expect(csvCell('\r=1')).toBe(`"'\r=1"`);
+    expect(csvCell('=A1,"x"')).toBe(`"'=A1,""x"""`);
+    expect(csvCell('＝1+1')).toBe("'＝1+1");
+  });
+
+  it('csvCell leaves numbers, phone numbers and ordinary text alone', () => {
+    expect(csvCell(-5)).toBe('-5');
+    expect(csvCell('-12.50')).toBe('-12.50');
+    expect(csvCell('+1 (555) 123-4567')).toBe('+1 (555) 123-4567');
+    expect(csvCell("O'Neill")).toBe("O'Neill");
+    expect(csvCell('a=b')).toBe('a=b');
+    expect(csvCell(false)).toBe('false');
+  });
+
+  it('parseCsv reads quoted line breaks, CRLF, a BOM and blank lines', () => {
+    const parsed = parseCsv(
+      '\uFEFFtitle,sku\r\n"Two\r\nlines, ""quoted""",A\r\n\r\n5" pot, "B"\r\nLast,\r\n'
+    );
+    expect(parsed.headers).toEqual(['title', 'sku']);
+    expect(parsed.rows).toEqual([
+      ['Two\r\nlines, "quoted"', 'A'],
+      ['5" pot', 'B'],
+      ['Last', ''],
+    ]);
+    expect(parseCsv('')).toEqual({ headers: [], rows: [] });
+  });
+
+  it('parseCsv rejects a quote that is never closed', () => {
+    expect(() => parseCsv('title,sku\n"Lamp,A\nChair,B')).toThrow(
+      /never closed/
+    );
+  });
+
+  it('parseCsv gives back what buildCsv wrote', () => {
+    const row = [
+      '=1+1',
+      "'=1+1",
+      "''@x",
+      "'quoted'",
+      "'-5",
+      '-5',
+      '+15551234',
+      '- on sale -',
+      '\tx',
+      'line\none, "two"',
+      ' padded ',
+      '',
+    ];
+    const headers = row.map((_, index) => `h${index}`);
+
+    const parsed = parseCsv(buildCsv(headers, [row, row]));
+
+    expect(parsed).toEqual({ headers, rows: [row, row] });
   });
 
   it('rowToObject maps headers to row values', () => {
@@ -283,5 +347,114 @@ describe('exports', () => {
     const [run] = await db.query.exportRun.findMany();
     expect(run).toMatchObject({ status: 'failed' });
     expect(run.error).toBeTruthy();
+  });
+
+  it('rejects a recipient that is no email address', () => {
+    expect(() =>
+      parseCreateScheduledExportInput({
+        label: 'Orders',
+        exportType: 'orders',
+        schedule: 'daily',
+        recipientEmail: 'ops',
+      })
+    ).toThrow('Invalid recipient email');
+  });
+
+  describe('nextExportRun', () => {
+    const next = (schedule, start, after) =>
+      nextExportRun(schedule, new Date(start), new Date(after)).toISOString();
+
+    it('counts whole days and weeks from the start', () => {
+      const start = '2026-03-02T08:30:00.000Z';
+      expect(next('daily', start, start)).toBe('2026-03-03T08:30:00.000Z');
+      expect(next('daily', start, '2026-03-05T08:29:59.999Z')).toBe(
+        '2026-03-05T08:30:00.000Z'
+      );
+      expect(next('daily', start, '2026-03-05T08:30:00.000Z')).toBe(
+        '2026-03-06T08:30:00.000Z'
+      );
+      expect(next('weekly', start, start)).toBe('2026-03-09T08:30:00.000Z');
+      expect(next('weekly', start, '2026-03-20T00:00:00.000Z')).toBe(
+        '2026-03-23T08:30:00.000Z'
+      );
+    });
+
+    it('keeps the day of the month, or takes the last one', () => {
+      const start = '2026-01-31T10:00:00.000Z';
+      expect(next('monthly', start, start)).toBe('2026-02-28T10:00:00.000Z');
+      expect(next('monthly', start, '2026-02-28T10:00:00.000Z')).toBe(
+        '2026-03-31T10:00:00.000Z'
+      );
+      expect(next('monthly', start, '2027-12-31T11:00:00.000Z')).toBe(
+        '2028-01-31T10:00:00.000Z'
+      );
+      expect(next('monthly', start, '2028-02-01T00:00:00.000Z')).toBe(
+        '2028-02-29T10:00:00.000Z'
+      );
+    });
+  });
+
+  describe('claimDueScheduledExports', () => {
+    const HOUR = 60 * 60 * 1000;
+    const insertExport = (values) =>
+      insertRow(ScheduledExport, {
+        label: 'Orders',
+        exportType: 'orders',
+        schedule: 'daily',
+        ...values,
+      });
+
+    it('claims the active exports whose time has come', async () => {
+      const now = new Date();
+      const past = new Date(now.getTime() - HOUR);
+      const due = await insertExport({ nextRunAt: past });
+      const beforeScheduler = await insertExport({ nextRunAt: null });
+      await insertExport({ nextRunAt: new Date(now.getTime() + HOUR) });
+      await insertExport({ nextRunAt: past, active: false });
+
+      expect((await claimDueScheduledExports(now)).sort()).toEqual(
+        [due.id, beforeScheduler.id].sort()
+      );
+      expect(await claimDueScheduledExports(now)).toEqual([]);
+    });
+
+    it('runs a new export after one period, not at once', async () => {
+      const created = await createScheduledExport({
+        label: 'Orders',
+        exportType: 'orders',
+        schedule: 'weekly',
+      });
+
+      expect(await claimDueScheduledExports()).toEqual([]);
+      const week = 7 * 24 * HOUR;
+      expect(new Date(created.nextRunAt) - new Date(created.createdAt)).toBe(
+        week
+      );
+      expect(
+        await claimDueScheduledExports(new Date(Date.now() + week))
+      ).toEqual([created.id]);
+    });
+
+    it('catches up once and returns to the schedule', async () => {
+      const createdAt = new Date('2026-03-01T06:00:00.000Z');
+      const { id } = await insertExport({
+        createdAt,
+        nextRunAt: new Date('2026-03-02T06:00:00.000Z'),
+      });
+
+      const now = new Date('2026-03-09T12:00:00.000Z');
+      expect(await claimDueScheduledExports(now)).toEqual([id]);
+      const { nextRunAt } = await getScheduledExport(id);
+      expect(nextRunAt).toBe('2026-03-10T06:00:00.000Z');
+    });
+
+    it('gives a due export to one of several processes', async () => {
+      const { id } = await insertExport({ nextRunAt: new Date(0) });
+
+      const claims = await Promise.all(
+        Array.from({ length: 5 }, () => claimDueScheduledExports())
+      );
+      expect(claims.flat()).toEqual([id]);
+    });
   });
 });

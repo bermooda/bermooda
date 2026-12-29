@@ -115,7 +115,12 @@ await mockModule(
 const { jsx } = await import('remix/component/jsx-runtime');
 const { fetchApp } = await import('#/test/helpers/router.js');
 
-const ADMIN = { id: 'u1', name: 'Ada Lovelace', email: 'ada@example.com' };
+const ADMIN = {
+  id: 'u1',
+  name: 'Ada Lovelace',
+  email: 'ada@example.com',
+  role: 'admin',
+};
 
 /**
  * @param {string} path
@@ -154,7 +159,7 @@ function islandProps(page, name) {
 /** @param {string} page */
 function panels(page) {
   return Object.fromEntries(
-    [...page.matchAll(/<div data-tab-panel="([^"]+)"( hidden)?/g)].map(
+    [...page.matchAll(/<div[^>]*data-tab-panel="([^"]+)"( hidden)?/g)].map(
       ([, name, hidden]) => [name, Boolean(hidden)]
     )
   );

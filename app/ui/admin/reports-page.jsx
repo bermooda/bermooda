@@ -4,6 +4,7 @@
 // markup and classes), and /admin/reports/schedules/new (port of
 // app/components/admin/scheduled-export-editor.jsx).
 
+import { getAccess } from '#/ui/admin/access.js';
 import { Breadcrumbs } from '#/ui/admin/breadcrumbs.jsx';
 import { Card, CardHeader } from '#/ui/admin/card.jsx';
 import { EditorActions } from '#/ui/admin/editor-actions.jsx';
@@ -11,7 +12,14 @@ import { PageHeader } from '#/ui/admin/page-header.jsx';
 import { NewLink } from '#/ui/admin/primary-link.jsx';
 import { ErrorAlert } from '#/ui/admin/public/alert.jsx';
 import { FormSection } from '#/ui/admin/public/form-section.jsx';
-import { Table, TBody, Td, Th, THead } from '#/ui/admin/public/table.jsx';
+import {
+  scrollRegionProps,
+  Table,
+  TBody,
+  Td,
+  Th,
+  THead,
+} from '#/ui/admin/public/table.jsx';
 import { Stat } from '#/ui/admin/stat.jsx';
 import { Toolbar } from '#/ui/admin/toolbar.jsx';
 import { getFormatPrice, getT } from '#/ui/app-context.jsx';
@@ -41,7 +49,7 @@ function ReportTable(handle) {
         {rows.length === 0 ? (
           <p className="text-text-muted px-4 py-6 text-sm sm:px-6">{empty}</p>
         ) : (
-          <div className="overflow-x-auto">
+          <div {...scrollRegionProps(title)} className="overflow-x-auto">
             <table className="divide-border min-w-full divide-y">
               <THead>
                 <tr>
@@ -121,6 +129,9 @@ function ScheduledExportAction(handle) {
 export function AdminReportsPage(handle) {
   return () => {
     const t = getT(handle);
+    const { can, canOpen } = getAccess(handle);
+    const canExport = canOpen('/admin/reports/export');
+    const canSchedule = can('exports:write');
     const formatPrice = getFormatPrice(handle);
     const { report, scheduledExports, filters, exportTypes, defaultCurrency } =
       handle.props;
@@ -302,7 +313,7 @@ export function AdminReportsPage(handle) {
             }
           />
           <div className="flex flex-wrap gap-2">
-            {exportTypes.map((type) => {
+            {(canExport ? exportTypes : []).map((type) => {
               const params = new URLSearchParams(exportQuery);
               params.set('type', type);
               return (
@@ -340,14 +351,16 @@ export function AdminReportsPage(handle) {
                     </Td>
                     <Td>
                       <div className="flex gap-3">
-                        <ScheduledExportAction
-                          id={exp.id}
-                          intent="run-scheduled-export"
-                          className="text-accent text-xs font-medium hover:underline"
-                        >
-                          {t('admin.reports.index.runNow')}
-                        </ScheduledExportAction>
-                        {exp.runs[0]?.status === 'completed' ? (
+                        {canSchedule ? (
+                          <ScheduledExportAction
+                            id={exp.id}
+                            intent="run-scheduled-export"
+                            className="text-accent text-xs font-medium hover:underline"
+                          >
+                            {t('admin.reports.index.runNow')}
+                          </ScheduledExportAction>
+                        ) : null}
+                        {canExport && exp.runs[0]?.hasFileContent ? (
                           <a
                             href={`/admin/reports/export?runId=${exp.runs[0].id}`}
                             className="text-text-muted hover:text-text text-xs font-medium hover:underline"
@@ -356,13 +369,15 @@ export function AdminReportsPage(handle) {
                             {t('admin.reports.index.download')}
                           </a>
                         ) : null}
-                        <ScheduledExportAction
-                          id={exp.id}
-                          intent="delete-scheduled-export"
-                          className="text-danger text-xs font-medium hover:underline"
-                        >
-                          {t('admin.reports.index.delete')}
-                        </ScheduledExportAction>
+                        {canSchedule ? (
+                          <ScheduledExportAction
+                            id={exp.id}
+                            intent="delete-scheduled-export"
+                            className="text-danger text-xs font-medium hover:underline"
+                          >
+                            {t('admin.reports.index.delete')}
+                          </ScheduledExportAction>
+                        ) : null}
                       </div>
                     </Td>
                   </tr>
@@ -479,6 +494,7 @@ export function AdminNewScheduledExportPage(handle) {
                   className="sm:col-span-3"
                   label={t('admin.reports.schedulesNew.recipientEmail')}
                   htmlFor="export-email"
+                  hint={t('admin.reports.schedulesNew.recipientHint')}
                 >
                   <Input
                     id="export-email"

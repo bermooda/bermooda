@@ -601,6 +601,268 @@ These matter to code that uses the admin UI kit (`#/ui/public/*`) or `@remix-run
 - The nonce is in the page's `AppContext` (`getRequestAppContext(context).nonce`, `getNonce(handle)` in `#/ui/app-context.jsx`); `Document` stamps it on its scripts and module preloads, `render()` on the import map. Code that renders HTML itself passes `getCspNonce(context)` from `remix/middleware/csp` to `renderToString` (`{ nonce }`), as `renderErrorPage` does.
 - `routes.cspReports` (`POST /csp-reports`, `app/routes/csp-reports.js`) reads both report formats (`parseCspReports`); its rate limit is `RATE_LIMITS['csp-reports']`.
 
+## Default theme install on npm 11 and 12
+
+### Shop owners
+
+- **`npm run setup` and `npm run extensions:install` install the default theme on npm 11 and 12 again.** npm 11 stopped with `EALLOWREMOTE`, and on npm 12 the script found no compatible theme version. If one of them failed, run `npm run extensions:install` once more after updating.
+
+## Payment webhooks
+
+### Shop owners
+
+- **PayPal needs `PAYPAL_WEBHOOK_ID`.** The shop now checks with PayPal that a webhook really comes from it, and rejects webhooks it cannot check. In the PayPal developer dashboard, create a webhook for `<baseUrl>/webhooks/paypal` with the events `CHECKOUT.ORDER.APPROVED`, `PAYMENT.CAPTURE.COMPLETED`, `PAYMENT.CAPTURE.DECLINED` and `PAYMENT.CAPTURE.DENIED`, and set its id. Without `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` and `PAYPAL_WEBHOOK_ID`, production no longer offers PayPal at checkout.
+- **PayPal payments are now captured.** Before, an order was confirmed when the shopper approved the payment, but the money was never collected. Compare the PayPal orders you confirmed so far with your PayPal account. `PAYPAL_API_BASE` still defaults to the sandbox: set `https://api-m.paypal.com` for a live shop.
+- **Klarna is not offered in production.** The built-in provider is a stub that takes no payment.
+- **Stripe: add two webhook events** if you accept delayed payment methods (bank debits, vouchers): `checkout.session.async_payment_succeeded` and `checkout.session.async_payment_failed`. An order paid with one is confirmed when the money arrives, not when the checkout is completed. Stripe webhooks are rejected while `STRIPE_WEBHOOK_SECRET` is empty.
+- **An order is confirmed only when the paid amount and currency match its total.** A payment that does not match, or that arrives for a cancelled order, is logged and alerted, and its id is stored on the order so you can refund it. A late "payment failed" event no longer cancels a paid order.
+- **Refunds reach Stripe and PayPal** for hosted checkouts too: the payment id is stored on the order when the payment arrives. Orders paid before this release don't have it; refund those in the provider's dashboard.
+
+### Plugin authors
+
+- Payment providers can return `currency` and `paymentIntentId` next to `amount` from `handleWebhookEvent` ([docs/plugins.md](../plugins.md)). Without `currency` the amount is not compared, as before.
+- `payment.succeeded` from Stripe has `amount` in stored cents for every currency (JPY and other zero-decimal currencies carried Stripe's minor units) and now has `currency` and `paymentIntentId`.
+
+### Custom code
+
+- `POST /webhooks/:provider` answers `500` when processing fails (it was `400` with the error's message) and `409` while another delivery of the same event is running. A failed event is processed again when the provider retries; before, the retry was skipped as a duplicate.
+- `WebhookEvent.processedAt` is set after the event was handled, not when it arrived.
+
+## Checkout and order privacy
+
+### Shop owners
+
+- **Order confirmation pages are private.** `/thank-you/<order number>` opens for the browser that placed the order (for 30 days), for the link the payment page returns to, and for the signed-in customer the order belongs to. Anyone else gets the 404 page. Confirmation pages of orders placed before the upgrade open only for their signed-in customer. Order emails are unaffected: they link to the account.
+- The keys in those links are signed with `BETTER_AUTH_SECRET`; changing it ends the ones already handed out.
+- **Shoppers cannot mark their own order tax exempt.** The checkout form and the public API ignore `taxExempt`. A VAT ID still works as before, and so does an exemption your own code sets on the checkout session.
+- **Store credit and loyalty points need a signed-in customer** at checkout, also when the checkout session names one.
+
+### API clients
+
+- **`customerId` in `POST /api/v1/cart` and `POST /api/v1/checkout` needs proof**: that customer's session cookie, or an API key with the `orders:write` (or `admin`) scope, sent from your server. Otherwise the answer is `403` `CUSTOMER_NOT_AUTHORIZED`. Guest carts and checkouts need no change.
+- `POST /api/v1/checkout/:id/update` reads only the `id` of `shippingOptionJson` and stores the shop's own quote; it needs a shipping address and answers `422` `SHIPPING_OPTION_UNAVAILABLE` for an option the shop does not offer. `storeCreditCents` and `loyaltyPointsCents` above `0` need the same proof as `customerId`. Address fields that are not JSON objects answer `422` `INVALID_FIELD`.
+
+### Theme and plugin authors
+
+- A `taxExempt` field in a theme's checkout form no longer does anything: ask for a VAT ID (`vatId`), or let a plugin decide on the server with `updateCheckoutSession(id, { taxExempt: true })`.
+- `actionData.paymentElement` has a new `thankYouPath`. Use it as the return URL of an inline payment form. `/thank-you/<orderNumber>` keeps working in the browser that placed the order.
+- Payment providers get a `successUrl` with a query string. Add parameters with `new URL(successUrl).searchParams`; appending `?…` breaks the key.
+
+## Orders and balances under load
+
+### Shop owners
+
+- **Requests that run at the same time can no longer oversell stock or overspend a balance.** Stock, gift cards, store credit, loyalty points and discount usage limits are now checked and changed in one step. The shopper who comes second sees what ran out, instead of a general payment error.
+- **A checkout places one order.** Submitting it again (a double click, a second tab) continues with the order it placed. Submitting an empty cart no longer creates an empty order.
+- **Order and quote numbers end in four random characters**, `ORD-1766912345678-K7QX` instead of `ORD-1766912345678`, since two orders placed in the same millisecond could not both be saved. Existing numbers stay as they are. Check tools that expect only digits after the prefix.
+- Run `npm run db:migrate`: it adds the `Order.checkoutSessionId` column. Existing orders keep it empty.
+
+### API clients
+
+- `POST /api/v1/checkout/:id/update` answers `409` with `code: "CHECKOUT_SESSION_COMPLETED"` for a checkout that has placed its order. It used to reopen it.
+
+### Plugin authors
+
+- `placeOrder` returns the existing order for a completed checkout (it threw `CHECKOUT_SESSION_NOT_AT_REVIEW`), without running `before.order.place` or sending `order.created` again. New errors: `CART_EMPTY`, `CHECKOUT_CHANGED` (the cart kept changing while the order was placed) and `DISCOUNT_MAX_USES_REACHED`.
+
+### Custom code
+
+- Lock rows with `lockRows(tx, Table, ids)` (`#/libs/db/lock/index.server.js`) before a read-check-write step ([database.md](../database.md#querying)).
+- On SQLite, transactions and writes of one process take turns, where they used to fail with `SQLITE_BUSY`. Inside `db.transaction`, use only `tx`: a write through `db` there still fails.
+
+## Refunds and cancellations
+
+### Shop owners
+
+- **Refunds are limited to what was charged, less earlier refunds,** and need a paid order. A refund that the payment provider refuses shows as `failed`. When the provider's answer is lost it shows as `unconfirmed`, and its amount stays reserved: look for it at the provider, and if it is not there, enter the same amount and reason again.
+- **A partial refund no longer puts items back in stock.** Every refund used to restock the whole order. Now the refund that completes the payment restocks what has not shipped, once, and makes the order _Refunded_. To restock part of an order, use a return.
+- **"Cancel order" now cancels.** It only changed the status. It now puts unshipped items back in stock, returns the gift card, store credit and loyalty points used, and sends the `order.cancelled` webhook. Orders with the status _confirmed_ can be cancelled and marked fulfilled too.
+- **Cancelling does not refund the payment.** Issue a refund on the order page, before or after you cancel.
+- Items that shipped are not restocked by a cancellation or refund: they are when their return is received. A cancelled or refunded order can't be reopened or shipped. An order you marked fulfilled counts as shipped in full.
+- An order partly paid with a gift card, store credit or points stays open after its payment is refunded in full. Cancel it to return those.
+- Reports now count refunds made after the upgrade. Refunds were stored as `pending`, which the reports leave out; older ones stay so.
+- Orders cancelled before the upgrade are not changed: their stock and balances may need a correction by hand.
+
+### API clients
+
+- `POST /api/admin/v1/orders/:id/refunds` checks the amount and answers with new error codes ([api.md](../api.md)). `PATCH /api/admin/v1/orders/:id` with `cancelled` cancels as above, and a cancelled or refunded order can't get another status, except `cancelled` to `refunded`.
+- `refundAmountCents` of a return must be a positive integer. By default a return refunds its line totals, or what is left of the payment when that is less.
+
+### Plugin authors
+
+- **`createRefund` of a payment provider gets an `idempotencyKey`.** Pass it on to the gateway. Throw an error with a 4xx `status` (or `statusCode`) when the gateway refuses; after any other error the refund is `unconfirmed`, since it may have been made ([plugins.md](../plugins.md)).
+- `payment.refunded` is sent once the provider accepted the refund. `order.cancelled` and `before.order.cancel` now run for every cancellation, the admin page and the API included. The admin order page shows the reason of a `deny()`.
+
+### Custom code
+
+- `updateOrderStatus(id, 'cancelled')` calls `cancelOrder`, which does nothing when the order is cancelled already. `createRefund(…, { restoreInventory })` applies to a full refund only.
+- `OrderLine.returnedQuantity` also counts units that a cancellation or full refund put back in stock.
+- Code that changes an order's stock, money or shipping takes `lockOrder(tx, orderId)` (`#/core/orders/lock.server.js`) first.
+
+## Staff permissions on admin pages
+
+### Shop owners
+
+- **Staff can no longer do everything an admin can.** The staff role always had a list of permissions, but only inviting users and changing roles checked it. Now every admin page does. Staff keep their daily work: products, inventory, orders, returns, customers, discounts, content, marketing, reports. They can **no longer**:
+  - open Settings or the API page (API keys, webhooks);
+  - change customer groups, price lists, gift cards, themes or plugins, or submit forms on a plugin's admin pages (they can still view all of these);
+  - schedule, run or delete scheduled exports (CSV downloads still work);
+  - issue store credit or erase a customer.
+- Pages staff cannot open are gone from their sidebar and command palette; the URL answers with a "no access" page (`403`). Admins notice no change.
+- **Before you upgrade, check who needs what.** Make someone who runs the shop's settings an admin (Settings → Admin users), or give the staff role single permissions ([how](../auth.md#staff-permissions)). The upgrade does not change the permissions your shop has stored.
+- **Look through Settings → Admin users.** The admin's sign-in service also accepted sign-ups, which created staff accounts nobody had invited. It no longer does: admin users only come from an invitation. Existing accounts keep working, so if you do not know one, delete its row from the `User` table.
+- **Review API keys** that someone other than an admin may have created (API → Keys), and revoke the ones you do not know.
+- The last admin can no longer be made staff.
+
+### Plugin authors
+
+- A `POST` to `/admin/plugins/<slug>/*` needs `plugins:write`, which staff do not have by default. Opening the pages needs `plugins:read`, which they have.
+
+### Custom code
+
+- A page you added to `app/routes/admin/_signed-in-layout.js` needs an entry in `ADMIN_ACCESS` (`app/ui/admin/access.js`). Without one it answers `403` to everyone, and `npm run test` fails.
+- `renderAdminPage` needs `adminMiddleware` in front, which now also loads the user's permissions. Tests that fake the admin session must give the user a `role`.
+- `updateAdminUserRole` and `PATCH /api/admin/v1/admin-users/:id` refuse to demote the last admin (`409`, code `LAST_ADMIN`).
+
+## Outbound webhook deliveries
+
+Run `npm run db:migrate`: `WebhookDelivery` gets a `nextRetryAt` column and two indexes.
+
+### Shop owners
+
+- **Webhooks only go to public addresses.** A webhook endpoint on `localhost`, a private network or another reserved range is refused when you save it, and an existing one stops receiving deliveries (its delivery history names the reason). To keep it, list its host in the environment: `WEBHOOK_ALLOWED_PRIVATE_HOSTS=erp.internal,10.0.0.5`. If the shop reaches the internet through an egress proxy (`NODE_USE_ENV_PROXY`), list the receiving hosts as well.
+- **Redirects are not followed.** An endpoint that answers `3xx` counts as failed: enter the final URL.
+- **Retries survive restarts.** They were kept in memory and lost when the shop stopped. There are now five retries, as documented (it was four). Deliveries stuck in `pending` from before the upgrade are not sent any more.
+- Pausing a webhook also stops the retries that were waiting.
+- Deliveries older than 30 days are deleted, the first time when the shop starts after the upgrade.
+
+### API clients and receivers
+
+- `/api/admin/v1/webhook-subscriptions` responses no longer contain the `secret`. Deliveries have a new `nextRetryAt`.
+- Requests carry two more headers, `X-Bermooda-Timestamp` and `X-Bermooda-Signature-V2`, which let a receiver refuse replayed requests ([docs/api.md](../api.md#signature-verification)). `X-Bermooda-Signature` is unchanged.
+
+### Custom code
+
+- `postToPublicUrl` and `parseOutboundUrl` (`#/libs/outbound/index.server.js`) apply the same address check to other requests whose URL a merchant enters.
+
+## Scheduled jobs, data retention and shutdown
+
+### Shop owners
+
+- **Run `npm run db:migrate`.** It adds the `JobSchedule` table and `ScheduledExport.nextRunAt`.
+- **Scheduled exports now run.** Before, an export under **Admin → Reports** only ran with "Run now", whatever its schedule. Active ones run once shortly after the upgrade and then on their schedule, and **their recipient gets an email** with a download link after every run, "Run now" included. Delete the exports you no longer want before you upgrade.
+- **Old data is deleted once a day**, the first time right after the upgrade: carts nobody has touched for 30 days, checkouts abandoned a year ago, expired sessions and verification codes, the stored body of payment webhooks and the CSV files of exports after 90 days. Orders, customers and the audit log are not touched. [background-jobs.md](../background-jobs.md#what-is-deleted-and-when) has the full list. Back up first if you use any of these.
+- **Shutdown waits for background jobs**, up to 30 seconds. Let your platform wait as long before it kills the process (`docker stop` waits 10 seconds unless told otherwise). Requests in flight are no longer cut off by the queue on `SIGTERM`.
+- Expect new alerts: a failing event handler, plugins' included, was only logged before.
+
+### Plugin authors
+
+- A post-hook handler may take up to 30 seconds. The event job now waits for the promise it returns, so return or `await` all of its work, and put longer work in a queue job.
+
+### Custom code
+
+- `startAbandonedCartSequenceScheduler` and `ABANDONED_CART_SEQUENCE_INTERVAL_MS` (`#/core/bootstrap/index.server.js`) are gone. Recurring work is an entry in `app/core/scheduler/jobs.server.js`. `server.js` starts the scheduler: a customized `server.js` needs the `createScheduler(scheduledJobs)` lines and the new shutdown.
+- `#/libs/queue.server.js` no longer handles `SIGTERM` or exits the process. A script of yours that uses the queue calls `closeQueue()` itself.
+- `dispatchHandlers()` returns a promise that resolves when the handlers are done; it does not reject.
+- `expireCarts()` keeps carts that changed in the last 30 days, and deletes the ones whose checkouts were abandoned over a year ago.
+- `POST /api/admin/v1/scheduled-exports` rejects a `recipientEmail` that is not an email address.
+
+## Search and listing results
+
+### Shop owners
+
+- **Sorting by price orders the whole listing.** Category, collection and search pages and `GET /api/v1/search` sorted only the products of the page they showed, so page 2 could hold cheaper products than page 1. They now sort every match by the price the listing shows: the first variant's, with the sales channel's price override. Products without a price in the shopper's currency come last. Page 1 of a price-sorted listing will show other products than before.
+- **The price filter and its range use channel price overrides.** They still match a product when any of its variants is in the range.
+- The category filter on listings shows category titles. It showed ids.
+- Products with the same position and creation time keep one order, so none is repeated or skipped between pages. Variants with the same position are ordered oldest first; the first gives the listing its price.
+- `?page=` and `?priceMin=`/`?priceMax=` values that are not usable numbers no longer answer an error page.
+- Listings are faster and use less memory on large catalogs. No migration is needed.
+
+### Plugin and theme authors
+
+- The search provider interface and the shape of `products`, `total` and `facets` are unchanged. Facets with the same count are now ordered by name.
+- Only the built-in database provider changed. A search provider of your own should sort all matches by the price of `variants[0]`, before it cuts the page.
+
+## Customer data export, erasure and CSV files
+
+### Shop owners
+
+- **Erasing a customer covers everything the shop stores about them.** Before, their reviews, wishlists, stock alerts, checkouts, group and company memberships, guest orders, pending password resets, sent marketing emails, and their details in the audit log, webhook deliveries, payment events and stored CSV exports stayed. Reviews are now deleted, so a product's rating can change. [customer-data.md](../customer-data.md) lists what is deleted, anonymised and kept, and what to do before you erase: ship open orders and end subscriptions first.
+- **Customers you erased before this version** still have some of that data. Call `POST /api/admin/v1/customers/:id/erase` once more for each: it clears what is linked to the customer and answers `409` from then on. Records linked only by their old email (guest orders, for example) can no longer be found this way.
+- **The data export has more in it** (returns, checkouts, reviews, store credit, gift cards, subscriptions, sessions and more) and no longer contains cart tokens. Guest orders with the customer's email are in it when the customer verified that email.
+- **Text in CSV exports that a spreadsheet would run as a formula starts with an apostrophe**: a name `=1+1` is exported as `'=1+1`. Numbers and phone numbers (`-5`, `+1 555 123-4567`) are unchanged, and the shop's import takes the apostrophe off again. Tools that read the files should do the same. Files of scheduled exports made before the upgrade are not changed: run the export again.
+- **CSV imports read line breaks inside quotes**, files that start with a byte order mark, and a quote inside a cell (`5" pot`). A file with a quote that is never closed is refused as a whole (`INVALID_CSV`, `400` in the API) instead of being read wrongly. Rows of an erased customer are refused, so an old export does not bring their data back.
+
+### Plugin authors
+
+- The erasure does not touch `ctx.plugin` data or a plugin's own services. If your plugin stores customer data, tell merchants how to remove it.
+
+### Custom code
+
+- `exportCustomerData()` returns more keys; each cart lacks `token`, and `orders[].createdAt` and `updatedAt` are `Date`s (the same text once serialized).
+- The erased email holds the whole customer id (`erased-<id>@anonymized.invalid`), not its first eight characters.
+- A table or column you add for customer data needs a decision in `app/core/gdpr/erase.test.server.js`; that test names the ones that lack it.
+
+## Media uploads are checked and storage requests signed
+
+### Shop owners
+
+- **Check your `STORAGE_*` settings before you upgrade.** Requests to the storage are now signed (AWS Signature V4); before, the keys were read but never sent, so uploads only worked with a bucket anyone could write to. `STORAGE_ACCESS_KEY` and `STORAGE_SECRET_KEY` must be real keys that may put and delete objects, and `STORAGE_REGION` the bucket's region (on AWS; Cloudflare R2 takes `auto`). Placeholder keys that an open bucket let pass are refused now. Then **turn off anonymous writes** on the bucket; it only has to be readable. An endpoint that redirects (`http://` to `https://`) is no longer followed: set the final URL.
+- **Uploads take JPEG, PNG, WebP, GIF and AVIF images only**, by the file's content. SVG, HEIC, PDF, video and other files are refused, as are damaged images and those over 64 megapixels. Export SVG logos as PNG or WebP. Media you already have, of any type, stays as it is and keeps working.
+- **Photos lose their private metadata.** The GPS position, camera and author data of an uploaded photo used to stay in the public original. New uploads are stored without them, upright and in sRGB. Photos uploaded before still have theirs: upload them again if that matters.
+- The SEO settings now say why a social sharing image could not be uploaded.
+
+### API clients
+
+- `POST /api/admin/v1/media` answers `415 UNSUPPORTED_FILE_TYPE`, `422 INVALID_IMAGE` or `422 IMAGE_TOO_LARGE` for a file it does not take, `400 STORAGE_NOT_CONFIGURED` without storage settings and `502 STORAGE_FAILED` when the storage fails (both were `422` without a code). `media.mimeType` is the detected type, not the one sent.
+
+### Plugin authors and custom code
+
+- `uploadMedia` and `uploadAndCreateMedia` (`#/core/storage/index.server.js`) take images only and throw errors with the codes above. If storing a responsive variant fails, the whole upload fails and leaves nothing behind. Store other files with `putObject`, after checking them; it now stores HTML, SVG and XML with `Content-Disposition: attachment` and encodes special characters of the key in the request URL.
+- `deleteMedia` throws `MEDIA_IN_USE` while a product or the social sharing image uses the media; it used to delete it and its product links.
+
+## Accessibility of the admin and UI kit
+
+### Shop owners
+
+- **The admin's teal, amber and red are darker in the light theme** (and red is lighter in the dark theme), so buttons, links and status badges are readable at the WCAG AA contrast of 4.5:1. The logo and layouts are unchanged.
+- Every admin page has a title in the browser tab, a "Skip to content" link as its first tab stop, and moves focus to the error after a failed save. Tab bars work with the arrow keys. With "reduce motion" on in the operating system, pages change without transitions.
+- Emails in German or French say so in their `lang` attribute.
+
+### Theme and plugin authors
+
+- **Token values changed:** `--color-accent`, `--color-accent-hover`, `--color-success`, `--color-warn` and `--color-danger` in the light theme, `--color-danger` in the dark theme. Themes and plugins that use the utilities (`bg-accent`, `text-danger`, …) follow; one that needs the old teal sets its own color (`oklch(0.665 0.107 205)`).
+- `prefers-reduced-motion: reduce` turns off CSS transitions and smooth scrolling everywhere, storefront included. Keyframe animations keep running: guard decorative ones with `motion-safe:`.
+- After a client navigation the browser entry focuses the first `aria-invalid="true"` field or `role="alert"` element in `<main>` (after a form submission), or announces the `role="status"` message or the page title in the new `#page-announcer` element at the end of `<body>`.
+- `Field` with `htmlFor` sets `aria-describedby` and `aria-invalid` on the `Input`, `Textarea` or `Select` with that id, and gives its messages the ids `<htmlFor>-error` and `<htmlFor>-hint`. Without `htmlFor` it renders a named `role="group"` instead of a `<label>` that labels nothing.
+- Table rows with `data-href` are followed on click without `role="link"`. Rows with the role still answer Enter and Space, but the role takes them out of the table for screen readers: put a link in the row instead.
+- A plugin page without a `title` is now titled after its sidebar section.
+- `EmailLayout` takes the `locale` of its texts (default `en`).
+
+### Custom code
+
+- `renderAdminPage` takes `heading`, the name of a page inside a section. `PanelTabs` and `LocaleTabs` need a `label`; spread `tabPanelProps(name, active)` and `localePanelProps(locale)` on their panels.
+- Admin list rows no longer match `tr[role="link"]`: select them with `tr[data-href]`.
+
+## Settings are checked at startup
+
+### Shop owners
+
+- **The server checks its settings when it starts in production** (`npm start`, the Docker image) and logs every problem at once, by name and without the value: missing settings, values left from `.env.example`, malformed ones. Most are warnings. [configuration.md](../configuration.md) describes every setting.
+- **These now stop a start that went through before.** Check them before you upgrade:
+  - `BETTER_AUTH_SECRET` is still `your-secret-key` from `.env.example`, or only spaces. The value is public, and it signs login cookies and encrypts plugin passwords. Set a random one (`openssl rand -hex 32`). Everyone is signed out, and you enter the passwords in the plugin settings again. Shops the CLI installed have a random one.
+  - `SETUP_TOKEN` is still `your-setup-token`. Set a random value or remove it.
+  - `DATABASE_URL` keeps the database in memory, or `DATABASE_PROVIDER=postgresql` is set next to a SQLite URL. Such a server started, but answered every page with an error.
+- A missing `BETTER_AUTH_SECRET`, `DATABASE_URL`, `STRIPE_SECRET_KEY` or `baseUrl`, an unusable `DATABASE_URL` or `baseUrl`, and a `QUEUE_DATABASE_PATH` in a folder that does not exist already ended the process. They now say so in plain words, together.
+- **Stripe events are refused while `STRIPE_WEBHOOK_SECRET` is empty or still `your-webhook-secret`.** Both let events through that Stripe did not send. If you take Stripe payments, set the signing secret of your webhook endpoint.
+- An unknown `LOG_LEVEL` no longer ends the process: the default level is used, with a warning.
+- `npm run setup` writes a random `BETTER_AUTH_SECRET` into a new `.env`. `POLAR_API_KEY` and `POLAR_WEBHOOK_SECRET` are gone from `.env.example`: nothing read them, so you can remove them.
+- The log hides more credentials: access, refresh, ID, cart and guest tokens, client and storage keys, new passwords, and the setup and health token headers.
+
+### Custom code
+
+- `server.js` imports `#/libs/config/check.server.js` before anything else. If you start the app from a file of your own, import it first there too. Scripts, migrations and tests are not checked.
+
 ## Report accuracy, imported stock and rate limits
 
 ### Shop owners

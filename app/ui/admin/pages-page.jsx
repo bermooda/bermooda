@@ -14,7 +14,10 @@ import { NewLink } from '#/ui/admin/primary-link.jsx';
 import { ErrorAlert, SuccessAlert } from '#/ui/admin/public/alert.jsx';
 import { ConfirmButton } from '#/ui/admin/public/confirm-button.jsx';
 import { FormSection } from '#/ui/admin/public/form-section.jsx';
-import { LocaleTabs } from '#/ui/admin/public/locale-tabs.jsx';
+import {
+  localePanelProps,
+  LocaleTabs,
+} from '#/ui/admin/public/locale-tabs.jsx';
 import { SlugField } from '#/ui/admin/public/slug-field.jsx';
 import { Table, TBody, Td, Th, THead, Tr } from '#/ui/admin/public/table.jsx';
 import { SearchField } from '#/ui/admin/search-field.jsx';
@@ -173,8 +176,6 @@ export function AdminPagesPage(handle) {
                 return (
                   <Tr
                     key={row.id}
-                    role="link"
-                    tabIndex={0}
                     data-href={href}
                     className="group cursor-pointer"
                   >
@@ -359,6 +360,7 @@ export function AdminPageEditorPage(handle) {
                   <LocaleTabs
                     locales={locales}
                     active={activeLocale}
+                    label={t('admin.chrome.contentLanguage')}
                     exclusive
                   />
                   {locales.map((locale) => {
@@ -369,7 +371,7 @@ export function AdminPageEditorPage(handle) {
                     return (
                       <div
                         key={locale}
-                        data-locale-panel={locale}
+                        {...localePanelProps(locale)}
                         className={cx(
                           'grid max-w-2xl grid-cols-1 gap-x-6 gap-y-8 pt-6 sm:grid-cols-6',
                           inactive && 'hidden'

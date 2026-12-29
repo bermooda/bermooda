@@ -6,6 +6,8 @@ import { beforeEach, describe, it } from 'node:test';
 import { expect } from 'remix/assert';
 
 import {
+  AbandonedCartSend,
+  AbandonedCartSequence,
   Cart,
   CartLine,
   CheckoutSession,
@@ -568,15 +570,26 @@ describe('lockCart / unlockCart', () => {
 });
 
 describe('expireCarts', () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const daysAgo = (days) => new Date(Date.now() - days * DAY);
+  const cartIds = async () =>
+    (await db.query.cart.findMany()).map((cart) => cart.id).sort();
+  /** A cart past its expiry date and without a change for `days` days. */
+  const insertIdleCart = (days, values = {}) =>
+    insertCart({
+      expiresAt: daysAgo(1),
+      updatedAt: daysAgo(days),
+      ...values,
+    });
+
   it('deletes expired carts without checkouts', async () => {
-    const past = new Date(Date.now() - 1000);
-    const expired = await insertCart({ expiresAt: past });
-    const checkingOut = await insertCart({ expiresAt: past });
+    const expired = await insertIdleCart(31);
+    const checkingOut = await insertIdleCart(31);
     await insertRow(CheckoutSession, { cartId: checkingOut.id });
-    const current = await insertCart({
+    const current = await insertIdleCart(31, {
       expiresAt: new Date(Date.now() + 60_000),
     });
-    const noExpiry = await insertCart();
+    const noExpiry = await insertIdleCart(31, { expiresAt: null });
 
     const result = await expireCarts();
 
@@ -584,5 +597,74 @@ describe('expireCarts', () => {
     const left = (await db.query.cart.findMany()).map((cart) => cart.id).sort();
     expect(left).toEqual([checkingOut.id, current.id, noExpiry.id].sort());
     expect(left).not.toContain(expired.id);
+  });
+
+  it('keeps expired carts that are still in use', async () => {
+    const changed = await insertIdleCart(5);
+    const lineChanged = await insertIdleCart(31);
+    await insertRow(CartLine, {
+      cartId: lineChanged.id,
+      quantity: 1,
+      priceCentsSnapshot: 100,
+      titleSnapshot: 'Hat',
+      updatedAt: daysAgo(5),
+    });
+
+    expect(await expireCarts()).toEqual({ count: 0 });
+    expect(await cartIds()).toEqual([changed.id, lineChanged.id].sort());
+  });
+
+  it('deletes year-old abandoned checkouts with their cart, lines and reminders', async () => {
+    const cart = await insertIdleCart(400, { lockedAt: daysAgo(400) });
+    await insertRow(CartLine, {
+      cartId: cart.id,
+      quantity: 1,
+      priceCentsSnapshot: 100,
+      titleSnapshot: 'Hat',
+      updatedAt: daysAgo(400),
+    });
+    await insertRow(CheckoutSession, {
+      cartId: cart.id,
+      email: 'buyer@example.com',
+      updatedAt: daysAgo(366),
+    });
+    const sequence = await insertRow(AbandonedCartSequence, {
+      name: 'First',
+      stepNumber: 1,
+      delayMinutes: 60,
+      subject: 'Your cart',
+    });
+    await insertRow(AbandonedCartSend, {
+      cartId: cart.id,
+      sequenceId: sequence.id,
+      email: 'buyer@example.com',
+    });
+    const newer = await insertIdleCart(400);
+    await insertRow(CheckoutSession, {
+      cartId: newer.id,
+      updatedAt: daysAgo(364),
+    });
+
+    expect(await expireCarts()).toEqual({ count: 1 });
+
+    expect(await cartIds()).toEqual([newer.id]);
+    expect(await db.query.cartLine.findMany()).toEqual([]);
+    expect(await db.query.abandonedCartSend.findMany()).toEqual([]);
+    const sessions = await db.query.checkoutSession.findMany();
+    expect(sessions.map((session) => session.cartId)).toEqual([newer.id]);
+  });
+
+  it('keeps a cart with a completed checkout, whatever its age', async () => {
+    const cart = await insertIdleCart(900);
+    for (const step of ['payment', 'completed']) {
+      await insertRow(CheckoutSession, {
+        cartId: cart.id,
+        step,
+        updatedAt: daysAgo(900),
+      });
+    }
+
+    expect(await expireCarts()).toEqual({ count: 0 });
+    expect(await db.query.checkoutSession.findMany()).toHaveLength(2);
   });
 });

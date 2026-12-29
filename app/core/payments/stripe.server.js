@@ -3,15 +3,28 @@
 
 import Stripe from 'stripe';
 
+import { hasExampleValue } from '#/libs/config/environment.server.js';
 import logger from '#/utils/logger.server.js';
 import { summarizeCartLines } from '#/core/cart/lines/index.js';
 import {
   centsToMinorUnits,
   currencyFractionDigits,
+  minorUnitsToCents,
 } from '#/core/currency/format.js';
 
 const STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY;
-const STRIPE_WEBHOOK_SECRET = process.env.STRIPE_WEBHOOK_SECRET;
+// An empty secret, or the public one from .env.example, proves nothing about an
+// event's sender: treated as unset, so no event passes `verifyWebhook`.
+const STRIPE_WEBHOOK_SECRET = hasExampleValue('STRIPE_WEBHOOK_SECRET')
+  ? undefined
+  : process.env.STRIPE_WEBHOOK_SECRET || undefined;
+
+/** The refund reasons Stripe's API accepts. */
+const STRIPE_REFUND_REASONS = new Set([
+  'duplicate',
+  'fraudulent',
+  'requested_by_customer',
+]);
 
 const stripe = new Stripe(STRIPE_SECRET_KEY, {
   apiVersion: '2025-02-24.acacia',
@@ -53,6 +66,33 @@ function buildStripeLineItems(cart, amountCents, currency) {
     },
     quantity: line.quantity,
   }));
+}
+
+/**
+ * The `payment.succeeded` result of a paid Checkout Session. The session names
+ * the PaymentIntent refunds need. Under adaptive pricing `amount_total` can be
+ * in the shopper's currency; `currency_conversion` then has the shop's.
+ *
+ * @param {Stripe.Checkout.Session} session
+ */
+function checkoutSessionSucceeded(session) {
+  const amountTotal =
+    session.currency_conversion?.amount_total ?? session.amount_total;
+  const currency = (
+    session.currency_conversion?.source_currency ?? session.currency
+  )?.toUpperCase();
+
+  return {
+    type: 'payment.succeeded',
+    orderId: session.metadata?.orderId,
+    ...(currency && amountTotal != null
+      ? { amount: minorUnitsToCents(amountTotal, currency), currency }
+      : {}),
+    paymentIntentId:
+      typeof session.payment_intent === 'string'
+        ? session.payment_intent
+        : session.payment_intent?.id,
+  };
 }
 
 /**
@@ -119,6 +159,11 @@ export const stripeProvider = {
       throw new Error('Missing stripe-signature header');
     }
 
+    // An empty secret would still produce a valid-looking HMAC.
+    if (!STRIPE_WEBHOOK_SECRET) {
+      throw new Error('STRIPE_WEBHOOK_SECRET is not set');
+    }
+
     const rawBody = await request.text();
 
     const event = stripe.webhooks.constructEvent(
@@ -139,7 +184,7 @@ export const stripeProvider = {
    * Handle a verified Stripe webhook event.
    *
    * @param {Stripe.Event} event
-   * @returns {Promise<{ type: string, orderId?: string, amount?: number }>}
+   * @returns {Promise<{ type: string, orderId?: string, amount?: number, currency?: string, paymentIntentId?: string }>}
    */
   async handleWebhookEvent(event) {
     switch (event.type) {
@@ -149,29 +194,44 @@ export const stripeProvider = {
           { intentId: intent.id, amount: intent.amount },
           'payment_intent.succeeded'
         );
+        const currency = intent.currency.toUpperCase();
         return {
           type: 'payment.succeeded',
           orderId: intent.metadata?.orderId,
-          amount: intent.amount,
+          amount: minorUnitsToCents(intent.amount, currency),
+          currency,
+          paymentIntentId: intent.id,
         };
       }
 
       case 'checkout.session.completed': {
         const session = event.data.object;
         log.info(
-          { sessionId: session.id, amount: session.amount_total },
+          {
+            sessionId: session.id,
+            amount: session.amount_total,
+            paymentStatus: session.payment_status,
+          },
           'checkout.session.completed'
         );
-        return {
-          type: 'payment.succeeded',
-          orderId: session.metadata?.orderId,
-          amount: session.amount_total,
-        };
+        // Delayed payment methods (bank debits, vouchers) complete the session
+        // before the money arrives; `async_payment_*` reports the outcome.
+        if (session.payment_status === 'unpaid') {
+          return { type: 'payment.other' };
+        }
+        return checkoutSessionSucceeded(session);
       }
 
+      case 'checkout.session.async_payment_succeeded': {
+        const session = event.data.object;
+        log.info({ sessionId: session.id }, event.type);
+        return checkoutSessionSucceeded(session);
+      }
+
+      case 'checkout.session.async_payment_failed':
       case 'checkout.session.expired': {
         const session = event.data.object;
-        log.info({ sessionId: session.id }, 'checkout.session.expired');
+        log.info({ sessionId: session.id }, event.type);
         return {
           type: 'payment.failed',
           orderId: session.metadata?.orderId,
@@ -186,17 +246,31 @@ export const stripeProvider = {
   },
 
   /**
-   * Create a Stripe refund for a payment intent.
+   * Create a Stripe refund for a payment intent. Stripe takes three reasons;
+   * any other goes in the refund's metadata.
    *
-   * @param {{ paymentIntentId: string, amountCents: number, reason?: string, currency?: string }} params
+   * @param {{ paymentIntentId: string, amountCents: number, reason?: string, currency?: string, idempotencyKey?: string }} params
    * @returns {Promise<{ refundId: string, status: string }>}
    */
-  async createRefund({ paymentIntentId, amountCents, reason, currency }) {
-    const refund = await stripe.refunds.create({
-      payment_intent: paymentIntentId,
-      amount: centsToMinorUnits(amountCents, currency ?? 'USD'),
-      reason: reason ?? 'requested_by_customer',
-    });
+  async createRefund({
+    paymentIntentId,
+    amountCents,
+    reason = 'requested_by_customer',
+    currency,
+    idempotencyKey,
+  }) {
+    const isStripeReason = STRIPE_REFUND_REASONS.has(reason);
+    const refund = await stripe.refunds.create(
+      {
+        payment_intent: paymentIntentId,
+        amount: centsToMinorUnits(amountCents, currency ?? 'USD'),
+        reason: isStripeReason ? reason : 'requested_by_customer',
+        ...(isStripeReason
+          ? {}
+          : { metadata: { reason: reason.slice(0, 500) } }),
+      },
+      ...(idempotencyKey ? [{ idempotencyKey }] : [])
+    );
 
     log.info(
       { refundId: refund.id, status: refund.status },
@@ -216,12 +290,16 @@ export const stripeProvider = {
     const amount = amountCents ?? summarizeCartLines(cart?.lines).subtotalCents;
     const currencyCode = (currency ?? cart?.currency ?? 'USD').toUpperCase();
 
-    const intent = await stripe.paymentIntents.create({
-      amount: centsToMinorUnits(amount, currencyCode),
-      currency: currencyCode.toLowerCase(),
-      automatic_payment_methods: { enabled: true },
-      metadata: orderId ? { orderId } : {},
-    });
+    const intent = await stripe.paymentIntents.create(
+      {
+        amount: centsToMinorUnits(amount, currencyCode),
+        currency: currencyCode.toLowerCase(),
+        automatic_payment_methods: { enabled: true },
+        metadata: orderId ? { orderId } : {},
+      },
+      // A checkout submitted twice asks twice: one order, one intent to pay.
+      orderId ? { idempotencyKey: `order-${orderId}-${amount}` } : {}
+    );
 
     log.info({ intentId: intent.id, orderId }, 'Stripe PaymentIntent created');
 

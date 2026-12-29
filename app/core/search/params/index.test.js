@@ -62,6 +62,14 @@ describe('parsePublicSearchParams', () => {
   for (const [query, expected] of [
     ['page=abc&limit=-1', { page: 1, limit: 1 }],
     ['page=0&limit=abc', { page: 1, limit: 20 }],
+    [
+      'priceMin=abc&priceMax=1e999',
+      { filters: { priceMin: undefined, priceMax: undefined } },
+    ],
+    [
+      'priceMin=10.5&priceMax=1e12',
+      { filters: { priceMin: 11, priceMax: 2147483647 } },
+    ],
   ]) {
     it(`falls back or clamps for ${query}`, () => {
       const url = new URL(`http://localhost/api/v1/search?${query}`);

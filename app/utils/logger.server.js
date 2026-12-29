@@ -8,6 +8,22 @@ const CREDENTIAL_KEYS = [
   'authorization',
   'cookie',
   'set-cookie',
+  'pass',
+  'newPassword',
+  'confirmPassword',
+  'accessToken',
+  'refreshToken',
+  'idToken',
+  'botToken',
+  'cartToken',
+  'guestToken',
+  'clientSecret',
+  'accessKey',
+  'secretKey',
+  'secretAccessKey',
+  'rawKey',
+  'x-setup-token',
+  'x-health-token',
 ];
 
 /**
@@ -29,8 +45,13 @@ export function createLogger(destination) {
   const isDevelopment = process.env.NODE_ENV === 'development';
   const isProduction = process.env.NODE_ENV === 'production';
 
+  // pino throws on a level it does not know; the startup check reports it.
+  const level = process.env.LOG_LEVEL ?? '';
+  const isKnownLevel =
+    level === 'silent' || Object.hasOwn(pino.levels.values, level);
+
   const baseConfig = {
-    level: process.env.LOG_LEVEL || (isDevelopment ? 'debug' : 'info'),
+    level: isKnownLevel ? level : isDevelopment ? 'debug' : 'info',
     name: process.env.APP_HANDLE || 'bermooda',
     timestamp: pino.stdTimeFunctions.isoTime,
     redact: { paths: LOG_REDACT_PATHS, censor: '[REDACTED]' },

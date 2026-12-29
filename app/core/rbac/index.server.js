@@ -1,7 +1,7 @@
 // app/core/rbac/index.server.js
 // Granular role-based access control for admin users and API keys.
 
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 
 import config from '#/libs/config/index.js';
 import { isValidEmail, normalizeEmail } from '#/utils/email.js';
@@ -129,16 +129,27 @@ export async function listRolePermissions() {
 }
 
 /**
+ * Load what a role may do, to check several permissions at once. An unknown
+ * role may do nothing.
+ *
+ * @param {string} role
+ * @returns {Promise<(permission: string) => boolean>} e.g. `can('products:write')`
+ */
+export async function getPermissionCheck(role) {
+  const map = await loadRolePermissions();
+  const roleSet = map[role] ?? new Set();
+  return (permission) => roleSet.has(ADMIN_WILDCARD) || roleSet.has(permission);
+}
+
+/**
  * Check whether a role has the given permission.
  *
  * @param {string} role
  * @param {string} permission - e.g. "products:write"
  */
 export async function hasPermission(role, permission) {
-  const map = await loadRolePermissions();
-  const roleSet = map[role] ?? new Set();
-  if (roleSet.has(ADMIN_WILDCARD)) return true;
-  return roleSet.has(permission);
+  const can = await getPermissionCheck(role);
+  return can(permission);
 }
 
 /**
@@ -280,7 +291,8 @@ export async function createAdminStaffUser(input) {
 }
 
 /**
- * Update an admin/staff user's role.
+ * Update an admin/staff user's role. The last admin stays one: without an
+ * admin nobody could manage users or settings any more.
  *
  * @param {string} userId
  * @param {unknown} role
@@ -306,18 +318,37 @@ export async function updateAdminUserRole(userId, role) {
     });
   }
 
-  const [user] = await db
-    .update(User)
-    .set({ role: nextRole })
-    .where(eq(User.id, userId))
-    .returning({
-      id: User.id,
-      email: User.email,
-      name: User.name,
-      role: User.role,
-      createdAt: User.createdAt,
-      emailVerified: User.emailVerified,
-    });
+  const user = await db.transaction(async (tx) => {
+    if (nextRole !== 'admin') {
+      // Rewriting every admin row locks them until commit, so two admins
+      // demoted at the same time cannot both count the other as remaining.
+      const admins = await tx
+        .update(User)
+        .set({ role: 'admin', updatedAt: sql`${User.updatedAt}` })
+        .where(eq(User.role, 'admin'))
+        .returning({ id: User.id });
+      if (admins.length === 1 && admins[0].id === userId) {
+        throw Object.assign(
+          new Error('The shop needs at least one admin. Add another first.'),
+          { code: 'LAST_ADMIN', status: 409 }
+        );
+      }
+    }
+
+    const [updated] = await tx
+      .update(User)
+      .set({ role: nextRole })
+      .where(eq(User.id, userId))
+      .returning({
+        id: User.id,
+        email: User.email,
+        name: User.name,
+        role: User.role,
+        createdAt: User.createdAt,
+        emailVerified: User.emailVerified,
+      });
+    return updated;
+  });
 
   return serializeAdminUser(user);
 }

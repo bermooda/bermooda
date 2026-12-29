@@ -9,6 +9,7 @@
 import { clientEntry, on } from 'remix/component';
 
 import { ErrorAlert } from '#/ui/admin/public/alert.jsx';
+import { UPLOAD_ACCEPT } from '#/ui/admin/public/upload-accept.js';
 import { cx } from '#/ui/public/cx.js';
 import { PhotoIcon, TrashIcon } from '#/ui/public/icons/outline-24.js';
 
@@ -41,7 +42,7 @@ export function ProductMediaForms(_handle) {
  *   disabled?: boolean,
  *   disabledMessage?: string,
  *   labels: { deleteImage: string, uploading: string, addImage: string },
- * }>} handle `error`: why the last upload failed
+ * }>} handle `error`: why the last upload or removal failed
  */
 export const ProductMedia = clientEntry(
   import.meta.url,
@@ -113,7 +114,7 @@ export const ProductMedia = clientEntry(
                   form={DELETE_FORM}
                   name="mediaId"
                   value={item.mediaId}
-                  className="absolute inset-0 flex items-center justify-center bg-black/55 opacity-0 transition-opacity group-hover:opacity-100"
+                  className="absolute inset-0 flex items-center justify-center bg-black/55 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
                   aria-label={labels.deleteImage}
                 >
                   <TrashIcon className="h-5 w-5 text-white" />
@@ -123,7 +124,7 @@ export const ProductMedia = clientEntry(
 
             <label
               className={cx(
-                'border-border text-text-muted hover:border-accent hover:bg-accent/5 hover:text-accent flex aspect-square cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed transition-colors',
+                'has-focus-visible:outline-accent has-focus-visible:outline-2 has-focus-visible:outline-offset-2 border-border text-text-muted hover:border-accent hover:bg-accent/5 hover:text-accent flex aspect-square cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed transition-colors',
                 uploading && 'cursor-wait opacity-60'
               )}
             >
@@ -140,7 +141,7 @@ export const ProductMedia = clientEntry(
               <input
                 type="file"
                 name="file"
-                accept="image/*"
+                accept={UPLOAD_ACCEPT}
                 form={UPLOAD_FORM}
                 className="sr-only"
                 disabled={uploading}

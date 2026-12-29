@@ -45,10 +45,15 @@ paths:
   /api/v1/cart:
     post:
       summary: Create cart
+      description: >-
+        A customerId in the body needs that customer's session or an API key
+        with the orders:write scope.
       tags: [Storefront]
       responses:
         '201':
           description: Cart created
+        '403':
+          description: Not allowed to act for customerId (CUSTOMER_NOT_AUTHORIZED)
 
   /api/v1/products/{productId}/reviews:
     get:
@@ -86,10 +91,34 @@ paths:
   /api/v1/checkout:
     post:
       summary: Create checkout session
+      description: >-
+        A customerId in the body needs that customer's session or an API key
+        with the orders:write scope.
       tags: [Storefront]
       responses:
         '201':
           description: Checkout session
+        '403':
+          description: Not allowed to act for customerId (CUSTOMER_NOT_AUTHORIZED)
+
+  /api/v1/checkout/{id}/update:
+    post:
+      summary: Update checkout session fields
+      description: >-
+        Only the id of shippingOptionJson is read; the shop stores its own
+        quote. Spending store credit or loyalty points needs the session
+        customer's own session or an API key with the orders:write scope.
+        Unknown fields and taxExempt are ignored.
+      tags: [Storefront]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Updated session with totals
+        '403':
+          description: Not allowed to spend the customer's balance (CUSTOMER_NOT_AUTHORIZED)
+        '422':
+          description: SHIPPING_OPTION_UNAVAILABLE, MISSING_SHIPPING_ADDRESS or INVALID_FIELD
 
   /api/admin/v1/setup:
     get:
@@ -443,7 +472,10 @@ paths:
 
   /api/admin/v1/media:
     post:
-      summary: Upload media
+      summary: Upload an image (JPEG, PNG, WebP, GIF or AVIF)
+      description: >-
+        The file's content decides its type, not its name or Content-Type.
+        Private metadata (EXIF, GPS position) is removed.
       tags: [Admin]
       security: [{ bearerAuth: [] }]
       requestBody:
@@ -458,6 +490,16 @@ paths:
       responses:
         '201':
           description: Media created
+        '400':
+          description: No file (INVALID_BODY, INVALID_FILE, FILE_REQUIRED), or storage is not configured (STORAGE_NOT_CONFIGURED)
+        '413':
+          description: Request body over 20 MiB
+        '415':
+          description: Not a supported image (UNSUPPORTED_FILE_TYPE)
+        '422':
+          description: Damaged image (INVALID_IMAGE) or more than 64 megapixels (IMAGE_TOO_LARGE)
+        '502':
+          description: The storage did not take the file, nothing was saved (STORAGE_FAILED)
 
   /api/admin/v1/media/{id}:
     get:
@@ -495,7 +537,7 @@ paths:
       security: [{ bearerAuth: [] }]
       responses:
         '200':
-          description: Subscriptions
+          description: Subscriptions (without their signing secrets)
     post:
       summary: Create webhook subscription
       tags: [Admin]
@@ -503,6 +545,8 @@ paths:
       responses:
         '201':
           description: Created
+        '422':
+          description: Invalid input, for example a URL that is not http(s) (`URL_INVALID`) or not public (`URL_NOT_ALLOWED`)
 
   /api/admin/v1/webhook-subscriptions/{id}:
     get:
@@ -523,6 +567,8 @@ paths:
       responses:
         '200':
           description: Updated
+        '422':
+          description: Invalid input (as for creating a subscription)
     delete:
       summary: Delete webhook subscription
       tags: [Admin]

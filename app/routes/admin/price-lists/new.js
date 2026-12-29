@@ -24,7 +24,7 @@ async function render(context, { actionData, status } = {}) {
     context,
     AdminNewPriceListPage,
     { groups, actionData },
-    { status }
+    { heading: (t) => t('admin.priceLists.new.title'), status }
   );
 }
 

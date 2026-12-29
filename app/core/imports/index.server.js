@@ -304,7 +304,10 @@ export async function importCustomersCsv(csvText) {
         existing = await db.query.customer.findFirst({ where: { email } });
       }
 
-      if (existing) {
+      if (existing?.erasedAt) {
+        // An export from before the erasure would bring the data back.
+        results.errors.push({ row, error: 'Customer was erased' });
+      } else if (existing) {
         await updateCustomer(existing.id, profile);
         results.updated += 1;
       } else {

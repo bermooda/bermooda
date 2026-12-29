@@ -4,6 +4,7 @@
 // app/components/admin/quote-editor.jsx, same markup and classes): B2B
 // quotes, marking a draft as sent, and the new quote form.
 
+import { getAccess } from '#/ui/admin/access.js';
 import { Badge } from '#/ui/admin/badge.jsx';
 import { Breadcrumbs } from '#/ui/admin/breadcrumbs.jsx';
 import { EditorActions } from '#/ui/admin/editor-actions.jsx';
@@ -71,6 +72,7 @@ function quoteStatusTone(status) {
 export function AdminQuotesPage(handle) {
   return () => {
     const t = getT(handle);
+    const { canOpen } = getAccess(handle);
     const { quotes, total, page, totalPages, search } = handle.props;
 
     return (
@@ -80,12 +82,14 @@ export function AdminQuotesPage(handle) {
           subtitle={t('admin.quotes.index.subtitle')}
           actions={
             <div className="flex items-center gap-3">
-              <a
-                href="/admin/companies"
-                className="text-text-muted hover:text-text text-sm font-medium"
-              >
-                {t('admin.quotes.index.companiesLink')}
-              </a>
+              {canOpen('/admin/companies') ? (
+                <a
+                  href="/admin/companies"
+                  className="text-text-muted hover:text-text text-sm font-medium"
+                >
+                  {t('admin.quotes.index.companiesLink')}
+                </a>
+              ) : null}
               <NewLink
                 href="/admin/quotes/new"
                 label={t('admin.quotes.index.newButton')}
@@ -146,8 +150,6 @@ export function AdminQuotesPage(handle) {
                 return (
                   <Tr
                     key={quote.id}
-                    role="link"
-                    tabIndex={0}
                     data-href={href}
                     className="group cursor-pointer"
                   >

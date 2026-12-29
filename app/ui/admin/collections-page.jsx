@@ -133,8 +133,6 @@ export function AdminCollectionsPage(handle) {
                 return (
                   <Tr
                     key={collection.id}
-                    role="link"
-                    tabIndex={0}
                     data-href={href}
                     className="group cursor-pointer"
                   >

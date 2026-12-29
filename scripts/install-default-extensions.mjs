@@ -144,7 +144,8 @@ export function findNewestCompatibleVersion({
     (version) => semver.valid(version) && !semver.prerelease(version)
   );
   for (const version of semver.rsort(stable)) {
-    const engine = engineFor(version);
+    // npm 12's `npm view <field> --json` answers with a one-item array
+    const [engine] = [engineFor(version)].flat();
     if (
       typeof engine === 'string' &&
       semver.validRange(engine) &&
@@ -199,9 +200,18 @@ function installFromNpm(spec) {
     console.log(
       `extensions:install  ${spec.packageId}@${version}  ← npm pack (sibling not found)`
     );
+    // The repo's `.npmrc` sets `allow-remote=root`, under which `npm pack` of
+    // npm 11 refuses registry packages too (EALLOWREMOTE). It downloads this
+    // one package and no dependencies, so allow it here.
     const packed = execFileSync(
       'npm',
-      ['pack', `${spec.packageId}@${version}`, '--pack-destination', tmp],
+      [
+        'pack',
+        `${spec.packageId}@${version}`,
+        '--allow-remote=all',
+        '--pack-destination',
+        tmp,
+      ],
       {
         encoding: 'utf8',
         cwd: REPO_ROOT,
