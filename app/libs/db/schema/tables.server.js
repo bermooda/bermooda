@@ -990,6 +990,8 @@ export function defineTables(k) {
       status: k.text().notNull().default('pending'),
       attempts: k.integer().notNull().default(0),
       lastAttemptAt: k.datetime(),
+      // When a pending delivery is due for its next attempt.
+      nextRetryAt: k.datetime(),
       responseStatus: k.integer(),
       responseBody: k.text(),
       error: k.text(),
@@ -1000,6 +1002,8 @@ export function defineTables(k) {
       index('WebhookDelivery_subscriptionId_idx').on(t.subscriptionId),
       index('WebhookDelivery_status_idx').on(t.status),
       index('WebhookDelivery_event_idx').on(t.event),
+      index('WebhookDelivery_nextRetryAt_idx').on(t.nextRetryAt),
+      index('WebhookDelivery_createdAt_idx').on(t.createdAt),
       foreignKey({
         name: 'WebhookDelivery_subscriptionId_fkey',
         columns: [t.subscriptionId],

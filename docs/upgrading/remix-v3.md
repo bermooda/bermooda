@@ -723,3 +723,24 @@ These matter to code that uses the admin UI kit (`#/ui/public/*`) or `@remix-run
 - A page you added to `app/routes/admin/_signed-in-layout.js` needs an entry in `ADMIN_ACCESS` (`app/ui/admin/access.js`). Without one it answers `403` to everyone, and `npm run test` fails.
 - `renderAdminPage` needs `adminMiddleware` in front, which now also loads the user's permissions. Tests that fake the admin session must give the user a `role`.
 - `updateAdminUserRole` and `PATCH /api/admin/v1/admin-users/:id` refuse to demote the last admin (`409`, code `LAST_ADMIN`).
+
+## Outbound webhook deliveries
+
+Run `npm run db:migrate`: `WebhookDelivery` gets a `nextRetryAt` column and two indexes.
+
+### Shop owners
+
+- **Webhooks only go to public addresses.** A webhook endpoint on `localhost`, a private network or another reserved range is refused when you save it, and an existing one stops receiving deliveries (its delivery history names the reason). To keep it, list its host in the environment: `WEBHOOK_ALLOWED_PRIVATE_HOSTS=erp.internal,10.0.0.5`. If the shop reaches the internet through an egress proxy (`NODE_USE_ENV_PROXY`), list the receiving hosts as well.
+- **Redirects are not followed.** An endpoint that answers `3xx` counts as failed: enter the final URL.
+- **Retries survive restarts.** They were kept in memory and lost when the shop stopped. There are now five retries, as documented (it was four). Deliveries stuck in `pending` from before the upgrade are not sent any more.
+- Pausing a webhook also stops the retries that were waiting.
+- Deliveries older than 30 days are deleted, the first time when the shop starts after the upgrade.
+
+### API clients and receivers
+
+- `/api/admin/v1/webhook-subscriptions` responses no longer contain the `secret`. Deliveries have a new `nextRetryAt`.
+- Requests carry two more headers, `X-Bermooda-Timestamp` and `X-Bermooda-Signature-V2`, which let a receiver refuse replayed requests ([docs/api.md](../api.md#signature-verification)). `X-Bermooda-Signature` is unchanged.
+
+### Custom code
+
+- `postToPublicUrl` and `parseOutboundUrl` (`#/libs/outbound/index.server.js`) apply the same address check to other requests whose URL a merchant enters.

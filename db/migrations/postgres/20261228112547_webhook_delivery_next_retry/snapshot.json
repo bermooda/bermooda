@@ -1,0 +1,133 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "0fa6a949-f96d-4317-950a-5f3642d0728f",
+  "prevIds": [
+    "1a61f988-c445-4438-87e6-a04dfbfcccaa"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "WebhookDelivery",
+        "nextRetryAt"
+      ],
+      "writes": [
+        "s|col|public.WebhookDelivery.nextRetryAt",
+        "n|col|public.WebhookDelivery.nextRetryAt",
+        "e|col|public.WebhookDelivery.nextRetryAt"
+      ],
+      "reads": [
+        "n|tbl|public.WebhookDelivery",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "WebhookDelivery",
+        "WebhookDelivery_nextRetryAt_idx"
+      ],
+      "writes": [
+        "s|idx|public.WebhookDelivery_nextRetryAt_idx",
+        "n|idx|public.WebhookDelivery_nextRetryAt_idx",
+        "e|idx|public.WebhookDelivery_nextRetryAt_idx",
+        "n|rel|public.WebhookDelivery_nextRetryAt_idx"
+      ],
+      "reads": [
+        "n|tbl|public.WebhookDelivery",
+        "n|sch|public",
+        "n|col|public.WebhookDelivery.nextRetryAt"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "WebhookDelivery",
+        "WebhookDelivery_createdAt_idx"
+      ],
+      "writes": [
+        "s|idx|public.WebhookDelivery_createdAt_idx",
+        "n|idx|public.WebhookDelivery_createdAt_idx",
+        "e|idx|public.WebhookDelivery_createdAt_idx",
+        "n|rel|public.WebhookDelivery_createdAt_idx"
+      ],
+      "reads": [
+        "n|tbl|public.WebhookDelivery",
+        "n|sch|public",
+        "n|col|public.WebhookDelivery.createdAt"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "WebhookDelivery",
+        "name": "nextRetryAt",
+        "type": "timestamp(3)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "WebhookDelivery",
+        "name": "WebhookDelivery_nextRetryAt_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "nextRetryAt",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "WebhookDelivery",
+        "name": "WebhookDelivery_createdAt_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "createdAt",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}
