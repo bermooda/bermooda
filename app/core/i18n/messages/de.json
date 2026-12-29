@@ -966,7 +966,7 @@
   "admin.customers.detail.saveConsent": "Einwilligung speichern",
   "admin.customers.detail.exportData": "Kundendaten exportieren (JSON)",
   "admin.customers.detail.eraseData": "Personenbezogene Daten löschen",
-  "admin.customers.detail.confirmErase": "Personenbezogene Daten dieses Kunden dauerhaft löschen? Bestellungen werden anonymisiert, bleiben aber erhalten.",
+  "admin.customers.detail.confirmErase": "Personenbezogene Daten dieses Kunden dauerhaft löschen? Bewertungen und Wunschlisten werden gelöscht; Bestellungen werden anonymisiert, bleiben aber erhalten.",
   "admin.customers.detail.orderHistoryTitle": "Bestellhistorie",
   "admin.customers.detail.orderHistoryDescription": "Aktuelle Bestellungen dieses Kunden.",
   "admin.customers.detail.noOrders": "Noch keine Bestellungen.",

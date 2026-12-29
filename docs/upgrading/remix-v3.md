@@ -782,3 +782,23 @@ Run `npm run db:migrate`: `WebhookDelivery` gets a `nextRetryAt` column and two 
 
 - The search provider interface and the shape of `products`, `total` and `facets` are unchanged. Facets with the same count are now ordered by name.
 - Only the built-in database provider changed. A search provider of your own should sort all matches by the price of `variants[0]`, before it cuts the page.
+
+## Customer data export, erasure and CSV files
+
+### Shop owners
+
+- **Erasing a customer covers everything the shop stores about them.** Before, their reviews, wishlists, stock alerts, checkouts, group and company memberships, guest orders, pending password resets, sent marketing emails, and their details in the audit log, webhook deliveries, payment events and stored CSV exports stayed. Reviews are now deleted, so a product's rating can change. [customer-data.md](../customer-data.md) lists what is deleted, anonymised and kept, and what to do before you erase: ship open orders and end subscriptions first.
+- **Customers you erased before this version** still have some of that data. Call `POST /api/admin/v1/customers/:id/erase` once more for each: it clears what is linked to the customer and answers `409` from then on. Records linked only by their old email (guest orders, for example) can no longer be found this way.
+- **The data export has more in it** (returns, checkouts, reviews, store credit, gift cards, subscriptions, sessions and more) and no longer contains cart tokens. Guest orders with the customer's email are in it when the customer verified that email.
+- **Text in CSV exports that a spreadsheet would run as a formula starts with an apostrophe**: a name `=1+1` is exported as `'=1+1`. Numbers and phone numbers (`-5`, `+1 555 123-4567`) are unchanged, and the shop's import takes the apostrophe off again. Tools that read the files should do the same. Files of scheduled exports made before the upgrade are not changed: run the export again.
+- **CSV imports read line breaks inside quotes**, files that start with a byte order mark, and a quote inside a cell (`5" pot`). A file with a quote that is never closed is refused as a whole (`INVALID_CSV`, `400` in the API) instead of being read wrongly. Rows of an erased customer are refused, so an old export does not bring their data back.
+
+### Plugin authors
+
+- The erasure does not touch `ctx.plugin` data or a plugin's own services. If your plugin stores customer data, tell merchants how to remove it.
+
+### Custom code
+
+- `exportCustomerData()` returns more keys; each cart lacks `token`, and `orders[].createdAt` and `updatedAt` are `Date`s (the same text once serialized).
+- The erased email holds the whole customer id (`erased-<id>@anonymized.invalid`), not its first eight characters.
+- A table or column you add for customer data needs a decision in `app/core/gdpr/erase.test.server.js`; that test names the ones that lack it.
