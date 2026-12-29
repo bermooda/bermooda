@@ -142,6 +142,7 @@ export function parseCreateReviewInput(input = {}) {
  * @returns {number}
  */
 export function resolveReviewErrorStatus(err) {
+  if (err.code === 'CUSTOMER_NOT_AUTHORIZED') return 403;
   if (err.code === 'CUSTOMER_ID_REQUIRED') return 400;
   if (err.code === 'INVALID_REVIEW_STATUS') return 400;
   return 422;

@@ -171,7 +171,9 @@ Submit a product review (status starts as `pending` until moderated).
 
 **Body:** `{ "customerId": "...", "rating": 5, "title": "Optional", "body": "Great product" }`
 
-**Response:** `201` with `{ "review": { ... } }`
+`customerId` needs proof that the request may act for that customer: the customer's own session cookie, or `Authorization: Bearer berm_<key>` with the `orders:write` (or `admin`) scope. Otherwise the answer is `403` with `code: "CUSTOMER_NOT_AUTHORIZED"`. Never send an API key from a browser.
+
+**Response:** `201` with `{ "review": { ... } }`, the fields of the list above
 
 ---
 
