@@ -45,10 +45,15 @@ paths:
   /api/v1/cart:
     post:
       summary: Create cart
+      description: >-
+        A customerId in the body needs that customer's session or an API key
+        with the orders:write scope.
       tags: [Storefront]
       responses:
         '201':
           description: Cart created
+        '403':
+          description: Not allowed to act for customerId (CUSTOMER_NOT_AUTHORIZED)
 
   /api/v1/products/{productId}/reviews:
     get:
@@ -81,10 +86,34 @@ paths:
   /api/v1/checkout:
     post:
       summary: Create checkout session
+      description: >-
+        A customerId in the body needs that customer's session or an API key
+        with the orders:write scope.
       tags: [Storefront]
       responses:
         '201':
           description: Checkout session
+        '403':
+          description: Not allowed to act for customerId (CUSTOMER_NOT_AUTHORIZED)
+
+  /api/v1/checkout/{id}/update:
+    post:
+      summary: Update checkout session fields
+      description: >-
+        Only the id of shippingOptionJson is read; the shop stores its own
+        quote. Spending store credit or loyalty points needs the session
+        customer's own session or an API key with the orders:write scope.
+        Unknown fields and taxExempt are ignored.
+      tags: [Storefront]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Updated session with totals
+        '403':
+          description: Not allowed to spend the customer's balance (CUSTOMER_NOT_AUTHORIZED)
+        '422':
+          description: SHIPPING_OPTION_UNAVAILABLE, MISSING_SHIPPING_ADDRESS or INVALID_FIELD
 
   /api/admin/v1/setup:
     get:

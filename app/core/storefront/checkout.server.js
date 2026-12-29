@@ -21,6 +21,7 @@ import {
   parseCheckoutSessionFields,
   updateCheckoutSession,
 } from '#/core/checkout/index.server.js';
+import { CHECKOUT_COMPLETED_STEP } from '#/core/checkout/session.js';
 import {
   buildCheckoutPayload,
   buildSessionUpdateData,
@@ -29,9 +30,38 @@ import {
   resolveCheckoutPlaceOrderResult,
 } from '#/core/checkout/storefront.server.js';
 import { computeTotals } from '#/core/checkout/totals.server.js';
+import {
+  appendOrderAccessCookie,
+  canViewOrderConfirmation,
+} from '#/core/orders/access.server.js';
 import { getOrderByOrderNumber } from '#/core/orders/index.server.js';
 import { getAllQuotes } from '#/core/shipping/index.server.js';
 import { loadStorefrontPageContext } from '#/core/storefront/page-context.server.js';
+
+const BALANCE_CHANGED =
+  'Your balance has changed since you opened this page. Check the new total and try again.';
+
+/** What to tell the shopper when an order cannot be placed, by error. */
+const PLACE_ORDER_ERRORS = {
+  CART_CURRENCY_DISABLED:
+    'Your cart is in a currency this shop no longer accepts. Choose another currency to continue.',
+  CART_EMPTY:
+    'Your cart is empty. If you have just placed this order, check your email for the confirmation.',
+  CHECKOUT_CHANGED:
+    'Your cart changed while the order was being placed. Check it and try again.',
+  CHECKOUT_SESSION_NOT_AT_REVIEW:
+    'This order has already been placed. Check your email for the confirmation.',
+  ORDER_CANCELLED:
+    'This order was cancelled. Add the items to your cart again to order them.',
+  INSUFFICIENT_INVENTORY:
+    'Some items in your cart are no longer in stock in the quantity you chose. Update your cart and try again.',
+  DISCOUNT_MAX_USES_REACHED:
+    'A discount on this order has just been used up. Check the new total and try again.',
+  GIFT_CARD_INSUFFICIENT_BALANCE: BALANCE_CHANGED,
+  GIFT_CARD_INVALID: BALANCE_CHANGED,
+  INSUFFICIENT_STORE_CREDIT: BALANCE_CHANGED,
+  INSUFFICIENT_LOYALTY_POINTS: BALANCE_CHANGED,
+};
 
 /**
  * Checkout page. Creates or resumes the checkout session and appends its
@@ -53,7 +83,8 @@ export async function loadCheckoutPage({ request, headers }) {
   let sessionId = getCheckoutSessionIdFromRequest(request);
   let session = sessionId ? await getCheckoutSession(sessionId) : null;
 
-  if (!session) {
+  // A completed checkout keeps its order; what is in the cart now is new.
+  if (!session || session.step === CHECKOUT_COMPLETED_STEP) {
     // Channel is copied from the cart by createCheckoutSession when omitted.
     session = await createCheckoutSession(cart.id, {
       customerId: customerId ?? cart.customerId ?? undefined,
@@ -80,11 +111,12 @@ export async function loadCheckoutPage({ request, headers }) {
 
 /**
  * Checkout forms, by `intent`: `update` (save fields, re-quote shipping) and
- * `place-order` (the default).
+ * `place-order` (the default), which also lets this browser open the order's
+ * confirmation page (a cookie in `headers`).
  *
- * @param {{ request: Request }} args
+ * @param {{ request: Request, headers: Headers }} args
  */
-export async function checkoutPageAction({ request }) {
+export async function checkoutPageAction({ request, headers }) {
   const { themeId } = await loadStorefrontPageContext(request);
   const formData = await request.formData();
   const sessionId = getCheckoutSessionIdFromRequest(request);
@@ -128,6 +160,52 @@ export async function checkoutPageAction({ request }) {
     }
   }
 
+  // Submitted again after it placed its order: go on with that order.
+  if (session.step !== CHECKOUT_COMPLETED_STEP) {
+    const failure = await saveCheckoutForOrder({ sessionId, session, payload });
+    if (failure) return failure;
+  }
+
+  try {
+    const result = await resolveCheckoutPlaceOrderResult({
+      sessionId,
+      session,
+      payload,
+      request,
+    });
+
+    appendOrderAccessCookie(headers, result.order);
+
+    if (result.type === 'redirect') {
+      return redirect(result.url);
+    }
+
+    return {
+      themeId,
+      paymentElement: result.paymentElement,
+    };
+  } catch (err) {
+    const error = PLACE_ORDER_ERRORS[err.message];
+    if (error) return { error };
+    return handleError(err, {
+      source: 'storefront.checkout.placeOrder',
+      userMessage:
+        'Payment setup failed. Your order may have been placed — please contact support.',
+    });
+  }
+}
+
+/**
+ * Check and save the submitted form before its order is placed.
+ *
+ * @param {{
+ *   sessionId: string,
+ *   session: object,
+ *   payload: ReturnType<typeof buildCheckoutPayload>,
+ * }} args
+ * @returns {Promise<object | null>} what to show the shopper when it fails
+ */
+async function saveCheckoutForOrder({ sessionId, session, payload }) {
   if (!payload.shippingOptionId) {
     return { error: 'Please select a shipping method.' };
   }
@@ -161,43 +239,16 @@ export async function checkoutPageAction({ request }) {
   try {
     await persistCheckoutSessionForPlaceOrder(sessionId, updateData);
   } catch (err) {
+    // Another submit of this checkout just placed the order.
+    if (err.code === 'CHECKOUT_SESSION_COMPLETED') return null;
     return { error: err.message };
   }
-
-  try {
-    const result = await resolveCheckoutPlaceOrderResult({
-      sessionId,
-      session,
-      payload,
-      request,
-    });
-
-    if (result.type === 'redirect') {
-      return redirect(result.url);
-    }
-
-    return {
-      themeId,
-      paymentElement: result.paymentElement,
-    };
-  } catch (err) {
-    if (err.message === 'CART_CURRENCY_DISABLED') {
-      return {
-        error:
-          'Your cart is in a currency this shop no longer accepts. Choose another currency to continue.',
-      };
-    }
-    return handleError(err, {
-      source: 'storefront.checkout.placeOrder',
-      userMessage:
-        'Payment setup failed. Your order may have been placed — please contact support.',
-    });
-  }
+  return null;
 }
 
 /**
  * Order confirmation. Clears the checkout session cookie in `headers`. A 404
- * response when the order does not exist.
+ * response when the order does not exist or the visitor may not see it.
  *
  * @param {{ request: Request, params: Record<string, string | undefined>, headers: Headers }} args
  */
@@ -206,7 +257,7 @@ export async function loadThankYouPage({ request, params, headers }) {
     await loadStorefrontPageContext(request);
   const order = await getOrderByOrderNumber(params.orderNumber);
 
-  if (!order) {
+  if (!order || !(await canViewOrderConfirmation(request, order))) {
     return new Response('Order not found', { status: 404 });
   }
 
