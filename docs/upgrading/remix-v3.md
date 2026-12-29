@@ -698,3 +698,28 @@ These matter to code that uses the admin UI kit (`#/ui/public/*`) or `@remix-run
 - `updateOrderStatus(id, 'cancelled')` calls `cancelOrder`, which does nothing when the order is cancelled already. `createRefund(…, { restoreInventory })` applies to a full refund only.
 - `OrderLine.returnedQuantity` also counts units that a cancellation or full refund put back in stock.
 - Code that changes an order's stock, money or shipping takes `lockOrder(tx, orderId)` (`#/core/orders/lock.server.js`) first.
+
+## Staff permissions on admin pages
+
+### Shop owners
+
+- **Staff can no longer do everything an admin can.** The staff role always had a list of permissions, but only inviting users and changing roles checked it. Now every admin page does. Staff keep their daily work: products, inventory, orders, returns, customers, discounts, content, marketing, reports. They can **no longer**:
+  - open Settings or the API page (API keys, webhooks);
+  - change customer groups, price lists, gift cards, themes or plugins, or submit forms on a plugin's admin pages (they can still view all of these);
+  - schedule, run or delete scheduled exports (CSV downloads still work);
+  - issue store credit or erase a customer.
+- Pages staff cannot open are gone from their sidebar and command palette; the URL answers with a "no access" page (`403`). Admins notice no change.
+- **Before you upgrade, check who needs what.** Make someone who runs the shop's settings an admin (Settings → Admin users), or give the staff role single permissions ([how](../auth.md#staff-permissions)). The upgrade does not change the permissions your shop has stored.
+- **Look through Settings → Admin users.** The admin's sign-in service also accepted sign-ups, which created staff accounts nobody had invited. It no longer does: admin users only come from an invitation. Existing accounts keep working, so if you do not know one, delete its row from the `User` table.
+- **Review API keys** that someone other than an admin may have created (API → Keys), and revoke the ones you do not know.
+- The last admin can no longer be made staff.
+
+### Plugin authors
+
+- A `POST` to `/admin/plugins/<slug>/*` needs `plugins:write`, which staff do not have by default. Opening the pages needs `plugins:read`, which they have.
+
+### Custom code
+
+- A page you added to `app/routes/admin/_signed-in-layout.js` needs an entry in `ADMIN_ACCESS` (`app/ui/admin/access.js`). Without one it answers `403` to everyone, and `npm run test` fails.
+- `renderAdminPage` needs `adminMiddleware` in front, which now also loads the user's permissions. Tests that fake the admin session must give the user a `role`.
+- `updateAdminUserRole` and `PATCH /api/admin/v1/admin-users/:id` refuse to demote the last admin (`409`, code `LAST_ADMIN`).

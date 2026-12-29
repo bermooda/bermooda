@@ -725,6 +725,8 @@ A plugin that includes `admin/routes/index.server.js` gets a dedicated admin pag
 
 **Enable policy:** the admin dispatcher does **not** check whether the plugin is enabled. Admin UI stays reachable for configuration even when the plugin is disabled.
 
+**Permissions:** opening a plugin's admin pages takes the `plugins:read` permission, posting to them (the settings form or your `action`) `plugins:write`. Staff have only the first by default, so do not change anything in a `loader`. See [staff permissions](auth.md#staff-permissions).
+
 `admin/routes/index.server.js` exports the route descriptors, each with its `Component` and optional `loader` and `action`:
 
 ```js
