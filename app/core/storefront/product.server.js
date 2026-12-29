@@ -1,6 +1,7 @@
 // Storefront product page: data, reviews, wishlist and back-in-stock forms.
 
 import { getCustomerSession } from '#/libs/auth/customer/index.server.js';
+import { parsePage } from '#/libs/db/pagination/index.server.js';
 import {
   parseSubscribeFromForm,
   subscribeBackInStock,
@@ -48,10 +49,7 @@ export async function loadProductPage({ request, params }) {
   }
 
   const url = new URL(request.url);
-  const reviewPage = Math.max(
-    1,
-    parseInt(url.searchParams.get('reviewPage') ?? '1', 10)
-  );
+  const reviewPage = parsePage(url.searchParams.get('reviewPage'));
 
   const session = await getCustomerSession(request);
   const customer = session?.user ?? null;

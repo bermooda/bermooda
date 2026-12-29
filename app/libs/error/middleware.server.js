@@ -1,4 +1,5 @@
 import logger from '#/utils/logger.server.js';
+import { redactPath } from '#/utils/redact-path/index.server.js';
 import { sendErrorAlert } from '#/libs/alerting/index.server.js';
 import { buildHandleErrorAlert } from '#/libs/alerting/shared/index.server.js';
 
@@ -20,7 +21,7 @@ export function errorMiddleware({ renderHtml } = {}) {
       return await next();
     } catch (error) {
       if (context.request.signal.aborted) throw error;
-      const source = `${context.method} ${context.url.pathname}`;
+      const source = `${context.method} ${redactPath(context.url.pathname)}`;
       logger.error({ err: error, source }, 'Unhandled request error');
       sendErrorAlert(buildHandleErrorAlert(error, { source }));
       if (renderHtml && acceptsHtml(context.request)) {

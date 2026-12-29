@@ -4,13 +4,14 @@ import { beforeEach, describe, it } from 'node:test';
 
 import { expect } from 'remix/assert';
 
-import { VariantPrice } from '#/libs/db/schema/index.server.js';
+import { InventoryLevel, VariantPrice } from '#/libs/db/schema/index.server.js';
 
 import { db, resetDatabase } from '#/test/helpers/db.js';
 import { expectEqual, match } from '#/test/helpers/expect.js';
 import { clearAllMocks, fn, mockModule } from '#/test/helpers/mock.js';
 import {
   insertCustomer,
+  insertLocation,
   insertProduct,
   insertRow,
   insertVariant,
@@ -30,6 +31,7 @@ const { createProduct, updateProduct } =
   await import('#/core/catalog/index.server.js');
 const { createCustomer, updateCustomer } =
   await import('#/core/customers/index.server.js');
+const { decrementInventory } = await import('#/core/inventory/index.server.js');
 const {
   importCustomersCsv,
   importProductsCsv,
@@ -178,6 +180,104 @@ describe('imports', () => {
       (await db.query.productVariant.findFirst({ where: { id: first.id } }))
         ?.sku
     ).toBe('FIRST');
+  });
+
+  describe('importProductsCsv stock', () => {
+    const headers = 'variant_id,title,inventory_count';
+
+    /** @param {string} variantId */
+    async function stock(variantId) {
+      const variant = await db.query.productVariant.findFirst({
+        where: { id: variantId },
+        with: { inventoryLevels: { with: { location: true } } },
+      });
+      return {
+        total: variant.inventoryCount,
+        levels: Object.fromEntries(
+          variant.inventoryLevels.map((level) => [
+            level.location.code,
+            level.quantity,
+          ])
+        ),
+      };
+    }
+
+    async function insertStocked() {
+      const main = await insertLocation({ code: 'main', isDefault: true });
+      const store = await insertLocation({ code: 'store' });
+      const variant = await insertVariant({
+        inventoryTracked: true,
+        inventoryCount: 8,
+      });
+      for (const [location, quantity] of [
+        [main, 5],
+        [store, 3],
+      ]) {
+        await insertRow(InventoryLevel, {
+          variantId: variant.id,
+          locationId: location.id,
+          quantity,
+        });
+      }
+      return variant;
+    }
+
+    it('survives the next stock change', async () => {
+      const variant = await insertStocked();
+
+      await importProductsCsv(`${headers}\n${variant.id},Lamp,20`);
+      await decrementInventory([{ variantId: variant.id, quantity: 1 }]);
+
+      expect(await stock(variant.id)).toEqual({
+        total: 19,
+        levels: { main: 16, store: 3 },
+      });
+    });
+
+    it('is the total of all locations, as in the export', async () => {
+      const variant = await insertStocked();
+
+      await importProductsCsv(`${headers}\n${variant.id},Lamp,8`);
+
+      expect(await stock(variant.id)).toEqual({
+        total: 8,
+        levels: { main: 5, store: 3 },
+      });
+    });
+
+    it('refuses less than the other locations hold, and changes nothing', async () => {
+      const variant = await insertStocked();
+
+      const result = await importProductsCsv(
+        `${headers}\n${variant.id},Lamp,2`
+      );
+
+      expect(result.updated).toBe(0);
+      expect(result.errors[0].error).toBe(
+        'Other locations hold 3 of this variant'
+      );
+      expect(updateProduct).not.toHaveBeenCalled();
+      expect((await stock(variant.id)).total).toBe(8);
+    });
+
+    it('stays as it is when the count is empty', async () => {
+      const variant = await insertStocked();
+
+      const result = await importProductsCsv(`${headers}\n${variant.id},Lamp,`);
+
+      expect(result.updated).toBe(1);
+      expect((await stock(variant.id)).total).toBe(8);
+    });
+
+    it('reports a count that is not a whole number', async () => {
+      for (const count of ['many', '1.5', '1e3']) {
+        const result = await importProductsCsv(`${headers}\n,Lamp,${count}`);
+
+        expect(result.created).toBe(0);
+        expect(result.errors[0].error).toBe('Invalid inventory_count');
+      }
+      expect(createProduct).not.toHaveBeenCalled();
+    });
   });
 
   it('importCustomersCsv creates a new customer', async () => {

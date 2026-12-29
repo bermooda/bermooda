@@ -87,7 +87,10 @@ export function createLogger(destination) {
     );
   }
 
-  // Default configuration for other environments
+  // Default configuration for other environments. A test process reports to the
+  // runner on stdout, and pino writes past `process.stdout`: a line could land
+  // in the middle of a long failure report, and the runner then waits forever.
+  if (process.env.NODE_TEST_CONTEXT) destination ??= pino.destination(2);
   return pino(baseConfig, destination);
 }
 

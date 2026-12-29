@@ -9,7 +9,9 @@ import {
   listReviewsForProduct,
   parseReviewListParams,
   resolveReviewErrorStatus,
+  serializePublicReview,
 } from '#/core/reviews/index.server.js';
+import { authorizeApiCustomer } from '#/core/storefront/api-customer.server.js';
 
 import { routes } from '#/routes.js';
 
@@ -40,12 +42,15 @@ async function create({ request, params }) {
   try {
     const review = await createReview({
       productId: params.productId,
-      customerId: parsed.body.customerId,
+      customerId: await authorizeApiCustomer(request, parsed.body.customerId),
       rating: parsed.body.rating,
       title: parsed.body.title,
       body: parsed.body.body,
     });
-    return Response.json({ review }, { status: 201 });
+    return Response.json(
+      { review: serializePublicReview(review) },
+      { status: 201 }
+    );
   } catch (err) {
     return jsonDomainError(err, {
       defaultStatus: resolveReviewErrorStatus(err),

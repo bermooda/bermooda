@@ -50,21 +50,16 @@ import { renderStatusPage } from '#/ui/page.server.jsx';
  */
 async function render(context, { actionData, status } = {}) {
   const { id } = context.params;
-  const [
-    customer,
-    consentSummary,
-    storeCreditSummary,
-    storeCreditLedger,
-    shopCurrency,
-  ] = await Promise.all([
-    getCustomerAdminDetail(id),
-    getCustomerConsentSummary(id),
-    getCustomerStoreCreditSummary(id),
-    listLedgerEntries(id, { limit: 20 }),
-    getSetting(SETTING_KEYS.DEFAULT_CURRENCY),
-  ]);
-
+  const customer = await getCustomerAdminDetail(id);
   if (!customer) return renderStatusPage(context, 404);
+
+  const [consentSummary, storeCreditSummary, storeCreditLedger, shopCurrency] =
+    await Promise.all([
+      getCustomerConsentSummary(id),
+      getCustomerStoreCreditSummary(id),
+      listLedgerEntries(id, { limit: 20 }),
+      getSetting(SETTING_KEYS.DEFAULT_CURRENCY),
+    ]);
 
   const detail = {
     id: customer.id,

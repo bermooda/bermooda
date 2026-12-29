@@ -121,6 +121,7 @@
   "admin.reports.index.subtitle": "Analyses des ventes, taxes, remises et exports de données.",
   "admin.reports.index.startDate": "Date de début",
   "admin.reports.index.endDate": "Date de fin",
+  "admin.reports.index.currency": "Devise",
   "admin.reports.index.apply": "Appliquer",
   "admin.reports.index.metric.revenue": "Chiffre d'affaires",
   "admin.reports.index.metric.paidOrdersSub": "{count} commandes payées",

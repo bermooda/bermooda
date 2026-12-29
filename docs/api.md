@@ -51,7 +51,7 @@ Keys may call `/api/admin/v1` when they have `admin` or any granular admin-area 
 
 ### Setup endpoints (no API key)
 
-These live under `/api/admin/v1/setup*` and are **not** API-key authenticated. They share a strict `setup` rate limit (10 requests/min per client and path).
+These live under `/api/admin/v1/setup*` and are **not** API-key authenticated. They share a strict `setup` rate limit (10 requests/min per client and path, 50 over all of them).
 
 `SETUP_TOKEN` is sent as `X-Setup-Token: <token>` or `Authorization: Bearer <token>`. It stays valid until you remove it from the environment; the endpoints themselves only act once (first admin, first key). Set it on any publicly reachable deployment before first start, and create the first admin right away: the token guards these endpoints, not the form that `/admin` shows while there is no admin. A missing or wrong token returns `401` with `code: "SETUP_TOKEN_REQUIRED"`. Unexpected server errors return `500` with `code: "INTERNAL_ERROR"` and no internal details.
 
@@ -173,7 +173,9 @@ Submit a product review (status starts as `pending` until moderated).
 
 **Body:** `{ "customerId": "...", "rating": 5, "title": "Optional", "body": "Great product" }`
 
-**Response:** `201` with `{ "review": { ... } }`
+`customerId` needs proof that the request may act for that customer: the customer's own session cookie, or `Authorization: Bearer berm_<key>` with the `orders:write` (or `admin`) scope. Otherwise the answer is `403` with `code: "CUSTOMER_NOT_AUTHORIZED"`. Never send an API key from a browser.
+
+**Response:** `201` with `{ "review": { ... } }`, the fields of the list above
 
 ---
 
@@ -391,6 +393,8 @@ Get, update, or delete a collection.
 #### `POST /api/admin/v1/imports`
 
 Import products from CSV (multipart or JSON payload — see route module).
+
+`inventory_count` is the stock across all locations, as in the products export: the default location takes what the others do not hold. Leave it empty to keep the stock. A row with less than the other locations hold is reported in `errors` and not imported.
 
 ### Inventory
 
@@ -794,13 +798,15 @@ Queue abandoned-cart sequence processing. Returns `{ queued: true }` with status
 
 ### Reports
 
-Shared query params (where relevant): `startDate`, `endDate` (ISO date `YYYY-MM-DD`), `limit` (default 20, max 100), `locale` (default shop locale).
+Shared query params (where relevant): `startDate`, `endDate` (ISO date `YYYY-MM-DD`), `limit` (default 20, max 100), `locale` (default shop locale), `currency` (ISO code, default the shop's currency).
 
-Paid sales metrics use order statuses `paid`, `fulfilled`, and `refunded`.
+Amounts are in cents of one currency, named in the response; orders in other currencies are left out, never added up. The overview's `byCurrency` has the figures for every currency with sales or refunds in the range. Days are UTC days, and both `startDate` and `endDate` are included; without `startDate` the range begins 30 days before its end.
+
+Paid sales metrics use order statuses `confirmed`, `paid`, `fulfilled`, and `refunded`. Revenue is the order totals charged, before refunds, which count on the day they are made. Revenue by product or category adds up the order lines instead: before discounts and without shipping.
 
 #### `GET /api/admin/v1/reports/overview`
 
-Overview KPIs for the range: revenue, paid/total orders, tax, discounts, refunds, AOV, checkout conversion.
+Overview KPIs for the range: revenue, paid/total orders, tax, discounts, refunds, AOV, checkout conversion. `orderCount` and the checkout figures cover all currencies.
 
 **Response:** `{ "overview": { ... } }`
 
@@ -808,19 +814,19 @@ Overview KPIs for the range: revenue, paid/total orders, tax, discounts, refunds
 
 Daily buckets: orders, revenue, tax, discounts.
 
-**Response:** `{ "salesOverTime": [ ... ] }`
+**Response:** `{ "currency": "USD", "salesOverTime": [ ... ] }`
 
 #### `GET /api/admin/v1/reports/sales-by-product`
 
 Top products by revenue (`limit`).
 
-**Response:** `{ "salesByProduct": [ ... ] }`
+**Response:** `{ "currency": "USD", "salesByProduct": [ ... ] }`
 
 #### `GET /api/admin/v1/reports/sales-by-category`
 
 Revenue by category (`limit`, titles honor `locale`).
 
-**Response:** `{ "salesByCategory": [ ... ] }`
+**Response:** `{ "currency": "USD", "salesByCategory": [ ... ] }`
 
 #### `GET /api/admin/v1/reports/ops`
 
@@ -830,7 +836,7 @@ Operational metrics: abandoned checkouts and recent orders (date-ranged); low st
 
 #### `GET /api/admin/v1/reports/customers`
 
-Customer analytics for the range: new customers, returning customers, paid orders split new vs returning, top customers by revenue.
+Customer analytics for the range: new customers, returning customers, paid orders split new vs returning, top customers by revenue. Returning customers ordered in the range and had at least two paid orders by its end.
 
 Guest orders (no `customerId`) are excluded from order-based metrics.
 
@@ -840,7 +846,7 @@ Guest orders (no `customerId`) are excluded from order-based metrics.
 
 Snapshot inventory analytics: low stock, out of stock, stock value, by location.
 
-Optional query: `currency` (default shop default), `threshold` (default 5). Date params are ignored.
+Optional query: `threshold` (default 5). Date params are ignored.
 
 **Response:** `{ "inventory": { ... } }`
 

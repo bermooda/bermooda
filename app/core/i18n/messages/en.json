@@ -121,6 +121,7 @@
   "admin.reports.index.subtitle": "Sales analytics, tax, discounts, and data exports.",
   "admin.reports.index.startDate": "Start date",
   "admin.reports.index.endDate": "End date",
+  "admin.reports.index.currency": "Currency",
   "admin.reports.index.apply": "Apply",
   "admin.reports.index.metric.revenue": "Revenue",
   "admin.reports.index.metric.paidOrdersSub": "{count} paid orders",

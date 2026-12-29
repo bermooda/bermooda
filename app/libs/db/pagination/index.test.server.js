@@ -5,6 +5,7 @@ import { expect } from 'remix/assert';
 import {
   buildPaginationMeta,
   buildPagination,
+  MAX_PAGE,
   normalizePagination,
   parseListPagination,
   readQueryParam,
@@ -34,6 +35,19 @@ describe('pagination', () => {
         max: 100,
       })
     ).toEqual({ page: 1, limit: 100 });
+  });
+
+  it('keeps page numbers within what a database can skip to', () => {
+    for (const page of ['99999999999999999999999', '1e99', 'abc', '-5', '']) {
+      const { page: parsed } = parseListPagination({ page });
+      expect(Number.isSafeInteger(parsed)).toBe(true);
+      expect(parsed >= 1 && parsed <= MAX_PAGE).toBe(true);
+    }
+    expect(parseListPagination({ page: '99999999999999999999999' }).page).toBe(
+      MAX_PAGE
+    );
+    expect(normalizePagination({ page: 1e30 }).page).toBe(MAX_PAGE);
+    expect(normalizePagination({ page: NaN }).page).toBe(1);
   });
 
   it('normalizes page and limit values', () => {

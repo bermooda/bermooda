@@ -121,6 +121,7 @@
   "admin.reports.index.subtitle": "Verkaufsanalysen, Steuern, Rabatte und Datenexporte.",
   "admin.reports.index.startDate": "Startdatum",
   "admin.reports.index.endDate": "Enddatum",
+  "admin.reports.index.currency": "Währung",
   "admin.reports.index.apply": "Anwenden",
   "admin.reports.index.metric.revenue": "Umsatz",
   "admin.reports.index.metric.paidOrdersSub": "{count} bezahlte Bestellungen",

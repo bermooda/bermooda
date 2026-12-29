@@ -73,6 +73,12 @@ export function testFiles(paths = [], cwd = ROOT) {
     .sort();
 }
 
+/**
+ * A run takes a minute or two. One that takes this long is stuck, which
+ * `--test-timeout` does not catch when it is the runner itself that waits.
+ */
+const RUN_TIMEOUT_MS = 15 * 60 * 1000;
+
 function main() {
   const args = process.argv.slice(2);
   const coverage = args.includes('--coverage');
@@ -104,8 +110,17 @@ function main() {
       ...flags,
       ...files,
     ],
-    { cwd: ROOT, stdio: 'inherit' }
+    {
+      cwd: ROOT,
+      stdio: 'inherit',
+      timeout: flags.includes('--watch') ? undefined : RUN_TIMEOUT_MS,
+      // The queue handles SIGTERM and waits for its jobs first.
+      killSignal: 'SIGKILL',
+    }
   );
+  if (result.error?.code === 'ETIMEDOUT') {
+    console.error(`test: stopped after ${RUN_TIMEOUT_MS / 60_000} minutes`);
+  }
   return result.status ?? 1;
 }
 

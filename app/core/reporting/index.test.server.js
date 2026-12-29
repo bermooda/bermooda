@@ -18,7 +18,7 @@ import {
   VariantPrice,
 } from '#/libs/db/schema/index.server.js';
 
-import { resetDatabase } from '#/test/helpers/db.js';
+import { db, resetDatabase } from '#/test/helpers/db.js';
 import { expectEqual, match } from '#/test/helpers/expect.js';
 import {
   insertCustomer,
@@ -71,11 +71,42 @@ function productTitle(productId, title) {
 describe('reporting', () => {
   beforeEach(resetDatabase);
 
-  it('parseDateRange defaults to last 30 days', () => {
+  it('parseDateRange defaults to the start of the day 30 days ago', () => {
     const { start, end } = parseDateRange({});
-    expect(end.getTime()).toBeGreaterThan(start.getTime());
-    const days = (end.getTime() - start.getTime()) / (24 * 60 * 60 * 1000);
-    expect(days).toBeCloseTo(30, 0);
+    expect(Math.abs(Date.now() - end.getTime())).toBeLessThan(1000);
+    const day = new Date(end);
+    day.setUTCDate(day.getUTCDate() - 30);
+    day.setUTCHours(0, 0, 0, 0);
+    expect(start.toISOString()).toBe(day.toISOString());
+  });
+
+  it('parseDateRange counts whole days back from an end date', () => {
+    const { start, end } = parseDateRange({ endDate: '2026-01-31' });
+    expect(start.toISOString()).toBe('2026-01-01T00:00:00.000Z');
+    expect(end.toISOString()).toBe('2026-01-31T23:59:59.999Z');
+  });
+
+  it('includes the first and last millisecond of the range, and no more', async () => {
+    for (const [createdAt, totalCents] of [
+      ['2025-12-31T23:59:59.999Z', 1],
+      ['2026-01-01T00:00:00.000Z', 10],
+      ['2026-01-31T23:59:59.999Z', 100],
+      ['2026-02-01T00:00:00.000Z', 1000],
+    ]) {
+      await insertOrder({
+        status: 'paid',
+        totalCents,
+        createdAt: new Date(createdAt),
+      });
+    }
+
+    const { overview, salesOverTime } = await getDashboardReport(JANUARY);
+
+    expect(overview.revenueCents).toBe(110);
+    expect(salesOverTime).toMatchObject([
+      { date: '2026-01-01', revenueCents: 10 },
+      { date: '2026-01-31', revenueCents: 100 },
+    ]);
   });
 
   it('parseDateRange honors explicit dates', () => {
@@ -85,6 +116,13 @@ describe('reporting', () => {
     });
     expect(start.toISOString()).toBe('2026-01-01T00:00:00.000Z');
     expect(end.toISOString()).toBe('2026-01-31T23:59:59.999Z');
+  });
+
+  it('parseReportParams reads a currency code and ignores anything else', () => {
+    expect(parseReportParams({ currency: ' eur ' }).currency).toBe('EUR');
+    expect(parseReportParams({ currency: 'euros' })).not.toHaveProperty(
+      'currency'
+    );
   });
 
   it('parseReportParams normalizes filters and caps limit', () => {
@@ -133,9 +171,9 @@ describe('reporting', () => {
         createdAt: IN_JANUARY,
       },
     ]);
-    await insertCheckout(IN_JANUARY, 'complete');
+    await insertCheckout(IN_JANUARY, 'completed');
     for (let i = 0; i < 4; i += 1) await insertCheckout(IN_JANUARY);
-    await insertCheckout(IN_FEBRUARY, 'complete');
+    await insertCheckout(IN_FEBRUARY, 'completed');
 
     const result = await getOverviewMetrics(JANUARY);
 
@@ -152,6 +190,123 @@ describe('reporting', () => {
       startedCheckouts: 5,
       conversionRate: 20,
     });
+  });
+
+  it('counts orders the payment provider confirmed as paid', async () => {
+    const variant = await insertVariant();
+    const customer = await insertCustomer({ createdAt: IN_JANUARY });
+    const order = await insertOrder({
+      status: 'confirmed',
+      totalCents: 2500,
+      customerId: customer.id,
+      createdAt: IN_JANUARY,
+    });
+    await insertRow(OrderLine, {
+      orderId: order.id,
+      variantId: variant.id,
+      title: 'Lamp',
+      quantity: 1,
+      priceCents: 2500,
+      totalCents: 2500,
+    });
+
+    const report = await getDashboardReport(JANUARY);
+    const customers = await getCustomerMetrics(JANUARY);
+
+    expect(report.overview).toMatchObject({
+      paidOrders: 1,
+      revenueCents: 2500,
+      aovCents: 2500,
+    });
+    expect(report.salesOverTime[0].revenueCents).toBe(2500);
+    expect(report.salesByProduct[0].revenueCents).toBe(2500);
+    expect(report.salesByCategory[0].revenueCents).toBe(2500);
+    expect(customers.topCustomers[0].revenueCents).toBe(2500);
+  });
+
+  it('never adds up amounts in different currencies', async () => {
+    const customer = await insertCustomer({ createdAt: IN_JANUARY });
+    const variant = await insertVariant();
+    const orders = {};
+    for (const [currency, totalCents] of [
+      ['USD', 1000],
+      ['EUR', 7000],
+      ['EUR', 2000],
+    ]) {
+      const order = await insertOrder({
+        status: 'paid',
+        currency,
+        totalCents,
+        taxCents: totalCents / 10,
+        customerId: customer.id,
+        createdAt: IN_JANUARY,
+      });
+      orders[currency] = order;
+      await insertRow(OrderLine, {
+        orderId: order.id,
+        variantId: variant.id,
+        title: 'Lamp',
+        quantity: 1,
+        priceCents: totalCents,
+        totalCents,
+      });
+    }
+    await insertRows(Refund, [
+      { orderId: orders.EUR.id, amountCents: 500, status: 'completed' },
+      { orderId: orders.USD.id, amountCents: 100, status: 'completed' },
+    ]);
+    await db.update(Refund).set({ createdAt: IN_JANUARY });
+
+    const usd = await getDashboardReport(JANUARY);
+    const eur = await getDashboardReport({ ...JANUARY, currency: 'EUR' });
+
+    expect(usd.overview).toMatchObject({
+      currency: 'USD',
+      orderCount: 3,
+      paidOrders: 1,
+      revenueCents: 1000,
+      aovCents: 1000,
+      taxCents: 100,
+      refundCents: 100,
+    });
+    expect(eur.overview).toMatchObject({
+      currency: 'EUR',
+      orderCount: 3,
+      paidOrders: 2,
+      revenueCents: 9000,
+      aovCents: 4500,
+      taxCents: 900,
+      refundCents: 500,
+    });
+    expect(
+      usd.overview.byCurrency.map((row) => [row.currency, row.revenueCents])
+    ).toEqual([
+      ['EUR', 9000],
+      ['USD', 1000],
+    ]);
+    for (const [report, revenueCents] of [
+      [usd, 1000],
+      [eur, 9000],
+    ]) {
+      expect(report.salesOverTime[0].revenueCents).toBe(revenueCents);
+      expect(report.salesByProduct[0].revenueCents).toBe(revenueCents);
+      expect(report.salesByCategory[0].revenueCents).toBe(revenueCents);
+    }
+
+    const customers = await getCustomerMetrics({
+      ...JANUARY,
+      currency: 'EUR',
+    });
+    expect(customers.returningCustomers).toBe(1);
+    expect(customers.topCustomers).toMatchObject([
+      { revenueCents: 9000, orderCount: 2 },
+    ]);
+
+    const dashboard = await loadAdminDashboardData();
+    expect(dashboard.totalRevenueCents).toBe(1000);
+    expect(dashboard.otherRevenue).toEqual([
+      { currency: 'EUR', totalCents: 9000 },
+    ]);
   });
 
   it('getOverviewMetrics answers zeros without data', async () => {
@@ -327,11 +482,52 @@ describe('reporting', () => {
         {
           categoryId: 'uncategorized',
           title: 'Uncategorized',
-          revenueCents: 1000,
+          revenueCents: 1500,
         },
       ])
     );
     expect(rows).toHaveLength(3);
+  });
+
+  it('getSalesByCategory splits to the cent', async () => {
+    const categories = await insertRows(Category, [{}, {}, {}]);
+    const variant = await insertVariant();
+    await insertRows(
+      ProductCategory,
+      categories.map(({ id }) => ({
+        productId: variant.productId,
+        categoryId: id,
+      }))
+    );
+    const order = await insertOrder({ status: 'paid', createdAt: IN_JANUARY });
+    await insertRow(OrderLine, {
+      orderId: order.id,
+      variantId: variant.id,
+      title: 'Lamp',
+      quantity: 1,
+      priceCents: 1000,
+      totalCents: 1000,
+    });
+
+    const rows = await getSalesByCategory(JANUARY);
+
+    expect(rows.map((row) => row.revenueCents)).toEqual([334, 333, 333]);
+  });
+
+  it('getCustomerMetrics ignores orders placed after the range', async () => {
+    const customer = await insertCustomer({ createdAt: IN_JANUARY });
+    for (const createdAt of [IN_JANUARY, IN_FEBRUARY]) {
+      await insertOrder({ customerId: customer.id, status: 'paid', createdAt });
+    }
+
+    const january = await getCustomerMetrics(JANUARY);
+    const february = await getCustomerMetrics({
+      startDate: '2026-02-01',
+      endDate: '2026-02-28',
+    });
+
+    expect(january.returningCustomers).toBe(0);
+    expect(february.returningCustomers).toBe(1);
   });
 
   it('getDashboardReport composes all sections', async () => {
@@ -359,7 +555,7 @@ describe('reporting', () => {
 
   it('getOpsMetrics ranges abandoned/recent and snapshots low stock', async () => {
     for (let i = 0; i < 4; i += 1) await insertCheckout(IN_JANUARY);
-    await insertCheckout(IN_JANUARY, 'complete');
+    await insertCheckout(IN_JANUARY, 'completed');
     await insertCheckout(IN_FEBRUARY);
     const customer = await insertCustomer({ email: 'buyer@example.com' });
     const order = await insertOrder({
@@ -591,11 +787,18 @@ describe('reporting', () => {
       customerId: customer.id,
       createdAt: IN_FEBRUARY,
     });
-    await insertOrder({ totalCents: 42500, createdAt: IN_JANUARY });
+    await insertOrder({
+      status: 'confirmed',
+      totalCents: 42500,
+      createdAt: IN_JANUARY,
+    });
+    for (const status of ['pending', 'pending_payment', 'cancelled']) {
+      await insertOrder({ status, totalCents: 9900, createdAt: IN_JANUARY });
+    }
     const hoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
     for (let i = 0; i < 3; i += 1) await insertCheckout(hoursAgo);
     await insertCheckout(new Date());
-    await insertCheckout(hoursAgo, 'complete');
+    await insertCheckout(hoursAgo, 'completed');
     await insertVariant({ inventoryTracked: true, inventoryCount: 4 });
     await insertVariant({ inventoryTracked: true, inventoryCount: 0 });
     await insertVariant({ inventoryTracked: true, inventoryCount: 5 });
@@ -603,8 +806,9 @@ describe('reporting', () => {
     const data = await loadAdminDashboardData();
 
     expectEqual(data, {
-      totalOrders: 2,
+      totalOrders: 5,
       totalRevenueCents: 45000,
+      otherRevenue: [],
       abandonedCheckouts: 3,
       lowStockCount: 2,
       recentOrders: [
@@ -614,7 +818,7 @@ describe('reporting', () => {
           createdAt: IN_FEBRUARY.toISOString(),
           customer: { email: 'buyer@example.com' },
         }),
-        match.objectContaining({ customer: null }),
+        ...Array(4).fill(match.objectContaining({ customer: null })),
       ],
     });
   });

@@ -17,6 +17,7 @@ import {
   rowToObject,
 } from '#/core/exports/index.server.js';
 import { DEFAULT_LOCALE } from '#/core/i18n/locales.js';
+import { setTotalQuantity } from '#/core/inventory/locations/index.server.js';
 
 export const IMPORT_TYPES = ['products', 'customers'];
 
@@ -154,6 +155,21 @@ export function parseImportPricesField(raw) {
 }
 
 /**
+ * Read `inventory_count`, the stock across all locations.
+ *
+ * @param {string | undefined} raw
+ * @returns {number | null} null when empty: the stock stays as it is
+ */
+function parseInventoryCount(raw) {
+  const value = raw?.trim();
+  if (!value) return null;
+  if (!/^-?\d+$/.test(value) || !Number.isSafeInteger(Number(value))) {
+    throw new Error('Invalid inventory_count');
+  }
+  return Number(value);
+}
+
+/**
  * Upsert variant prices from an import row.
  *
  * @param {string} variantId
@@ -190,9 +206,9 @@ export async function importProductsCsv(csvText) {
     try {
       const variantId = data.variant_id?.trim();
       const productId = data.product_id?.trim();
+      const inventoryCount = parseInventoryCount(data.inventory_count);
       const variantData = {
         sku: data.sku?.trim() || null,
-        inventoryCount: Number(data.inventory_count) || 0,
         inventoryTracked: data.inventory_tracked !== 'false',
       };
 
@@ -209,6 +225,10 @@ export async function importProductsCsv(csvText) {
       }
 
       if (variant) {
+        // First: it refuses a count that does not fit the other locations.
+        if (inventoryCount !== null) {
+          await setTotalQuantity(variant.id, inventoryCount);
+        }
         await db
           .update(ProductVariant)
           .set(variantData)
@@ -233,6 +253,9 @@ export async function importProductsCsv(csvText) {
         .values({ productId: product.id, ...variantData })
         .returning();
 
+      if (inventoryCount !== null) {
+        await setTotalQuantity(createdVariant.id, inventoryCount);
+      }
       await upsertVariantPrices(createdVariant.id, data.prices);
       results.created += 1;
     } catch (err) {

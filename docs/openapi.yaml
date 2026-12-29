@@ -71,6 +71,9 @@ paths:
           description: Reviews
     post:
       summary: Submit a review
+      description: >-
+        The customerId in the body needs that customer's session or an API key
+        with the orders:write scope.
       tags: [Storefront]
       parameters:
         - {
@@ -82,6 +85,8 @@ paths:
       responses:
         '201':
           description: Review created
+        '403':
+          description: Not allowed to act for customerId (CUSTOMER_NOT_AUTHORIZED)
 
   /api/v1/checkout:
     post:
@@ -646,6 +651,7 @@ paths:
       parameters:
         - { name: startDate, in: query, schema: { type: string, format: date } }
         - { name: endDate, in: query, schema: { type: string, format: date } }
+        - { name: currency, in: query, schema: { type: string } }
         - {
             name: limit,
             in: query,
@@ -664,6 +670,7 @@ paths:
       parameters:
         - { name: startDate, in: query, schema: { type: string, format: date } }
         - { name: endDate, in: query, schema: { type: string, format: date } }
+        - { name: currency, in: query, schema: { type: string } }
       responses:
         '200':
           description: Sales over time
@@ -676,6 +683,7 @@ paths:
       parameters:
         - { name: startDate, in: query, schema: { type: string, format: date } }
         - { name: endDate, in: query, schema: { type: string, format: date } }
+        - { name: currency, in: query, schema: { type: string } }
         - {
             name: limit,
             in: query,
@@ -694,6 +702,7 @@ paths:
       parameters:
         - { name: startDate, in: query, schema: { type: string, format: date } }
         - { name: endDate, in: query, schema: { type: string, format: date } }
+        - { name: currency, in: query, schema: { type: string } }
         - {
             name: limit,
             in: query,
@@ -729,6 +738,7 @@ paths:
       parameters:
         - { name: startDate, in: query, schema: { type: string, format: date } }
         - { name: endDate, in: query, schema: { type: string, format: date } }
+        - { name: currency, in: query, schema: { type: string } }
         - {
             name: limit,
             in: query,
@@ -781,6 +791,7 @@ paths:
       parameters:
         - { name: startDate, in: query, schema: { type: string, format: date } }
         - { name: endDate, in: query, schema: { type: string, format: date } }
+        - { name: currency, in: query, schema: { type: string } }
         - {
             name: limit,
             in: query,

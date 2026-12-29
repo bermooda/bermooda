@@ -1,5 +1,6 @@
 // app/core/reporting/sales.server.js
-// Sales analytics: over-time, by product, by category.
+// Sales analytics: over-time, by product, by category. Each covers the paid
+// orders in one currency: `params.currency`, or the shop's default.
 
 import db from '#/libs/db/index.server.js';
 import { loadCategoryTitleMap } from '#/core/catalog/translations.server.js';
@@ -9,16 +10,18 @@ import {
   MAX_REPORT_LIMIT,
   buildPaidOrderWhere,
   buildPaidOrderLineWhere,
+  resolveReportCurrency,
 } from '#/core/reporting/shared.server.js';
 
 /**
  * Daily sales buckets for the date range.
  *
- * @param {{ startDate?: string, endDate?: string }} params
+ * @param {{ startDate?: string, endDate?: string, currency?: string }} params
  */
 export async function getSalesOverTime(params = {}) {
+  const currency = await resolveReportCurrency(params);
   const orders = await db.query.order.findMany({
-    where: buildPaidOrderWhere(params),
+    where: buildPaidOrderWhere({ ...params, currency }),
     columns: {
       createdAt: true,
       totalCents: true,
@@ -53,16 +56,17 @@ export async function getSalesOverTime(params = {}) {
 /**
  * Revenue and quantity grouped by product (order line title / variant).
  *
- * @param {{ startDate?: string, endDate?: string, limit?: number }} params
+ * @param {{ startDate?: string, endDate?: string, currency?: string, limit?: number }} params
  */
 export async function getSalesByProduct(params = {}) {
   const limit = Math.min(
     Math.max(1, params.limit ?? DEFAULT_REPORT_LIMIT),
     MAX_REPORT_LIMIT
   );
+  const currency = await resolveReportCurrency(params);
 
   const lines = await db.query.orderLine.findMany({
-    where: buildPaidOrderLineWhere(params),
+    where: buildPaidOrderLineWhere({ ...params, currency }),
     columns: {
       title: true,
       sku: true,
@@ -95,9 +99,11 @@ export async function getSalesByProduct(params = {}) {
 }
 
 /**
- * Revenue grouped by category. Lines with multiple categories split revenue evenly.
+ * Revenue grouped by category. Lines with multiple categories split revenue
+ * evenly, to the cent; lines without one (deleted products too) are
+ * uncategorized. The groups add up to the revenue by product.
  *
- * @param {{ startDate?: string, endDate?: string, limit?: number, locale?: string }} params
+ * @param {{ startDate?: string, endDate?: string, currency?: string, limit?: number, locale?: string }} params
  */
 export async function getSalesByCategory(params = {}) {
   const limit = Math.min(
@@ -105,12 +111,10 @@ export async function getSalesByCategory(params = {}) {
     MAX_REPORT_LIMIT
   );
   const locale = params.locale ?? DEFAULT_LOCALE;
+  const currency = await resolveReportCurrency(params);
 
   const lines = await db.query.orderLine.findMany({
-    where: {
-      ...buildPaidOrderLineWhere(params),
-      variantId: { isNotNull: true },
-    },
+    where: buildPaidOrderLineWhere({ ...params, currency }),
     columns: { totalCents: true },
     with: {
       variant: {
@@ -156,14 +160,16 @@ export async function getSalesByCategory(params = {}) {
       continue;
     }
 
-    const share = Math.round(line.totalCents / categories.length);
-    for (const { category } of categories) {
+    const share = Math.floor(line.totalCents / categories.length);
+    const remainder = line.totalCents - share * categories.length;
+    for (const [index, { category }] of categories.entries()) {
       const row = byCategory.get(category.id) ?? {
         categoryId: category.id,
         title: titleById.get(category.id) ?? category.id,
         revenueCents: 0,
       };
-      row.revenueCents += share;
+      // The first categories get the cents an even split leaves over.
+      row.revenueCents += share + (index < remainder ? 1 : 0);
       byCategory.set(category.id, row);
     }
   }

@@ -1,10 +1,17 @@
 // app/libs/rate-limit.server.js
 // Preset rate-limit policies and enforcement helpers.
 
-import { consumeRateLimit } from '#/utils/rate-limit/index.server.js';
+import {
+  consumeRateLimit,
+  peekRateLimit,
+} from '#/utils/rate-limit/index.server.js';
 import { getClientIp } from '#/utils/request/index.server.js';
 
-/** @type {Record<string, { limit: number, windowMs: number }>} */
+/**
+ * Requests a client may send to one path per window.
+ *
+ * @type {Record<string, { limit: number, windowMs: number }>}
+ */
 export const RATE_LIMITS = {
   // Sign-in, password and Better Auth endpoints (credential guessing).
   'auth': { limit: 20, windowMs: 60_000 },
@@ -23,6 +30,14 @@ export const RATE_LIMITS = {
 };
 
 /**
+ * How many times a policy's `limit` a client may send over all its paths.
+ * Paths carry ids and tokens, so without a total every guess would get a
+ * budget of its own. High enough for a few people behind one IP who browse
+ * account pages, which have the `auth` policy.
+ */
+export const TOTAL_LIMIT_FACTOR = 5;
+
+/**
  * Resolve a stable client key from the request (client IP per `TRUST_PROXY`).
  *
  * @param {Request} request
@@ -33,7 +48,9 @@ export function getClientKey(request) {
 }
 
 /**
- * Count a request against a named policy.
+ * Count a request against a named policy: the client's budget for the path,
+ * and its total over all paths (`TOTAL_LIMIT_FACTOR`). Requests over a path's
+ * budget do not count toward the total.
  *
  * @param {Request} request
  * @param {keyof typeof RATE_LIMITS} policy
@@ -44,9 +61,22 @@ export function checkRateLimit(request, policy) {
   const config = RATE_LIMITS[policy];
   if (!config) return null;
 
-  const key = `${policy}:${getClientKey(request)}:${new URL(request.url).pathname}`;
-  const result = consumeRateLimit(key, config);
-  if (result.allowed) return null;
+  const totalKey = `${policy}:${getClientKey(request)}`;
+  const totalConfig = { ...config, limit: config.limit * TOTAL_LIMIT_FACTOR };
+
+  // Look at the total first: a client over it must not fill the store with
+  // buckets for new paths, which would push out the others.
+  let result = peekRateLimit(totalKey, totalConfig);
+  if (result.allowed) {
+    result = consumeRateLimit(
+      `${totalKey}:${new URL(request.url).pathname}`,
+      config
+    );
+  }
+  if (result.allowed) {
+    consumeRateLimit(totalKey, totalConfig);
+    return null;
+  }
 
   return Response.json(
     {

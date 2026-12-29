@@ -10,6 +10,7 @@ import db from '#/libs/db/index.server.js';
 import {
   buildPaginationMeta,
   buildPagination,
+  parsePage,
 } from '#/libs/db/pagination/index.server.js';
 import { Order } from '#/libs/db/schema/index.server.js';
 import { updateById } from '#/libs/db/update/index.server.js';
@@ -256,7 +257,7 @@ export async function loadOrdersAdminIndexData(
   { pageSize = DEFAULT_ORDER_LIST_LIMIT } = {}
 ) {
   const url = new URL(request.url);
-  const page = Math.max(1, parseInt(url.searchParams.get('page') ?? '1', 10));
+  const page = parsePage(url.searchParams.get('page'));
   const q = url.searchParams.get('q')?.trim() ?? '';
   const status = url.searchParams.get('status')?.trim() || 'all';
   const where = buildOrderListWhere({ q, status });

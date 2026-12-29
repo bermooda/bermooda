@@ -318,6 +318,30 @@ export async function setDefaultLocationQuantity(variantId, quantity) {
 }
 
 /**
+ * Set a variant's stock across all locations: the default location takes what
+ * the others do not hold.
+ *
+ * @param {string} variantId
+ * @param {number} total
+ * @throws {Error} `STOCK_AT_OTHER_LOCATIONS` when the others hold more
+ */
+export async function setTotalQuantity(variantId, total) {
+  const location = await ensureDefaultLocation();
+  const others = await db.query.inventoryLevel.findMany({
+    where: { variantId, locationId: { ne: location.id } },
+    columns: { quantity: true },
+  });
+  const elsewhere = others.reduce((sum, row) => sum + row.quantity, 0);
+  if (elsewhere > 0 && total < elsewhere) {
+    throw Object.assign(
+      new Error(`Other locations hold ${elsewhere} of this variant`),
+      { code: 'STOCK_AT_OTHER_LOCATIONS' }
+    );
+  }
+  return setInventoryLevelQuantity(variantId, location.id, total - elsewhere);
+}
+
+/**
  * List inventory levels for a variant across locations.
  */
 export async function listVariantInventoryLevels(variantId) {

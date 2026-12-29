@@ -104,6 +104,8 @@ Paths narrow the run to the test files under them, and other arguments go to `no
 `node --test` runs each file with `remix/node-tsx` (JSX) and the Node loader hooks of `npm start` (`scripts/node-loader/`), after `app/test/global-setup.js`:
 
 - `NODE_ENV=test` unless it is set, so the app does not start the development asset watcher or the pretty logger
+- Log lines on stderr: stdout is the test processes' channel to the runner
+- 15 minutes at most, after which the run is stopped and fails
 - Each test file gets its own in-memory queue database (`QUEUE_DATABASE_PATH=:memory:`)
 
 Importing `#/test/helpers/mock.js` clears every `fn()` call history after each test, so calls never bleed between tests.

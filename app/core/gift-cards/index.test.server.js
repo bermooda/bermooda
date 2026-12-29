@@ -7,7 +7,11 @@ import { expect } from 'remix/assert';
 import { GiftCard } from '#/libs/db/schema/index.server.js';
 
 import { db, resetDatabase } from '#/test/helpers/db.js';
+import { fn, mockModule } from '#/test/helpers/mock.js';
 import { insertRow } from '#/test/helpers/rows.js';
+
+const logger = { info: fn(), warn: fn(), error: fn(), debug: fn() };
+await mockModule('#/utils/logger.server.js', { default: logger });
 
 const {
   buildGiftCardSearchWhere,
@@ -145,6 +149,14 @@ describe('issueGiftCard', () => {
     const giftCard = await issueGiftCard({ balanceCents: 1000 });
 
     expect(giftCard.code).toMatch(/^[0-9A-F]{12}$/);
+  });
+
+  it('logs the card without its code, which is all it takes to spend it', async () => {
+    const giftCard = await issueGiftCard({ balanceCents: 1000 });
+
+    const logged = JSON.stringify(logger.info.mock.calls.at(-1).arguments);
+    expect(logged).toContain(giftCard.id);
+    expect(logged).not.toContain(giftCard.code);
   });
 });
 

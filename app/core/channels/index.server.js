@@ -6,6 +6,7 @@ import { and, eq, ne } from 'drizzle-orm';
 import logger from '#/utils/logger.server.js';
 import { oneRow, isUniqueViolation } from '#/libs/db/errors/index.server.js';
 import db from '#/libs/db/index.server.js';
+import { parseListPagination } from '#/libs/db/pagination/index.server.js';
 import {
   ChannelPriceOverride,
   ChannelProduct,
@@ -34,27 +35,10 @@ let _defaultChannelId = null;
  * @param {URLSearchParams|Record<string, string|undefined|null>} [source]
  */
 export function parseChannelListParams(source = {}) {
-  const get = (key) => {
-    if (source instanceof URLSearchParams) {
-      const value = source.get(key);
-      return value === null || value === '' ? undefined : value;
-    }
-    const value = source[key];
-    if (value === null || value === undefined || value === '') return undefined;
-    return value.toString();
-  };
-
-  const page = Math.max(1, parseInt(get('page') ?? '1', 10) || 1);
-  const limit = Math.min(
-    Math.max(
-      1,
-      parseInt(get('limit') ?? String(DEFAULT_CHANNEL_LIST_LIMIT), 10) ||
-        DEFAULT_CHANNEL_LIST_LIMIT
-    ),
-    MAX_CHANNEL_LIST_RESULTS
-  );
-
-  return { page, limit };
+  return parseListPagination(source, {
+    limit: DEFAULT_CHANNEL_LIST_LIMIT,
+    max: MAX_CHANNEL_LIST_RESULTS,
+  });
 }
 
 /**

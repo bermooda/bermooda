@@ -4,6 +4,7 @@ import { redirect } from 'remix/response/redirect';
 
 import { getCustomerSession } from '#/libs/auth/customer/index.server.js';
 import { buildLoginRedirectUrl } from '#/libs/auth/shared/index.server.js';
+import { parsePage } from '#/libs/db/pagination/index.server.js';
 import { handleError } from '#/libs/error/index.server.js';
 import { parseAddressInput } from '#/core/address-validation/index.server.js';
 import {
@@ -70,7 +71,7 @@ export async function loadAccountOrdersPage({ request }) {
   const customer = session?.user ?? null;
 
   const url = new URL(request.url);
-  const page = Number(url.searchParams.get('page') ?? 1);
+  const page = parsePage(url.searchParams.get('page'));
 
   const ordersData = customer
     ? await listOrders(customer.id, { page, limit: 20 })

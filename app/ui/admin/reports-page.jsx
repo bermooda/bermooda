@@ -115,7 +115,7 @@ function ScheduledExportAction(handle) {
 /**
  * @param {import('remix/component').Handle<{
  *   report: {
- *     overview: Record<string, number>,
+ *     overview: Awaited<ReturnType<typeof import('#/core/reporting/index.server.js').getOverviewMetrics>>,
  *     salesOverTime: Array<Record<string, any>>,
  *     salesByProduct: Array<Record<string, any>>,
  *     salesByCategory: Array<Record<string, any>>,
@@ -136,6 +136,14 @@ export function AdminReportsPage(handle) {
     const { report, scheduledExports, filters, exportTypes, defaultCurrency } =
       handle.props;
     const { overview, salesOverTime, salesByProduct, salesByCategory } = report;
+    const { currency } = overview;
+    const currencies = [
+      ...new Set([
+        defaultCurrency,
+        ...overview.byCurrency.map((row) => row.currency),
+        currency,
+      ]),
+    ];
 
     const exportQuery = new URLSearchParams();
     if (filters.startDate) exportQuery.set('startDate', filters.startDate);
@@ -185,6 +193,21 @@ export function AdminReportsPage(handle) {
                 defaultValue={filters.endDate}
               />
             </Field>
+            {currencies.length > 1 ? (
+              <Field
+                label={t('admin.reports.index.currency')}
+                htmlFor="currency"
+                className="space-y-1"
+              >
+                <Select id="currency" name="currency" defaultValue={currency}>
+                  {currencies.map((code) => (
+                    <option key={code} value={code}>
+                      {code}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            ) : null}
             <Button type="submit">{t('admin.reports.index.apply')}</Button>
           </form>
         </Toolbar>
@@ -192,26 +215,26 @@ export function AdminReportsPage(handle) {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Stat
             label={t('admin.reports.index.metric.revenue')}
-            value={formatPrice(overview.revenueCents, defaultCurrency)}
+            value={formatPrice(overview.revenueCents, currency)}
             hint={t('admin.reports.index.metric.paidOrdersSub', {
               count: overview.paidOrders,
             })}
           />
           <Stat
             label={t('admin.reports.index.metric.aov')}
-            value={formatPrice(overview.aovCents, defaultCurrency)}
+            value={formatPrice(overview.aovCents, currency)}
           />
           <Stat
             label={t('admin.reports.index.metric.tax')}
-            value={formatPrice(overview.taxCents, defaultCurrency)}
+            value={formatPrice(overview.taxCents, currency)}
           />
           <Stat
             label={t('admin.reports.index.metric.discounts')}
-            value={formatPrice(overview.discountCents, defaultCurrency)}
+            value={formatPrice(overview.discountCents, currency)}
           />
           <Stat
             label={t('admin.reports.index.metric.refunds')}
-            value={formatPrice(overview.refundCents, defaultCurrency)}
+            value={formatPrice(overview.refundCents, currency)}
             hint={t('admin.reports.index.metric.refundsSub', {
               count: overview.refundCount,
             })}
@@ -243,9 +266,9 @@ export function AdminReportsPage(handle) {
             rows={salesOverTime.map((row) => [
               row.date,
               row.orders,
-              formatPrice(row.revenueCents, defaultCurrency),
-              formatPrice(row.taxCents, defaultCurrency),
-              formatPrice(row.discountCents, defaultCurrency),
+              formatPrice(row.revenueCents, currency),
+              formatPrice(row.taxCents, currency),
+              formatPrice(row.discountCents, currency),
             ])}
             empty={t('admin.reports.index.emptySales')}
           />
@@ -259,7 +282,7 @@ export function AdminReportsPage(handle) {
             rows={salesByProduct.map((row) => [
               row.title,
               row.quantity,
-              formatPrice(row.revenueCents, defaultCurrency),
+              formatPrice(row.revenueCents, currency),
             ])}
             empty={t('admin.reports.index.emptyProducts')}
           />
@@ -271,7 +294,7 @@ export function AdminReportsPage(handle) {
             ]}
             rows={salesByCategory.map((row) => [
               row.title,
-              formatPrice(row.revenueCents, defaultCurrency),
+              formatPrice(row.revenueCents, currency),
             ])}
             empty={t('admin.reports.index.emptyCategories')}
           />
