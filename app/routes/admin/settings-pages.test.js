@@ -24,10 +24,10 @@ const mocks = {
   saveAddressValidationSettings: fn(),
   set: fn(),
   listAdminUsers: fn(),
-  requirePermission: fn(),
   updateAdminUserRole: fn(),
   createAdminStaffUser: fn(),
   uploadMedia: fn(),
+  deleteStoredObjects: fn(),
   listApiKeys: fn(),
   revokeApiKey: fn(),
   createApiKey: fn(),
@@ -63,6 +63,7 @@ await mockModule(
   '#/core/storage/index.server.js',
   {
     uploadMedia: mocks.uploadMedia,
+    deleteStoredObjects: mocks.deleteStoredObjects,
   },
   { actual: true }
 );
@@ -129,7 +130,6 @@ await mockModule(
   '#/core/rbac/index.server.js',
   {
     listAdminUsers: mocks.listAdminUsers,
-    requirePermission: mocks.requirePermission,
     updateAdminUserRole: mocks.updateAdminUserRole,
     createAdminStaffUser: mocks.createAdminStaffUser,
   },
@@ -148,7 +148,12 @@ await mockModule(
 
 const { fetchApp } = await import('#/test/helpers/router.js');
 
-const ADMIN = { id: 'u1', name: 'Ada Lovelace', email: 'ada@example.com' };
+const ADMIN = {
+  id: 'u1',
+  name: 'Ada Lovelace',
+  email: 'ada@example.com',
+  role: 'admin',
+};
 
 /**
  * @param {string} path
@@ -423,6 +428,50 @@ describe('/admin/settings', () => {
     expectLastCalledWith(mocks.set, 'seo.ogImageUrl', '');
   });
 
+  it('says why an SEO image was refused, next to the image', async () => {
+    const upload = () =>
+      post('/admin/settings', {
+        intent: 'upload-seo-image',
+        file: new File(['<svg/>'], 'logo.svg', { type: 'image/svg+xml' }),
+      });
+    const shownError = async (response) => {
+      expect(response.status).toBe(400);
+      return islandProps(await response.text(), 'SeoImageUploader')[0].error;
+    };
+
+    mocks.uploadMedia.mockRejectedValueOnce(
+      Object.assign(new Error('internal'), { code: 'UNSUPPORTED_FILE_TYPE' })
+    );
+    expect(await shownError(await upload())).toMatch(
+      /^This file type is not supported/
+    );
+    expect(mocks.sendErrorAlert).not.toHaveBeenCalled();
+
+    // A fault of the shop, not of the file, is logged and alerted.
+    mocks.uploadMedia.mockRejectedValueOnce(
+      Object.assign(new Error('Storage PUT failed: 403 Forbidden'), {
+        code: 'STORAGE_FAILED',
+      })
+    );
+    expect(await shownError(await upload())).toBe(
+      'The file could not be stored. Please try again.'
+    );
+    expect(mocks.sendErrorAlert).toHaveBeenCalledTimes(1);
+    expect(mocks.set).not.toHaveBeenCalled();
+  });
+
+  it('removes an SEO image whose setting could not be saved', async () => {
+    const image = { url: '/media/og.png', storageKey: 'media/og.png' };
+    mocks.uploadMedia.mockResolvedValue(image);
+    mocks.set.mockRejectedValueOnce(new Error('db down'));
+    const response = await post('/admin/settings', {
+      intent: 'upload-seo-image',
+      file: new File(['png'], 'og.png', { type: 'image/png' }),
+    });
+    expect(response.status).toBe(400);
+    expect(mocks.deleteStoredObjects).toHaveBeenCalledWith(image);
+  });
+
   it('rejects an upload without a file', async () => {
     const response = await post('/admin/settings', {
       intent: 'upload-seo-image',
@@ -438,7 +487,6 @@ describe('/admin/settings', () => {
       role: 'admin',
     });
     expect(response.status).toBe(200);
-    expectCalledWith(mocks.requirePermission, ADMIN, match.any(String));
     expect(mocks.updateAdminUserRole).toHaveBeenCalledWith('u2', 'admin');
     expect(islandProps(await response.text(), 'PanelTabs')[0].active).toBe(
       'admin-users'
@@ -446,15 +494,13 @@ describe('/admin/settings', () => {
   });
 
   it('refuses a role change without the permission', async () => {
-    mocks.requirePermission.mockRejectedValueOnce(
-      Object.assign(new Error('nope'), { code: 'FORBIDDEN' })
-    );
+    mocks.getSession.mockResolvedValue({ user: { ...ADMIN, role: 'staff' } });
     const response = await post('/admin/settings', {
       intent: 'change-role',
       userId: 'u2',
       role: 'admin',
     });
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(403);
     expect(mocks.updateAdminUserRole).not.toHaveBeenCalled();
   });
 
@@ -509,14 +555,11 @@ describe('/admin/settings/users/new', () => {
   });
 
   it('refuses without the settings permission', async () => {
-    mocks.requirePermission.mockRejectedValueOnce(
-      Object.assign(new Error('nope'), { code: 'FORBIDDEN' })
-    );
+    mocks.getSession.mockResolvedValue({ user: { ...ADMIN, role: 'staff' } });
     const response = await post('/admin/settings/users/new', {
       email: 'new@example.com',
     });
-    expect(response.status).toBe(400);
-    expect(await response.text()).toContain('Forbidden');
+    expect(response.status).toBe(403);
     expect(mocks.createAdminStaffUser).not.toHaveBeenCalled();
   });
 });

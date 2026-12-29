@@ -32,4 +32,6 @@ export {
   getScheduledExport,
   deleteScheduledExport,
   runScheduledExport,
+  claimDueScheduledExports,
+  nextExportRun,
 } from '#/core/exports/scheduled.server.js';

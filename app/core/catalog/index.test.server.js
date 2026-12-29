@@ -232,6 +232,31 @@ describe('listProducts', () => {
     expect(total).toBe(1);
   });
 
+  it('gives each product its own translations and canonical slug', async () => {
+    const createdAt = new Date('2026-01-01');
+    for (const id of ['c', 'a', 'b']) {
+      await insertProduct({ id, createdAt });
+    }
+    for (const [entityId, locale, value] of [
+      ['a', 'en', 'Hat'],
+      ['a', 'de', 'Hut'],
+      ['b', 'en', 'Sock'],
+    ]) {
+      await setTranslation('product', entityId, locale, 'title', value);
+      await setSlug('product', entityId, locale, value.toLowerCase());
+    }
+
+    const { products } = await listProducts({ locale: 'en' });
+
+    expect(
+      products.map(({ id, title, slug }) => ({ id, title, slug }))
+    ).toEqual([
+      { id: 'a', title: 'Hat', slug: 'hat' },
+      { id: 'b', title: 'Sock', slug: 'sock' },
+      { id: 'c', title: undefined, slug: null },
+    ]);
+  });
+
   it('pages by position, newest first, with the first variant and media', async () => {
     const products = [];
     for (let position = 0; position < 3; position += 1) {
@@ -470,6 +495,19 @@ describe('detachMedia', () => {
 
     expect(deleteMedia).toHaveBeenCalledWith(media.id);
   });
+
+  it('keeps media something else still shows', async () => {
+    const product = await insertProduct();
+    const media = await insertMedia();
+    await attachMedia(product.id, media.id);
+    deleteMedia.mockRejectedValueOnce(
+      Object.assign(new Error('in use'), { code: 'MEDIA_IN_USE' })
+    );
+
+    await detachMedia(product.id, media.id);
+
+    expect(await mediaPositions(product.id)).toEqual([]);
+  });
 });
 
 describe('uploadProductMedia', () => {
@@ -489,6 +527,22 @@ describe('uploadProductMedia', () => {
       [existing.id, 2],
       [uploaded.id, 3],
     ]);
+  });
+
+  it('uploads nothing for a product that does not exist', async () => {
+    await expect(uploadProductMedia('missing', {})).rejects.toMatchObject({
+      code: 'DB_RECORD_NOT_FOUND',
+    });
+    expect(uploadAndCreateMedia).not.toHaveBeenCalled();
+  });
+
+  it('removes the media again when it cannot be attached', async () => {
+    const product = await insertProduct();
+    uploadAndCreateMedia.mockResolvedValue({ id: 'no-such-media' });
+    deleteMedia.mockResolvedValue(undefined);
+
+    await expect(uploadProductMedia(product.id, {})).rejects.toThrow();
+    expect(deleteMedia).toHaveBeenCalledWith('no-such-media');
   });
 });
 

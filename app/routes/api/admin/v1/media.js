@@ -1,9 +1,10 @@
 // POST /api/admin/v1/media — upload a file and create a Media record
-// multipart/form-data with field `file`
+// multipart/form-data with field `file` (JPEG, PNG, WebP, GIF or AVIF)
 // Requires admin-scoped API key (or media:write).
 
 import { createController } from 'remix/router';
 
+import logger from '#/utils/logger.server.js';
 import { createDomainErrorMapper } from '#/libs/api/admin/index.server.js';
 import { requireAdminApiScope } from '#/core/api-keys/middleware.server.js';
 import { uploadAndCreateMedia } from '#/core/storage/index.server.js';
@@ -37,6 +38,9 @@ async function create({ request }) {
     const media = await uploadAndCreateMedia(file);
     return Response.json({ media }, { status: 201 });
   } catch (err) {
+    if (err?.code === 'STORAGE_FAILED') {
+      logger.error({ err }, 'media upload: storage failed');
+    }
     return mapMediaError(err);
   }
 }

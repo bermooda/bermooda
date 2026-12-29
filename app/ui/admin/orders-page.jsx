@@ -279,6 +279,14 @@ const STATUS_TRANSITIONS = {
       danger: true,
     },
   ],
+  confirmed: [
+    { labelKey: 'admin.orders.detail.markAsFulfilled', status: 'fulfilled' },
+    {
+      labelKey: 'admin.orders.detail.cancelOrder',
+      status: 'cancelled',
+      danger: true,
+    },
+  ],
   paid: [
     { labelKey: 'admin.orders.detail.markAsFulfilled', status: 'fulfilled' },
     {
@@ -397,6 +405,7 @@ export function AdminOrderPage(handle) {
     const { order, slotBlocks, actionData } = handle.props;
 
     const transitions = STATUS_TRANSITIONS[order.status] ?? [];
+    const canCancel = transitions.some(({ status }) => status === 'cancelled');
     const createdDate = new Date(order.createdAt).toLocaleDateString('en-US', {
       month: 'long',
       day: 'numeric',
@@ -464,6 +473,11 @@ export function AdminOrderPage(handle) {
           message={actionData?.ok ? t('admin.orders.detail.saved') : null}
         />
         <ErrorAlert message={actionData?.error} />
+        {canCancel && (
+          <p className="text-text-muted mb-6 max-w-2xl text-sm">
+            {t('admin.orders.detail.cancelNote')}
+          </p>
+        )}
 
         <div className="space-y-12">
           <FormSection
@@ -930,6 +944,20 @@ export function AdminOrderPage(handle) {
               <p className="text-text text-sm font-medium">
                 {t('admin.orders.detail.issueRefundHeading')}
               </p>
+              <p className="text-text-muted max-w-2xl text-sm">
+                {order.refundableCents > 0
+                  ? t('admin.orders.detail.refundable', {
+                      amount: formatPrice(
+                        order.refundableCents,
+                        order.currency
+                      ),
+                    })
+                  : t('admin.orders.detail.nothingRefundable')}{' '}
+                {order.refundableCents > 0 &&
+                  (!order.paymentIntentId ||
+                    order.paymentProvider === 'manual') &&
+                  t('admin.orders.detail.refundRecordOnly')}
+              </p>
               <div className="grid max-w-2xl gap-3 sm:grid-cols-2">
                 <div>
                   <label
@@ -943,6 +971,7 @@ export function AdminOrderPage(handle) {
                     type="number"
                     name="amountCents"
                     min={1}
+                    max={order.refundableCents || undefined}
                     placeholder={t(
                       'admin.orders.detail.amountCentsPlaceholder'
                     )}

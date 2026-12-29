@@ -146,6 +146,8 @@ Deeper reading:
 - [docs/plugins.md](docs/plugins.md) — plugin system
 - [docs/api.md](docs/api.md) — public & admin REST API
 - [docs/auth.md](docs/auth.md) — dual admin / customer auth
+- [docs/background-jobs.md](docs/background-jobs.md) — queue, scheduled jobs, data retention, shutdown
+- [docs/customer-data.md](docs/customer-data.md) — exporting and erasing a customer's data
 - [docs/testing.md](docs/testing.md) — tests on Node's test runner
 - [docs/upgrading/remix-v3.md](docs/upgrading/remix-v3.md) — upgrade notes for the move to Remix v3 and Drizzle
 
@@ -160,6 +162,7 @@ Notable variables:
 | `DATABASE_URL`                              | SQLite (`file:./db/dev.db`) or PostgreSQL connection string |
 | `BETTER_AUTH_SECRET`                        | Auth secret; also encrypts plugin password settings at rest |
 | `STRIPE_*`                                  | Payments                                                    |
+| `PAYPAL_*`                                  | Optional PayPal payments, including the webhook id          |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Optional Google OAuth                                       |
 | `STORAGE_*`                                 | S3-compatible object storage (AWS S3, MinIO, R2, etc.)      |
 

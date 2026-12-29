@@ -1,4 +1,6 @@
 // BNPL payment provider stub (Klarna-style — redirects to manual pending flow).
+// It never talks to Klarna, so it only runs outside production
+// (`registerBuiltins`) and accepts no webhooks.
 
 import logger from '#/utils/logger.server.js';
 
@@ -19,6 +21,10 @@ export const klarnaProvider = {
     successUrl,
     cancelUrl,
   }) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('KLARNA_NOT_IMPLEMENTED');
+    }
+
     const apiKey = process.env.KLARNA_API_KEY;
     if (!apiKey) {
       log.warn({ orderId }, 'Klarna API key missing — returning dev fallback');
@@ -39,24 +45,11 @@ export const klarnaProvider = {
     };
   },
 
-  async verifyWebhook(request) {
-    const rawBody = await request.text();
-    let event;
-    try {
-      event = JSON.parse(rawBody);
-    } catch {
-      throw new Error('Invalid Klarna webhook payload');
-    }
-
-    if (!event?.id) {
-      throw new Error('Invalid Klarna webhook payload');
-    }
-
-    return { event, rawBody };
+  async verifyWebhook() {
+    throw new Error('Klarna webhooks cannot be verified');
   },
 
-  async handleWebhookEvent(event) {
-    log.info({ eventId: event.id }, 'Unhandled Klarna webhook event');
+  async handleWebhookEvent() {
     return { type: 'payment.other' };
   },
 };

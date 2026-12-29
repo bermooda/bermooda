@@ -73,6 +73,13 @@
   "staffInvite.warning": "If you weren't expecting this invitation, you can safely ignore this email.",
   "staffInvite.cta": "Create admin password",
 
+  "exportReady.subject": "Export ready: {label}",
+  "exportReady.preview": "Your scheduled export {label} is ready to download",
+  "exportReady.heading": "Your export is ready",
+  "exportReady.body": "The scheduled export ran. Rows: {count}.",
+  "exportReady.cta": "Download CSV",
+  "exportReady.note": "The link asks you to sign in to the admin, and works for 90 days.",
+
   "backInStock.subject": "An item is back in stock",
   "backInStock.preview": "{sku} is back in stock",
   "backInStock.heading": "Back in stock",

@@ -1,7 +1,9 @@
 // The signed-in admin pages on Remix (the successor of the React
 // `_layout.jsx` route): `middleware` requires an admin session and loads the
 // admin locale and the shell data; `controllers` pairs each route map node
-// with its handler module (app/router.js maps them).
+// with its handler module (app/router.js maps them), behind the permissions
+// the page needs. List a new page in `ADMIN_ACCESS` (`#/ui/admin/access.js`)
+// too, or nobody may open it.
 
 import { routes } from '#/routes.js';
 import apiSettings from '#/routes/admin/api-settings/index.js';
@@ -76,12 +78,12 @@ import subscriptions from '#/routes/admin/subscriptions/index.js';
 import subscriptionsNew from '#/routes/admin/subscriptions/new.js';
 import themes from '#/routes/admin/themes/index.js';
 import wishlists from '#/routes/admin/wishlists/index.js';
-import { adminMiddleware } from '#/ui/admin/page.server.jsx';
+import { adminMiddleware, requireAccess } from '#/ui/admin/page.server.jsx';
 
 /** @type {import('remix/router').Middleware[]} */
 export const middleware = [adminMiddleware];
 
-export const controllers = [
+const signedInPages = [
   [routes.admin.security, security],
   [routes.admin.dashboard, dashboard],
   [routes.admin.auditLog, auditLog],
@@ -155,3 +157,11 @@ export const controllers = [
   [routes.admin.import, importPage],
   [routes.admin.pos, pos],
 ];
+
+export const controllers = signedInPages.map(([node, controller]) => [
+  node,
+  {
+    ...controller,
+    middleware: [requireAccess(node), ...(controller.middleware ?? [])],
+  },
+]);

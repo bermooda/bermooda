@@ -214,13 +214,32 @@ providers: {
     handleWebhookEvent: async (event) => {
       /* ... */
     },
-    createRefund: async ({ paymentIntentId, amountCents, reason }) => {
+    // Returns { refundId, status }. Send idempotencyKey to the gateway: a retry
+    // after a lost answer has the same one and must not refund twice. When the
+    // gateway refuses, throw an error with its 4xx `status`; any other error
+    // means that the refund may have been made.
+    createRefund: async ({
+      paymentIntentId,
+      amountCents,
+      currency,
+      reason,
+      idempotencyKey,
+    }) => {
       /* ... */
     },
   }),
 };
 ```
 
+A payment provider's webhooks arrive at `POST /webhooks/<provider id>`:
+
+- `verifyWebhook` returns `{ event, rawBody }` and must throw when the request is not proven to come from the provider: whatever it accepts can mark orders paid.
+- `handleWebhookEvent` returns `{ type: 'payment.succeeded', orderId, amount, currency, paymentIntentId }`, `{ type: 'payment.failed', orderId }` or `{ type: 'payment.other' }`. Return `amount` (stored cents, `minorUnitsToCents` in `#/core/currency/format.js`) with its `currency`, and the order is confirmed only when both match its total. `paymentIntentId` is stored on the order and passed to `createRefund`.
+- An error it throws answers `500` and releases the event, so the provider's retry is handled again. Make it safe to repeat.
+
+Send the shopper to `successUrl` exactly as given. It has a query string (the
+key that opens the order's confirmation page), so add parameters with
+`new URL(successUrl).searchParams`, not by appending `?…`.
 The built-in default transport is **Nodemailer (SMTP)** via `email.smtp` in
 `bermooda.config.js` (Nodemailer defaults when omitted). Custom / ESP transports
 implement `send({ from, to, subject, html, text? })`. First-party ESP plugins
@@ -550,7 +569,7 @@ These are the core platform events that bermooda emits today. Declare handlers i
 
 ### Post-action hooks
 
-These events fire after the underlying domain work has happened. Callers enqueue with `queueEmit` from `#/core/events/job.server` (LiteQuu `domain_event` job); the job imports `dispatchHandlers` and runs subscribers asynchronously and fault-tolerantly after enqueue (if a handler throws, the job path logs the error and remaining handlers still run). This is durable enqueue, not only in-process fire-and-forget. Post-hooks do not receive `ctx`; they receive only the payload.
+These events fire after the underlying domain work has happened. Callers enqueue with `queueEmit` from `#/core/events/job.server` (LiteQuu `domain_event` job); the job imports `dispatchHandlers` and runs subscribers asynchronously and fault-tolerantly after enqueue (if a handler throws, the job logs the error, sends an alert, and the remaining handlers still run). This is durable enqueue, not only in-process fire-and-forget. Post-hooks do not receive `ctx`; they receive only the payload.
 
 #### Orders and checkout
 
@@ -581,21 +600,21 @@ These events fire after the underlying domain work has happened. Callers enqueue
 
 #### Fulfillment, payments, returns, and inventory
 
-| Event                 | Payload fields                                                      | Description                                                                                                               |
-| --------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `shipment.created`    | `shipmentId`, `orderId`                                             | Fired after a shipment record is created.                                                                                 |
-| `shipment.shipped`    | `shipmentId`, `orderId`, `carrier`, `trackingNumber`, `trackingUrl` | Fired after a shipment is marked shipped.                                                                                 |
-| `shipment.delivered`  | `shipmentId`, `orderId`                                             | Fired after a shipment is marked delivered.                                                                               |
-| `payment.succeeded`   | `type`, `orderId`, `amount`                                         | Normalized payment-provider webhook event for a successful payment. `amount` is provider-normalized cents when available. |
-| `payment.failed`      | `type`, `orderId`                                                   | Normalized payment-provider webhook event for a failed or expired payment.                                                |
-| `payment.other`       | `type`                                                              | Plugin-facing catch-all for unhandled payment-provider webhook event types.                                               |
-| `payment.refunded`    | `refundId`, `orderId`, `amountCents`                                | Fired after a refund record is created.                                                                                   |
-| `return.requested`    | `returnId`, `orderId`, `customerId`                                 | Fired after a return request is created.                                                                                  |
-| `return.approved`     | `returnId`, `orderId`, `resolution`                                 | Fired after a return request is approved.                                                                                 |
-| `return.received`     | `returnId`, `orderId`                                               | Fired after returned inventory is received.                                                                               |
-| `return.completed`    | `returnId`, `orderId`, `resolution`, `amountCents`                  | Fired after a return is completed as refund, store credit, or exchange.                                                   |
-| `return.cancelled`    | `returnId`, `orderId`                                               | Fired after a return request is cancelled.                                                                                |
-| `inventory.restocked` | `variantId`                                                         | Fired when inventory for a variant goes from out-of-stock to in-stock.                                                    |
+| Event                 | Payload fields                                                      | Description                                                                                                                     |
+| --------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `shipment.created`    | `shipmentId`, `orderId`                                             | Fired after a shipment record is created.                                                                                       |
+| `shipment.shipped`    | `shipmentId`, `orderId`, `carrier`, `trackingNumber`, `trackingUrl` | Fired after a shipment is marked shipped.                                                                                       |
+| `shipment.delivered`  | `shipmentId`, `orderId`                                             | Fired after a shipment is marked delivered.                                                                                     |
+| `payment.succeeded`   | `type`, `orderId`, `amount`, `currency`, `paymentIntentId`          | Normalized payment-provider webhook event for a successful payment. `amount` is in stored cents. All but `type` can be missing. |
+| `payment.failed`      | `type`, `orderId`                                                   | Normalized payment-provider webhook event for a failed or expired payment.                                                      |
+| `payment.other`       | `type`                                                              | Plugin-facing catch-all for unhandled payment-provider webhook event types.                                                     |
+| `payment.refunded`    | `refundId`, `orderId`, `amountCents`                                | Fired after a refund record is created.                                                                                         |
+| `return.requested`    | `returnId`, `orderId`, `customerId`                                 | Fired after a return request is created.                                                                                        |
+| `return.approved`     | `returnId`, `orderId`, `resolution`                                 | Fired after a return request is approved.                                                                                       |
+| `return.received`     | `returnId`, `orderId`                                               | Fired after returned inventory is received.                                                                                     |
+| `return.completed`    | `returnId`, `orderId`, `resolution`, `amountCents`                  | Fired after a return is completed as refund, store credit, or exchange.                                                         |
+| `return.cancelled`    | `returnId`, `orderId`                                               | Fired after a return request is cancelled.                                                                                      |
+| `inventory.restocked` | `variantId`                                                         | Fired when inventory for a variant goes from out-of-stock to in-stock.                                                          |
 
 Events intentionally not emitted today:
 
@@ -615,7 +634,9 @@ hooks: defineHooks({
 }),
 ```
 
-Handlers are invoked by the domain-event job worker after `queueEmit` enqueues. Completion order is not guaranteed. If a post-hook handler throws, the error is contained and does not affect other handlers or the original caller.
+Handlers are invoked by the domain-event job worker after `queueEmit` enqueues. Completion order is not guaranteed. If a post-hook handler throws, the error is logged and sent to the shop's alert provider; it does not affect other handlers or the original caller, and the event is not retried.
+
+The job waits for the promise a handler returns, for up to 30 seconds, and a server shutdown waits for the job. Return (or `await`) everything the handler does, so that it is not cut off, and move work that takes longer or needs retries to a job of its own ([`ctx.queue`](#ctxqueue)): other queue jobs wait while a handler runs. See [background-jobs.md](background-jobs.md).
 
 ### Before-hooks (blocking filters)
 
@@ -705,6 +726,8 @@ In v1, `PluginData` is the only storage mechanism plugins have. Plugins cannot d
 A plugin that includes `admin/routes/index.server.js` gets a dedicated admin page mounted at `/admin/plugins/<slug>/*`. The `<slug>` segment is `bermooda.slug`, not the full package id.
 
 **Enable policy:** the admin dispatcher does **not** check whether the plugin is enabled. Admin UI stays reachable for configuration even when the plugin is disabled.
+
+**Permissions:** opening a plugin's admin pages takes the `plugins:read` permission, posting to them (the settings form or your `action`) `plugins:write`. Staff have only the first by default, so do not change anything in a `loader`. See [staff permissions](auth.md#staff-permissions).
 
 `admin/routes/index.server.js` exports the route descriptors, each with its `Component` and optional `loader` and `action`:
 

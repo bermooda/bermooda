@@ -28,6 +28,7 @@ await mockModule('#/libs/auth/admin/index.server.js', {
       id: 'admin1',
       name: 'Ada',
       email: 'ada@example.com',
+      role: 'admin',
       twoFactorEnabled: false,
     });
     return next();

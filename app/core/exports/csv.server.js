@@ -1,19 +1,60 @@
 // app/core/exports/csv.server.js
 // CSV helpers, validation/parse helpers, and serialize helpers for exports.
 
+import { isValidEmail } from '#/utils/email.js';
 import db from '#/libs/db/index.server.js';
 
 export const EXPORT_TYPES = ['orders', 'products', 'customers', 'inventory'];
 export const EXPORT_SCHEDULES = ['daily', 'weekly', 'monthly'];
 
+// A spreadsheet runs a cell that starts with one of these as a formula. Some
+// skip leading whitespace, and take the full-width forms for the plain ones.
+const FORMULA_START = /^\s*[=+\-@＝＋－＠]|^[\t\r\n]/;
+// Numbers and phone numbers (`-5`, `+1 555 123-4567`) can only add up.
+const PLAIN_NUMBER = /^[+-][\d .,()-]*$/;
+
 /**
- * Escape a CSV cell value.
+ * Whether a spreadsheet would run `text` as a formula. Leading apostrophes are
+ * looked through, so that `unescapeFormula` undoes `escapeFormula` exactly.
+ *
+ * @param {string} text
+ * @returns {boolean}
+ */
+function isFormula(text) {
+  const bare = text.replace(/^'+/, '');
+  return FORMULA_START.test(bare) && !PLAIN_NUMBER.test(bare);
+}
+
+/**
+ * Put an apostrophe before text a spreadsheet would run as a formula.
+ *
+ * @param {string} text
+ * @returns {string}
+ */
+function escapeFormula(text) {
+  return isFormula(text) ? `'${text}` : text;
+}
+
+/**
+ * Take the apostrophe of `escapeFormula` off again.
+ *
+ * @param {string} text
+ * @returns {string}
+ */
+function unescapeFormula(text) {
+  return text.startsWith("'") && isFormula(text) ? text.slice(1) : text;
+}
+
+/**
+ * Escape a CSV cell value. Text that starts like a formula gets a leading
+ * apostrophe (`parseCsv` removes it); numbers stay as they are.
+ *
  * @param {unknown} value
  * @returns {string}
  */
 export function csvCell(value) {
   if (value === null || value === undefined) return '';
-  const str = String(value);
+  const str = typeof value === 'string' ? escapeFormula(value) : String(value);
   if (/[",\n\r]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`;
   }
@@ -35,53 +76,67 @@ export function buildCsv(headers, rows) {
 }
 
 /**
- * Parse a single CSV line into cell values.
+ * Split CSV text into rows of cells. A quoted cell may hold commas, doubled
+ * quotes and line breaks; a quote inside an unquoted cell (`5" pot`) is text.
  *
- * @param {string} line
- * @returns {string[]}
+ * @param {string} text
+ * @returns {string[][]}
  */
-function parseCsvLine(line) {
-  const cells = [];
-  let current = '';
+function parseCsvRows(text) {
+  const rows = [];
+  let row = [];
+  let cell = '';
   let inQuotes = false;
 
-  for (let i = 0; i < line.length; i += 1) {
-    const ch = line[i];
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
     if (inQuotes) {
-      if (ch === '"' && line[i + 1] === '"') {
-        current += '"';
+      if (ch !== '"') {
+        cell += ch;
+      } else if (text[i + 1] === '"') {
+        cell += '"';
         i += 1;
-      } else if (ch === '"') {
-        inQuotes = false;
       } else {
-        current += ch;
+        inQuotes = false;
       }
-    } else if (ch === '"') {
+    } else if (ch === '"' && cell.trim() === '') {
+      cell = '';
       inQuotes = true;
     } else if (ch === ',') {
-      cells.push(current);
-      current = '';
+      row.push(cell);
+      cell = '';
+    } else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && text[i + 1] === '\n') i += 1;
+      rows.push([...row, cell]);
+      row = [];
+      cell = '';
     } else {
-      current += ch;
+      cell += ch;
     }
   }
-  cells.push(current);
-  return cells;
+
+  if (inQuotes) {
+    throw Object.assign(new Error('The CSV has a quote that is never closed'), {
+      code: 'INVALID_CSV',
+      status: 400,
+    });
+  }
+  rows.push([...row, cell]);
+  return rows;
 }
 
 /**
- * Parse CSV text into headers and row arrays.
+ * Parse CSV text into headers and row arrays: the reverse of `buildCsv`. A
+ * byte order mark (Excel's "CSV UTF-8") and blank lines are skipped.
  *
  * @param {string} text
  * @returns {{ headers: string[], rows: string[][] }}
  */
 export function parseCsv(text) {
-  const lines = text.trim().split(/\r?\n/);
-  if (!lines.length) return { headers: [], rows: [] };
-
-  const headers = parseCsvLine(lines[0]);
-  const rows = lines.slice(1).filter(Boolean).map(parseCsvLine);
-  return { headers, rows };
+  const [headers = [], ...rows] = parseCsvRows(text.replace(/^\uFEFF/, ''))
+    .filter((row) => row.length > 1 || row[0].trim() !== '')
+    .map((row) => row.map(unescapeFormula));
+  return { headers: headers.map((header) => header.trim()), rows };
 }
 
 /**
@@ -174,6 +229,11 @@ export function parseCreateScheduledExportInput(input = {}) {
 
   validateExportType(exportType);
   validateExportSchedule(schedule);
+  if (recipientEmail && !isValidEmail(recipientEmail)) {
+    throw Object.assign(new Error('Invalid recipient email'), {
+      code: 'INVALID_RECIPIENT_EMAIL',
+    });
+  }
 
   let filters = null;
   if (input.filters !== undefined && input.filters !== null) {
@@ -233,6 +293,7 @@ export function serializeScheduledExport(
     recipientEmail: scheduledExport.recipientEmail,
     active: scheduledExport.active,
     lastRunAt: scheduledExport.lastRunAt?.toISOString() ?? null,
+    nextRunAt: scheduledExport.nextRunAt?.toISOString() ?? null,
     createdAt: scheduledExport.createdAt.toISOString(),
     updatedAt: scheduledExport.updatedAt.toISOString(),
     runs: scheduledExport.runs?.map((run) =>

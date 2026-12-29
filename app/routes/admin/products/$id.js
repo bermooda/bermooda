@@ -20,6 +20,7 @@ import {
   detachMedia,
   uploadProductMedia,
 } from '#/core/catalog/index.server.js';
+import { UPLOAD_ERRORS } from '#/core/storage/errors.js';
 
 import { routes } from '#/routes.js';
 import { renderAdminPage } from '#/ui/admin/page.server.jsx';
@@ -29,7 +30,7 @@ import { renderStatusPage } from '#/ui/page.server.jsx';
 /**
  * @param {import('remix/router').RequestContext} context
  * @param {{
- *   actionData?: { ok?: boolean, intent?: string, error?: string },
+ *   actionData?: { ok?: boolean, intent?: string, error?: string, code?: string },
  *   status?: number,
  * }} [submission]
  */
@@ -67,6 +68,14 @@ async function render(context, { actionData, status } = {}) {
   );
 }
 
+/** What a refused upload answers: the merchant's file, not a fault to log. */
+const REFUSED_UPLOADS = Object.fromEntries(
+  Object.entries(UPLOAD_ERRORS).map(([code, error]) => [
+    code,
+    { ok: false, code, error },
+  ])
+);
+
 /**
  * Each intent: what it does, and the message and log source of a failure.
  * `run` answers a redirect, or nothing to show the editor again.
@@ -75,6 +84,7 @@ async function render(context, { actionData, status } = {}) {
  *   run: (id: string, formData: FormData) => Promise<Response | void>,
  *   source: string,
  *   userMessage: (err: unknown) => string,
+ *   knownCodes?: Record<string, object>,
  * }>}
  */
 const INTENTS = {
@@ -83,6 +93,7 @@ const INTENTS = {
       await uploadProductMedia(id, formData.get('file'));
     },
     source: 'admin.products.upload-media',
+    knownCodes: REFUSED_UPLOADS,
     // A storage failure's message stays internal (React showed it).
     userMessage: (err) =>
       isDomainError(err)
@@ -135,8 +146,13 @@ async function action(context) {
       source: handler.source,
       intent,
       userMessage: handler.userMessage(err),
+      knownCodes: handler.knownCodes,
     });
-    return render(context, { actionData, status: 400 });
+    return render(context, {
+      // The page translates the codes it knows.
+      actionData: { ...actionData, code: err?.code },
+      status: 400,
+    });
   }
   return render(context, { actionData: { ok: true, intent } });
 }

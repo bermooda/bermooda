@@ -3,6 +3,7 @@
 // app/routes/admin/customers/{index,$id}.jsx and
 // app/components/admin/customer-editor.jsx, same markup and classes).
 
+import { CUSTOMER_INTENT_PERMISSIONS, getAccess } from '#/ui/admin/access.js';
 import { Badge, OrderStatusBadge } from '#/ui/admin/badge.jsx';
 import { Breadcrumbs } from '#/ui/admin/breadcrumbs.jsx';
 import { EditorActions } from '#/ui/admin/editor-actions.jsx';
@@ -353,6 +354,9 @@ export function AdminCustomerPage(handle) {
     const t = getT(handle);
     const formatPrice = getFormatPrice(handle);
     const { customer, storeCredit, slotBlocks, actionData } = handle.props;
+    const { can } = getAccess(handle);
+    /** @param {string} intent */
+    const allows = (intent) => can(CUSTOMER_INTENT_PERMISSIONS[intent]);
 
     const joinedDate = new Date(customer.createdAt).toLocaleDateString(
       'en-US',
@@ -552,7 +556,7 @@ export function AdminCustomerPage(handle) {
               </p>
             </div>
 
-            {!customer.erasedAt ? (
+            {!customer.erasedAt && allows('issue-store-credit') ? (
               <form
                 method="post"
                 className="mb-6 grid max-w-2xl gap-4 sm:grid-cols-[1fr_2fr_auto]"
@@ -683,19 +687,23 @@ export function AdminCustomerPage(handle) {
                 </form>
 
                 <div className="border-border flex flex-wrap gap-3 border-t pt-4">
-                  <IntentForm intent="export-data" documentLoad>
-                    <Button type="submit" variant="secondary">
-                      {t('admin.customers.detail.exportData')}
-                    </Button>
-                  </IntentForm>
-                  <IntentForm intent="erase-customer">
-                    <ConfirmButton
-                      message={t('admin.customers.detail.confirmErase')}
-                      className={buttonClassName('danger')}
-                    >
-                      {t('admin.customers.detail.eraseData')}
-                    </ConfirmButton>
-                  </IntentForm>
+                  {allows('export-data') ? (
+                    <IntentForm intent="export-data" documentLoad>
+                      <Button type="submit" variant="secondary">
+                        {t('admin.customers.detail.exportData')}
+                      </Button>
+                    </IntentForm>
+                  ) : null}
+                  {allows('erase-customer') ? (
+                    <IntentForm intent="erase-customer">
+                      <ConfirmButton
+                        message={t('admin.customers.detail.confirmErase')}
+                        className={buttonClassName('danger')}
+                      >
+                        {t('admin.customers.detail.eraseData')}
+                      </ConfirmButton>
+                    </IntentForm>
+                  ) : null}
                 </div>
               </div>
             )}

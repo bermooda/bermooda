@@ -7,6 +7,8 @@
 
 import { clientEntry, on, ref } from 'remix/component';
 
+import { ErrorAlert } from '#/ui/admin/public/alert.jsx';
+import { UPLOAD_ACCEPT } from '#/ui/admin/public/upload-accept.js';
 import { cx } from '#/ui/public/cx.js';
 import { PhotoIcon, TrashIcon } from '#/ui/public/icons/outline-24.js';
 
@@ -16,6 +18,7 @@ const REMOVE_FORM = 'seo-image-remove-form';
 /**
  * @param {import('remix/component').Handle<{
  *   imageUrl?: string,
+ *   error?: string | null,
  *   labels: {
  *     label: string,
  *     help: string,
@@ -25,7 +28,7 @@ const REMOVE_FORM = 'seo-image-remove-form';
  *     upload: string,
  *     replace: string,
  *   },
- * }>} handle
+ * }>} handle `error`: why the last upload or removal failed
  */
 export const SeoImageUploader = clientEntry(
   import.meta.url,
@@ -65,7 +68,7 @@ export const SeoImageUploader = clientEntry(
       <input
         type="file"
         name="file"
-        accept="image/*"
+        accept={UPLOAD_ACCEPT}
         form={UPLOAD_FORM}
         className="sr-only"
         disabled={uploading}
@@ -76,13 +79,14 @@ export const SeoImageUploader = clientEntry(
     );
 
     return () => {
-      const { imageUrl, labels } = handle.props;
+      const { imageUrl, error, labels } = handle.props;
       return (
         <div>
           <span className="text-text mb-1 block text-sm font-medium">
             {labels.label}
           </span>
           <p className="text-text-muted mb-3 text-xs">{labels.help}</p>
+          <ErrorAlert message={uploading || removing ? null : error} />
 
           {imageUrl ? (
             <div className="border-border bg-surface-2 relative max-w-md overflow-hidden rounded-lg border">

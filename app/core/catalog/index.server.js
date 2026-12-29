@@ -9,7 +9,7 @@ import {
 } from '#/utils/cache/index.server.js';
 import logger from '#/utils/logger.server.js';
 import { countWhere } from '#/libs/db/count/index.server.js';
-import { oneRow } from '#/libs/db/errors/index.server.js';
+import { oneRow, recordNotFound } from '#/libs/db/errors/index.server.js';
 import db from '#/libs/db/index.server.js';
 import {
   Category,
@@ -18,13 +18,17 @@ import {
   Slug,
 } from '#/libs/db/schema/index.server.js';
 import { updateById } from '#/libs/db/update/index.server.js';
-import { localizeEntity } from '#/core/catalog/locale.server.js';
+import {
+  localizeEntities,
+  localizeEntity,
+} from '#/core/catalog/locale.server.js';
 import {
   getTranslations,
   setTranslation,
   toTranslationMap,
   withTranslations,
 } from '#/core/catalog/translations.server.js';
+import { VARIANT_ORDER } from '#/core/catalog/variant-order.js';
 import {
   applyChannelPricesToProducts,
   buildChannelPublishedWhere,
@@ -120,10 +124,11 @@ export async function listProducts({
           where,
           offset: (page - 1) * limit,
           limit,
-          orderBy: { position: 'asc', createdAt: 'desc' },
+          // The id keeps rows that compare equal on one page.
+          orderBy: { position: 'asc', createdAt: 'desc', id: 'asc' },
           with: {
             variants: {
-              orderBy: { position: 'asc' },
+              orderBy: VARIANT_ORDER,
               limit: 1,
               with: {
                 prices: currency ? { where: { currency } } : true,
@@ -148,11 +153,7 @@ export async function listProducts({
         return { products, total };
       }
 
-      const products = await Promise.all(
-        rawProducts.map((product) =>
-          localizeEntity('product', product.id, locale, product)
-        )
-      );
+      const products = await localizeEntities('product', rawProducts, locale);
 
       return {
         products: await applyChannelPricesToProducts(
@@ -172,7 +173,7 @@ export async function getProduct(id, { locale, currency, channelId } = {}) {
     where: { id },
     with: {
       variants: {
-        orderBy: { position: 'asc' },
+        orderBy: VARIANT_ORDER,
         with: {
           prices: currency ? { where: { currency } } : true,
         },
@@ -530,14 +531,26 @@ export async function attachMedia(productId, mediaId, position = 0) {
 }
 
 export async function uploadProductMedia(productId, file) {
+  if (!(await db.$count(Product, eq(Product.id, productId)))) {
+    throw recordNotFound('Product not found');
+  }
   const media = await uploadAndCreateMedia(file);
 
-  const lastMedia = await db.query.productMedia.findFirst({
-    where: { productId },
-    orderBy: { position: 'desc' },
-  });
-
-  await attachMedia(productId, media.id, (lastMedia?.position ?? -1) + 1);
+  try {
+    const lastMedia = await db.query.productMedia.findFirst({
+      where: { productId },
+      orderBy: { position: 'desc' },
+    });
+    await attachMedia(productId, media.id, (lastMedia?.position ?? -1) + 1);
+  } catch (err) {
+    await deleteMedia(media.id).catch((cleanupError) => {
+      logger.error(
+        { err: cleanupError, mediaId: media.id },
+        'uploadProductMedia: could not remove the unattached media'
+      );
+    });
+    throw err;
+  }
   return media;
 }
 
@@ -560,7 +573,12 @@ export async function detachMedia(productId, mediaId) {
     eq(ProductMedia.mediaId, mediaId)
   );
   if (remaining === 0) {
-    await deleteMedia(mediaId);
+    try {
+      await deleteMedia(mediaId);
+    } catch (err) {
+      // Something else shows it (the social sharing image): the file stays.
+      if (err?.code !== 'MEDIA_IN_USE') throw err;
+    }
   }
 
   invalidateCatalogCache();

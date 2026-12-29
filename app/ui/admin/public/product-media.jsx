@@ -9,6 +9,7 @@
 import { clientEntry, on } from 'remix/component';
 
 import { ErrorAlert } from '#/ui/admin/public/alert.jsx';
+import { UPLOAD_ACCEPT } from '#/ui/admin/public/upload-accept.js';
 import { cx } from '#/ui/public/cx.js';
 import { PhotoIcon, TrashIcon } from '#/ui/public/icons/outline-24.js';
 
@@ -41,7 +42,7 @@ export function ProductMediaForms(_handle) {
  *   disabled?: boolean,
  *   disabledMessage?: string,
  *   labels: { deleteImage: string, uploading: string, addImage: string },
- * }>} handle `error`: why the last upload failed
+ * }>} handle `error`: why the last upload or removal failed
  */
 export const ProductMedia = clientEntry(
   import.meta.url,
@@ -140,7 +141,7 @@ export const ProductMedia = clientEntry(
               <input
                 type="file"
                 name="file"
-                accept="image/*"
+                accept={UPLOAD_ACCEPT}
                 form={UPLOAD_FORM}
                 className="sr-only"
                 disabled={uploading}

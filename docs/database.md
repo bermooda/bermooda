@@ -41,6 +41,8 @@ await db.update(Product).set({ position: 2 }).where(eq(Product.id, id));
 - `updateById(Table, id, values)` from `#/libs/db/update/index.server.js` updates one row and fails with `DB_RECORD_NOT_FOUND` when it is missing; `oneRow(rows)` from `#/libs/db/errors/index.server.js` does the same for a `.returning()` result.
 - `databaseErrorCode(error)` maps driver errors to `DB_UNIQUE_VIOLATION`, `DB_FOREIGN_KEY_VIOLATION` and `DB_RECORD_NOT_FOUND`.
 - Transactions: `db.transaction(async (tx) => …)`. Functions that can join one take a `tx` (`import('#/libs/db/client.server.js').DatabaseOrTransaction`) and default to `db`.
+- A transaction that reads a value and writes one based on it (a balance, stock) first locks the row: `lockRows(tx, Table, ids)` from `#/libs/db/lock/index.server.js`. Lock product variants, then discounts, customers and gift cards. Where one statement can do both, prefer a conditional update and check that `.returning()` has a row.
+- Keep transactions short, and use only `tx` inside one: on Postgres `db` takes a second connection of the pool, on SQLite a write through `db` fails while the transaction is open. SQLite has one writer at a time, so writes and transactions of a process take turns (`app/libs/db/write-queue/`).
 
 ## Migrations
 

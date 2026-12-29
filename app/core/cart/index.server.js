@@ -3,12 +3,14 @@
 
 import { randomUUID } from 'crypto';
 
-import { and, eq, lt, notExists } from 'drizzle-orm';
+import { and, eq, gte, inArray, lt, ne, notExists, or } from 'drizzle-orm';
 
 import logger from '#/utils/logger.server.js';
+import { inBatches } from '#/libs/db/batch/index.server.js';
 import { oneRow } from '#/libs/db/errors/index.server.js';
 import db from '#/libs/db/index.server.js';
 import {
+  AbandonedCartSend,
   Cart,
   CartLine,
   CheckoutSession,
@@ -21,7 +23,13 @@ import {
 
 export { cartLineTotal, summarizeCartLines } from '#/core/cart/lines/index.js';
 
-const CART_EXPIRY_MS = 30 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const CART_EXPIRY_MS = 30 * DAY_MS;
+/**
+ * How long a checkout that was never completed is kept: the conversion and
+ * abandonment figures in the reports count these.
+ */
+export const ABANDONED_CHECKOUT_RETENTION_MS = 365 * DAY_MS;
 
 async function findTitle(entityType, entityId, locale) {
   const translation = await db.query.translation.findFirst({
@@ -421,25 +429,79 @@ export async function mergeGuestCart(guestToken, customerId) {
 // expireCarts
 // ---------------------------------------------------------------------------
 
+/**
+ * Delete the carts nobody uses any more: past `expiresAt` and without a change
+ * to the cart or its lines for 30 days (`expiresAt` is set when a cart is
+ * created, so it passes for carts in use too). A cart somebody started to
+ * check out goes, with those checkouts, once they are a year old. A cart with
+ * a completed checkout always stays: it belongs to an order.
+ *
+ * @returns {Promise<{ count: number }>}
+ */
 export async function expireCarts() {
-  // skip carts with active checkouts to avoid FK constraint violations
-  const deleted = await db
-    .delete(Cart)
-    .where(
-      and(
-        lt(Cart.expiresAt, new Date()),
-        notExists(
-          db
-            .select({ id: CheckoutSession.id })
-            .from(CheckoutSession)
-            .where(eq(CheckoutSession.cartId, Cart.id))
+  const now = Date.now();
+  const idleSince = new Date(now - CART_EXPIRY_MS);
+  const checkoutCutoff = new Date(now - ABANDONED_CHECKOUT_RETENTION_MS);
+
+  // Not one transaction: on SQLite that would hold up the shop's other writes.
+  // A run cut short leaves carts without checkouts, which the next one deletes.
+  const count = await inBatches(async (limit) => {
+    const expired = await db
+      .select({ id: Cart.id })
+      .from(Cart)
+      .where(
+        and(
+          lt(Cart.expiresAt, new Date(now)),
+          lt(Cart.updatedAt, idleSince),
+          notExists(
+            db
+              .select({ id: CartLine.id })
+              .from(CartLine)
+              .where(
+                and(
+                  eq(CartLine.cartId, Cart.id),
+                  gte(CartLine.updatedAt, idleSince)
+                )
+              )
+          ),
+          notExists(
+            db
+              .select({ id: CheckoutSession.id })
+              .from(CheckoutSession)
+              .where(
+                and(
+                  eq(CheckoutSession.cartId, Cart.id),
+                  or(
+                    eq(CheckoutSession.step, 'completed'),
+                    gte(CheckoutSession.updatedAt, checkoutCutoff)
+                  )
+                )
+              )
+          )
         )
       )
-    )
-    .returning({ id: Cart.id });
-  const result = { count: deleted.length };
-  logger.info({ count: result.count }, 'expired carts deleted');
-  return result;
+      .limit(limit);
+    const ids = expired.map((cart) => cart.id);
+    if (ids.length === 0) return 0;
+
+    // Checkouts first: their foreign key keeps the cart.
+    await db
+      .delete(CheckoutSession)
+      .where(
+        and(
+          inArray(CheckoutSession.cartId, ids),
+          ne(CheckoutSession.step, 'completed')
+        )
+      );
+    await db
+      .delete(AbandonedCartSend)
+      .where(inArray(AbandonedCartSend.cartId, ids));
+    await db.delete(Cart).where(inArray(Cart.id, ids));
+    return ids.length;
+  });
+
+  logger.info({ count }, 'Expired carts deleted');
+  return { count };
 }
 
 // ---------------------------------------------------------------------------
