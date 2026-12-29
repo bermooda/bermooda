@@ -750,7 +750,7 @@ Queue abandoned-cart sequence processing. Returns `{ queued: true }` with status
 
 Shared query params (where relevant): `startDate`, `endDate` (ISO date `YYYY-MM-DD`), `limit` (default 20, max 100), `locale` (default shop locale).
 
-Paid sales metrics use order statuses `paid`, `fulfilled`, and `refunded`.
+Paid sales metrics use order statuses `confirmed`, `paid`, `fulfilled`, and `refunded`.
 
 #### `GET /api/admin/v1/reports/overview`
 

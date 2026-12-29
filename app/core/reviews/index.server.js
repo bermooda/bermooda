@@ -21,7 +21,7 @@ export const DEFAULT_REVIEW_LIST_LIMIT = 20;
 export const MAX_REVIEW_LIST_RESULTS = 100;
 
 const REVIEW_STATUS_SET = new Set(REVIEW_STATUSES);
-const PURCHASE_STATUSES = new Set(['paid', 'fulfilled']);
+const PURCHASE_STATUSES = new Set(['confirmed', 'paid', 'fulfilled']);
 
 const REVIEW_LIST_WITH = /** @type {const} */ ({
   product: { columns: { id: true } },

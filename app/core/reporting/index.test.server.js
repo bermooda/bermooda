@@ -154,6 +154,38 @@ describe('reporting', () => {
     });
   });
 
+  it('counts orders the payment provider confirmed as paid', async () => {
+    const variant = await insertVariant();
+    const customer = await insertCustomer({ createdAt: IN_JANUARY });
+    const order = await insertOrder({
+      status: 'confirmed',
+      totalCents: 2500,
+      customerId: customer.id,
+      createdAt: IN_JANUARY,
+    });
+    await insertRow(OrderLine, {
+      orderId: order.id,
+      variantId: variant.id,
+      title: 'Lamp',
+      quantity: 1,
+      priceCents: 2500,
+      totalCents: 2500,
+    });
+
+    const report = await getDashboardReport(JANUARY);
+    const customers = await getCustomerMetrics(JANUARY);
+
+    expect(report.overview).toMatchObject({
+      paidOrders: 1,
+      revenueCents: 2500,
+      aovCents: 2500,
+    });
+    expect(report.salesOverTime[0].revenueCents).toBe(2500);
+    expect(report.salesByProduct[0].revenueCents).toBe(2500);
+    expect(report.salesByCategory[0].revenueCents).toBe(2500);
+    expect(customers.topCustomers[0].revenueCents).toBe(2500);
+  });
+
   it('getOverviewMetrics answers zeros without data', async () => {
     const result = await getOverviewMetrics(JANUARY);
 
@@ -591,7 +623,14 @@ describe('reporting', () => {
       customerId: customer.id,
       createdAt: IN_FEBRUARY,
     });
-    await insertOrder({ totalCents: 42500, createdAt: IN_JANUARY });
+    await insertOrder({
+      status: 'confirmed',
+      totalCents: 42500,
+      createdAt: IN_JANUARY,
+    });
+    for (const status of ['pending', 'pending_payment', 'cancelled']) {
+      await insertOrder({ status, totalCents: 9900, createdAt: IN_JANUARY });
+    }
     const hoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
     for (let i = 0; i < 3; i += 1) await insertCheckout(hoursAgo);
     await insertCheckout(new Date());
@@ -603,7 +642,7 @@ describe('reporting', () => {
     const data = await loadAdminDashboardData();
 
     expectEqual(data, {
-      totalOrders: 2,
+      totalOrders: 5,
       totalRevenueCents: 45000,
       abandonedCheckouts: 3,
       lowStockCount: 2,
@@ -614,7 +653,7 @@ describe('reporting', () => {
           createdAt: IN_FEBRUARY.toISOString(),
           customer: { email: 'buyer@example.com' },
         }),
-        match.objectContaining({ customer: null }),
+        ...Array(4).fill(match.objectContaining({ customer: null })),
       ],
     });
   });

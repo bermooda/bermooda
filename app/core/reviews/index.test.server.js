@@ -215,13 +215,15 @@ describe('serializeReview', () => {
 });
 
 describe('hasVerifiedPurchase', () => {
-  it('returns true when a paid order contains the product', async () => {
-    const customer = await insertCustomer();
-    const product = await insertProduct();
-    await insertPurchase(customer.id, product.id, 'paid');
+  for (const status of ['confirmed', 'paid', 'fulfilled']) {
+    it(`returns true when a ${status} order contains the product`, async () => {
+      const customer = await insertCustomer();
+      const product = await insertProduct();
+      await insertPurchase(customer.id, product.id, status);
 
-    expect(await hasVerifiedPurchase(customer.id, product.id)).toBe(true);
-  });
+      expect(await hasVerifiedPurchase(customer.id, product.id)).toBe(true);
+    });
+  }
 
   it('returns false when no qualifying order', async () => {
     const customer = await insertCustomer();

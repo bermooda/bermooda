@@ -5,7 +5,16 @@ import { and, between, inArray } from 'drizzle-orm';
 
 import { DEFAULT_LOCALE } from '#/core/i18n/locales.js';
 
-export const PAID_ORDER_STATUSES = ['paid', 'fulfilled', 'refunded'];
+/**
+ * Orders that were paid: `confirmed` by the payment provider, or marked `paid`
+ * by staff. Refunds are reported separately, so refunded orders stay in.
+ */
+export const PAID_ORDER_STATUSES = [
+  'confirmed',
+  'paid',
+  'fulfilled',
+  'refunded',
+];
 
 export const DEFAULT_REPORT_LIMIT = 20;
 export const MAX_REPORT_LIMIT = 100;

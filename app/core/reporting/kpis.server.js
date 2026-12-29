@@ -129,7 +129,10 @@ export async function loadAdminDashboardData() {
     recentOrders,
   ] = await Promise.all([
     db.$count(Order),
-    db.select({ totalCents: sumOf(Order.totalCents) }).from(Order),
+    db
+      .select({ totalCents: sumOf(Order.totalCents) })
+      .from(Order)
+      .where(inArray(Order.status, PAID_ORDER_STATUSES)),
     db.$count(
       CheckoutSession,
       and(
