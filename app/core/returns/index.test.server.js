@@ -27,9 +27,11 @@ await mockModule('#/core/events/job.server.js', { queueEmit: fn() });
 await mockModule('#/core/inventory/index.server.js', {
   incrementInventory: fn(),
 });
-await mockModule('#/core/orders/refunds.server.js', {
-  createRefund: fn(),
-});
+await mockModule(
+  '#/core/orders/refunds.server.js',
+  { createRefund: fn() },
+  { actual: true }
+);
 await mockModule('#/core/store-credit/index.server.js', {
   issueStoreCredit: fn(),
 });
@@ -152,9 +154,11 @@ describe('returns helpers', () => {
       resolution: 'refund',
       refundAmountCents: undefined,
     });
-    expect(() => parseCompleteReturnInput({ refundAmountCents: -1 })).toThrow(
-      'refundAmountCents must be a number.'
-    );
+    for (const refundAmountCents of [-1, 0, 10.5, '10.5', 'ten', NaN]) {
+      expect(() => parseCompleteReturnInput({ refundAmountCents })).toThrow(
+        'refundAmountCents must be a positive whole number of cents.'
+      );
+    }
   });
 
   it('computeReturnAmountCents sums line totals', () => {

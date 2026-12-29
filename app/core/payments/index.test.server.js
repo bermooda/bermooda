@@ -320,6 +320,27 @@ describe('stripeProvider.createRefund', () => {
     expect(result).toEqual({ refundId: 're_123', status: 'succeeded' });
   });
 
+  it('sends a reason Stripe does not know as metadata, and the idempotency key', async () => {
+    mockRefundsCreate.mockResolvedValue({ id: 're_2', status: 'succeeded' });
+
+    await stripeProvider.createRefund({
+      paymentIntentId: 'pi_abc',
+      amountCents: 500,
+      reason: 'Return ret_1',
+      idempotencyKey: 'refund-1',
+    });
+
+    expect(mockRefundsCreate).toHaveBeenCalledWith(
+      {
+        payment_intent: 'pi_abc',
+        amount: 500,
+        reason: 'requested_by_customer',
+        metadata: { reason: 'Return ret_1' },
+      },
+      { idempotencyKey: 'refund-1' }
+    );
+  });
+
   it('converts zero-decimal refund amounts to whole units', async () => {
     mockRefundsCreate.mockResolvedValue({ id: 're_jpy', status: 'succeeded' });
 

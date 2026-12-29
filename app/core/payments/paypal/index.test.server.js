@@ -346,4 +346,36 @@ describe('paypalProvider amounts', () => {
       currency_code: 'USD',
     });
   });
+
+  it('makes a repeated refund request safe and reports refusals', async () => {
+    const fetchMock = stubPayPalFetch({ id: 'rf_1', status: 'COMPLETED' });
+    const { paypalProvider: provider } = await importFresh(
+      '#/core/payments/paypal/index.server.js'
+    );
+    const refund = { paymentIntentId: 'cap_1', amountCents: 100 };
+
+    await provider.createRefund({ ...refund, idempotencyKey: 'refund-1' });
+    const [, init] = fetchMock.mock.calls.at(-1).arguments;
+    expect(init.headers['PayPal-Request-Id']).toBe('refund-1');
+
+    fetchMock.mockImplementation(async () => ({
+      ok: false,
+      status: 422,
+      text: async () => 'CAPTURE_FULLY_REFUNDED',
+    }));
+    await expect(provider.createRefund(refund)).rejects.toMatchObject({
+      message: 'PAYPAL_REFUND_FAILED',
+      status: 422,
+    });
+  });
+
+  it('refuses a refund when PayPal is not configured', async () => {
+    stubEnv('PAYPAL_CLIENT_ID', '');
+    const { paypalProvider: provider } = await importFresh(
+      '#/core/payments/paypal/index.server.js'
+    );
+    await expect(
+      provider.createRefund({ paymentIntentId: 'cap_1', amountCents: 100 })
+    ).rejects.toMatchObject({ message: 'PAYPAL_NOT_CONFIGURED', status: 401 });
+  });
 });

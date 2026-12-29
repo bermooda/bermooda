@@ -966,43 +966,47 @@ describe('createRefund', () => {
 
   it('creates the refund, restores inventory and emits payment.refunded', async () => {
     const [v1, v2] = [await insertVariant(), await insertVariant()];
-    const { order } = await insertOrderWithLines({}, [
+    const { order } = await insertOrderWithLines({ status: 'paid' }, [
       { variantId: v1.id, quantity: 2 },
       { variantId: v2.id, quantity: 1 },
     ]);
 
     const refund = await createRefund(order.id, {
-      amountCents: 500,
+      amountCents: 1000,
       reason: 'Customer request',
     });
 
     expect(refund).toMatchObject({
       orderId: order.id,
-      amountCents: 500,
+      amountCents: 1000,
       reason: 'Customer request',
+      status: 'succeeded',
       providerRefundId: null,
     });
-    expect(incrementInventory).toHaveBeenCalledWith([
+    expect(incrementInventory.mock.calls[0].arguments[0]).toEqual([
       { variantId: v1.id, quantity: 2 },
       { variantId: v2.id, quantity: 1 },
     ]);
     expect(queueEmit).toHaveBeenCalledWith('payment.refunded', {
       refundId: refund.id,
       orderId: order.id,
-      amountCents: 500,
+      amountCents: 1000,
     });
   });
 
   it('skips incrementInventory when order has no lines with variantId', async () => {
-    const { order } = await insertOrderWithLines({}, [{ variantId: null }]);
+    const { order } = await insertOrderWithLines({ status: 'paid' }, [
+      { variantId: null },
+    ]);
 
-    await createRefund(order.id, { amountCents: 500 });
+    await createRefund(order.id, { amountCents: 1000 });
 
     expect(incrementInventory).not.toHaveBeenCalled();
   });
 
   it('calls the payment provider when paymentIntentId is present', async () => {
     const order = await insertOrder({
+      status: 'paid',
       paymentProvider: 'stripe',
       paymentIntentId: 'pi_123',
     });
@@ -1022,6 +1026,7 @@ describe('createRefund', () => {
       amountCents: 500,
       reason: 'Return',
       currency: 'USD',
+      idempotencyKey: `refund-${refund.id}`,
     });
     expect(refund.providerRefundId).toBe('re_psp_1');
   });
@@ -1047,7 +1052,7 @@ describe('cancelOrder', () => {
 
     const updated = await cancelOrder(order.id);
 
-    expect(incrementInventory).toHaveBeenCalledWith([
+    expect(incrementInventory.mock.calls[0].arguments[0]).toEqual([
       { variantId: variant.id, quantity: 3 },
     ]);
     expect(updated.status).toBe('cancelled');

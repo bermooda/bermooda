@@ -14,6 +14,13 @@ import {
 const STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY;
 const STRIPE_WEBHOOK_SECRET = process.env.STRIPE_WEBHOOK_SECRET;
 
+/** The refund reasons Stripe's API accepts. */
+const STRIPE_REFUND_REASONS = new Set([
+  'duplicate',
+  'fraudulent',
+  'requested_by_customer',
+]);
+
 const stripe = new Stripe(STRIPE_SECRET_KEY, {
   apiVersion: '2025-02-24.acacia',
 });
@@ -234,17 +241,31 @@ export const stripeProvider = {
   },
 
   /**
-   * Create a Stripe refund for a payment intent.
+   * Create a Stripe refund for a payment intent. Stripe takes three reasons;
+   * any other goes in the refund's metadata.
    *
-   * @param {{ paymentIntentId: string, amountCents: number, reason?: string, currency?: string }} params
+   * @param {{ paymentIntentId: string, amountCents: number, reason?: string, currency?: string, idempotencyKey?: string }} params
    * @returns {Promise<{ refundId: string, status: string }>}
    */
-  async createRefund({ paymentIntentId, amountCents, reason, currency }) {
-    const refund = await stripe.refunds.create({
-      payment_intent: paymentIntentId,
-      amount: centsToMinorUnits(amountCents, currency ?? 'USD'),
-      reason: reason ?? 'requested_by_customer',
-    });
+  async createRefund({
+    paymentIntentId,
+    amountCents,
+    reason = 'requested_by_customer',
+    currency,
+    idempotencyKey,
+  }) {
+    const isStripeReason = STRIPE_REFUND_REASONS.has(reason);
+    const refund = await stripe.refunds.create(
+      {
+        payment_intent: paymentIntentId,
+        amount: centsToMinorUnits(amountCents, currency ?? 'USD'),
+        reason: isStripeReason ? reason : 'requested_by_customer',
+        ...(isStripeReason
+          ? {}
+          : { metadata: { reason: reason.slice(0, 500) } }),
+      },
+      ...(idempotencyKey ? [{ idempotencyKey }] : [])
+    );
 
     log.info(
       { refundId: refund.id, status: refund.status },

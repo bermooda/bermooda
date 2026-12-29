@@ -342,14 +342,18 @@ export const paypalProvider = {
   },
 
   /**
-   * @param {{ paymentIntentId: string, amountCents: number, currency?: string }} params
+   * @param {{ paymentIntentId: string, amountCents: number, currency?: string, idempotencyKey?: string }} params
    */
-  async createRefund({ paymentIntentId, amountCents, currency }) {
-    if (!PAYPAL_CLIENT_ID || !PAYPAL_CLIENT_SECRET) {
-      throw new Error('PAYPAL_NOT_CONFIGURED');
-    }
-
-    const token = await getAccessToken();
+  async createRefund({
+    paymentIntentId,
+    amountCents,
+    currency,
+    idempotencyKey,
+  }) {
+    // Without a token no refund is asked for: a refusal, not an unknown outcome.
+    const token = await getAccessToken().catch((err) => {
+      throw Object.assign(err, { status: 401 });
+    });
     const currencyCode = (currency ?? 'USD').toUpperCase();
     const response = await fetch(
       `${PAYPAL_API_BASE}/v2/payments/captures/${paymentIntentId}/refund`,
@@ -358,6 +362,7 @@ export const paypalProvider = {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json',
+          ...(idempotencyKey ? { 'PayPal-Request-Id': idempotencyKey } : {}),
         },
         body: JSON.stringify({
           amount: {
@@ -369,7 +374,11 @@ export const paypalProvider = {
     );
 
     if (!response.ok) {
-      throw new Error('PAYPAL_REFUND_FAILED');
+      const body = await response.text();
+      log.error({ status: response.status, body }, 'PayPal refund failed');
+      throw Object.assign(new Error('PAYPAL_REFUND_FAILED'), {
+        status: response.status,
+      });
     }
 
     const refund = await response.json();

@@ -669,3 +669,32 @@ These matter to code that uses the admin UI kit (`#/ui/public/*`) or `@remix-run
 
 - Lock rows with `lockRows(tx, Table, ids)` (`#/libs/db/lock/index.server.js`) before a read-check-write step ([database.md](../database.md#querying)).
 - On SQLite, transactions and writes of one process take turns, where they used to fail with `SQLITE_BUSY`. Inside `db.transaction`, use only `tx`: a write through `db` there still fails.
+
+## Refunds and cancellations
+
+### Shop owners
+
+- **Refunds are limited to what was charged, less earlier refunds,** and need a paid order. A refund that the payment provider refuses shows as `failed`. When the provider's answer is lost it shows as `unconfirmed`, and its amount stays reserved: look for it at the provider, and if it is not there, enter the same amount and reason again.
+- **A partial refund no longer puts items back in stock.** Every refund used to restock the whole order. Now the refund that completes the payment restocks what has not shipped, once, and makes the order _Refunded_. To restock part of an order, use a return.
+- **"Cancel order" now cancels.** It only changed the status. It now puts unshipped items back in stock, returns the gift card, store credit and loyalty points used, and sends the `order.cancelled` webhook. Orders with the status _confirmed_ can be cancelled and marked fulfilled too.
+- **Cancelling does not refund the payment.** Issue a refund on the order page, before or after you cancel.
+- Items that shipped are not restocked by a cancellation or refund: they are when their return is received. A cancelled or refunded order can't be reopened or shipped. An order you marked fulfilled counts as shipped in full.
+- An order partly paid with a gift card, store credit or points stays open after its payment is refunded in full. Cancel it to return those.
+- Reports now count refunds made after the upgrade. Refunds were stored as `pending`, which the reports leave out; older ones stay so.
+- Orders cancelled before the upgrade are not changed: their stock and balances may need a correction by hand.
+
+### API clients
+
+- `POST /api/admin/v1/orders/:id/refunds` checks the amount and answers with new error codes ([api.md](../api.md)). `PATCH /api/admin/v1/orders/:id` with `cancelled` cancels as above, and a cancelled or refunded order can't get another status, except `cancelled` to `refunded`.
+- `refundAmountCents` of a return must be a positive integer. By default a return refunds its line totals, or what is left of the payment when that is less.
+
+### Plugin authors
+
+- **`createRefund` of a payment provider gets an `idempotencyKey`.** Pass it on to the gateway. Throw an error with a 4xx `status` (or `statusCode`) when the gateway refuses; after any other error the refund is `unconfirmed`, since it may have been made ([plugins.md](../plugins.md)).
+- `payment.refunded` is sent once the provider accepted the refund. `order.cancelled` and `before.order.cancel` now run for every cancellation, the admin page and the API included. The admin order page shows the reason of a `deny()`.
+
+### Custom code
+
+- `updateOrderStatus(id, 'cancelled')` calls `cancelOrder`, which does nothing when the order is cancelled already. `createRefund(…, { restoreInventory })` applies to a full refund only.
+- `OrderLine.returnedQuantity` also counts units that a cancellation or full refund put back in stock.
+- Code that changes an order's stock, money or shipping takes `lockOrder(tx, orderId)` (`#/core/orders/lock.server.js`) first.
