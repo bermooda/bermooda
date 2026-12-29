@@ -130,7 +130,12 @@ await mockModule(
 const { jsx } = await import('remix/component/jsx-runtime');
 const { fetchApp } = await import('#/test/helpers/router.js');
 
-const ADMIN = { id: 'u1', name: 'Ada Lovelace', email: 'ada@example.com' };
+const ADMIN = {
+  id: 'u1',
+  name: 'Ada Lovelace',
+  email: 'ada@example.com',
+  role: 'admin',
+};
 
 /**
  * @param {string} path

@@ -58,7 +58,12 @@ await mockModule(
 
 const { fetchApp } = await import('#/test/helpers/router.js');
 
-const ADMIN = { id: 'u1', name: 'Ada Lovelace', email: 'ada@example.com' };
+const ADMIN = {
+  id: 'u1',
+  name: 'Ada Lovelace',
+  email: 'ada@example.com',
+  role: 'admin',
+};
 
 /** @param {Record<string, string>} fields */
 function postSecurity(fields) {

@@ -149,6 +149,17 @@ describe('auth isolation', () => {
     });
   });
 
+  it('only customers can sign up, by password or with Google', async () => {
+    const { adminAuth } = await import('#/libs/auth/admin/index.server.js');
+    const { customerAuth } =
+      await import('#/libs/auth/customer/index.server.js');
+
+    expect(adminAuth._cfg.emailAndPassword.disableSignUp).toBe(true);
+    expect(adminAuth._cfg.socialProviders.google.disableSignUp).toBe(true);
+    expect(customerAuth._cfg.emailAndPassword.disableSignUp).toBeUndefined();
+    expect(customerAuth._cfg.socialProviders.google.disableSignUp).toBe(false);
+  });
+
   it('customer instance uses /account/auth base path', async () => {
     const { customerAuth } =
       await import('#/libs/auth/customer/index.server.js');

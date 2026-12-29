@@ -466,6 +466,19 @@ describe('updateCheckoutSession', () => {
     );
   });
 
+  it('refuses to change a checkout that placed its order', async () => {
+    const session = await insertSession({ step: 'completed' });
+
+    let error;
+    await updateCheckoutSession(session.id, { email: 'new@example.com' }).catch(
+      (err) => (error = err)
+    );
+
+    expect(error.code).toBe('CHECKOUT_SESSION_COMPLETED');
+    expect(error.status).toBe(409);
+    expect((await findSession(session.id)).step).toBe('completed');
+  });
+
   it('throws MISSING_SHIPPING_ADDRESS when requireComplete and address missing', async () => {
     const session = await insertSession();
 

@@ -5,15 +5,12 @@
 
 import { createController } from 'remix/router';
 
-import { adminAuthContext } from '#/libs/auth/admin/index.server.js';
 import { handleError } from '#/libs/error/index.server.js';
 import { listProvidersWithDetails as listAddressValidationProviders } from '#/core/address-validation/index.server.js';
 import { getAdminRequestLocale } from '#/core/i18n/index.server.js';
 import { ADMIN_AVAILABLE_LOCALES } from '#/core/i18n/locales.js';
 import {
   listAdminUsers,
-  requirePermission,
-  SETTINGS_MANAGE_PERMISSION,
   updateAdminUserRole,
 } from '#/core/rbac/index.server.js';
 import { parseSeoSettingsFormData } from '#/core/seo/input/index.js';
@@ -86,12 +83,11 @@ async function render(context, { actionData, status } = {}) {
 /**
  * Runs one section's `intent`.
  *
- * @param {import('remix/router').RequestContext} context
  * @param {string} intent
  * @param {FormData} formData
  * @returns {Promise<boolean>} false for an unknown intent
  */
-async function runIntent(context, intent, formData) {
+async function runIntent(intent, formData) {
   switch (intent) {
     case 'save-general':
       await saveGeneralSettings({
@@ -140,10 +136,6 @@ async function runIntent(context, intent, formData) {
       });
       return true;
     case 'change-role':
-      await requirePermission(
-        context.get(adminAuthContext),
-        SETTINGS_MANAGE_PERMISSION
-      );
       await updateAdminUserRole(
         formData.get('userId')?.toString(),
         formData.get('role')?.toString()
@@ -159,7 +151,7 @@ async function action(context) {
   const formData = await context.request.formData();
   const intent = formData.get('intent')?.toString() ?? '';
   try {
-    if (!(await runIntent(context, intent, formData))) {
+    if (!(await runIntent(intent, formData))) {
       return render(context, {
         actionData: { ok: false, error: 'Unknown intent.' },
         status: 400,
@@ -167,15 +159,12 @@ async function action(context) {
     }
   } catch (err) {
     // Known errors (`code`) explain themselves; others are logged.
-    const error =
-      err?.code === 'FORBIDDEN'
-        ? 'Forbidden'
-        : err?.code
-          ? err.message
-          : handleError(err, {
-              message: 'Admin settings save failed',
-              source: 'admin/settings',
-            }).data.error;
+    const error = err?.code
+      ? err.message
+      : handleError(err, {
+          message: 'Admin settings save failed',
+          source: 'admin/settings',
+        }).data.error;
     return render(context, {
       actionData: { ok: false, intent, error },
       status: 400,

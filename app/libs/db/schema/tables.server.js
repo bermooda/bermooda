@@ -639,9 +639,13 @@ export function defineTables(k) {
       createdAt: createdAt(),
       updatedAt: updatedAt(),
       pickupLocationId: k.text(),
+      // The checkout that placed the order: one order per checkout. Null for
+      // orders that did not come from one, or from before the column.
+      checkoutSessionId: k.text(),
     },
     (t) => [
       uniqueIndex('Order_orderNumber_key').on(t.orderNumber),
+      uniqueIndex('Order_checkoutSessionId_key').on(t.checkoutSessionId),
       index('Order_customerId_idx').on(t.customerId),
       index('Order_pickupLocationId_idx').on(t.pickupLocationId),
       index('Order_salesChannelId_idx').on(t.salesChannelId),
@@ -999,6 +1003,8 @@ export function defineTables(k) {
       status: k.text().notNull().default('pending'),
       attempts: k.integer().notNull().default(0),
       lastAttemptAt: k.datetime(),
+      // When a pending delivery is due for its next attempt.
+      nextRetryAt: k.datetime(),
       responseStatus: k.integer(),
       responseBody: k.text(),
       error: k.text(),
@@ -1009,6 +1015,8 @@ export function defineTables(k) {
       index('WebhookDelivery_subscriptionId_idx').on(t.subscriptionId),
       index('WebhookDelivery_status_idx').on(t.status),
       index('WebhookDelivery_event_idx').on(t.event),
+      index('WebhookDelivery_nextRetryAt_idx').on(t.nextRetryAt),
+      index('WebhookDelivery_createdAt_idx').on(t.createdAt),
       foreignKey({
         name: 'WebhookDelivery_subscriptionId_fkey',
         columns: [t.subscriptionId],

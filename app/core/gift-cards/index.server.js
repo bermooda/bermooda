@@ -3,12 +3,13 @@
 
 import { randomBytes } from 'crypto';
 
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 
 import logger from '#/utils/logger.server.js';
 import { countWhere } from '#/libs/db/count/index.server.js';
 import { containsFilter } from '#/libs/db/filters/index.server.js';
 import db from '#/libs/db/index.server.js';
+import { lockRows } from '#/libs/db/lock/index.server.js';
 import { GiftCard, GiftCardRedemption } from '#/libs/db/schema/index.server.js';
 import { isCentsAtCurrencyPrecision } from '#/core/currency/format.js';
 import { isValidCurrencyCode } from '#/core/settings/index.server.js';
@@ -231,7 +232,8 @@ export async function resolveGiftCardRedemption(code, currency, maxCents) {
 }
 
 /**
- * Redeem gift card balance against an order.
+ * Redeem gift card balance against an order. Redemptions of one card run one
+ * after the other.
  * @param {string} giftCardId
  * @param {{ amountCents: number, orderId?: string }} params
  * @param {import('#/libs/db/client.server.js').Transaction} [tx]
@@ -241,8 +243,14 @@ export async function redeemGiftCard(giftCardId, { amountCents, orderId }, tx) {
     throw new Error('INVALID_GIFT_CARD_REDEMPTION');
   }
 
-  const client = tx ?? db;
-  const giftCard = await client.query.giftCard.findFirst({
+  if (!tx) {
+    return db.transaction((own) =>
+      redeemGiftCard(giftCardId, { amountCents, orderId }, own)
+    );
+  }
+
+  await lockRows(tx, GiftCard, [giftCardId]);
+  const giftCard = await tx.query.giftCard.findFirst({
     where: { id: giftCardId },
   });
 
@@ -255,7 +263,7 @@ export async function redeemGiftCard(giftCardId, { amountCents, orderId }, tx) {
   }
 
   const balanceAfter = giftCard.balanceCents - amountCents;
-  const [updated] = await client
+  const [updated] = await tx
     .update(GiftCard)
     .set({
       balanceCents: balanceAfter,
@@ -264,11 +272,37 @@ export async function redeemGiftCard(giftCardId, { amountCents, orderId }, tx) {
     .where(eq(GiftCard.id, giftCardId))
     .returning();
 
-  await client.insert(GiftCardRedemption).values({
+  await tx.insert(GiftCardRedemption).values({
     giftCardId,
     orderId: orderId ?? null,
     amountCents,
   });
 
   return updated;
+}
+
+/**
+ * Give back what an order redeemed from a gift card: the reverse of
+ * `redeemGiftCard`, recorded as a negative redemption.
+ *
+ * @param {string} giftCardId
+ * @param {{ amountCents: number, orderId: string }} params
+ * @param {import('#/libs/db/client.server.js').Transaction} tx
+ */
+export async function returnGiftCardRedemption(
+  giftCardId,
+  { amountCents, orderId },
+  tx
+) {
+  await tx
+    .update(GiftCard)
+    .set({
+      balanceCents: sql`${GiftCard.balanceCents} + ${amountCents}`,
+      status: sql`CASE WHEN ${GiftCard.status} = 'redeemed' THEN 'active' ELSE ${GiftCard.status} END`,
+    })
+    .where(eq(GiftCard.id, giftCardId));
+
+  await tx
+    .insert(GiftCardRedemption)
+    .values({ giftCardId, orderId, amountCents: -amountCents });
 }
