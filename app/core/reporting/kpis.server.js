@@ -28,6 +28,9 @@ import {
   parseDateRange,
 } from '#/core/reporting/shared.server.js';
 
+/** The step `placeOrder` gives a checkout session that became an order. */
+const CHECKOUT_COMPLETED_STEP = 'completed';
+
 const REFUND_COMPLETED_STATUSES = ['completed', 'succeeded', 'paid'];
 
 /**
@@ -76,7 +79,7 @@ export async function getOverviewMetrics(params = {}) {
       ),
     db.$count(
       CheckoutSession,
-      and(checkoutInRange, eq(CheckoutSession.step, 'complete'))
+      and(checkoutInRange, eq(CheckoutSession.step, CHECKOUT_COMPLETED_STEP))
     ),
     db.$count(CheckoutSession, checkoutInRange),
   ]);
@@ -130,7 +133,7 @@ export async function loadAdminDashboardData() {
     db.$count(
       CheckoutSession,
       and(
-        ne(CheckoutSession.step, 'complete'),
+        ne(CheckoutSession.step, CHECKOUT_COMPLETED_STEP),
         lt(CheckoutSession.createdAt, oneHourAgo)
       )
     ),
@@ -337,7 +340,7 @@ export async function getOpsMetrics(params = {}) {
       db.$count(
         CheckoutSession,
         and(
-          ne(CheckoutSession.step, 'complete'),
+          ne(CheckoutSession.step, CHECKOUT_COMPLETED_STEP),
           inRange(CheckoutSession.createdAt, range),
           lt(CheckoutSession.createdAt, oneHourAgo)
         )

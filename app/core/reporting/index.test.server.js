@@ -133,9 +133,9 @@ describe('reporting', () => {
         createdAt: IN_JANUARY,
       },
     ]);
-    await insertCheckout(IN_JANUARY, 'complete');
+    await insertCheckout(IN_JANUARY, 'completed');
     for (let i = 0; i < 4; i += 1) await insertCheckout(IN_JANUARY);
-    await insertCheckout(IN_FEBRUARY, 'complete');
+    await insertCheckout(IN_FEBRUARY, 'completed');
 
     const result = await getOverviewMetrics(JANUARY);
 
@@ -359,7 +359,7 @@ describe('reporting', () => {
 
   it('getOpsMetrics ranges abandoned/recent and snapshots low stock', async () => {
     for (let i = 0; i < 4; i += 1) await insertCheckout(IN_JANUARY);
-    await insertCheckout(IN_JANUARY, 'complete');
+    await insertCheckout(IN_JANUARY, 'completed');
     await insertCheckout(IN_FEBRUARY);
     const customer = await insertCustomer({ email: 'buyer@example.com' });
     const order = await insertOrder({
@@ -595,7 +595,7 @@ describe('reporting', () => {
     const hoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
     for (let i = 0; i < 3; i += 1) await insertCheckout(hoursAgo);
     await insertCheckout(new Date());
-    await insertCheckout(hoursAgo, 'complete');
+    await insertCheckout(hoursAgo, 'completed');
     await insertVariant({ inventoryTracked: true, inventoryCount: 4 });
     await insertVariant({ inventoryTracked: true, inventoryCount: 0 });
     await insertVariant({ inventoryTracked: true, inventoryCount: 5 });
