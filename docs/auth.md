@@ -2,7 +2,8 @@
 
 bermooda uses a **dual-auth** design: two separate better-auth instances, each
 with its own cookie namespace, base path, and set of tables. The two
-instances share no session state and no cookies.
+instances share no session state and no cookies. Both sign with
+`BETTER_AUTH_SECRET` ([configuration.md](configuration.md#sign-in-and-setup)).
 
 ---
 

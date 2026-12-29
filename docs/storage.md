@@ -36,6 +36,8 @@ What is stored:
 - **Responsive variants** in WebP, 640 and 1280 pixels wide, for images wider than that. Variants of an animation show its first frame.
 - **All or nothing.** If one object or the database row cannot be saved, the objects already stored are deleted and the upload fails.
 
+[configuration.md](configuration.md) lists every setting of the shop. In production, the server warns at startup when only some of these are set or still have the values from `.env.example`.
+
 ## Local development
 
 In local development, `STORAGE_*` variables are not required for routes that don't upload media. The storage client will throw a descriptive error if unconfigured code paths are hit.

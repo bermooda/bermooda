@@ -3,6 +3,7 @@
 
 import Stripe from 'stripe';
 
+import { hasExampleValue } from '#/libs/config/environment.server.js';
 import logger from '#/utils/logger.server.js';
 import { summarizeCartLines } from '#/core/cart/lines/index.js';
 import {
@@ -12,7 +13,11 @@ import {
 } from '#/core/currency/format.js';
 
 const STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY;
-const STRIPE_WEBHOOK_SECRET = process.env.STRIPE_WEBHOOK_SECRET;
+// An empty secret, or the public one from .env.example, proves nothing about an
+// event's sender: treated as unset, so no event passes `verifyWebhook`.
+const STRIPE_WEBHOOK_SECRET = hasExampleValue('STRIPE_WEBHOOK_SECRET')
+  ? undefined
+  : process.env.STRIPE_WEBHOOK_SECRET || undefined;
 
 /** The refund reasons Stripe's API accepts. */
 const STRIPE_REFUND_REASONS = new Set([

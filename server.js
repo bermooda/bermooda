@@ -7,6 +7,9 @@
 // Run it through the loader that lets Node import `app/` source:
 //   node --import ./scripts/node-loader/register.mjs server.js
 
+// First: it stops a production start with settings the shop cannot run on,
+// before the modules below fail on them one at a time.
+import '#/libs/config/check.server.js';
 import { serve } from 'remix/node-fetch-server';
 
 import { resolveDevPort } from '#/libs/config/port.js';
@@ -14,6 +17,7 @@ import logger from '#/utils/logger.server.js';
 import { setSocketAddress } from '#/utils/request/index.server.js';
 import { closeQueue } from '#/libs/queue.server.js';
 import { registerBuiltins, whenReady } from '#/core/bootstrap/index.server.js';
+import { warnAboutOpenSettings } from '#/core/bootstrap/open-settings.server.js';
 import { createScheduler } from '#/core/scheduler/index.server.js';
 import { scheduledJobs } from '#/core/scheduler/jobs.server.js';
 
@@ -28,6 +32,7 @@ const JOBS_TIMEOUT_MS = 30_000;
 // finish async bootstrap (persisted plugins) before taking requests.
 registerBuiltins();
 await whenReady();
+await warnAboutOpenSettings();
 
 const router = createAppRouter();
 

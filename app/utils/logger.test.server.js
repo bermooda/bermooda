@@ -1,9 +1,11 @@
 import { Writable } from 'node:stream';
-import { describe, it } from 'node:test';
+import { afterEach, describe, it } from 'node:test';
 
 import { expect } from 'remix/assert';
 
 import { createLogger } from '#/utils/logger.server.js';
+
+import { stubEnv, unstubAllEnvs } from '#/test/helpers/mock.js';
 
 function captureLogger() {
   /** @type {string[]} */
@@ -19,6 +21,37 @@ function captureLogger() {
 }
 
 describe('createLogger', () => {
+  afterEach(unstubAllEnvs);
+
+  it('redacts the names the app and its providers give credentials', () => {
+    const { logger, read } = captureLogger();
+    const credentials = Object.fromEntries(
+      [
+        'accessToken',
+        'refreshToken',
+        'cartToken',
+        'clientSecret',
+        'secretKey',
+        'newPassword',
+        'rawKey',
+        'pass',
+        'x-setup-token',
+        'x-health-token',
+      ].map((name) => [name, 'leak'])
+    );
+    logger.info({ ...credentials, nested: credentials }, 'credentials');
+    expect(JSON.stringify(read()).includes('leak')).toBe(false);
+  });
+
+  it('uses the default level when LOG_LEVEL is unknown', () => {
+    stubEnv('LOG_LEVEL', 'verbose');
+    expect(captureLogger().logger.level).toBe('info');
+    stubEnv('LOG_LEVEL', 'silent');
+    expect(captureLogger().logger.level).toBe('silent');
+    stubEnv('LOG_LEVEL', 'error');
+    expect(captureLogger().logger.level).toBe('error');
+  });
+
   it('redacts credential-shaped keys at the top level and one level down', () => {
     const { logger, read } = captureLogger();
 
