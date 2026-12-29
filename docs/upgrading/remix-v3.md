@@ -601,6 +601,12 @@ These matter to code that uses the admin UI kit (`#/ui/public/*`) or `@remix-run
 - The nonce is in the page's `AppContext` (`getRequestAppContext(context).nonce`, `getNonce(handle)` in `#/ui/app-context.jsx`); `Document` stamps it on its scripts and module preloads, `render()` on the import map. Code that renders HTML itself passes `getCspNonce(context)` from `remix/middleware/csp` to `renderToString` (`{ nonce }`), as `renderErrorPage` does.
 - `routes.cspReports` (`POST /csp-reports`, `app/routes/csp-reports.js`) reads both report formats (`parseCspReports`); its rate limit is `RATE_LIMITS['csp-reports']`.
 
+## Default theme install on npm 11 and 12
+
+### Shop owners
+
+- **`npm run setup` and `npm run extensions:install` install the default theme on npm 11 and 12 again.** npm 11 stopped with `EALLOWREMOTE`, and on npm 12 the script found no compatible theme version. If one of them failed, run `npm run extensions:install` once more after updating.
+
 ## Payment webhooks
 
 ### Shop owners
