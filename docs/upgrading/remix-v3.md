@@ -600,3 +600,26 @@ These matter to code that uses the admin UI kit (`#/ui/public/*`) or `@remix-run
 - `contentSecurityPolicy()` (`app/router.js`) replaces `adminFrameProtection()`. It runs Remix's `csp()` for every request with `reportOnlyPolicy(nonce)` and `reportingEndpoints: { csp: CSP_REPORT_PATH }`, enforces `frame-ancestors 'none'` under `UNFRAMEABLE_PATHS` (except on the HTML the Remix runtime fetches for a client navigation, `X-Remix-Frame: true`, so it finds the nonce in the report-only header), and makes HTML responses private with `withPrivateCaching` (`#/libs/content-security-policy.server.js`). `securityHeaders()` sends `X-Frame-Options: DENY` under `UNFRAMEABLE_PATHS` too.
 - The nonce is in the page's `AppContext` (`getRequestAppContext(context).nonce`, `getNonce(handle)` in `#/ui/app-context.jsx`); `Document` stamps it on its scripts and module preloads, `render()` on the import map. Code that renders HTML itself passes `getCspNonce(context)` from `remix/middleware/csp` to `renderToString` (`{ nonce }`), as `renderErrorPage` does.
 - `routes.cspReports` (`POST /csp-reports`, `app/routes/csp-reports.js`) reads both report formats (`parseCspReports`); its rate limit is `RATE_LIMITS['csp-reports']`.
+
+## Report accuracy, imported stock and rate limits
+
+### Shop owners
+
+- **Reports show other figures than before.** Orders with the status _confirmed_ (paid through a payment provider) count as paid, checkout conversion is no longer always 0 %, and placed orders are no longer counted as abandoned checkouts. The dashboard's total revenue leaves out unpaid and cancelled orders. Reviews of buyers with a _confirmed_ order are marked as verified purchases; earlier reviews keep their mark.
+- **Amounts in different currencies are no longer added up.** Reports cover one currency, the shop's unless you choose another; the choice appears when there are orders in several. The dashboard shows the revenue in other currencies below the total.
+- Report days are UTC days. Without a start date a report begins with the whole day 30 days before its end. Sales of deleted products appear as _Uncategorized_.
+- **The CSV import sets stock for good.** `inventory_count` was overwritten by the next sale or restock. It is the stock across all locations, as in the export: the default location takes what the others do not hold. An empty count now leaves the stock alone (it was set to 0), and a row whose count is not a whole number, or less than the other locations hold, is reported and not imported. Variants imported before the upgrade may show a stock that the next sale changes: import them again or set their stock on the product page.
+- **Rate limits also count over all pages.** A client (IP address) may send five times a limit's requests a minute in total, for example 100 to the account pages and 1,500 to the admin API, next to the limit for each URL. Behind a proxy, check that `TRUST_PROXY` is right, or all shoppers share one budget.
+- Logs no longer contain gift card codes, or the tokens and keys of URLs (`[REDACTED]`). Logs written before may: restrict access to them, or delete them.
+
+### API clients
+
+- `POST /api/v1/products/:productId/reviews` needs proof for `customerId`: the customer's session or an API key with the `orders:write` scope ([api.md](../api.md)). It answers with the public fields of the review, without the customer's email address.
+- The report endpoints take `currency` and name the currency of their amounts. The overview has `byCurrency`.
+- Page numbers stop at 1,000,000.
+
+### Custom code
+
+- `resolveReportCurrency` (`#/core/reporting/index.server.js`) gives the currency of a report; `buildPaidOrderWhere` filters by `currency` when it is given one.
+- `setTotalQuantity` (`#/core/inventory/locations/index.server.js`) sets a variant's stock across locations. `parsePage` (`#/libs/db/pagination/index.server.js`) reads a page number.
+- In test processes the logger writes to stderr.
