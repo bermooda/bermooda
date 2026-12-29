@@ -820,3 +820,26 @@ Run `npm run db:migrate`: `WebhookDelivery` gets a `nextRetryAt` column and two 
 
 - `uploadMedia` and `uploadAndCreateMedia` (`#/core/storage/index.server.js`) take images only and throw errors with the codes above. If storing a responsive variant fails, the whole upload fails and leaves nothing behind. Store other files with `putObject`, after checking them; it now stores HTML, SVG and XML with `Content-Disposition: attachment` and encodes special characters of the key in the request URL.
 - `deleteMedia` throws `MEDIA_IN_USE` while a product or the social sharing image uses the media; it used to delete it and its product links.
+
+## Accessibility of the admin and UI kit
+
+### Shop owners
+
+- **The admin's teal, amber and red are darker in the light theme** (and red is lighter in the dark theme), so buttons, links and status badges are readable at the WCAG AA contrast of 4.5:1. The logo and layouts are unchanged.
+- Every admin page has a title in the browser tab, a "Skip to content" link as its first tab stop, and moves focus to the error after a failed save. Tab bars work with the arrow keys. With "reduce motion" on in the operating system, pages change without transitions.
+- Emails in German or French say so in their `lang` attribute.
+
+### Theme and plugin authors
+
+- **Token values changed:** `--color-accent`, `--color-accent-hover`, `--color-success`, `--color-warn` and `--color-danger` in the light theme, `--color-danger` in the dark theme. Themes and plugins that use the utilities (`bg-accent`, `text-danger`, …) follow; one that needs the old teal sets its own color (`oklch(0.665 0.107 205)`).
+- `prefers-reduced-motion: reduce` turns off CSS transitions and smooth scrolling everywhere, storefront included. Keyframe animations keep running: guard decorative ones with `motion-safe:`.
+- After a client navigation the browser entry focuses the first `aria-invalid="true"` field or `role="alert"` element in `<main>` (after a form submission), or announces the `role="status"` message or the page title in the new `#page-announcer` element at the end of `<body>`.
+- `Field` with `htmlFor` sets `aria-describedby` and `aria-invalid` on the `Input`, `Textarea` or `Select` with that id, and gives its messages the ids `<htmlFor>-error` and `<htmlFor>-hint`. Without `htmlFor` it renders a named `role="group"` instead of a `<label>` that labels nothing.
+- Table rows with `data-href` are followed on click without `role="link"`. Rows with the role still answer Enter and Space, but the role takes them out of the table for screen readers: put a link in the row instead.
+- A plugin page without a `title` is now titled after its sidebar section.
+- `EmailLayout` takes the `locale` of its texts (default `en`).
+
+### Custom code
+
+- `renderAdminPage` takes `heading`, the name of a page inside a section. `PanelTabs` and `LocaleTabs` need a `label`; spread `tabPanelProps(name, active)` and `localePanelProps(locale)` on their panels.
+- Admin list rows no longer match `tr[role="link"]`: select them with `tr[data-href]`.

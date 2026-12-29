@@ -71,7 +71,10 @@ export function Tab(handle) {
     return (
       <button
         type="button"
-        className={cx('focus:outline-none', className)}
+        className={cx(
+          'focus-visible:outline-accent focus-visible:outline-2 focus-visible:-outline-offset-2',
+          className
+        )}
         mix={tabs.tab({ name, disabled })}
       >
         {children}

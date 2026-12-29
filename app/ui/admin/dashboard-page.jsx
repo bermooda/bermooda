@@ -146,8 +146,6 @@ export function AdminDashboardPage(handle) {
                     return (
                       <Tr
                         key={order.id}
-                        role="link"
-                        tabIndex={0}
                         data-href={href}
                         className="group cursor-pointer"
                       >

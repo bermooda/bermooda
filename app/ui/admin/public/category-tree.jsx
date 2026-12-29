@@ -193,7 +193,8 @@ export const CategoryTree = clientEntry(
                       data-sortable-grip={cat.id}
                       disabled={reordering}
                       title={labels.sortable.grip}
-                      aria-label={labels.sortable.grip}
+                      aria-label={sortable.gripLabel(cat.id)}
+                      aria-pressed={dragging ? 'true' : 'false'}
                       className="text-text-muted hover:text-text shrink-0 cursor-grab touch-none rounded p-1 active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-30"
                       mix={sortable.grip(cat.id)}
                     >
@@ -235,6 +236,7 @@ export const CategoryTree = clientEntry(
                     <a
                       href={href}
                       title={labels.edit}
+                      aria-label={`${labels.edit}: ${name}`}
                       className="text-text-muted hover:text-text rounded p-1"
                     >
                       <PencilSquareIcon className="h-4 w-4" />
@@ -253,6 +255,7 @@ export const CategoryTree = clientEntry(
                       <button
                         type="submit"
                         title={labels.delete}
+                        aria-label={`${labels.delete}: ${name}`}
                         className="text-text-muted hover:text-danger rounded p-1"
                       >
                         <TrashIcon className="h-4 w-4" />

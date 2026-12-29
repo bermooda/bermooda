@@ -153,8 +153,13 @@ function RulesBuilder(handle) {
 
         {conditions.map((condition, index) => (
           <div key={keys[index]} className="flex flex-wrap items-end gap-3">
-            <Field label={labels.ruleType} className="min-w-40 flex-1">
+            <Field
+              label={labels.ruleType}
+              htmlFor={`rule-type-${keys[index]}`}
+              className="min-w-40 flex-1"
+            >
               <Select
+                id={`rule-type-${keys[index]}`}
                 value={condition.type}
                 mix={on('change', (event) =>
                   update(index, 'type', event.currentTarget.value)
@@ -168,9 +173,14 @@ function RulesBuilder(handle) {
               </Select>
             </Field>
 
-            <Field label={labels.value} className="min-w-48 flex-1">
+            <Field
+              label={labels.value}
+              htmlFor={`rule-value-${keys[index]}`}
+              className="min-w-48 flex-1"
+            >
               {condition.type === 'category' ? (
                 <Select
+                  id={`rule-value-${keys[index]}`}
                   value={String(condition.value ?? '')}
                   mix={onValue(index)}
                 >
@@ -183,6 +193,7 @@ function RulesBuilder(handle) {
                 </Select>
               ) : condition.type === 'in_stock' ? (
                 <Select
+                  id={`rule-value-${keys[index]}`}
                   value={String(condition.value ?? 'true')}
                   mix={onValue(index)}
                 >
@@ -191,6 +202,7 @@ function RulesBuilder(handle) {
                 </Select>
               ) : condition.type === 'tag' ? (
                 <Select
+                  id={`rule-value-${keys[index]}`}
                   value={String(condition.value ?? '')}
                   mix={onValue(index)}
                 >
@@ -203,6 +215,7 @@ function RulesBuilder(handle) {
                 </Select>
               ) : (
                 <Input
+                  id={`rule-value-${keys[index]}`}
                   type="number"
                   min="0"
                   value={condition.value ?? ''}

@@ -40,7 +40,12 @@ async function render(context, { actionData, locale, status } = {}) {
     context,
     AdminPageEditorPage,
     { mode: 'edit', ...data, activeLocale, actionData },
-    { status }
+    {
+      heading:
+        data.translationMap[data.locales[0]]?.title ||
+        data.slugMap[data.locales[0]],
+      status,
+    }
   );
 }
 

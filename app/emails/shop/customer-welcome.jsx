@@ -27,6 +27,7 @@ export default function CustomerWelcomeEmail(handle) {
 
     return (
       <EmailLayout
+        locale={locale}
         preview={t('customerWelcome.preview', { shopName, name })}
         brandName={shopName}
         heading={t('customerWelcome.heading', { shopName })}

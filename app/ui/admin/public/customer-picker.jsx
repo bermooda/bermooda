@@ -289,19 +289,33 @@ export const CustomerPicker = clientEntry(
                   />
                 </button>
 
-                {open && (busy || showEmpty || showOptions) ? (
+                <div role="status" className="sr-only">
+                  {!open || showOptions
+                    ? ''
+                    : busy
+                      ? loadingMessage
+                      : emptyMessage}
+                </div>
+                {open ? (
                   <div
                     id={listId}
                     role="listbox"
+                    aria-label={label}
                     className="border-border bg-surface absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md border py-1 text-sm shadow-lg outline-none"
                   >
                     {busy && !showOptions ? (
-                      <div className="text-text-muted px-3 py-2">
+                      <div
+                        aria-hidden="true"
+                        className="text-text-muted px-3 py-2"
+                      >
                         {loadingMessage}
                       </div>
                     ) : null}
                     {showEmpty ? (
-                      <div className="text-text-muted px-3 py-2">
+                      <div
+                        aria-hidden="true"
+                        className="text-text-muted px-3 py-2"
+                      >
                         {emptyMessage}
                       </div>
                     ) : null}

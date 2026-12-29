@@ -22,7 +22,10 @@ import { AutoSlugField } from '#/ui/admin/public/auto-slug-field.jsx';
 import { CategoryPicker } from '#/ui/admin/public/category-picker.jsx';
 import { ConfirmButton } from '#/ui/admin/public/confirm-button.jsx';
 import { FormSection } from '#/ui/admin/public/form-section.jsx';
-import { LocaleTabs } from '#/ui/admin/public/locale-tabs.jsx';
+import {
+  localePanelProps,
+  LocaleTabs,
+} from '#/ui/admin/public/locale-tabs.jsx';
 import {
   ProductMedia,
   ProductMediaForms,
@@ -186,8 +189,6 @@ export function AdminProductsPage(handle) {
                 return (
                   <Tr
                     key={row.id}
-                    role="link"
-                    tabIndex={0}
                     data-href={href}
                     className="group cursor-pointer"
                   >
@@ -316,6 +317,7 @@ function VariantPriceGrid(handle) {
                   <td className="px-3 py-2 whitespace-nowrap">
                     <Input
                       name={`variant[${variant.id}][sku]`}
+                      aria-label={t('admin.products.editor.colSku')}
                       defaultValue={variant.sku}
                       placeholder={t('admin.products.editor.skuPlaceholder')}
                       className="w-24"
@@ -325,6 +327,7 @@ function VariantPriceGrid(handle) {
                     <Input
                       type="number"
                       name={`variant[${variant.id}][inventoryCount]`}
+                      aria-label={`${t('admin.products.editor.colInventory')} ${variant.sku ?? ''}`.trim()}
                       defaultValue={variant.inventoryCount}
                       min={0}
                       className="w-16"
@@ -340,6 +343,7 @@ function VariantPriceGrid(handle) {
                         <Input
                           type="number"
                           name={`price[${variant.id}][${cur}]`}
+                          aria-label={`${t('admin.products.editor.colPrice', { currency: cur })} ${variant.sku ?? ''}`.trim()}
                           defaultValue={
                             priceData?.priceCents != null
                               ? centsToInputValue(priceData.priceCents, cur)
@@ -358,6 +362,7 @@ function VariantPriceGrid(handle) {
                         <Input
                           type="number"
                           name={`comparePrice[${variant.id}][${cur}]`}
+                          aria-label={`${t('admin.products.editor.colCompare', { currency: cur })} ${variant.sku ?? ''}`.trim()}
                           defaultValue={
                             priceData?.comparePriceCents
                               ? centsToInputValue(
@@ -537,6 +542,7 @@ export function AdminProductEditorPage(handle) {
               <LocaleTabs
                 locales={locales}
                 active={primaryLocale}
+                label={t('admin.chrome.contentLanguage')}
                 shownClass="block"
               />
               {locales.map((locale) => {
@@ -555,7 +561,7 @@ export function AdminProductEditorPage(handle) {
                 return (
                   <div
                     key={locale}
-                    data-locale-panel={locale}
+                    {...localePanelProps(locale)}
                     className={isPrimary ? 'block' : 'hidden'}
                   >
                     <div className="grid max-w-2xl grid-cols-1 gap-x-6 gap-y-8 pt-6 sm:grid-cols-6">

@@ -28,6 +28,7 @@ export default function ResetPasswordTemplate(handle) {
 
     return (
       <EmailLayout
+        locale={locale}
         preview={t('authResetPassword.preview', { platformName })}
         heading={t('authResetPassword.heading')}
         subheading={t('authResetPassword.subheading', { name })}

@@ -220,8 +220,6 @@ export function AdminDiscountsPage(handle) {
                 return (
                   <Tr
                     key={discount.id}
-                    role="link"
-                    tabIndex={0}
                     data-href={`/admin/discounts/${discount.id}`}
                     className="group cursor-pointer"
                   >

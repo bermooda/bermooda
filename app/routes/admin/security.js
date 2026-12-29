@@ -28,7 +28,7 @@ function render(context, { actionData, status, headers } = {}) {
       emailReady: isAdminEmailReady(),
       actionData,
     },
-    { status, headers }
+    { heading: (t) => t('admin.security.title'), status, headers }
   );
 }
 

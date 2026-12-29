@@ -23,6 +23,7 @@ export default function BackInStockEmail(handle) {
 
     return (
       <EmailLayout
+        locale={locale}
         brandName={brandName}
         preview={t('backInStock.preview', { sku })}
         heading={t('backInStock.heading')}

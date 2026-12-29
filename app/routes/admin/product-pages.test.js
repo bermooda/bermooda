@@ -255,9 +255,7 @@ describe('the product pages', () => {
       limit: 20,
       q: 'comp',
     });
-    expect(page).toMatch(
-      /<tr[^>]*role="link"[^>]*data-href="\/admin\/products\/p1"/
-    );
+    expect(page).toMatch(/<tr[^>]*data-href="\/admin\/products\/p1"/);
     expect(page).toContain('Books');
     expect(page).toContain('href="/admin/products/new"');
   });
@@ -266,10 +264,10 @@ describe('the product pages', () => {
 describe('the product editor', () => {
   it('shows every locale, the options, prices, categories and media', async () => {
     const page = await html('/admin/products/p1');
-    expect(page).not.toContain('<title>');
+    expect(page).toContain('<title>Compiler — Products</title>');
     expect(page).toContain('name="translation[en][title]"');
     expect(page).toContain('name="translation[de][title]"');
-    expect(page).toMatch(/<div data-locale-panel="de" class="hidden"/);
+    expect(page).toMatch(/<div[^>]*data-locale-panel="de"[^>]*class="hidden"/);
     expect(page).toMatch(/<input[^>]*id="title-en"[^>]*autofocus/);
     expect(page).toContain('name="option[o1][name]"');
     expect(page).toContain('name="price[v1][USD]"');

@@ -28,7 +28,7 @@ export function EmptyState(handle) {
             <Icon className="h-6 w-6" aria-hidden="true" />
           </span>
         ) : null}
-        <h3 className="text-text text-sm font-semibold">{title}</h3>
+        <h2 className="text-text text-sm font-semibold">{title}</h2>
         {description ? (
           <p className="text-text-muted mt-1 max-w-sm text-sm">{description}</p>
         ) : null}

@@ -43,15 +43,18 @@
   --color-text: oklch(0.21 0.01 270); /* primary text     #15171A */
   --color-text-muted: oklch(0.52 0.01 270); /* secondary text   #6B7177 */
 
-  /* Single brand accent (teal #22a6b3) shared across both themes */
-  --color-accent: oklch(0.665 0.107 205);
-  --color-accent-hover: oklch(0.605 0.107 205);
+  /* Accent and status colors are used as text on every surface and on their
+     own 15 % tint (badges), and under white button labels: each keeps a
+     contrast of 4.5:1 there (WCAG AA). app/styles/contrast.test.js checks
+     it. The accent is the brand teal (#22a6b3), darkened for that. */
+  --color-accent: oklch(0.478 0.082 205);
+  --color-accent-hover: oklch(0.42 0.072 205);
   --color-accent-fg: oklch(1 0 0); /* text/icon on accent surfaces */
 
   /* Semantic status colors (badges, alerts) */
-  --color-success: oklch(0.665 0.107 205);
-  --color-warn: oklch(0.78 0.15 75);
-  --color-danger: oklch(0.62 0.21 25);
+  --color-success: oklch(0.478 0.082 205);
+  --color-warn: oklch(0.495 0.12 58);
+  --color-danger: oklch(0.498 0.188 25);
 }
 
 /* @remix-run/ui portals menus, popovers, comboboxes and dialogs to the end of
@@ -76,7 +79,20 @@
 
   --color-success: oklch(0.72 0.11 205);
   --color-warn: oklch(0.8 0.15 75);
-  --color-danger: oklch(0.68 0.19 25);
+  --color-danger: oklch(0.74 0.15 25);
+}
+
+/* Visitors who ask for less motion get state changes without transitions.
+   Loading spinners keep turning: they carry meaning. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+  }
 }
 
 /* Dark mode gradient backgrounds - scoped to .dark */

@@ -281,9 +281,7 @@ describe('the order pages', () => {
     });
     expect(page).toContain('BM-1001');
     expect(page).toContain('$42.00');
-    expect(page).toMatch(
-      /<tr[^>]*role="link"[^>]*data-href="\/admin\/orders\/o1"/
-    );
+    expect(page).toMatch(/<tr[^>]*data-href="\/admin\/orders\/o1"/);
     // The search keeps the status; the status select keeps the search.
     expect(page).toContain(
       '<input type="hidden" name="status" value="paid" />'
@@ -463,9 +461,7 @@ describe('the returns page', () => {
     expect(page).toMatch(
       /<a href="\/admin\/returns\?status=requested" aria-current="page"/
     );
-    expect(page).toMatch(
-      /<tr[^>]*role="link"[^>]*data-href="\/admin\/orders\/o1"/
-    );
+    expect(page).toMatch(/<tr[^>]*data-href="\/admin\/orders\/o1"/);
     expect(page).toContain('Compiler, Item');
     expect(page).toContain('Store credit');
   });

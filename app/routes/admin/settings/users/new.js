@@ -22,7 +22,7 @@ function render(context, { actionData, status } = {}) {
     context,
     AdminInviteUserPage,
     { actionData },
-    { status }
+    { heading: (t) => t('admin.settings.usersNew.title'), status }
   );
 }
 

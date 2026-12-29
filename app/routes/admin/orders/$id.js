@@ -48,7 +48,11 @@ async function render(context, { actionData, status } = {}) {
     context,
     AdminOrderPage,
     { order, slotBlocks, actionData },
-    { status }
+    {
+      heading: (t) =>
+        t('admin.orders.detail.title', { number: order.orderNumber }),
+      status,
+    }
   );
 }
 

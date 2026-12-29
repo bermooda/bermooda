@@ -106,8 +106,6 @@ export function AdminSubscriptionsPage(handle) {
                 return (
                   <Tr
                     key={plan.id}
-                    role="link"
-                    tabIndex={0}
                     data-href={href}
                     className="group cursor-pointer"
                   >

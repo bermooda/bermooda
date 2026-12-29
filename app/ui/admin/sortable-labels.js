@@ -1,18 +1,17 @@
 // app/ui/admin/sortable-labels.js
-// The labels of admin sortable lists: the grip's name from the catalog, and
-// the screen reader announcements in English (as @dnd-kit's, which the React
-// admin used, were).
+// The labels of admin sortable lists: the grip's name and the screen reader
+// announcements.
 
 /**
- * @param {(key: string) => string} t
+ * @param {(key: string, params?: Record<string, string | number>) => string} t
  * @returns {import('#/ui/public/sortable.js').SortableLabels}
  */
 export function sortableLabels(t) {
   return {
     grip: t('admin.sortable.dragToReorder'),
-    grabbed: '{item} picked up, position {position} of {total}',
-    moved: '{item} moved to position {position} of {total}',
-    dropped: '{item} dropped at position {position} of {total}',
-    cancelled: 'Reorder cancelled, {item} returned to position {position}',
+    grabbed: t('admin.sortable.grabbed'),
+    moved: t('admin.sortable.moved'),
+    dropped: t('admin.sortable.dropped'),
+    cancelled: t('admin.sortable.cancelled'),
   };
 }

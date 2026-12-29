@@ -12,7 +12,14 @@ import { PageHeader } from '#/ui/admin/page-header.jsx';
 import { NewLink } from '#/ui/admin/primary-link.jsx';
 import { ErrorAlert } from '#/ui/admin/public/alert.jsx';
 import { FormSection } from '#/ui/admin/public/form-section.jsx';
-import { Table, TBody, Td, Th, THead } from '#/ui/admin/public/table.jsx';
+import {
+  scrollRegionProps,
+  Table,
+  TBody,
+  Td,
+  Th,
+  THead,
+} from '#/ui/admin/public/table.jsx';
 import { Stat } from '#/ui/admin/stat.jsx';
 import { Toolbar } from '#/ui/admin/toolbar.jsx';
 import { getFormatPrice, getT } from '#/ui/app-context.jsx';
@@ -42,7 +49,7 @@ function ReportTable(handle) {
         {rows.length === 0 ? (
           <p className="text-text-muted px-4 py-6 text-sm sm:px-6">{empty}</p>
         ) : (
-          <div className="overflow-x-auto">
+          <div {...scrollRegionProps(title)} className="overflow-x-auto">
             <table className="divide-border min-w-full divide-y">
               <THead>
                 <tr>

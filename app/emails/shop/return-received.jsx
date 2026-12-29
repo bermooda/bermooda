@@ -20,6 +20,7 @@ export default function ReturnReceivedEmail(handle) {
 
     return (
       <EmailLayout
+        locale={locale}
         brandName={brandName}
         preview={`${heading} — ${orderNumber}`}
         heading={heading}

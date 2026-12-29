@@ -10,6 +10,17 @@ import { cx } from '#/ui/public/cx.js';
  */
 
 /**
+ * The attributes of a box that scrolls sideways and has no link or button in
+ * it: without a tab stop, keyboard users cannot scroll it (Safari does not
+ * add one itself).
+ *
+ * @param {string} label what the box shows
+ */
+export function scrollRegionProps(label) {
+  return { 'role': 'region', 'aria-label': label, 'tabIndex': 0 };
+}
+
+/**
  * Responsive wrapper around a native `<table>`.
  *
  * - `default`: contained surface with border, shadow and horizontal scroll.
@@ -18,19 +29,28 @@ import { cx } from '#/ui/public/cx.js';
  *
  * @param {import('remix/component').Handle<{
  *   variant?: 'default' | 'sticky',
+ *   scrollLabel?: string,
  *   className?: string,
  *   children?: RemixNode,
- * }>} handle
+ * }>} handle `scrollLabel`: for a table without links or buttons, what it
+ *   shows; makes the scrolling box reachable by keyboard
  */
 export function Table(handle) {
   return () => {
-    const { variant = 'default', className, children } = handle.props;
+    const {
+      variant = 'default',
+      scrollLabel,
+      className,
+      children,
+    } = handle.props;
+    const scrollProps = scrollLabel ? scrollRegionProps(scrollLabel) : {};
     if (variant === 'sticky') {
       // No overflow wrapper from `sm` up: any non-visible overflow ancestor
       // becomes the sticky scrollport and breaks pinning to the viewport. On
       // phones the table scrolls itself instead of the page.
       return (
         <div
+          {...scrollProps}
           className={cx('relative flow-root max-sm:overflow-x-auto', className)}
         >
           <div className="inline-block min-w-full align-middle">
@@ -49,7 +69,7 @@ export function Table(handle) {
           className
         )}
       >
-        <div className="overflow-x-auto">
+        <div {...scrollProps} className="overflow-x-auto">
           <table className="divide-border w-max min-w-full divide-y">
             {children}
           </table>
@@ -119,8 +139,9 @@ export function Td(handle) {
 }
 
 /**
- * Row with a hover affordance. A clickable row takes `role="link"`,
- * `tabIndex={0}` and `data-href` (followed by `#/ui/public/entry`).
+ * Row with a hover affordance. A clickable row takes `data-href` (followed by
+ * `#/ui/public/entry.js`) and contains a link to the same page: keyboard and
+ * screen reader users follow that link, the row itself stays a table row.
  *
  * @param {import('remix/component').Handle<{
  *   className?: string,

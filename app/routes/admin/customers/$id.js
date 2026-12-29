@@ -125,7 +125,7 @@ async function render(context, { actionData, status } = {}) {
       slotBlocks,
       actionData,
     },
-    { status }
+    { heading: detail.name ?? detail.email, status }
   );
 }
 

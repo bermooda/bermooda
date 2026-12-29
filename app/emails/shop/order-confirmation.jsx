@@ -61,6 +61,7 @@ export default function OrderConfirmationEmail(handle) {
 
     return (
       <EmailLayout
+        locale={locale}
         brandName={brandName}
         preview={`${heading} — ${orderNumber}`}
         heading={heading}
