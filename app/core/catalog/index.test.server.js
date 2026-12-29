@@ -232,6 +232,31 @@ describe('listProducts', () => {
     expect(total).toBe(1);
   });
 
+  it('gives each product its own translations and canonical slug', async () => {
+    const createdAt = new Date('2026-01-01');
+    for (const id of ['c', 'a', 'b']) {
+      await insertProduct({ id, createdAt });
+    }
+    for (const [entityId, locale, value] of [
+      ['a', 'en', 'Hat'],
+      ['a', 'de', 'Hut'],
+      ['b', 'en', 'Sock'],
+    ]) {
+      await setTranslation('product', entityId, locale, 'title', value);
+      await setSlug('product', entityId, locale, value.toLowerCase());
+    }
+
+    const { products } = await listProducts({ locale: 'en' });
+
+    expect(
+      products.map(({ id, title, slug }) => ({ id, title, slug }))
+    ).toEqual([
+      { id: 'a', title: 'Hat', slug: 'hat' },
+      { id: 'b', title: 'Sock', slug: 'sock' },
+      { id: 'c', title: undefined, slug: null },
+    ]);
+  });
+
   it('pages by position, newest first, with the first variant and media', async () => {
     const products = [];
     for (let position = 0; position < 3; position += 1) {

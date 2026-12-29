@@ -766,3 +766,19 @@ Run `npm run db:migrate`: `WebhookDelivery` gets a `nextRetryAt` column and two 
 - `dispatchHandlers()` returns a promise that resolves when the handlers are done; it does not reject.
 - `expireCarts()` keeps carts that changed in the last 30 days, and deletes the ones whose checkouts were abandoned over a year ago.
 - `POST /api/admin/v1/scheduled-exports` rejects a `recipientEmail` that is not an email address.
+
+## Search and listing results
+
+### Shop owners
+
+- **Sorting by price orders the whole listing.** Category, collection and search pages and `GET /api/v1/search` sorted only the products of the page they showed, so page 2 could hold cheaper products than page 1. They now sort every match by the price the listing shows: the first variant's, with the sales channel's price override. Products without a price in the shopper's currency come last. Page 1 of a price-sorted listing will show other products than before.
+- **The price filter and its range use channel price overrides.** They still match a product when any of its variants is in the range.
+- The category filter on listings shows category titles. It showed ids.
+- Products with the same position and creation time keep one order, so none is repeated or skipped between pages. Variants with the same position are ordered oldest first; the first gives the listing its price.
+- `?page=` and `?priceMin=`/`?priceMax=` values that are not usable numbers no longer answer an error page.
+- Listings are faster and use less memory on large catalogs. No migration is needed.
+
+### Plugin and theme authors
+
+- The search provider interface and the shape of `products`, `total` and `facets` are unchanged. Facets with the same count are now ordered by name.
+- Only the built-in database provider changed. A search provider of your own should sort all matches by the price of `variants[0]`, before it cuts the page.

@@ -1,3 +1,8 @@
+import {
+  parsePageParam,
+  parsePriceParam,
+} from '#/core/catalog/params/index.js';
+
 /** Default page size for storefront catalog listings (search, category, collection). */
 export const STOREFRONT_CATALOG_PAGE_SIZE = 24;
 
@@ -7,13 +12,11 @@ export const STOREFRONT_CATALOG_PAGE_SIZE = 24;
  */
 export function parseCatalogSearchParams(url) {
   const sort = url.searchParams.get('sort') ?? 'relevance';
-  const page = Math.max(1, Number(url.searchParams.get('page') ?? 1));
+  const page = parsePageParam(url.searchParams.get('page'));
   const inStock = url.searchParams.get('inStock') === '1' ? true : undefined;
 
-  const priceMinRaw = url.searchParams.get('priceMin');
-  const priceMaxRaw = url.searchParams.get('priceMax');
-  const priceMin = priceMinRaw ? Number(priceMinRaw) : undefined;
-  const priceMax = priceMaxRaw ? Number(priceMaxRaw) : undefined;
+  const priceMin = parsePriceParam(url.searchParams.get('priceMin'));
+  const priceMax = parsePriceParam(url.searchParams.get('priceMax'));
 
   const attributes = {};
   for (const [key, value] of url.searchParams.entries()) {
