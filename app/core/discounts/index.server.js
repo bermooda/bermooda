@@ -1,7 +1,7 @@
 // app/core/discounts/index.server.js
 // Promotions engine: validation, stacking, automatic discounts, CRUD.
 
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, lt, or, sql } from 'drizzle-orm';
 
 import { countWhere } from '#/libs/db/count/index.server.js';
 import { oneRow } from '#/libs/db/errors/index.server.js';
@@ -282,14 +282,20 @@ export async function resolvePromotions({
 }
 
 /**
- * Persist applied promotions on an order inside a transaction.
+ * Persist applied promotions on an order inside a transaction, and count
+ * their use. Throws DISCOUNT_MAX_USES_REACHED when another order took the last
+ * use since the totals were computed.
  *
  * @param {string} orderId
  * @param {object[]} applied
  * @param {import('#/libs/db/client.server.js').DatabaseOrTransaction} tx
  */
 export async function persistOrderDiscounts(orderId, applied, tx) {
-  for (const item of applied) {
+  // Always in the same order, so orders that share discounts don't deadlock.
+  const items = [...applied].sort((a, b) =>
+    a.discountId < b.discountId ? -1 : 1
+  );
+  for (const item of items) {
     await tx.insert(OrderDiscount).values({
       orderId,
       discountId: item.discountId,
@@ -299,10 +305,20 @@ export async function persistOrderDiscounts(orderId, applied, tx) {
       discountCents: item.discountCents,
     });
 
-    await tx
+    const counted = await tx
       .update(Discount)
       .set({ usedCount: sql`${Discount.usedCount} + 1` })
-      .where(eq(Discount.id, item.discountId));
+      .where(
+        and(
+          eq(Discount.id, item.discountId),
+          or(
+            isNull(Discount.maxUsesCount),
+            lt(Discount.usedCount, Discount.maxUsesCount)
+          )
+        )
+      )
+      .returning({ id: Discount.id });
+    if (counted.length === 0) throw new Error('DISCOUNT_MAX_USES_REACHED');
   }
 }
 

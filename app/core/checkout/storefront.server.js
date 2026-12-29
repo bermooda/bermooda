@@ -15,6 +15,10 @@ import { computeTotals } from '#/core/checkout/totals.server.js';
 import { getRequestCurrency } from '#/core/currency/index.server.js';
 import { getRequestLocale } from '#/core/i18n/index.server.js';
 import { getCustomerLoyaltySummary } from '#/core/loyalty/index.server.js';
+import {
+  orderConfirmationPath,
+  orderConfirmationPathWithKey,
+} from '#/core/orders/access.server.js';
 import { attachPaymentIntent, placeOrder } from '#/core/orders/place.server.js';
 import {
   createPaymentIntent,
@@ -30,6 +34,25 @@ import { getCustomerStoreCreditSummary } from '#/core/store-credit/index.server.
 import { getSlotBlocksMap } from '#/core/themes/index.server.js';
 
 /**
+ * The customer whose store credit and loyalty points this checkout may show
+ * and spend: the signed-in one, when the session is theirs or nobody's yet. A
+ * session that names a customer does not prove the shopper is that customer.
+ *
+ * @param {object|null|undefined} session
+ * @param {string|undefined} customerId the signed-in customer
+ * @returns {string|undefined}
+ */
+function resolveTenderCustomerId(session, customerId) {
+  const sessionCustomerId = session?.customerId ?? customerId;
+  return customerId && sessionCustomerId === customerId
+    ? customerId
+    : undefined;
+}
+
+/**
+ * Parse the checkout form. `taxExempt` is not a form field: shoppers cannot
+ * exempt themselves.
+ *
  * @param {Record<string, unknown>} rawData
  * @param {{ session?: object|null, customerId?: string }} context
  */
@@ -45,14 +68,13 @@ export function buildCheckoutPayload(rawData, { session, customerId }) {
     addr,
     email: rawData.email?.toString().trim() || session?.email || null,
     vatId: rawData.vatId?.toString().trim() || null,
-    taxExempt: rawData.taxExempt === 'on' || rawData.taxExempt === 'true',
     couponCode: rawData.couponCode?.toString().trim().toUpperCase() || null,
     shippingOptionId: rawData.shippingOptionId?.toString() || null,
     paymentProvider: rawData.paymentProvider?.toString() || 'stripe',
     giftCardCode: rawData.giftCardCode?.toString().trim().toUpperCase() || null,
     useStoreCredit,
     useLoyalty,
-    effectiveCustomerId: session?.customerId ?? customerId ?? undefined,
+    tenderCustomerId: resolveTenderCustomerId(session, customerId),
   };
 }
 
@@ -79,17 +101,15 @@ async function resolveTenderAmounts(payload) {
   let storeCreditCents = 0;
   let loyaltyPointsCents = 0;
 
-  if (payload.effectiveCustomerId && payload.useStoreCredit) {
+  if (payload.tenderCustomerId && payload.useStoreCredit) {
     const storeCredit = await getCustomerStoreCreditSummary(
-      payload.effectiveCustomerId
+      payload.tenderCustomerId
     );
     storeCreditCents = storeCredit.balance;
   }
 
-  if (payload.effectiveCustomerId && payload.useLoyalty) {
-    const loyalty = await getCustomerLoyaltySummary(
-      payload.effectiveCustomerId
-    );
+  if (payload.tenderCustomerId && payload.useLoyalty) {
+    const loyalty = await getCustomerLoyaltySummary(payload.tenderCustomerId);
     loyaltyPointsCents = loyalty.valueCents;
   }
 
@@ -105,19 +125,19 @@ export async function buildSessionUpdateData(payload, session) {
     payload.addr
   );
 
-  let shippingOptionJson = session?.shippingOptionJson ?? null;
-  if (payload.shippingOptionId && hasAddress) {
-    const cartForQuotes = session?.cart ?? null;
-    if (cartForQuotes) {
-      const { option } = await resolveShippingOption({
-        cart: cartForQuotes,
-        shippingAddress: normalizedAddr,
-        optionId: payload.shippingOptionId,
-      });
-      if (option) {
-        shippingOptionJson = JSON.stringify(option);
-      }
-    }
+  // Always the current quote for this address: an option stored for an earlier
+  // address (or price) is dropped when the shop no longer offers it.
+  let shippingOptionJson;
+  const optionId =
+    payload.shippingOptionId ??
+    parseCheckoutSessionFields(session).shippingOption?.id;
+  if (optionId && hasAddress && session?.cart) {
+    const { option } = await resolveShippingOption({
+      cart: session.cart,
+      shippingAddress: normalizedAddr,
+      optionId,
+    });
+    shippingOptionJson = option ? JSON.stringify(option) : null;
   }
 
   const { storeCreditCents, loyaltyPointsCents } =
@@ -130,9 +150,8 @@ export async function buildSessionUpdateData(payload, session) {
     billingAddressJson: null,
     email: payload.email,
     vatId: payload.vatId,
-    taxExempt: payload.taxExempt,
     couponCode: payload.couponCode,
-    shippingOptionJson: shippingOptionJson ?? undefined,
+    shippingOptionJson,
     paymentProvider: payload.paymentProvider,
     giftCardCode: payload.giftCardCode,
     storeCreditCents,
@@ -160,7 +179,7 @@ export async function loadCheckoutDisplayData(
   // Totals are computed in the cart's currency, so display them in it too.
   const currency =
     checkoutCart?.currency ?? (await getRequestCurrency(request));
-  const effectiveCustomerId = session?.customerId ?? customerId ?? undefined;
+  const tenderCustomerId = resolveTenderCustomerId(session, customerId);
 
   const [shippingQuotes, paymentProviders, totals, tenderBalances, slotBlocks] =
     await Promise.all([
@@ -168,8 +187,13 @@ export async function loadCheckoutDisplayData(
         ? getAllQuotes({ cart: checkoutCart, shippingAddress })
         : Promise.resolve([]),
       Promise.resolve(listProvidersWithDetails()),
-      computeTotals(buildComputeTotalsParams(session, checkoutCart)),
-      loadTenderBalances(effectiveCustomerId),
+      computeTotals({
+        ...buildComputeTotalsParams(session, checkoutCart),
+        ...(tenderCustomerId
+          ? {}
+          : { storeCreditCents: 0, loyaltyPointsCents: 0 }),
+      }),
+      loadTenderBalances(tenderCustomerId),
       getSlotBlocksMap(['checkout.afterPayment']),
     ]);
 
@@ -204,7 +228,6 @@ export async function persistCheckoutSessionForPlaceOrder(
       billingAddressJson: updateData.billingAddressJson,
       email: updateData.email,
       vatId: updateData.vatId,
-      taxExempt: updateData.taxExempt,
       couponCode: updateData.couponCode,
       shippingOptionJson: updateData.shippingOptionJson,
       paymentProvider: updateData.paymentProvider,
@@ -216,8 +239,12 @@ export async function persistCheckoutSessionForPlaceOrder(
   );
 }
 
+/** Order statuses that wait for the shopper to pay. */
+const AWAITING_PAYMENT = new Set(['pending', 'pending_payment']);
+
 /**
- * Place order and resolve payment redirect / inline element payload.
+ * Place order and resolve payment redirect / inline element payload. `order`
+ * is the placed order, for the confirmation page's access cookie.
  *
  * @param {{
  *   sessionId: string,
@@ -241,13 +268,18 @@ export async function resolveCheckoutPlaceOrderResult({
   });
 
   const origin = new URL(request.url).origin;
+  const confirmationUrl = `${origin}${orderConfirmationPath(order)}`;
   const providerId = order.paymentProvider ?? 'stripe';
 
-  if (providerId === 'manual' || order.totalCents <= 0) {
-    return {
-      type: 'redirect',
-      url: `${origin}/thank-you/${order.orderNumber}`,
-    };
+  // A repeated submit gets the order the first one placed. Pay for it only
+  // while it still waits for that.
+  if (order.status === 'cancelled') throw new Error('ORDER_CANCELLED');
+  if (
+    providerId === 'manual' ||
+    order.totalCents <= 0 ||
+    !AWAITING_PAYMENT.has(order.status)
+  ) {
+    return { type: 'redirect', order, url: confirmationUrl };
   }
 
   if (providerId === 'stripe_element') {
@@ -261,9 +293,11 @@ export async function resolveCheckoutPlaceOrderResult({
 
     return {
       type: 'payment-element',
+      order,
       paymentElement: {
         clientSecret: intent.clientSecret,
         orderNumber: order.orderNumber,
+        thankYouPath: orderConfirmationPathWithKey(order),
         publishableKey: process.env.STRIPE_PUBLIC_KEY ?? null,
       },
     };
@@ -274,17 +308,14 @@ export async function resolveCheckoutPlaceOrderResult({
     orderId: order.id,
     amountCents: order.totalCents,
     currency: order.currency,
-    successUrl: `${origin}/thank-you/${order.orderNumber}`,
+    successUrl: `${origin}${orderConfirmationPathWithKey(order)}`,
     cancelUrl: `${origin}/checkout`,
   });
 
   const provider = getPaymentProvider(providerId);
   if (provider.requiresRedirect === false || paymentSession.manual) {
-    return {
-      type: 'redirect',
-      url: `${origin}/thank-you/${order.orderNumber}`,
-    };
+    return { type: 'redirect', order, url: confirmationUrl };
   }
 
-  return { type: 'redirect', url: paymentSession.url };
+  return { type: 'redirect', order, url: paymentSession.url };
 }

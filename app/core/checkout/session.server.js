@@ -1,7 +1,10 @@
 // app/core/checkout/session.server.js
 // Shared checkout session parsing and computeTotals param building.
 
-export { CHECKOUT_STEP } from '#/core/checkout/session.js';
+export {
+  CHECKOUT_COMPLETED_STEP,
+  CHECKOUT_STEP,
+} from '#/core/checkout/session.js';
 
 /** Relational-query `with` for checkout cart + tax-aware lines. */
 export const CHECKOUT_CART_WITH = /** @type {const} */ ({

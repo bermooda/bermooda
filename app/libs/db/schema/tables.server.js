@@ -639,9 +639,13 @@ export function defineTables(k) {
       createdAt: createdAt(),
       updatedAt: updatedAt(),
       pickupLocationId: k.text(),
+      // The checkout that placed the order: one order per checkout. Null for
+      // orders that did not come from one, or from before the column.
+      checkoutSessionId: k.text(),
     },
     (t) => [
       uniqueIndex('Order_orderNumber_key').on(t.orderNumber),
+      uniqueIndex('Order_checkoutSessionId_key').on(t.checkoutSessionId),
       index('Order_customerId_idx').on(t.customerId),
       index('Order_pickupLocationId_idx').on(t.pickupLocationId),
       index('Order_salesChannelId_idx').on(t.salesChannelId),

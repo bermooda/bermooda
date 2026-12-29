@@ -214,13 +214,32 @@ providers: {
     handleWebhookEvent: async (event) => {
       /* ... */
     },
-    createRefund: async ({ paymentIntentId, amountCents, reason }) => {
+    // Returns { refundId, status }. Send idempotencyKey to the gateway: a retry
+    // after a lost answer has the same one and must not refund twice. When the
+    // gateway refuses, throw an error with its 4xx `status`; any other error
+    // means that the refund may have been made.
+    createRefund: async ({
+      paymentIntentId,
+      amountCents,
+      currency,
+      reason,
+      idempotencyKey,
+    }) => {
       /* ... */
     },
   }),
 };
 ```
 
+A payment provider's webhooks arrive at `POST /webhooks/<provider id>`:
+
+- `verifyWebhook` returns `{ event, rawBody }` and must throw when the request is not proven to come from the provider: whatever it accepts can mark orders paid.
+- `handleWebhookEvent` returns `{ type: 'payment.succeeded', orderId, amount, currency, paymentIntentId }`, `{ type: 'payment.failed', orderId }` or `{ type: 'payment.other' }`. Return `amount` (stored cents, `minorUnitsToCents` in `#/core/currency/format.js`) with its `currency`, and the order is confirmed only when both match its total. `paymentIntentId` is stored on the order and passed to `createRefund`.
+- An error it throws answers `500` and releases the event, so the provider's retry is handled again. Make it safe to repeat.
+
+Send the shopper to `successUrl` exactly as given. It has a query string (the
+key that opens the order's confirmation page), so add parameters with
+`new URL(successUrl).searchParams`, not by appending `?…`.
 The built-in default transport is **Nodemailer (SMTP)** via `email.smtp` in
 `bermooda.config.js` (Nodemailer defaults when omitted). Custom / ESP transports
 implement `send({ from, to, subject, html, text? })`. First-party ESP plugins
@@ -581,21 +600,21 @@ These events fire after the underlying domain work has happened. Callers enqueue
 
 #### Fulfillment, payments, returns, and inventory
 
-| Event                 | Payload fields                                                      | Description                                                                                                               |
-| --------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `shipment.created`    | `shipmentId`, `orderId`                                             | Fired after a shipment record is created.                                                                                 |
-| `shipment.shipped`    | `shipmentId`, `orderId`, `carrier`, `trackingNumber`, `trackingUrl` | Fired after a shipment is marked shipped.                                                                                 |
-| `shipment.delivered`  | `shipmentId`, `orderId`                                             | Fired after a shipment is marked delivered.                                                                               |
-| `payment.succeeded`   | `type`, `orderId`, `amount`                                         | Normalized payment-provider webhook event for a successful payment. `amount` is provider-normalized cents when available. |
-| `payment.failed`      | `type`, `orderId`                                                   | Normalized payment-provider webhook event for a failed or expired payment.                                                |
-| `payment.other`       | `type`                                                              | Plugin-facing catch-all for unhandled payment-provider webhook event types.                                               |
-| `payment.refunded`    | `refundId`, `orderId`, `amountCents`                                | Fired after a refund record is created.                                                                                   |
-| `return.requested`    | `returnId`, `orderId`, `customerId`                                 | Fired after a return request is created.                                                                                  |
-| `return.approved`     | `returnId`, `orderId`, `resolution`                                 | Fired after a return request is approved.                                                                                 |
-| `return.received`     | `returnId`, `orderId`                                               | Fired after returned inventory is received.                                                                               |
-| `return.completed`    | `returnId`, `orderId`, `resolution`, `amountCents`                  | Fired after a return is completed as refund, store credit, or exchange.                                                   |
-| `return.cancelled`    | `returnId`, `orderId`                                               | Fired after a return request is cancelled.                                                                                |
-| `inventory.restocked` | `variantId`                                                         | Fired when inventory for a variant goes from out-of-stock to in-stock.                                                    |
+| Event                 | Payload fields                                                      | Description                                                                                                                     |
+| --------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `shipment.created`    | `shipmentId`, `orderId`                                             | Fired after a shipment record is created.                                                                                       |
+| `shipment.shipped`    | `shipmentId`, `orderId`, `carrier`, `trackingNumber`, `trackingUrl` | Fired after a shipment is marked shipped.                                                                                       |
+| `shipment.delivered`  | `shipmentId`, `orderId`                                             | Fired after a shipment is marked delivered.                                                                                     |
+| `payment.succeeded`   | `type`, `orderId`, `amount`, `currency`, `paymentIntentId`          | Normalized payment-provider webhook event for a successful payment. `amount` is in stored cents. All but `type` can be missing. |
+| `payment.failed`      | `type`, `orderId`                                                   | Normalized payment-provider webhook event for a failed or expired payment.                                                      |
+| `payment.other`       | `type`                                                              | Plugin-facing catch-all for unhandled payment-provider webhook event types.                                                     |
+| `payment.refunded`    | `refundId`, `orderId`, `amountCents`                                | Fired after a refund record is created.                                                                                         |
+| `return.requested`    | `returnId`, `orderId`, `customerId`                                 | Fired after a return request is created.                                                                                        |
+| `return.approved`     | `returnId`, `orderId`, `resolution`                                 | Fired after a return request is approved.                                                                                       |
+| `return.received`     | `returnId`, `orderId`                                               | Fired after returned inventory is received.                                                                                     |
+| `return.completed`    | `returnId`, `orderId`, `resolution`, `amountCents`                  | Fired after a return is completed as refund, store credit, or exchange.                                                         |
+| `return.cancelled`    | `returnId`, `orderId`                                               | Fired after a return request is cancelled.                                                                                      |
+| `inventory.restocked` | `variantId`                                                         | Fired when inventory for a variant goes from out-of-stock to in-stock.                                                          |
 
 Events intentionally not emitted today:
 
@@ -705,6 +724,8 @@ In v1, `PluginData` is the only storage mechanism plugins have. Plugins cannot d
 A plugin that includes `admin/routes/index.server.js` gets a dedicated admin page mounted at `/admin/plugins/<slug>/*`. The `<slug>` segment is `bermooda.slug`, not the full package id.
 
 **Enable policy:** the admin dispatcher does **not** check whether the plugin is enabled. Admin UI stays reachable for configuration even when the plugin is disabled.
+
+**Permissions:** opening a plugin's admin pages takes the `plugins:read` permission, posting to them (the settings form or your `action`) `plugins:write`. Staff have only the first by default, so do not change anything in a `loader`. See [staff permissions](auth.md#staff-permissions).
 
 `admin/routes/index.server.js` exports the route descriptors, each with its `Component` and optional `loader` and `action`:
 

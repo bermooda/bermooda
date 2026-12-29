@@ -187,6 +187,8 @@ Create a new cart.
 { "currency": "USD", "customerId": "optional" }
 ```
 
+`customerId` needs proof that the request may act for that customer: the customer's own session cookie, or `Authorization: Bearer berm_<key>` with the `orders:write` (or `admin`) scope. Otherwise the answer is `403` with `code: "CUSTOMER_NOT_AUTHORIZED"`. Never send an API key from a browser. Leave `customerId` out for guests.
+
 **Response:** `201` with `{ "cart": { ... } }`
 
 #### `GET /api/v1/cart/:token`
@@ -237,6 +239,8 @@ Create a checkout session from a cart.
 }
 ```
 
+`customerId` needs the same proof as in `POST /api/v1/cart`.
+
 **Response:** `201` with `{ "session": { ... } }`
 
 #### `GET /api/v1/checkout/:id`
@@ -245,7 +249,21 @@ Get a checkout session.
 
 #### `POST /api/v1/checkout/:id/update`
 
-Update checkout session fields (address, shipping option, payment provider, tenders, etc.). Pass a full payload with `shippingAddressJson`, `shippingOptionJson`, and `paymentProvider` to validate a complete checkout before order placement.
+Update checkout session fields. Pass a full payload with `shippingAddressJson`, `shippingOptionJson`, and `paymentProvider` to validate a complete checkout before order placement.
+
+| Field                                       | Notes                                                                                                                                                                                                            |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `email`, `vatId`, `couponCode`              |                                                                                                                                                                                                                  |
+| `paymentProvider`, `giftCardCode`           |                                                                                                                                                                                                                  |
+| `shippingAddressJson`, `billingAddressJson` | A JSON string or an object                                                                                                                                                                                       |
+| `shippingOptionJson`                        | A JSON string or an object. Only its `id` is read: the shop stores its own current quote. Needs a shipping address, sent now or before. A new address drops a stored option that the shop does not offer for it. |
+| `storeCreditCents`, `loyaltyPointsCents`    | Non-negative integers. More than `0` needs the same proof as `customerId` in `POST /api/v1/cart`, for the session's customer.                                                                                    |
+
+Other fields are ignored, `taxExempt` included: only the shop's own code can exempt a session from tax.
+
+Errors: `403` `CUSTOMER_NOT_AUTHORIZED`; `422` `SHIPPING_OPTION_UNAVAILABLE`, `MISSING_SHIPPING_ADDRESS` or `INVALID_FIELD`.
+
+A checkout that has placed its order takes no more changes: `409` with `code: "CHECKOUT_SESSION_COMPLETED"`. Create a new session for the next order.
 
 ---
 
@@ -406,13 +424,29 @@ Update order status.
 
 **Body:** `{ "status": "confirmed" }`
 
-Valid statuses: `pending`, `confirmed`, `paid`, `fulfilled`, `cancelled`, `refunded`.
+Valid statuses: `pending`, `pending_payment`, `confirmed`, `paid`, `fulfilled`, `cancelled`, `refunded`.
+
+`cancelled` cancels the order: unshipped items go back in stock, and the gift card, store credit and loyalty points it was paid with are returned. Cancelling again changes nothing. **The payment is not refunded**: create a refund for it, before or after. A cancelled or refunded order can't be reopened (`422`, `INVALID_ORDER_STATUS_TRANSITION`).
 
 #### `POST /api/admin/v1/orders/:id/refunds`
 
-Create a refund.
+Refund part or all of the order's payment through its payment provider. Orders paid by hand (`manual`), or without a payment reference, only get the refund recorded.
 
-**Body:** `{ "amountCents": 1000, "reason": "Customer request", "providerRefundId": "optional" }`
+**Body:** `{ "amountCents": 1000, "reason": "Customer request", "providerRefundId": "optional" }` — with `providerRefundId`, the refund was already made at the provider and is only recorded.
+
+`amountCents` is a positive integer, at most what was charged less earlier refunds. Refunding all of it makes the order `refunded` and puts unshipped items back in stock; a partial refund restocks nothing. An order also paid with a gift card, store credit or loyalty points keeps its status: cancel it to return those.
+
+A refund's `status` is `succeeded`, `pending` (accepted by the provider, not settled), `failed`, `processing` (being made) or `unconfirmed` (the provider's answer was lost).
+
+| Status | `code`                     | Meaning                                                                                                                                                            |
+| ------ | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `400`  | `INVALID_REFUND_AMOUNT`    | Not a positive whole number of cents, or not payable in the currency                                                                                               |
+| `404`  | `ORDER_NOT_FOUND`          |                                                                                                                                                                    |
+| `409`  | `REFUND_IN_PROGRESS`       | The same refund (amount and reason) is being made by another request                                                                                               |
+| `422`  | `ORDER_NOT_PAID`           |                                                                                                                                                                    |
+| `422`  | `REFUND_EXCEEDS_REMAINING` | More than what is left of the payment                                                                                                                              |
+| `502`  | `REFUND_FAILED`            | The provider refused; no money moved                                                                                                                               |
+| `502`  | `REFUND_UNCONFIRMED`       | The provider may have made the refund. Check there first; if it is missing, send the same amount and reason again, which continues this refund instead of a second |
 
 #### `POST /api/admin/v1/orders/:id/shipments`
 
@@ -450,7 +484,9 @@ Mark an approved return as received and restock inventory.
 
 Complete a received return with refund, store credit, or exchange.
 
-**Body:** `{ "resolution": "refund", "refundAmountCents": 1000 }` — `refundAmountCents` is optional; defaults to line totals.
+**Body:** `{ "resolution": "refund", "refundAmountCents": 1000 }` — `refundAmountCents` is optional; defaults to line totals and, for a refund, to at most what is left of the payment.
+
+A refund fails with the codes of [`POST /orders/:id/refunds`](#post-apiadminv1ordersidrefunds); the return then stays `received` and can be completed again.
 
 #### `POST /api/admin/v1/returns/:id/cancel`
 
@@ -535,6 +571,8 @@ Get an admin/staff user.
 Update an admin/staff user's role.
 
 **Body:** `{ "role": "admin" }` or `{ "role": "staff" }`
+
+Responds with `409 LAST_ADMIN` when it would leave the shop without an admin. What each role may do in the admin is in [docs/auth.md](auth.md#staff-permissions).
 
 ---
 

@@ -55,8 +55,10 @@ await mockModule('#/core/address-validation/index.server.js', {
 await mockModule('#/core/payments/manual/index.server.js', {
   manualProvider: { name: 'Manual' },
 });
+const mockIsPaypalConfigured = fn(() => false);
 await mockModule('#/core/payments/paypal/index.server.js', {
   paypalProvider: { name: 'PayPal' },
+  isPaypalConfigured: mockIsPaypalConfigured,
 });
 await mockModule('#/core/payments/stripe.server.js', {
   stripeProvider: { name: 'Stripe' },
@@ -140,6 +142,7 @@ describe('bootstrap.server', () => {
       KLARNA_API_KEY: process.env.KLARNA_API_KEY,
       TAXJAR_API_KEY: process.env.TAXJAR_API_KEY,
       CARRIER_API_KEY: process.env.CARRIER_API_KEY,
+      NODE_ENV: process.env.NODE_ENV,
     };
     delete process.env.KLARNA_API_KEY;
     delete process.env.TAXJAR_API_KEY;
@@ -228,6 +231,26 @@ describe('bootstrap.server', () => {
     expectCalledWith(registerPayment, 'klarna', match.any(Object));
     expectCalledWith(registerShipping, 'carrier', match.any(Object));
     expectCalledWith(registerTax, 'taxjar', match.any(Object));
+  });
+
+  it('offers no simulated payment providers in production', () => {
+    process.env.NODE_ENV = 'production';
+    process.env.KLARNA_API_KEY = 'test-klarna';
+
+    registerBuiltins();
+
+    expectCalledWith(registerPayment, 'stripe', match.any(Object));
+    expectNotCalledWith(registerPayment, 'paypal', match.any(Object));
+    expectNotCalledWith(registerPayment, 'klarna', match.any(Object));
+  });
+
+  it('registers PayPal in production when it is configured', () => {
+    process.env.NODE_ENV = 'production';
+    mockIsPaypalConfigured.mockReturnValueOnce(true);
+
+    registerBuiltins();
+
+    expectCalledWith(registerPayment, 'paypal', match.any(Object));
   });
 
   it('is idempotent — second call is a no-op', () => {
